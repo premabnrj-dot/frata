@@ -8,7 +8,6 @@
 import { sql } from 'drizzle-orm'
 import { check, date, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { at, createdAt, id, money, tenants } from './schema'
-import { videos } from './schema-themes'
 
 // ── 1A Catalogue. Child rows carry (tenant_id, parent_id) → parent (tenant_id, id):
 // a foreign key ignores RLS, so a plain one would let one shop point at another's
@@ -274,6 +273,49 @@ export const collectionProducts = pgTable('collection_products', {
  * refuses another shop's product (composite FKs, like collection_products; tenancy review 2026-11-09). ≤ 2 per product
  * is the save's (products/actions via lib/catalogue/extras.ts); never itself (CHECK).
  */
+/**
+ * A shop's videos (V1, docs/plans/2026-11-09-video-v1.md; access drizzle/0081). Hosted on Mux; the row is written
+ * BEFORE the upload is created (ADR-0008) and its state is derived from the timestamps (src/domains/video/state.ts):
+ * pending → ready (asset) → playable (MP4 rendition); errored; removed. Never deleted by the app: the per-day and
+ * per-month upload caps count every row. `mux_env` is the Mux environment the row was made in; an event or a
+ * delete from another environment is refused (previews share this database).
+ */
+export const videos = pgTable('videos', {
+  id: id(),
+  tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  muxEnv: text('mux_env').notNull(),
+  uploadId: text('upload_id').unique(),
+  assetId: text('asset_id').unique(),
+  playbackId: text('playback_id'),
+  durationMs: integer('duration_ms'),
+  width: integer('width'),
+  height: integer('height'),
+  createdAt: at('created_at').notNull().defaultNow(),
+  createdBy: uuid('created_by').notNull(),
+  readyAt: at('ready_at'),
+  mp4ReadyAt: at('mp4_ready_at'),
+  erroredAt: at('errored_at'),
+  /** Our word or Mux's code (too_long, upload_errored, asset_errored, cancelled), ≤ 40. */
+  error: text('error'),
+  removedAt: at('removed_at'),
+  /** PV·1: a Look section's loop or a product's video (src/domains/video/state.ts USE_LIMITS); set once, at insert. */
+  use: text('use').notNull().default('loop'),
+  /** TS1b (owner 2026-11-11): the MP4 Frrata asked Mux for after the checks (a loop's 720p, or a smaller size from a
+   *  smaller source). Null: the use's own (a V1 loop's `highest`, uploaded with it; a product's 720p). Set once. */
+  mp4: text('mp4'),
+}, (t) => [
+  index('videos_shop').on(t.tenantId, t.createdAt),
+  // For composite foreign keys from other tables (product_videos): a link can only name its own shop's video.
+  unique('videos_tenant_id_key').on(t.tenantId, t.id),
+  check('videos_use', sql`${t.use} in ('loop', 'product')`),
+  check('videos_mp4', sql`${t.mp4} is null or ${t.mp4} ~ '^(720|540|480|360|270)p$'`),
+  check('videos_env', sql`${t.muxEnv} ~ '^[A-Za-z0-9_-]{1,40}$'`),
+  check('videos_ids', sql`(${t.uploadId} is null or ${t.uploadId} ~ '^[A-Za-z0-9]{1,128}$') and (${t.assetId} is null or ${t.assetId} ~ '^[A-Za-z0-9]{1,128}$') and (${t.playbackId} is null or ${t.playbackId} ~ '^[A-Za-z0-9]{1,64}$')`),
+  check('videos_error', sql`(${t.erroredAt} is null) = (${t.error} is null) and (${t.error} is null or length(${t.error}) <= 40)`),
+  check('videos_size', sql`(${t.width} is null or ${t.width} between 1 and 8192) and (${t.height} is null or ${t.height} between 1 and 8192) and (${t.durationMs} is null or ${t.durationMs} between 0 and 43200000)`),
+  check('videos_playable', sql`${t.mp4ReadyAt} is null or (${t.readyAt} is not null and ${t.playbackId} is not null)`),
+])
+
 /**
  * PV·1 (docs/plans/2026-11-10-product-video-pv1.md): a product's video, one per product. The video row (`videos`, use
  * 'product') holds the Mux asset and its state; this row says which product shows it, its cover frame and the button's

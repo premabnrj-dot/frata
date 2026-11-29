@@ -9,7 +9,7 @@
 // =============================================================================
 
 import { sql } from 'drizzle-orm'
-import { check, integer, jsonb, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core'
+import { check, index, integer, jsonb, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core'
 import { at, createdAt, id, tenants } from './schema'
 import { CONTENT_KINDS } from '@/domains/content/kinds'
 import { sqlList } from '@/domains/tenancy/roles'
@@ -43,4 +43,35 @@ export const siteContent = pgTable('site_content', {
   check('site_content_ends', sql`${t.endsAt} is null or ${t.startsAt} is null or ${t.endsAt} > ${t.startsAt}`),
   check('site_content_value_size', sql`octet_length(${t.value}::text) <= 32768`),
   check('site_content_previous_size', sql`${t.previous} is null or octet_length(${t.previous}::text) <= 34816`),
+])
+
+/**
+ * A store's About and FAQ pages (Theme Studio TS1a; since V1 content they save live from Console › Content,
+ * src/app/(console)/console/content/actions.ts). Contact is not a row here: it is the Contact policy at
+ * /policies/contact, its line the store's content (site_content). `draft` = the words { title, handle, fill, hidden },
+ * `live` = what shoppers see (null while hidden), `previous` = the entry before the last save (Undo), `updated_by` its
+ * saver. The handle is set when the page is added and never moves. `live_publish_id` (unused since 0136) was dropped in
+ * 0153. Access: drizzle/0100_shop_pages_access.sql, 0136.
+ */
+export const PAGE_TEMPLATES = ['about', 'faq'] as const
+export const shopPages = pgTable('shop_pages', {
+  id: id(),
+  tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  template: text('template', { enum: PAGE_TEMPLATES }).notNull(),
+  draft: jsonb('draft').notNull(),
+  live: jsonb('live'),
+  previous: jsonb('previous'),
+  version: integer('version').notNull().default(1),
+  removedAt: at('removed_at'),
+  createdAt: at('created_at').notNull().defaultNow(),
+  updatedAt: at('updated_at').notNull().defaultNow(),
+  /** Who saved it last (V1 content: a page saves live; Undo is the saver's own, within a minute). */
+  updatedBy: uuid('updated_by'),
+}, (t) => [
+  unique('shop_pages_tenant_id').on(t.tenantId, t.id),
+  check('shop_pages_template', sql`${t.template} in ('about','faq')`),
+  check('shop_pages_draft_size', sql`octet_length(${t.draft}::text) <= 32768`),
+  check('shop_pages_live_size', sql`${t.live} is null or octet_length(${t.live}::text) <= 32768`),
+  check('shop_pages_previous_size', sql`${t.previous} is null or octet_length(${t.previous}::text) <= 32768`),
+  index('shop_pages_tenant').on(t.tenantId, t.createdAt),
 ])

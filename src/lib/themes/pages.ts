@@ -1,5 +1,5 @@
 import 'server-only'
-import { shopPages } from '@/lib/db/schema-themes'
+import { shopPages } from '@/lib/db/schema-content'
 import { PageDraftSchema, type PageDraft } from '@/domains/pages/templates'
 
 // =============================================================================
