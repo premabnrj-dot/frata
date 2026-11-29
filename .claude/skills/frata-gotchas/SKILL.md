@@ -2,7 +2,7 @@
 name: frata-gotchas
 description: Use when something in Frata fails in a way that makes no sense - a PDF download that saves as pdf.txt, MODULE_NOT_FOUND in production only, a page that runs behind a layout that refused, npm "Cannot read properties of null (reading 'edgesOut')", "invariant expected layout router to be mounted", a forged session accepted, rows missing or visible across tenants, a migration that drizzle skips, Meta CAPI rejecting a whole batch, a Razorpay signature that never matches, a Tailwind duration class that does nothing, a test that cannot import server-only.
 metadata:
-  version: 1.29.0
+  version: 1.29.1
   owner: owner
   verified: 2026-11-22
 ---
@@ -122,7 +122,9 @@ query lands on a connection as its idle close fires, or on one left open across 
 **Fix.**
 - `src/lib/db/admin.ts` opens one connection per request (React `cache`) and `after()` ends it.
 - `adminHealth` has a 4 s deadline.
-- The main pool's first query of each request (`accessFor`) runs under `withFreshPool`: past 3 s the pool is recycled
-  and the query retried once.
+- The main pool's first query of each request (`accessFor`) runs under `withFreshPool`: 3 s after its query is
+  granted a slot (`slotWatch`), or 15 s still queued, the pool is recycled and the query retried once. The old pool
+  drains for 30 s (never killed: ending it in 1 s destroyed healthy transactions, speed X1 2026-11-29), and an instance
+  recycles at most once every 30 s.
 **Don't.** Don't lengthen `maxDuration` or add retries around whole pages: the query never left, so waiting longer
 doesn't help.
