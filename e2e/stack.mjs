@@ -13,10 +13,10 @@ import { execSync, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, openSync } from 'node:fs'
 import { BILLING_KEYS, CONSOLE, META, MUX, OUT, PORTS, SHOP_DOMAIN, adminSql, until } from './lib.mjs'
-import { EKCODE, SES } from './constants.mjs'
+import { EKCODE, PORT_OFFSET, SES } from './constants.mjs'
 
 const ROOT = new URL('..', import.meta.url).pathname
-const PG_DIR = '/var/tmp/frata-e2e', PG_BIN = '/usr/lib/postgresql/16/bin', DB = 'frata_e2e'
+const PG_DIR = `/var/tmp/frata-e2e${PORT_OFFSET ? `-${PORT_OFFSET}` : ''}`, PG_BIN = '/usr/lib/postgresql/16/bin', DB = 'frata_e2e'
 // 64 MB of output: execSync's 1 MB default kills a build that prints more, with no reason given.
 const sh = (cmd, env = {}) => execSync(cmd, { cwd: ROOT, stdio: 'pipe', maxBuffer: 64 * 1024 * 1024, env: { ...process.env, ...env } }).toString()
 const asPg = (cmd) => sh(`su postgres -c "${cmd}"`)
@@ -51,7 +51,7 @@ function run(name, cmd, args, env) {
 export async function up({ build = true } = {}) {
   mkdirSync(OUT, { recursive: true })
   // A stack left by an earlier run (killed, or still shutting down) holds the ports: clear it first.
-  try { sh(`pkill -f "next start -p ${PORTS.app}|e2e/fakes/" || true`) } catch {}
+  try { sh(`pkill -f "next start -p ${PORTS.app}|${ROOT}e2e/fakes/" || true`) } catch {}
   await until(async () => { try { await fetch(CONSOLE); return false } catch { return true } }, 10_000)
   if (process.env.E2E_ADMIN_URL && !['localhost', '127.0.0.1'].includes(new URL(process.env.E2E_ADMIN_URL).hostname)) {
     throw new Error('E2E_ADMIN_URL must be a local Postgres (localhost or 127.0.0.1): the stack sets role passwords server-wide')
@@ -78,16 +78,16 @@ export async function up({ build = true } = {}) {
   const cronPw = randomBytes(18).toString('hex')
   await db.unsafe(`alter role frata_studio_cron password '${cronPw}'`)
 
-  run('fake-auth', 'node', ['e2e/fakes/auth.mjs'], { PORT: String(PORTS.auth) })
-  run('fake-razorpay', 'node', ['e2e/fakes/razorpay.mjs'], { PORT: String(PORTS.razorpay) })
-  run('fake-meta', 'node', ['e2e/fakes/meta.mjs'], { PORT: String(PORTS.meta) })
-  run('fake-domains', 'node', ['e2e/fakes/domains.mjs'], { PORT: String(PORTS.domains) })
-  run('fake-mux', 'node', ['e2e/fakes/mux.mjs'], { PORT: String(PORTS.mux), APP: `http://localhost:${PORTS.app}` })
-  run('fake-ses', 'node', ['e2e/fakes/ses.mjs'], { PORT: String(PORTS.ses), APP: `http://localhost:${PORTS.app}` })
+  run('fake-auth', 'node', [`${ROOT}e2e/fakes/auth.mjs`], { PORT: String(PORTS.auth) })
+  run('fake-razorpay', 'node', [`${ROOT}e2e/fakes/razorpay.mjs`], { PORT: String(PORTS.razorpay) })
+  run('fake-meta', 'node', [`${ROOT}e2e/fakes/meta.mjs`], { PORT: String(PORTS.meta) })
+  run('fake-domains', 'node', [`${ROOT}e2e/fakes/domains.mjs`], { PORT: String(PORTS.domains) })
+  run('fake-mux', 'node', [`${ROOT}e2e/fakes/mux.mjs`], { PORT: String(PORTS.mux), APP: `http://localhost:${PORTS.app}` })
+  run('fake-ses', 'node', [`${ROOT}e2e/fakes/ses.mjs`], { PORT: String(PORTS.ses), APP: `http://localhost:${PORTS.app}` })
   // Blob's public store (photosAreMade reads every size's first bytes): the app reaches it through a test-only preload.
-  run('fake-blob', 'node', ['e2e/fakes/blob.mjs'], { PORT: String(PORTS.blob) })
+  run('fake-blob', 'node', [`${ROOT}e2e/fakes/blob.mjs`], { PORT: String(PORTS.blob) })
   // Studio's agent (V3a): Managed Agents answered by the fake on loopback, never the live API.
-  run('fake-anthropic', 'node', ['e2e/fakes/anthropic.mjs'], { PORT: String(PORTS.anthropic), KEY: 'sk-ant-e2e' })
+  run('fake-anthropic', 'node', [`${ROOT}e2e/fakes/anthropic.mjs`], { PORT: String(PORTS.anthropic), KEY: 'sk-ant-e2e' })
   if (build) {
     // The database is migrated and seeded already: the build reads the plans, so the public pages' prices, the hero's
     // example order and the partner calculator render in e2e (impact review W·1).
