@@ -1,12 +1,12 @@
 # S5a · Policies as data, policy pages in the website's look, checkout slots, for code-site stores (task plan)
-Status: draft
+Status: active (all eight reviews in, mockup approved 2026-11-29; S5a·11 WAITS for its own mockup)
 **Mockup:** https://claude.ai/artifact/G7jWcWRG5Yd1terGfST2EA (`docs/mockups/2026-11-29-studio-core.html` § Policies `#policies` with its `PO`/`poGo` script, § Checkout `#checkout` with its `co`/`coRender` script; Brand › Pages is not drawn, § Deviations 1)
 **Approved:** owner, 2026-11-29
 **Review:** architecture-reviewer 9 findings and 8 minor fixed (review-s5a-arch), 2026-11-29
 **Review:** security-reviewer 3 MED and 4 LOW fixed (review-s5a-sec), 2026-11-29
 **Review:** api-contract-reviewer 1 blocker, 5 major and 4 minor fixed (review-s5a-api), 2026-11-29
-**Review:** speed-reviewer pending
-**Review:** design-system-reviewer pending
+**Review:** speed-reviewer 4 MED and 3 LOW fixed (review-s5a-speed), 2026-11-29
+**Review:** design-system-reviewer 17 findings fixed (review-s5a-ds), 2026-11-29
 **Review:** tenancy-auditor 1 HIGH, 3 MED and 4 LOW fixed (review-tenancy-s5a-s7a), 2026-11-29
 **Review:** unit-economics-reviewer 2 rulings folded, and the return pickup charge dropped by the owner (review-ue-s5a), 2026-11-29
 Spec: `docs/specs/2026-11-29-studio-core.md` § Policies, § Checkout, bag and order pages, § Phases (S5a), § Design review,
@@ -47,7 +47,7 @@ npm run check:api && node scripts/check-client-bundle.mjs                       
 INT_DB_HOST=localhost:54330 INT_DB_NAME=frata_proof npx vitest run src/lib/storefront-api src/lib/content "src/app/(console)/console/content" "src/app/(console)/console/settings"
 ADMIN_URL=postgres://postgres@localhost:54330/frata_proof API_HOST=api.frrata.test DATABASE_URL=postgresql://frata_app:x@localhost:54330/frata_proof PERIOD=1 node scripts/verify/api-isr.mjs
 npm run e2e -- --only checkout,order-page,brand,builders,storefront-api,storefront-sale,owner-only,content,pages,email,security,shop-look,seo,ekcode,themes-three,themes-v4,partners,speed
-npm run weight -- /console/settings/policies /console/brand/checkout    # the before figures S5a·4 and S5a·10 compare with (after C1b merges)
+npm run weight -- /console/settings/policies /console/brand/checkout    # the before figures S5a·4 and S5a·10 compare with, taken AFTER C1b merges (it spends the same headroom; measured 2026-11-29 before C1b: Settings 149.5 kB, Brand › Checkout 142.7 kB)
 ```
 Pinned or added now; each fails when its bug is planted (frata-verify: plant it, watch it go red, restore):
 | What | Where | Pins |
@@ -101,8 +101,9 @@ migration for grants and the definer; the number is the next free one after 0191
    derived as `tenants/<t>/brand/<uuid>-{400,800}.jpg`); `site_links_approved jsonb null` (**the menus the owner approved
    for Frrata's pages**: `{ main: { version, links } | null, footer: { version, links } | null }`, `siteLinks`' output for
    each menu at the version approved; CHECK `pg_column_size(site_links_approved) <= 4096` and `jsonb_typeof = 'object'`
-   when not null; written only by `pinMenus`, S5a·8). The design's `previous` (Undo) carries it, so `previous`'s size CHECK
-   is raised to hold it (read the cap at build; the new cap is the old one plus 4096). `trust`'s CHECK
+   when not null; written only by `pinMenus`, S5a·8). The design's `previous` (Undo) does **not** carry it: Undo restores
+   the links flag and the photo only and never the approved snapshot (S5a·8), so `previous`'s size CHECK is unchanged (speed
+   review LOW 3). `trust`'s CHECK
    (`schema-brand.ts:140`) widens to the new key `freeship` (S5a·7). Grants: `frata_app` update on the three columns
    (`drizzle/0161:47` names columns); `frata_builder` select on all three (`0161:51`): the approved links are labels and
    store paths the live pages already show, and the Builder's preview draws what the live page draws.
@@ -147,6 +148,8 @@ the diff; **security-reviewer** (grants); **tenancy-auditor** (the new columns, 
      days", S5a·3), Settings › Policies' facts (S5a·4), checkout's trust block (S5a·7), the API's `refundWorkingDays`
      (S5a·6), and the cancelled email's default message (`email/words.ts:45`, today "5–7 working days": the words gain a
      `[Refund time]` placeholder, "we send your refund within [Refund time]" filled from the setting, as `[Order number]` is; a store's own override stays as written).
+   - `REFUND_RANGES` (the six ranges of § Words, default 5–7): the one list the Settings select, its parse and `refundTimeWords`
+     read.
    - **Razorpay's bank time after a refund is sent**: `RAZORPAY_REFUND_DAYS = { min: 5, max: 10 }` with its source and the
      date it was checked in the comment beside it, rechecked first in `frata-integrations` § Razorpay refunds (older than
      90 days → `integration-researcher`); `bankTimeWords()`. Read only by the "on its way" rows: the order page
@@ -219,17 +222,36 @@ ZWJ stays, 31 sections capped at 30, a 20,001-character body refused upstream.
 - The five pages stay a list to pick from (`POLICY_PAGES`); the picked page is the screen: crumb "Settings › Policies",
   its title, the chip "Follows your settings" (ok) or "Your own words" (warn); "Missing details" (warn) stays for a page
   with a gap (`policyState`), with "Needs: …" as today.
-- Card "From your settings" with **Change** (scrolls to and focuses the page's fields block): a facts list per page
-  (§ Words), each value from `policyDoc`'s facts. "Grievance officer" carries the drawn (i) ("Set in Settings › Contact.").
+- Card "From your settings" with **Change**: a facts list per page (§ Words, now with **Refund time** on Returns), each
+  value from `policyDoc`'s facts. "Grievance officer" carries the drawn (i) ("Set in Settings › Contact."), an `InfoTip`.
+  **Change** moves focus to the page's fields block heading (`tabIndex={-1}`) and scrolls to it with `behavior: 'auto'`
+  under `prefers-reduced-motion`, else smooth; nothing animates (design-system review 7).
 - The Returns fields block gains **Refund time** (a closed
   select of the ranges in § Words, default "5–7 working days"; owner's ruling; not drawn, § Deviations 10), shown
   while refunds are offered (`returnKind` `refund_only` or `exchange_or_refund`); `sections.ts:92-101` and its parse
-  (`check`: the select's value must be one of the listed ranges), saved with the section as today (`refreshShop(t,
-  'shop')`, `settings/actions.ts:79`). It sits in the `policies` section, so PP1's whole-page lock (`owner-only.ts:14`,
+  (`check`: the select's value must be one of the listed ranges), saved with the section as today, purging **`refreshShop(t,
+  'settings')`**, not `'shop'` (`settings/actions.ts:79`, and the two other policy and Settings saves at `:122` and `:154`;
+  speed review M1: `'shop'` purges the whole catalogue; `apiShop` and the checkout look both carry `shop:<t>:settings`).
+  It sits in the `policies` section, so PP1's whole-page lock (`owner-only.ts:14`,
   `save-locks.ts:55`) makes them owner or Manager only after handover, and a support visit is refused as today.
+- **Primitives** (design-system review 3, 14, 15, 16; no hand-made look): the Refund time field is a native `<select>` in
+  `FIELD` with a `FieldRow` label (`htmlFor`), its options from one `REFUND_RANGES` list in `refund-time.ts` (S5a·2) that
+  the words, the parse and the select all read; the chips are `Badge` (ok "Follows your settings", warn "Your own words" and
+  "Missing details"), never a hand-made `.chip`; the (i) is `ui/info-tip.tsx` (toggletip: Esc, outside click, "About
+  <field>"), never the mockup's bare 24 px button; the card is `Section` + `dl` + `Button`; Save is `<Submit>`; the
+  own-words warning is the `Banner` warn line; "Following your settings again." and Undo are `toast.ok` with an action.
+  Amounts and day counts in the facts use `<Money>` and `font-num` (tabular, never mono).
 - **Write your own words** opens "Your words" (textarea, prefilled with the page's words as text, `#` marks on headings)
-  and the warning line "These words stop following your settings."; it joins the page's save bar; Save calls
-  `savePolicyText` (PP1 lock `:145`, audit, `refreshShop(t, 'shop')`). **Use my settings again** resets
+  and the warning line "These words stop following your settings."; it joins the page's save bar. The textarea has a
+  `<label htmlFor>` "Your words", a counter "n/20000" and a hint under it "Start a line with # for a heading." (not
+  placeholder-only), both named by `aria-describedby` (the counter is not announced per keystroke). Focus moves to the
+  textarea on "Write your own words" and back to that button on "Use my settings again". The chip change and "Following
+  your settings again." are spoken once through the polite region (`announce()`). Over 20,000 characters, over 30
+  sections, or a heading over 60 characters is a `FieldError` at the textarea with the "N fields need fixing" summary and
+  Show (feedback rule 3); the toast "We couldn’t save the page. Nothing was changed." stays for server and rate-limit
+  failures only; a refusal keeps what was typed. The reveal is instant (no animation; the Switch knob's `ease-snap` is
+  the only motion here). Save calls
+  `savePolicyText` (PP1 lock `:145`, audit, `refreshShop(t, 'settings')`). **Use my settings again** resets
   (`savePolicyText(kind, null)`) and toasts "Following your settings again." with Undo (saves the words back).
 - `savePolicyText` (`settings/actions.ts:137-162`) is hardened (security review LOW 1): Zod `{ kind: z.enum(POLICY_KINDS),
   body: z.string().max(20000).nullable() }` parsed first (a non-string body is refused inside the `try`, never thrown);
@@ -240,23 +262,38 @@ ZWJ stays, 31 sections capped at 30, a 20,001-character body refused upstream.
 - The preview beside it: a code-site store draws the page with `PolicyView`/`PolicyBody` (`pages.tsx:97`, already inside
   `BrandFrame` with Contact's line and its WhatsApp button; S5a·9 makes them draw sections for both kinds of store; no
   second component), the same header menus, footer and layout as the live page, facts marked by a dotted accent
-  underline as drawn; a theme store keeps `PolicyPreview` (`settings-form.tsx:135`). The policies form and its preview are
-  loaded with `next/dynamic` so the Settings page's first load does not carry them (the page is pinned at 150.9 kB and
-  C1b grows it too). Desktop and phone as drawn (one column on a phone, the preview under the card).
+  underline as drawn; a theme store keeps `PolicyPreview` (`settings-form.tsx:135`). The preview is `inert` and labelled "Preview of
+  <page title>", with no live region (it redraws per keystroke) and links that do not navigate. **The policies form is
+  extracted** from `settings-form.tsx:129-192` into its own file (`_components/policies-form.tsx`, form and preview
+  together) loaded with `next/dynamic` and a fixed-height skeleton (no layout jump; the console has no `loading.tsx`;
+  `error.tsx` already covers the page, `check:states`), so Settings' first load does not carry it (speed review M3: the
+  page has 1.4 kB of headroom, 0.9 on Vercel's rule, and C1b spends the same). Desktop and phone as drawn (one column on a
+  phone, the preview under the card).
 - The page's reads: one `withTenant`, the policy overrides and `BrandFrame`'s brand look as `Tx` variants
   (`…In(tx, t)`) in the same `Promise.all` as the settings read; no cached loader inside the transaction. The
   statements and their order are written into the task's commit message.
-- Locked (PP1, a partner after handover) and a support visit: the card and preview read only; no Change, no Write.
+- Locked (PP1, a partner after handover) and a support visit: the card and preview read only. **Nothing is hidden**
+  (frata-design-language § PP1, design-system review 5): Refund time stays as a `Facts` row (label, value, its (i)) with
+  the chip "Only the owner or a Manager can edit" beside the value, no select, no save bar, no editing links; **Ask the
+  owner** (secondary) is the page header's one action for a partner, with the ok toast "Asked the owner." and Button's
+  `reason` "Asked today"; a support visit sees the same facts with no Ask the owner. (S5a·10 does the same for Links, Photo
+  and Message in the Builder's and a support visit's view.)
 **Test first:** e2e `93-owner-only.mjs` (new steps): the owner writes own words with a `# Sizes` heading, the chip turns
 "Your own words", the live page shows an `<h2>Sizes</h2>`; own words holding `<script>alert(1)</script>` show those
 characters as text on the live page and in the preview, and no script runs (security review LOW 4); Use my settings again
-→ Undo restores them; a partner after handover sees no Write button and no Refund time field; `88-neel-settings.mjs`:
+→ Undo restores them; a partner after handover sees Refund time as a Facts row with the chip and Ask the owner, and no select, no Write button
+and no save bar; a support visit sees the same row with no Ask the owner; own words over the cap show the error at the
+textarea and keep the typed text; `88-neel-settings.mjs`:
 Refund time "7–10 working days"
 → the returns page and the checkout's trust block say it; both hidden when "Exchanges only".
 `settings/__tests__/policy-text.test.ts`: a number as body is refused with the field's words; the limit's eleventh save
-in a minute is refused.
+in a minute is refused. A Policy or Settings save purges `shop:<t>:settings` and never `shop:<t>` (test the tag the
+action calls; the catalogue entry stays warm), proved under `next start` with `api-isr.mjs`: the catalogue read stays a HIT
+after a policy save, the `policies` read becomes a MISS.
 **Verify:** `npm run e2e -- --only owner-only,neel-settings,pages,checkout`; `npm run check:words`; `npm run weight --
-/console/settings/policies` against S5a·0's figure (no growth over 0.2 kB; any drop lowers the pin in this task);
+/console/settings/policies` against S5a·0's figure **taken after C1b merges** (the gate: weight ≤ that figure, because
+the form is dynamic-imported; a measured drop lowers the `settings/[section]/page` pin from 150.9 kB to measured + 2 kB in
+this same task, `scripts/lib/app-budget.mjs:20`);
 `node scripts/check-mockup.mjs` not needed (no mockup change). **words-reviewer**, **design-system-reviewer**,
 **security-reviewer** (the action), **speed-reviewer** (the weight), **impact-reviewer** on the diff.
 
@@ -303,7 +340,7 @@ per key and resource: the hour and the tags unchanged), **impact-reviewer** on t
 1. Schema (`2027-01/schemas.ts`, strict, every field named, `.describe()`d):
    `Policies = { policies: Policy[] (≤ 10), returns: ReturnFacts }`;
    `Policy = { kind: enum(POLICY_KINDS) (may grow), title: text(80), url: https, words: enum(['settings','own']) (may grow),
-   updatedAt: moment | null, sections: Section[] (≤ 30) }`; `Section = { heading: text(60) | null, paragraphs: Run[][] (≤ 40 × ≤ 80) }`;
+   updatedAt: moment | null, sections: Section[] (≤ 30) }`; `Section = { heading: text(60) | null, paragraphs: Run[][] (≤ 40 paragraphs × ≤ 20 runs) }`;
    `Run = { kind: 'text', text: text(20000) } | { kind: 'fact', fact: enum(FACT_KEYS) (may grow), text: text(200) }`
    (one flat union on `kind`, as `StorePage`'s blocks, `2026-12/schemas.ts:203-217`: "Skip a kind you don't know");
    `ReturnFacts = { kind: enum(RETURN_KINDS) (may grow, `MAY_GROW` as 2026-12's enums, `schemas.ts:155`), days: int ≥ 0,
@@ -323,10 +360,14 @@ per key and resource: the hour and the tags unchanged), **impact-reviewer** on t
    keys `shopSettingsFor`, the 60 s entry purged by `shop:<t>`, `storefront.ts:326`). Routes
    `2027-01/{k/[key],t/[key],h}/policies/route.ts` in the house shape; `openapi.ts` a line; `api-version.mjs --check`
    knows `policies` is 2027-01's own. `ops/firewall.json` gains `policies` for 2027-01 in S5a·14 with the version (§ S5a·5).
-4. **Freshness by purge, no new tag:** a Settings save and an own-words save purge `shop:<t>` (`settings/actions.ts:79`,
-   `savePolicyText`); a delivery-zone save already purges what `apiShop` reads (confirm at build by reading
-   `refreshShop`'s tags against `apiShop`'s; else add `refreshShop(t, 'settings')` there: the security review left it
-   unconfirmed); a refund time change is a Settings save. Proof under `next start` (below).
+4. **Freshness by purge, no new tag:** a Settings save and an own-words save purge `shop:<t>:settings`
+   (`refreshShop(t, 'settings')`, `settings/actions.ts:79,122,154`, `savePolicyText`; S5a·4), which `apiShop` carries
+   beside `shop:<t>`; the catalogue is not purged. A delivery-zone save already purges what `apiShop` reads (confirm at
+   build by reading `refreshShop`'s tags against `apiShop`'s; else add `refreshShop(t, 'settings')` there: the security
+   review left it unconfirmed); a refund time change is a Settings save. **Size** (speed review LOW 2): the worst-case
+   answer was about 280 kB before the run cap of 20 per paragraph; `policies-map.test.ts` builds the largest allowed
+   store (30 sections × 40 paragraphs, every run at its cap), measures the JSON and fails over 1 MB (Next stops caching an
+   entry over 2 MB); the measured bytes are written into the commit message. Proof under `next start` (below).
 **Test first:** `src/domains/storefront-api/__tests__/policies-map.test.ts`: a store with every fact → five policies, the
 returns paragraphs as § Words with `fact` runs keyed; a missing grievance email → that run left out; own words with `#`
 → a heading and text runs; a `<b>` in own words is answered as the four characters; a planted 500-character
@@ -395,10 +436,14 @@ schema CHECKs generated from these constants).
    read, not the input; rows are read `where tenant_id = t and kind = 'menu' and key = any(keys)`; a `menus` proposal's
    record `{ key, version }[]` is re-parsed on read (`z.enum(['main','footer'])`, int version) and refused when malformed.
    A gate line in `check:actions` names it the one writer: `siteLinksApproved` / `site_links_approved` appears in a
-   `.set(` or `.values(` only inside `pinMenus` in `save.ts`. A pin purges the checkout look's own tag too
-   (`shop:<t>:settings`, `brand.ts:107`; `refresh.ts:81` purges only `shop:<t>:content`, which would show pinned links up
-   to 60 s late); whether a pin bumps the design's version, so `undoCheckout` cannot restore an older snapshot within the
-   minute, is for security-reviewer and speed-reviewer to settle.
+   `.set(` or `.values(` only inside `pinMenus` in `save.ts`. **A pin writes only `site_links_approved`** (orchestrator's ruling, 2026-11-29): no design version bump, no write of
+   `previous`. It runs **only when `site_links` is on and the snapshot changed** (a menu save with links off pins nothing,
+   so it purges nothing), and its purge is the checkout look's own tag (`shop:<t>:settings`, `brand.ts:107`) **through a
+   throttled purge like `refreshContent`** (speed review M2): `refreshLinks` in `refresh.ts` on `throttledPurge` (its scope
+   union gains `'settings'`; two new limiter rows `linksPurge` and `linksTrail`, beside `contentPurge`/`contentTrail`):
+   the first pin in a 30 s window purges at once, repeats make one trailing purge, never one purge per menu save. **Worst
+   case: about 2 minutes** (a trailing purge at the window's end, or the entry's 60 s backstop when a trailer cannot fire in
+   time), which the words already cover ("Live in a minute."); the Test below measures it.
    Every menu writer calls it:
    - Content's menu save (`content/actions.ts:180-186` → `saveOne`) and Content's **Undo** (`content/actions.ts:220`) by the
      owner or a Manager, or by a partner before the store opens: pin the menu they just wrote (`seen` = the new version).
@@ -415,8 +460,10 @@ schema CHECKs generated from these constants).
      `DecideInput.kind` gains `menus`), never falling through to the brand record: approving a `menus` proposal, or a checkout proposal that turns links on, calls `pinMenus`
      with the versions the proposal recorded; a moved menu refuses ("The menu changed since. Reload to see it.") and
      nothing changes; decline settles it.
-   `undoCheckout` covers `links` and `photo` through the design's `previous`; it restores `site_links_approved` only through
-   `pinMenus`' own column write, the restored value re-parsed by `approvedLinks`, never through `putDesign`.
+   `undoCheckout` restores the links flag and the photo through the design's `previous` and **never restores the approved
+   snapshot**: `previous` does not carry it, and `undoCheckout` neither calls `pinMenus` nor writes the column (a snapshot
+   changed in the minute stays as it is; Undo of "links On" turns the flag Off, the pages draw no links, the snapshot waits
+   unused).
 3. **Cache name:** the checkout look entry changes shape, so `checkout-look-v1` (`brand.ts:107`) becomes `checkout-look-v2`
    (comment: links, photo and the approved menus joined).
 4. A support visit is refused before any transaction for all of these (`saveCheckout` `:331-333` pattern); a Builder never
@@ -431,7 +478,8 @@ same; a second save replaces the proposal; partner after opening proposes links 
 approval of the checkout proposal refuses ("The menu changed since"), the `menus` proposal stays (the security review's
 exploit); owner approves the `menus` proposal → pinned at its versions; an owner's Content Undo → re-pinned; a photo uuid
 from another store's folder, a PNG renamed `.jpg`, an unset host → refused; a support visit → refused, no audit row;
-Undo restores `links` and, through `pinMenus`, the snapshot; a planted `site_links_approved` in a proposal's record is
+Undo restores `links` and `photo` only and leaves `site_links_approved` as it was (a menu pinned meanwhile stays pinned); a menu save with
+links off writes nothing and purges nothing; ten menu saves in a minute make one purge now and one trailing; a planted `site_links_approved` in a proposal's record is
 not written on approval; the `check:actions` line fails a `.set(` of it outside `pinMenus`. `content/__tests__/actions.int.test.ts`: the existing notice still fires; a
 partner's Undo after opening opens a proposal.
 **Verify:** `INT_DB_HOST=localhost:54330 INT_DB_NAME=frata_proof npx vitest run src/lib/content "src/app/(console)/console/content"`;
@@ -450,8 +498,8 @@ proposal path, a partner's reach), **tenancy-auditor** (the menus proposal), **i
    legal block always.
 3. Checkout (`checkout.tsx`): the trust words from S5a·7; the pay button's words unchanged ("Place order · ₹…" on Pay on
    delivery, "Pay · ₹…" online, `:276`).
-4. Order page (`order-view.tsx:118-132`), code-site stores only (a `brand` prop; theme stores unchanged): the photo (800
-   JPEG, `width`/`height` set, lazy off, `alt=""`), the heading "Order KS-5012 is placed" (replacing the tick line and
+4. Order page (`order-view.tsx:118-132`), code-site stores only (a `brand` prop; theme stores unchanged): the photo (`srcset` 400w and 800w with `sizes`, the 800 JPEG as `src`,
+   so a phone fetches the 400; `width`/`height` set, lazy off, `alt=""`; speed review LOW 1), the heading "Order KS-5012 is placed" (replacing the tick line and
    "Thank you, <name>"), the order-placed message (the design's line, `ck-thanks`), a trust row ("7-day returns", and
    "Track on WhatsApp" only while the Communication app is connected: the fact is `coreShop`'s `moduleAccessIn`, already
    read, so no new statement), **Keep shopping** (a filled button to `home`: the website's home, else the store's), then
@@ -460,12 +508,28 @@ proposal path, a partner's reach), **tenancy-auditor** (the menus proposal), **i
 5. Policy pages (`policies/[page]/page.tsx:39`, `pages.tsx:97-107`): `PolicyView`/`PolicyBody` draw `policyDoc`'s sections
    (h1 the page title, each heading an `<h2>`) for both kinds of store; inside `BrandFrame` for a code-site store, with
    Contact's line and its WhatsApp button as today. The same component is S5a·4's preview. No second policy component.
+6. **Store-page accessibility and contrast** (design-system review 8, 9, 10; these pages read the shop's scale, not the
+   console's): text is ≥ 12 px (the mockup's 10.5 px trust pills are a drawing size), and the trust line wraps at 390 px
+   (Deviation 10 tests it). Header and footer links, Keep shopping and the photo's neighbours are ≥ 44 px targets on a
+   phone and ≥ 24 px anywhere. The header menu is `<nav aria-label="Website">`, distinct from the footer's policy links
+   `<nav aria-label="Policies">`; one `<h1>` per page (the order page's "Order KS-5012 is placed", the policy's title;
+   sections are `<h2>`); the photo is `alt=""` with `width`/`height`; website links are plain anchors, no `target=_blank`.
+   Colours: link text is `text` or `accent` on `bg`, never `muted` on a photo or `line`; a focus ring on a link, Keep
+   shopping or the photo is `accent` on `bg` and `text` on `panel` (trust pills, footer), because `brandProblems`'
+   `PAIRS` check text/bg, text/panel, muted/bg, muted/panel, accent/bg (4.5), on/accent (4.5) and edge/bg (3) only; the
+   trust pills' dotted accent underline is a decoration, never the only sign; no text is laid over the order-placed
+   photo; the email draws the same pairs for dark-mode clients. `PAIRS` gains accent/panel at 3:1 for the new slots, and
+   `src/domains/brand/__tests__/contrast.test.ts` runs the new slot pairs over every brand fixture (Kesar's four swatches,
+   Ink included). "A colour too light" stays refused on Logo, colours and type (Deviation 2): Brand › Checkout adds no
+   error of its own and **links to Logo, colours and type** when its preview shows a record that fails.
 **Test first:** e2e `94-brand.mjs` (new steps, Kesar as a code-site store): links on → the policy page and checkout show
 the main menu's first 4 links to the website's origin; a partner's menu edit after opening → the website shows it, the
 checkout and policy page keep showing the last approved links until the owner approves on Brand › Checkout, then show
 the new ones; the order page shows the photo, "Order KS-… is placed", the message and Keep shopping; "Track on WhatsApp"
 only with Communication connected; a theme store's order page still says "Thank you" (`50-order-page.mjs`).
-`95-speed.mjs`: checkout's first load within its budget (`check:storefront-build`).
+the contrast test above; landmarks and heading levels asserted in `94-brand.mjs` (axe at 390 and 1280 px).
+`95-speed.mjs`: checkout's first load within its budget (`check:storefront-build`); the order page's photo request is the
+400 at 390 px.
 **Verify:** `npm run e2e -- --only brand,checkout,order-page,pages,speed,security`; `node scripts/check-client-bundle.mjs`.
 **words-reviewer**, **design-system-reviewer**, **security-reviewer** (links and a photo on Frrata's pages),
 **speed-reviewer** (statements per page unchanged), **impact-reviewer** on the diff.
@@ -476,21 +540,44 @@ existing cards (Header: Logo, back link; Footer: policy links, legal block; Trus
 controls; added in drawn order: the row **Links back to the website** with "Main menu, up to 4 links" and its switch;
 **Order placed message** (the thank-you line relabelled, its counter "n/120"); **Order placed photo** with **Change photo**
 (or **Add photo** when none) and **Remove photo** (§ Deviations 5); the uploader makes JPEG at 400 and 800 (the Safari
-path, `media/sizes.ts`) and shows its states (uploading, refused with the reason). The preview's pages (`PREVIEW_PAGES`,
-`checkout-sample.ts:12`): **Checkout**, **Order placed**, **Email** (S5a·12's email), then Bag link and Policy (§ Deviations
-4); the preview draws the links, the photo and the message from the draft. Toast on a live save "Saved. Live in a
+path, `media/sizes.ts`). **Primitives** (design-system review 3): the photo is `ui/drop-zone.tsx` (`multiple` off,
+accept JPEG, PNG and WebP, a hint with the size cap) with Change and Remove as `Button size="sm"`; the Links switch is
+`ui/switch.tsx` named by the row's title and `aria-describedby` its "Main menu, up to 4 links" line; chips are `Badge`
+(ok, warn), "Missing details" a warn `Badge`; the (i) is `ui/info-tip.tsx`; the review card is `Section` + `dl` +
+`Button`, Approve and Decline `<Submit>` (labels "Approve menu links" and "Decline", frata-design-language § Words rule
+5); Undo toasts are `toast.ok` with an action; a warning line is `Banner` warn. **The photo's states** (finding 12): none
+(Add photo); dragging; uploading (the file name, a bar, `role="status"` "62%"); failed ("That photo could not be used.
+Upload it again." in the DropZone error slot at the field, the 7 MB case included); set (a thumbnail with `alt=""` and the
+file name as text, Change and Remove ≥ 24 px); removed (toast "Removed" with Undo, focus to Add photo). The uploader is
+disabled while a save is pending. **The preview's pages** (`PREVIEW_PAGES`, `checkout-sample.ts:12`): five choices,
+**Checkout**, **Order placed**, **Email** (S5a·12's email), then Bag link and Policy (§ Deviations 4), as `ViewTabs`
+(`Tabs`), never `Segmented` (two to four short words only); the preview draws the links, the photo and the message from
+the draft. The preview is `inert` and labelled "Preview of your checkout", has no live region, its links do not
+navigate, and its "Example", "Live" and "Waiting" labels are words, not colour only; the Email preview is an iframe with a
+`title` and `sandbox` (no scripts) or an inert div. With links on and a store with no menu, a `Banner` "Your website has
+no main menu yet." shows and the switch stays usable. After Approve or Decline settles, focus lands on the review card's
+heading. The review card's rows read "Live" and "Proposed" as text in a labelled `<dl>`, not two colours, stacked on a
+phone with live above proposed. **Motion** (finding 15): nothing in a list animates; the Switch knob uses `ease-snap`;
+toasts per `toast.tsx`; all under `prefers-reduced-motion`. Toast on a live save "Saved. Live in a
 minute." with Undo; a partner after opening "Sent to the owner." and the chip "Waiting for the owner"; a waiting `menus`
 change shows on the review card with each changed menu's labels and paths, live beside proposed (rows in § Words; never
 only "Changed"), with Approve and Decline for the owner and a Manager. The form sends the menu versions its preview drew
-(S5a·8). The uploader and the Email preview are loaded with `next/dynamic` (the page's first load does not carry them);
+(S5a·8). **The page's reads** (speed review M4): `checkoutPage` runs ONE `withTenant` and one `Promise.all` holding the
+design (with `site_links_approved`), the proposals, the shop's facts, and the menu rows (`site_content` for `main` and
+`footer`, read as `rowsIn(tx, t)`, the `Tx` variant, inside that transaction; no cached loader inside it); the statements
+and their order go in the commit message. The uploader, the Email preview and the live preview are loaded with
+`next/dynamic` and a fixed-height skeleton (no layout jump; `error.tsx` covers a failed chunk, `check:states`; the page's first load does not carry them);
 the Email preview renders through `previewOrderEmail` (or `lib/email/layouts.ts`), never `lib/email/compose.ts`, which is
-server-only. The Builder's read-only view (`_builder/checkout.tsx`) lists the new parts as facts.
+server-only. The Builder's read-only view (`_builder/checkout.tsx`) and a support visit's view list the new parts as `Facts` rows,
+never hidden (PP1; design-system review 5): Links back to the website "On" as text, Photo (its name, or "None"), Order
+placed message (its words), beside the chip "Preview only" for a Builder; a support visit's saves are refused as in § States.
 **Test first:** e2e `94-brand.mjs`: turn links on and save → toast, Undo restores; upload a photo → the preview shows it;
-Remove photo; a 7 MB file → refused at the field; phone width: one column, preview first (four-screens § 4 order kept);
+Remove photo; a 7 MB file → refused at the field; phone width: one column, the cards first and the preview after (the mockup's DOM order, as drawn; ruling 2026-11-29);
 the review card lists a partner's menu change as labels and paths; `86-builders.mjs`: the Builder sees "Links back to the
 website · On" and no switch.
 **Verify:** `npm run e2e -- --only brand,builders`; `npm run check:words`; `npm run weight -- /console/brand/checkout`
-against S5a·0's figure (no growth over 0.2 kB; a drop lowers the pin in this task). **words-reviewer**,
+against S5a·0's figure taken after C1b merges (≤ that figure); the page is **pinned in `scripts/lib/app-budget.mjs` at
+measured + 2 kB in this task** (it was unpinned, budget 150 kB, measured 142.7 kB on 2026-11-29). **words-reviewer**,
 **design-system-reviewer**, **speed-reviewer** (the weight), **impact-reviewer** on the diff.
 
 ### S5a·11 · Brand › Pages (WAITS: not built until its mockup addition is approved by the owner)  [Sonnet; Opus architecture review of the migration]
@@ -545,19 +632,19 @@ Settings › Policies and the API host within the hour and the next day.
 | Settings › Policies | follows settings | chip "Follows your settings"; From your settings with Change; preview with facts underlined |
 | | a fact missing | chip "Missing details"; "Needs: grievance email"; the preview marks "add your grievance email"; the live page leaves it out |
 | | own words | chip "Your own words"; Your words open; "These words stop following your settings."; Use my settings again |
-| | own words saving / refused | the save bar's pending state; refusal toast "We couldn’t save the page. Nothing was changed." (`actions.ts:160`) |
+| | own words saving / refused | the save bar's pending state; a server refusal toast "We couldn’t save the page. Nothing was changed." (`actions.ts:160`); over the cap, more than 30 sections or a heading over 60 characters: the error at the textarea, the typed text kept |
 | | own words saved too often | "Too many saves. Try again in a minute. Nothing was changed." |
 | | own words with `<script>` | the characters shown as text, on the live page and in the preview |
-| | refunds off ("Exchanges only", "None") | Refund time hidden |
+| | refunds off ("Exchanges only", "None") | Refund time not drawn (nothing to promise) |
 | | Use my settings again | toast "Following your settings again." with Undo |
-| | PP1 locked (a partner after handover) | facts and preview only; no Change, no Write, no Refund time field; a save opened before handover is refused in the owner-only words with Reload (`policy-pages.tsx:46`) |
-| | support visit | read only, as locked |
+| | PP1 locked (a partner after handover) | facts and preview only: Refund time a Facts row with the chip "Only the owner or a Manager can edit", Ask the owner in the header, no select, no save bar, no editing links; a save opened before handover is refused in the owner-only words with Reload (`policy-pages.tsx:46`) |
+| | support visit | the same Facts rows as locked, with no Ask the owner |
 | | theme store | the theme's policy preview, as today |
 | | phone | one column: title and chip, the card, Your words, the preview |
 | Brand › Checkout | links on / off | the preview's header and footer gain or lose the menus |
 | | links on, a partner's menu edit waiting | the preview draws the last approved links; the review card shows each changed menu's labels and paths, live beside proposed |
 | | links on, nothing approved yet | the preview draws the live menus' links, the ones Save will approve |
-| | photo none / uploading / set / refused | Add photo; the uploader's progress; Change photo and Remove photo; "That photo could not be used. Upload it again." at the field |
+| | photo none / dragging / uploading / set / refused / removed | Add photo; the drop state; name, bar and "62%" as a status; thumbnail with Change photo and Remove photo; "That photo could not be used. Upload it again." at the field; toast "Removed" with Undo and focus to Add photo |
 | | message too long or with a phone, UPI ID or link | at the field, as today (`checkout.ts:57-58`, "This line has a UPI ID. Remove it to save.") |
 | | Saved | toast "Saved. Live in a minute." with Undo (a minute) |
 | | Undo expired | "That can’t be undone now. Nothing was changed." |
@@ -565,11 +652,12 @@ Settings › Policies and the API host within the hour and the next day.
 | | a partner after opening | "Sent to the owner."; chip "Waiting for the owner"; a menu edit in Content toasts "Saved. Checkout waits for the owner." |
 | | the owner with a change waiting | the review card with Approve and Decline; Live and Waiting on the preview |
 | | the menu moved before Approve or Save | "The menu changed since. Reload to see it."; nothing changes |
-| | a Builder | "Preview only"; facts beside the preview |
+| | a Builder | the chip "Preview only"; Links, Photo and Message as Facts rows beside the preview, never hidden |
 | | Staff, Accountant | refused as today (Staff read only while a change waits) |
-| | support visit | facts; every save refused "A support visit can’t change the brand. Nothing was changed." |
+| | support visit | Facts rows, never hidden; every save refused "A support visit can’t change the brand. Nothing was changed." |
 | | a colour too light for its text | Brand's own refusal on Logo, colours and type (`brandProblems`), not on this tab (§ Deviations 2) |
-| | phone | one column: review card, preview, then the cards |
+| | links on, no main menu | Banner "Your website has no main menu yet."; the switch stays usable |
+| | phone | one column in the mockup's order: the cards first, the preview after |
 | Checkout (shopper) | Pay on delivery / online | "Place order · ₹2,490" / "Pay · ₹2,490" |
 | | trust facts missing | that block not drawn |
 | | returns with refunds | "7-day returns · refund sent in 5–7 working days" (the store's setting) |
@@ -591,14 +679,16 @@ outside the gate.
 
 **Settings › Policies:** "Settings › Policies" · chips "Follows your settings", "Your own words", "Missing details" ·
 "Needs: <facts>" · card "From your settings" · button "Change" · Returns facts: "Returns" → "Within 7 days of delivery"
-(the kinds: "Returns or exchanges within 7 days", "Exchanges within 7 days", "Returns within 7 days", "None"), "Refund to" →
+(the kinds: "Returns or exchanges within 7 days", "Exchanges within 7 days", "Returns within 7 days", "None"), "Refund time" →
+"5–7 working days" (the store's setting; drawn in the mockup), "Refund to" →
 "The way they paid, sent within 5–7 working days" (the store's setting), "Grievance
 officer" → the name, its (i) "Set in Settings › Contact." · Shipping facts: "Dispatch" → "Within 2 days", "Delivery" →
 "Up to 4 days to metros, 7 elsewhere", "Shipping" → "₹79 · free above ₹1,999", "Pay on delivery" → "Up to ₹3,000 · ₹49
 charge" · Privacy facts: "Legal name", "Grievance officer", "Grievance email" · Terms facts: "Legal name", "Registered
 address", "Prices" → "Include GST" or "GST added at checkout" · Contact facts: "Customer care", "Grievance officer" · field "Refund time", options "3–5 working days", "5–7 working days" (default),
 "7–10 working days", "10–14 working days", "14–21 working days", "21–30 working days" · "Write your own words" · "Your words" with its (i) "A blank line starts a
-paragraph. A line starting with # is a heading." · "These words stop following your settings." · "Use my settings again" ·
+paragraph. A line starting with # is a heading." and the hint under the field "Start a line with # for a heading." · counter
+"n/20000" · locked: chip "Only the owner or a Manager can edit", button "Ask the owner", toast "Asked the owner." · "These words stop following your settings." · "Use my settings again" ·
 toasts "Saved.", "Following your settings again." (Undo) · refusals "We couldn’t save the page. Nothing was changed.",
 "Too many saves. Try again in a minute. Nothing was changed."
 
@@ -613,7 +703,8 @@ officer, {Meera Rathore}, at {grievance email}." · `none`: today's paragraph, t
 **Brand › Checkout:** "Links back to the website" · "Main menu, up to 4 links" · "Order placed message" · "Order placed
 photo" · "Add photo" · "Change photo" · "Remove photo" · "That photo could not be used. Upload it again." · preview pages
 "Checkout", "Order placed", "Email", "Bag link", "Policy" · "Saved. Live in a minute." · "Sent to the owner." · "Waiting
-for the owner" · review rows: "Links back to the website" "Off → On"; "Order placed photo" "Added" / "Changed" /
+for the owner" · "Approve menu links" · "Decline" · "Removed" (Undo) · "Preview of your checkout" · "Your website has no main
+menu yet." · "Live" and "Proposed" on the review rows · "Preview only" · review rows: "Links back to the website" "Off → On"; "Order placed photo" "Added" / "Changed" /
 "Removed"; "Order placed message" "“…” → “…”"; "Main menu" and "Footer menu": each link's label and path, live beside
 proposed ("Sale · /collections/sale" → "Festive · /collections/festive") · Notices line for a menus
 change "The website’s menus on checkout and policy pages." · "The menu changed since. Reload to see it." · Content toast
@@ -640,7 +731,7 @@ Delivery, Pay on delivery and legal facts are in shop."
 | `frata-storefront-api` | Rule 6 grows: a new version is made by `scripts/api-version.mjs <new> --from <old>` and kept equal by `--check`; its schemas re-export the predecessor's; released only when its snapshot is written on purpose. New rule 17: `policies` (2027-01): one `policyDoc` rendering, runs keyed by `FACT_KEYS`, own words as text runs, freshness by the `shop:<t>` purge | minor |
 | `frata-design-language` `reference/shop.md` § Checkout and order pages | the slots: links back to the website (main menu ≤ 4, footer menu, pinned until the owner says yes), the order-placed message and photo, Keep shopping to the website; "Order <n> is placed", never "confirmed"; policy pages in the brand with sections | minor |
 | `frata-design-language` SKILL § Glossary | "Order placed" on shopper emails and pages; two refund times, never merged: the store's promise (its setting, when the store SENDS the refund) and Razorpay's bank time once a refund is sent ("on its way") | patch |
-| `frata-architecture` | a menu reaches Frrata's pages only as the snapshot the owner approved (`checkout_design.site_links_approved`, one writer `pinMenus`, the versions the approver saw, `FOR SHARE`); a new fact, not a second menu; a media id, never a URL, for a photo on Frrata's pages; a cached entry whose shape changes gets a new name | minor |
+| `frata-architecture` | a menu reaches Frrata's pages only as the snapshot the owner approved (`checkout_design.site_links_approved`, one writer `pinMenus`, the versions the approver saw, `FOR SHARE`); a new fact, not a second menu; a media id, never a URL, for a photo on Frrata's pages; a cached entry whose shape changes gets a new name; a purge that a menu save can repeat goes through `throttledPurge` (`refreshLinks`), and a policy or Settings save purges `settings`, never `shop` | minor |
 | `frata-integrations` | Razorpay's bank time after a refund is sent, dated and sourced (`RAZORPAY_REFUND_DAYS`, S5a·2) | patch |
 | `frata-verify` | the 2027-01 lines in the API proofs (`api-isr.mjs`, the released test per version) | patch |
 
@@ -664,12 +755,11 @@ Delivery, Pay on delivery and legal facts are in shop."
 | 4 | Preview pages Checkout · Order placed · Email | Those three, then Bag link and Policy | P2's approved previews would be lost | no |
 | 5 | Order placed photo: Change photo only | Add photo, Change photo, Remove photo | A broken flow: a photo could never be taken off | no |
 | 6 | Page title "Returns and refunds" | "Returns and exchanges" (`POLICY_PAGES`) | One title for every store, the API's `title`, the FAQ and links; renaming is its own words change | no |
-| 7 | Returns words without "Write to … with your order number", the PIN code clause, the Pay on delivery refund line and the damaged-items line | Kept (§ Words) | A broken flow (how to start a return) and facts the mockup got wrong | no |
+| 7 | Returns words without "Write to … with your order number", the PIN code clause, the Pay on delivery refund line and the damaged-items line (the drawn refund line also reads "in 5–7 days after the item reaches us"; the facts row "Refund to" "in 5–7 days") | Kept (§ Words), and the refund line reads "We send your refund within 5–7 working days of getting the item back" (the store's setting) | A broken flow (how to start a return) and facts the mockup got wrong | no |
 | 8 | Footers as one line ("Kesar Studio LLP · Jaipur, Rajasthan · GSTIN …") | The P2 legal block (Sold by, Customer care, Grievance officer) | The legal block is fixed by P2 and the law; the mockup abbreviates it | no |
 | 9 | The order-placed page as photo, heading, message, trust, Keep shopping | Those, in that order, then the receipt as today | A broken flow: status, lines, totals, invoice and payment actions | no |
-| 10 | Settings › Policies' Returns block draws no refund time field; checkout's trust block shows no refund time | A **Refund time** select in the Returns block (§ Words) and "· refund sent in 5–7 working days" in the returns trust block | The owner's ruling (a setting per store, read by the policy, checkout's trust block, the emails and the API) came after the mockup; words-reviewer checks the trust line at 390 px, and if it wraps past two lines the owner picks which part drops | no |
+| 10 | Settings › Policies' Returns block draws the Refund time fact (the mockup now matches the trust line too) but no field to set it | A **Refund time** select in the Returns fields block (§ Words) | The owner's ruling (a setting per store, read by the policy, checkout's trust block, the emails and the API) needs a way to set it; words-reviewer checks the trust line at 390 px, and if it wraps past two lines the owner picks which part drops | no |
 | 11 | The Brand › Checkout review card's menu row "Changed" | Each changed menu's labels and paths, live beside proposed | Security review MED 2: the owner approves the exact menu shown | no |
-| 12 | The Return pickup fact ("₹80, taken from the refund", `#policies`, `PO.ours`) and the returns words about it | Not built: no pickup charge setting, field, trust-line part or API field | The owner dropped it (2026-11-29, § Owner's answers); the words say when the store sends the refund instead | yes |
 
 ## Open questions for the orchestrator
 All ten are answered in § Owner's answers and orchestrator's rulings below; the body above follows those answers. Kept
@@ -708,4 +798,9 @@ words.
     writer (Content's save and Undo, `saveCheckout`, `decideBrand`), with the versions recorded at proposal time.
   - The owner's firewall step is asked for before S5a·5's push and made just before S5a·14's push.
   - Every cache entry whose shape changes is renamed: `shop-v4`, `api-shop-v3`, `checkout-look-v2`.
+  - Design-system and speed reviews folded (2026-11-29), with rulings: the phone order follows the mockup (cards first);
+    locked fields are Facts rows with the chip and Ask the owner, never hidden; the preview page picker is `ViewTabs`;
+    `pinMenus` writes only `site_links_approved` (no version bump, no `previous`), only when links are on and the snapshot
+    changed, through a throttled purge (worst case about 2 minutes), and Undo never restores the snapshot; policy and
+    Settings saves purge `'settings'`; the policies form is its own dynamic file and both pages are pinned at measured + 2.
   - S5a·1's migration takes the next free number after C1b's 0191, generated after C1b merges, applied before S5a·1's own push.
