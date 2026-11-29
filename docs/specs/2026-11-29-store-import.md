@@ -1,0 +1,86 @@
+# Bring your store (Shopify and WooCommerce)
+Status: draft · Date: 2026-11-29 · Mockup: https://claude.ai/artifact/Pykb3hFhoeNMJBvrRjwszz (`docs/mockups/2026-11-29-store-import.html`) · Approved: pending
+
+## Goal
+North star (3) catalogue operations and (1) COD/RTO losses. A brand moving from Shopify or WooCommerce brings three files
+(products, customers, orders); today only products have a door, under Products. Measure: share of new shops from those
+platforms that finish an import within 7 days of sign-up, and COD orders in a moved shop's first month whose phone has
+history (a risk reason that would otherwise be blank).
+
+## Job
+An owner leaving Shopify or WooCommerce drops her export files on one page, sees what will arrive and what won't, and
+imports it all in one run, on a computer or a phone, without touching anything already in her shop.
+
+## Research (2026-11-29; integration-researcher; Shopify help pages carry no date, so every Shopify fact is [U])
+| Source | Taken |
+|---|---|
+| Shopify migration guide (help.shopify.com, undated [U]) | Products, then customers, then historical orders, in that order |
+| Shopify exports (help pages, undated [U]) | Customer and order CSVs are emailed above 50 rows; customer CSV ≤ 15 MB; an order's extra lines sit on extra rows; Financial and Fulfillment Status columns; product CSV carries no collections |
+| Shopify API (shopify.dev, changelog 2025-10-30 and undated pages [U]) | Admin-made custom apps can't be created from 2026-01-01; a store outside Frrata's organisation needs an app it installs (authorization code grant, custom distribution, an IP allowlist from 2026-11-20); orders older than 60 days need `read_all_orders`. So: files first |
+| WooCommerce (search snippets only [S]; its hosts did not resolve) | Core exports products; customers and orders need the paid export extension. To recheck before WooCommerce customers and orders are built |
+| Zoho Commerce ([S]) | Products and customers, duplicates skipped by default. Skip: leaving orders behind |
+| Frrata product import (built, `docs/specs/2026-11-11-product-import.md`) | Browser parse, dry run, drafts, rows to fix, a lease that resumes: reused for every kind |
+
+## Design (mockup views Start, Files, Check, Importing, Done; WooCommerce; a file we don't know; nothing left)
+1. **Start.** Shopify or WooCommerce. "A spreadsheet instead" goes to Import products.
+2. **Files.** One drop zone for every file at once. Each file is recognised by its headers (the product importer's
+   `sourceOf` extended to customer and order headers) and becomes a ticked row with its count. Beside it, the three
+   exports to make, each with an "Open Shopify" link and an Emailed tag. A file we can't tell is asked "It is…".
+   Nothing is sent. The page remembers which files were added, so a merchant waiting for an email comes back to it.
+3. **Check.** Three tiles (products, customers, past orders), each with its counts and a tick to leave a kind out.
+   One list of rows to fix across files, with Download. Primary "Import everything"; safe "Keep my shop as it is".
+4. **Importing.** A bar per kind, in order; the page can close (the product importer's lease and chunks).
+5. **Done.** What needs her next, each with its button: photos, GST rates, publish drafts, rows to fix. "Undo this
+   import" deletes this run's drafts, customers it created and its past orders.
+
+**Rules** (pure, in `src/domains/` beside the product import):
+- Customers by phone: an Indian mobile (`shop_customers_phone`), normalised from +91, 0 and spaces; without one, a row to
+  fix. A phone already in the shop is kept as it is (nothing overwritten). No marketing consent is carried (call 3).
+- Past orders: grouped by order name (one row per line); last two years only; paid, refunded, cancelled and returned
+  read from Financial and Fulfillment Status; a returned or refused COD parcel counts as "came back". Stored as history
+  in their own table, never in `orders` (call 2): no fee, GST, stock, profit, message or Orders list.
+- COD risk (`src/domains/orders/risk.ts`) reads `earlierOrders` and `cameBack` from orders and past orders by phone.
+- Products: unchanged importer; Shopify handles kept so old product addresses stay the same.
+
+## Design review
+- **UI/UX:** one primary per step; counts before detail; nothing written before Check; every kind can be left out; Undo
+  for one run. States: empty drop zone, a file we can't read, a file we can't tell, one file, all files, nothing left to
+  import, no permission (owner and admin; a partner before handover), phone. Recognition over recall: the exports to
+  make are listed, ticked as each file arrives.
+- **Tenancy:** new tables `past_orders` and `past_order_lines` (or one table with lines as rows: decided in the plan),
+  tenant-scoped, grant, RLS and policy in one migration; written by the member's own connection; tenant from
+  `requireMember`, never the file. `import_jobs.source` and a `kind` column extend the existing job.
+- **Modularity:** parse and group in `src/domains/catalogue/import/` (products) and a new `src/domains/import/`
+  (customers, past orders); writes in `src/lib/import/`; actions under `console/import/`.
+- **SSOT / DRY:** a customer is one `shop_customers` row; a past order is never copied into `orders`; risk counts are
+  derived at read time from both tables, never stored.
+- **YAGNI:** no Connect (phase 3), no old-link redirects (phase 2), no discount codes, gift cards, reviews, blogs, passwords.
+- **KISS:** the product importer's flow, with two more file kinds and one history table.
+- **Scalability:** 2 years of orders for a 500-orders-a-month shop is 12k orders, about 30k lines; chunks of 500; one
+  index on `(tenant_id, phone)` for the risk read.
+- **Performance:** risk's query gains one indexed count per order on the Orders list; EXPLAIN at a 10x seed in the plan.
+- **Reliability:** no outbound call; a stopped run resumes from its lease; the same file twice is a no-op (its hash).
+- **Security:** files parsed in the browser; cells length-capped; formula cells as text; phones and names are PII:
+  past orders keep name, phone, pincode, totals and dates only (no street address, no email), and are erased with the
+  shop's erasure rules.
+- **Motion and visuals:** the step strip, the ticked tray, a bar per kind.
+- **Unit economics:** none: past orders carry no fee (`unit-economics-reviewer` to confirm on the plan).
+- **Storefront API:** no change.
+- **Blast radius:** the product importer (shared), `risk.ts` and its query, the customer page.
+- **Stress test:** in the plan, against the product importer's actions and the risk query.
+
+## Phases
+| Phase | What |
+|---|---|
+| SI·1 | Bring your store: Shopify and WooCommerce products, customers, past orders; risk reads them |
+| SI·2 | Old links: Shopify URL redirects file and WooCommerce `/product/` addresses kept working |
+| SI·3 | Connect the old store instead of files (signal: a third of moves stall waiting for emails) |
+
+## Out of scope
+Discount codes and gift cards (signal: two shops ask), reviews (a review import of its own), blog posts and pages
+(websites are code, ADR-0014), passwords (no platform exports them).
+
+## Facts used
+See Research. To recheck before building WooCommerce customers and orders: the core exporter and the export extension
+(woocommerce.com pages unreachable on 2026-11-29). For the owner's CA: whether imported customers need a fresh notice,
+and whether an old marketing opt-in may be reused (DPDP s.5–6; the Rules' main obligations from 13 May 2027 [S]).
