@@ -69,8 +69,6 @@ export const PREVIEW_PAGES = [
 
 /** Files that still import theme code, each with the S7a task that moves it off. Only ever shrinks. */
 export const ALLOW = [
-  ['src/lib/queries/pages.ts', 'S7a·8, ·9 shop_pages table, page store'],
-  ['src/app/(console)/console/content/actions.ts', 'S7a·8, ·9 shop_pages, page store'],
   ['src/lib/queries/videos.ts', 'S7a·8, ·10 videos table, loop videos'],
   ['src/lib/queries/__tests__/design-video.int.test.ts', 'S7a·10 moves to src/lib/themes/__tests__/'],
   ['src/app/(console)/console/content/_components/pages.tsx', 'S7a·11 design forms'],

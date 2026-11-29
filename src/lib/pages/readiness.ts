@@ -9,7 +9,7 @@ import { formatInr } from '@/lib/format'
 import { paise } from '@/domains/money/paise'
 
 // =============================================================================
-// FILE: src/lib/themes/page-readiness.ts — what a page or the Contact line must have before it is shown (Theme Studio
+// FILE: src/lib/pages/readiness.ts — what a page or the Contact line must have before it is shown (Theme Studio
 // TS1a, board v2 States; since V1 content a save is live, so these are asked at the save in Console › Content, read in
 // the save's own transaction: never a cached loader inside it, P4). A page with an example not replaced is refused; a
 // Contact line is refused while a legal detail the Contact page shows is missing (unless the owner rewrote that policy).

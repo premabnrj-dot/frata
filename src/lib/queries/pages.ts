@@ -3,7 +3,7 @@ import { cache } from 'react'
 import { and, eq, isNotNull, isNull } from 'drizzle-orm'
 import { withTenant } from '@/lib/db/tenant'
 import { shopPages as pagesTable } from '@/lib/db/schema-content'
-import { canon, draftOf, targetOf, type LivePage } from '@/lib/themes/pages'
+import { canon, draftOf, targetOf, type LivePage } from '@/lib/pages/pages'
 import type { PageDraft } from '@/domains/pages/templates'
 import type { PageTemplate } from '@/domains/pages/templates'
 import { shopCached } from './storefront'
@@ -41,7 +41,7 @@ export const pagesForEditor = (tenantId: string) => withTenant(tenantId, async (
   return rows.flatMap((r) => {
     const d = draftOf(r)
     if (!d) return []
-    const fixed = true // a page's address is fixed once it exists (lib/themes/pages.ts fixedHandle)
+    const fixed = true // a page's address is fixed once it exists (lib/pages/pages.ts fixedHandle)
     return [{ id: r.id, template: r.template as PageTemplate, version: r.version, draft: d, fixed, dirty: canon(targetOf(d)) !== canon(r.live) || !!d.removed }]
   })
 })

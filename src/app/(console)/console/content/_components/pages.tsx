@@ -28,7 +28,7 @@ const Dialog = dynamic(() => import('@/components/ui/dialog').then((m) => m.Dial
 // =============================================================================
 // Content › Pages (final mockup § Pages): About and the store's other pages (the FAQ has its own tab). A page's words
 // and photos are the template's fields (the same form the Look used, TS1a); Save is live, with Undo for a minute. The
-// address is set when it is added and never moves (lib/themes/pages.ts fixedHandle). A page with example words still to write can't be shown.
+// address is set when it is added and never moves (lib/pages/pages.ts fixedHandle). A page with example words still to write can't be shown.
 // =============================================================================
 
 export type PageRowView = { id: string; version: number; template: PageTemplate; draft: PageDraft; shown: boolean }

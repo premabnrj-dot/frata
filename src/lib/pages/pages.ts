@@ -3,7 +3,7 @@ import { shopPages } from '@/lib/db/schema-content'
 import { PageDraftSchema, type PageDraft } from '@/domains/pages/templates'
 
 // =============================================================================
-// FILE: src/lib/themes/pages.ts — a store's page rows, read the same way everywhere (Theme Studio TS1a). Since V1
+// FILE: src/lib/pages/pages.ts — a store's page rows, read the same way everywhere (Theme Studio TS1a). Since V1
 // content a page saves live from Console › Content (src/app/(console)/console/content/actions.ts): draft := the words,
 // live := what shoppers see (null while hidden), previous := the entry before the last save (Undo). Never with the look.
 // =============================================================================
