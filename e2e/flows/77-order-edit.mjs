@@ -221,7 +221,7 @@ export default {
         assert.ok(sent, 'Razorpay got the refund')
         assert.deepEqual([sent.amount, sent.speed_requested, sent.idempotency_key, sent.payment_id], [249000, 'normal', r.id, H.payment.id])
         await p.reload()
-        await p.locator('[data-refunds]').getByText(/sent · reaches the shopper in 5–10 working days/).waitFor()
+        await p.locator('[data-refunds]').getByText(/sent\. Reaches the shopper in 5–10 working days\./).waitFor()
         // Cancelling now: the dialog names what the payments still hold and what has gone back already.
         await p.getByRole('button', { name: 'More' }).click(); await p.getByRole('menuitem', { name: 'Cancel order…' }).click()
         const dlg = p.getByRole("dialog").filter({ hasText: `Cancel ${label(top + 4)}?` })

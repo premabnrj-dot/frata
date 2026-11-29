@@ -756,7 +756,7 @@ exports[`policy words today (S5a·0) > returns · exchange_only · zones off · 
 {
   "complete": [
     "You can exchange an item within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
-    "Write to {hello@kesar.in} with your order number. We pick it up from your address where the courier serves your PIN code.",
+    "Write to {hello@kesar.in} with your order number. We collect the item from your address where the courier serves your PIN code.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
     "## Questions",
     "Write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.",
@@ -764,7 +764,7 @@ exports[`policy words today (S5a·0) > returns · exchange_only · zones off · 
   "missing": [],
   "sparse": [
     "You can exchange an item within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
-    "Write to {hello@kesar.in} with your order number. We pick it up from your address where the courier serves your PIN code.",
+    "Write to {hello@kesar.in} with your order number. We collect the item from your address where the courier serves your PIN code.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
     "## Questions",
     "Write to our grievance officer, [grievance officer], at [grievance email].",
@@ -780,7 +780,7 @@ exports[`policy words today (S5a·0) > returns · exchange_only · zones off · 
 {
   "complete": [
     "You can exchange an item within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
-    "Write to {hello@kesar.in} with your order number. We pick it up from your address where the courier serves your PIN code.",
+    "Write to {hello@kesar.in} with your order number. We collect the item from your address where the courier serves your PIN code.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
     "## Questions",
     "Write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.",
@@ -788,7 +788,7 @@ exports[`policy words today (S5a·0) > returns · exchange_only · zones off · 
   "missing": [],
   "sparse": [
     "You can exchange an item within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
-    "Write to {hello@kesar.in} with your order number. We pick it up from your address where the courier serves your PIN code.",
+    "Write to {hello@kesar.in} with your order number. We collect the item from your address where the courier serves your PIN code.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
     "## Questions",
     "Write to our grievance officer, [grievance officer], at [grievance email].",
@@ -804,7 +804,7 @@ exports[`policy words today (S5a·0) > returns · exchange_only · zones on · E
 {
   "complete": [
     "You can exchange an item within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
-    "Write to {hello@kesar.in} with your order number. We pick it up from your address where the courier serves your PIN code.",
+    "Write to {hello@kesar.in} with your order number. We collect the item from your address where the courier serves your PIN code.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
     "## Questions",
     "Write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.",
@@ -812,7 +812,7 @@ exports[`policy words today (S5a·0) > returns · exchange_only · zones on · E
   "missing": [],
   "sparse": [
     "You can exchange an item within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
-    "Write to {hello@kesar.in} with your order number. We pick it up from your address where the courier serves your PIN code.",
+    "Write to {hello@kesar.in} with your order number. We collect the item from your address where the courier serves your PIN code.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
     "## Questions",
     "Write to our grievance officer, [grievance officer], at [grievance email].",
@@ -828,7 +828,7 @@ exports[`policy words today (S5a·0) > returns · exchange_only · zones on · E
 {
   "complete": [
     "You can exchange an item within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
-    "Write to {hello@kesar.in} with your order number. We pick it up from your address where the courier serves your PIN code.",
+    "Write to {hello@kesar.in} with your order number. We collect the item from your address where the courier serves your PIN code.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
     "## Questions",
     "Write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.",
@@ -836,7 +836,7 @@ exports[`policy words today (S5a·0) > returns · exchange_only · zones on · E
   "missing": [],
   "sparse": [
     "You can exchange an item within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
-    "Write to {hello@kesar.in} with your order number. We pick it up from your address where the courier serves your PIN code.",
+    "Write to {hello@kesar.in} with your order number. We collect the item from your address where the courier serves your PIN code.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
     "## Questions",
     "Write to our grievance officer, [grievance officer], at [grievance email].",
@@ -852,8 +852,8 @@ exports[`policy words today (S5a·0) > returns · exchange_or_refund · zones of
 {
   "complete": [
     "You can return or exchange an item within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
-    "Write to {hello@kesar.in} with your order number. We pick it up from your address where the courier serves your PIN code.",
-    "We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "Write to {hello@kesar.in} with your order number. We collect the item from your address where the courier serves your PIN code.",
+    "We send your refund within {5–7 working days} of getting the item back. It goes the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
     "## Questions",
     "Write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.",
@@ -861,8 +861,8 @@ exports[`policy words today (S5a·0) > returns · exchange_or_refund · zones of
   "missing": [],
   "sparse": [
     "You can return or exchange an item within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
-    "Write to {hello@kesar.in} with your order number. We pick it up from your address where the courier serves your PIN code.",
-    "We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "Write to {hello@kesar.in} with your order number. We collect the item from your address where the courier serves your PIN code.",
+    "We send your refund within {5–7 working days} of getting the item back. It goes the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
     "## Questions",
     "Write to our grievance officer, [grievance officer], at [grievance email].",
@@ -878,8 +878,8 @@ exports[`policy words today (S5a·0) > returns · exchange_or_refund · zones of
 {
   "complete": [
     "You can return or exchange an item within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
-    "Write to {hello@kesar.in} with your order number. We pick it up from your address where the courier serves your PIN code.",
-    "We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "Write to {hello@kesar.in} with your order number. We collect the item from your address where the courier serves your PIN code.",
+    "We send your refund within {5–7 working days} of getting the item back. It goes the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
     "## Questions",
     "Write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.",
@@ -887,8 +887,8 @@ exports[`policy words today (S5a·0) > returns · exchange_or_refund · zones of
   "missing": [],
   "sparse": [
     "You can return or exchange an item within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
-    "Write to {hello@kesar.in} with your order number. We pick it up from your address where the courier serves your PIN code.",
-    "We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "Write to {hello@kesar.in} with your order number. We collect the item from your address where the courier serves your PIN code.",
+    "We send your refund within {5–7 working days} of getting the item back. It goes the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
     "## Questions",
     "Write to our grievance officer, [grievance officer], at [grievance email].",
@@ -904,8 +904,8 @@ exports[`policy words today (S5a·0) > returns · exchange_or_refund · zones on
 {
   "complete": [
     "You can return or exchange an item within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
-    "Write to {hello@kesar.in} with your order number. We pick it up from your address where the courier serves your PIN code.",
-    "We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "Write to {hello@kesar.in} with your order number. We collect the item from your address where the courier serves your PIN code.",
+    "We send your refund within {5–7 working days} of getting the item back. It goes the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
     "## Questions",
     "Write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.",
@@ -913,8 +913,8 @@ exports[`policy words today (S5a·0) > returns · exchange_or_refund · zones on
   "missing": [],
   "sparse": [
     "You can return or exchange an item within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
-    "Write to {hello@kesar.in} with your order number. We pick it up from your address where the courier serves your PIN code.",
-    "We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "Write to {hello@kesar.in} with your order number. We collect the item from your address where the courier serves your PIN code.",
+    "We send your refund within {5–7 working days} of getting the item back. It goes the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
     "## Questions",
     "Write to our grievance officer, [grievance officer], at [grievance email].",
@@ -930,8 +930,8 @@ exports[`policy words today (S5a·0) > returns · exchange_or_refund · zones on
 {
   "complete": [
     "You can return or exchange an item within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
-    "Write to {hello@kesar.in} with your order number. We pick it up from your address where the courier serves your PIN code.",
-    "We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "Write to {hello@kesar.in} with your order number. We collect the item from your address where the courier serves your PIN code.",
+    "We send your refund within {5–7 working days} of getting the item back. It goes the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
     "## Questions",
     "Write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.",
@@ -939,8 +939,8 @@ exports[`policy words today (S5a·0) > returns · exchange_or_refund · zones on
   "missing": [],
   "sparse": [
     "You can return or exchange an item within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
-    "Write to {hello@kesar.in} with your order number. We pick it up from your address where the courier serves your PIN code.",
-    "We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "Write to {hello@kesar.in} with your order number. We collect the item from your address where the courier serves your PIN code.",
+    "We send your refund within {5–7 working days} of getting the item back. It goes the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
     "## Questions",
     "Write to our grievance officer, [grievance officer], at [grievance email].",
@@ -955,13 +955,13 @@ exports[`policy words today (S5a·0) > returns · exchange_or_refund · zones on
 exports[`policy words today (S5a·0) > returns · none · zones off · EkCode off 1`] = `
 {
   "complete": [
-    "Items cannot be returned or exchanged unless they arrive damaged, faulty or not what you ordered. Then write to {hello@kesar.in} within 48 hours of delivery with a photo, and we will replace the item or refund you in full.",
+    "Items cannot be returned or exchanged unless they arrive damaged, faulty or not what you ordered. Write to {hello@kesar.in} within 48 hours of delivery with a photo. We will replace the item or refund you in full.",
     "## Questions",
     "Write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.",
   ],
   "missing": [],
   "sparse": [
-    "Items cannot be returned or exchanged unless they arrive damaged, faulty or not what you ordered. Then write to {hello@kesar.in} within 48 hours of delivery with a photo, and we will replace the item or refund you in full.",
+    "Items cannot be returned or exchanged unless they arrive damaged, faulty or not what you ordered. Write to {hello@kesar.in} within 48 hours of delivery with a photo. We will replace the item or refund you in full.",
     "## Questions",
     "Write to our grievance officer, [grievance officer], at [grievance email].",
   ],
@@ -975,13 +975,13 @@ exports[`policy words today (S5a·0) > returns · none · zones off · EkCode of
 exports[`policy words today (S5a·0) > returns · none · zones off · EkCode on 1`] = `
 {
   "complete": [
-    "Items cannot be returned or exchanged unless they arrive damaged, faulty or not what you ordered. Then write to {hello@kesar.in} within 48 hours of delivery with a photo, and we will replace the item or refund you in full.",
+    "Items cannot be returned or exchanged unless they arrive damaged, faulty or not what you ordered. Write to {hello@kesar.in} within 48 hours of delivery with a photo. We will replace the item or refund you in full.",
     "## Questions",
     "Write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.",
   ],
   "missing": [],
   "sparse": [
-    "Items cannot be returned or exchanged unless they arrive damaged, faulty or not what you ordered. Then write to {hello@kesar.in} within 48 hours of delivery with a photo, and we will replace the item or refund you in full.",
+    "Items cannot be returned or exchanged unless they arrive damaged, faulty or not what you ordered. Write to {hello@kesar.in} within 48 hours of delivery with a photo. We will replace the item or refund you in full.",
     "## Questions",
     "Write to our grievance officer, [grievance officer], at [grievance email].",
   ],
@@ -995,13 +995,13 @@ exports[`policy words today (S5a·0) > returns · none · zones off · EkCode on
 exports[`policy words today (S5a·0) > returns · none · zones on · EkCode off 1`] = `
 {
   "complete": [
-    "Items cannot be returned or exchanged unless they arrive damaged, faulty or not what you ordered. Then write to {hello@kesar.in} within 48 hours of delivery with a photo, and we will replace the item or refund you in full.",
+    "Items cannot be returned or exchanged unless they arrive damaged, faulty or not what you ordered. Write to {hello@kesar.in} within 48 hours of delivery with a photo. We will replace the item or refund you in full.",
     "## Questions",
     "Write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.",
   ],
   "missing": [],
   "sparse": [
-    "Items cannot be returned or exchanged unless they arrive damaged, faulty or not what you ordered. Then write to {hello@kesar.in} within 48 hours of delivery with a photo, and we will replace the item or refund you in full.",
+    "Items cannot be returned or exchanged unless they arrive damaged, faulty or not what you ordered. Write to {hello@kesar.in} within 48 hours of delivery with a photo. We will replace the item or refund you in full.",
     "## Questions",
     "Write to our grievance officer, [grievance officer], at [grievance email].",
   ],
@@ -1015,13 +1015,13 @@ exports[`policy words today (S5a·0) > returns · none · zones on · EkCode off
 exports[`policy words today (S5a·0) > returns · none · zones on · EkCode on 1`] = `
 {
   "complete": [
-    "Items cannot be returned or exchanged unless they arrive damaged, faulty or not what you ordered. Then write to {hello@kesar.in} within 48 hours of delivery with a photo, and we will replace the item or refund you in full.",
+    "Items cannot be returned or exchanged unless they arrive damaged, faulty or not what you ordered. Write to {hello@kesar.in} within 48 hours of delivery with a photo. We will replace the item or refund you in full.",
     "## Questions",
     "Write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.",
   ],
   "missing": [],
   "sparse": [
-    "Items cannot be returned or exchanged unless they arrive damaged, faulty or not what you ordered. Then write to {hello@kesar.in} within 48 hours of delivery with a photo, and we will replace the item or refund you in full.",
+    "Items cannot be returned or exchanged unless they arrive damaged, faulty or not what you ordered. Write to {hello@kesar.in} within 48 hours of delivery with a photo. We will replace the item or refund you in full.",
     "## Questions",
     "Write to our grievance officer, [grievance officer], at [grievance email].",
   ],
@@ -1036,8 +1036,8 @@ exports[`policy words today (S5a·0) > returns · refund_only · zones off · Ek
 {
   "complete": [
     "You can return an item within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
-    "Write to {hello@kesar.in} with your order number. We pick it up from your address where the courier serves your PIN code.",
-    "We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "Write to {hello@kesar.in} with your order number. We collect the item from your address where the courier serves your PIN code.",
+    "We send your refund within {5–7 working days} of getting the item back. It goes the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
     "## Questions",
     "Write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.",
@@ -1045,8 +1045,8 @@ exports[`policy words today (S5a·0) > returns · refund_only · zones off · Ek
   "missing": [],
   "sparse": [
     "You can return an item within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
-    "Write to {hello@kesar.in} with your order number. We pick it up from your address where the courier serves your PIN code.",
-    "We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "Write to {hello@kesar.in} with your order number. We collect the item from your address where the courier serves your PIN code.",
+    "We send your refund within {5–7 working days} of getting the item back. It goes the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
     "## Questions",
     "Write to our grievance officer, [grievance officer], at [grievance email].",
@@ -1062,8 +1062,8 @@ exports[`policy words today (S5a·0) > returns · refund_only · zones off · Ek
 {
   "complete": [
     "You can return an item within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
-    "Write to {hello@kesar.in} with your order number. We pick it up from your address where the courier serves your PIN code.",
-    "We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "Write to {hello@kesar.in} with your order number. We collect the item from your address where the courier serves your PIN code.",
+    "We send your refund within {5–7 working days} of getting the item back. It goes the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
     "## Questions",
     "Write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.",
@@ -1071,8 +1071,8 @@ exports[`policy words today (S5a·0) > returns · refund_only · zones off · Ek
   "missing": [],
   "sparse": [
     "You can return an item within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
-    "Write to {hello@kesar.in} with your order number. We pick it up from your address where the courier serves your PIN code.",
-    "We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "Write to {hello@kesar.in} with your order number. We collect the item from your address where the courier serves your PIN code.",
+    "We send your refund within {5–7 working days} of getting the item back. It goes the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
     "## Questions",
     "Write to our grievance officer, [grievance officer], at [grievance email].",
@@ -1088,8 +1088,8 @@ exports[`policy words today (S5a·0) > returns · refund_only · zones on · EkC
 {
   "complete": [
     "You can return an item within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
-    "Write to {hello@kesar.in} with your order number. We pick it up from your address where the courier serves your PIN code.",
-    "We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "Write to {hello@kesar.in} with your order number. We collect the item from your address where the courier serves your PIN code.",
+    "We send your refund within {5–7 working days} of getting the item back. It goes the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
     "## Questions",
     "Write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.",
@@ -1097,8 +1097,8 @@ exports[`policy words today (S5a·0) > returns · refund_only · zones on · EkC
   "missing": [],
   "sparse": [
     "You can return an item within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
-    "Write to {hello@kesar.in} with your order number. We pick it up from your address where the courier serves your PIN code.",
-    "We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "Write to {hello@kesar.in} with your order number. We collect the item from your address where the courier serves your PIN code.",
+    "We send your refund within {5–7 working days} of getting the item back. It goes the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
     "## Questions",
     "Write to our grievance officer, [grievance officer], at [grievance email].",
@@ -1114,8 +1114,8 @@ exports[`policy words today (S5a·0) > returns · refund_only · zones on · EkC
 {
   "complete": [
     "You can return an item within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
-    "Write to {hello@kesar.in} with your order number. We pick it up from your address where the courier serves your PIN code.",
-    "We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "Write to {hello@kesar.in} with your order number. We collect the item from your address where the courier serves your PIN code.",
+    "We send your refund within {5–7 working days} of getting the item back. It goes the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
     "## Questions",
     "Write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.",
@@ -1123,8 +1123,8 @@ exports[`policy words today (S5a·0) > returns · refund_only · zones on · EkC
   "missing": [],
   "sparse": [
     "You can return an item within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
-    "Write to {hello@kesar.in} with your order number. We pick it up from your address where the courier serves your PIN code.",
-    "We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "Write to {hello@kesar.in} with your order number. We collect the item from your address where the courier serves your PIN code.",
+    "We send your refund within {5–7 working days} of getting the item back. It goes the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
     "## Questions",
     "Write to our grievance officer, [grievance officer], at [grievance email].",
@@ -1139,15 +1139,15 @@ exports[`policy words today (S5a·0) > returns · refund_only · zones on · EkC
 exports[`policy words today (S5a·0) > shipping · exchange_only · zones off · EkCode off 1`] = `
 {
   "complete": [
-    "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
+    "We dispatch within {2 working days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
     "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
-    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} charge shown before you order.",
+    "You can pay on delivery on orders up to {₹3,000}. The {₹49} charge shows before you order.",
   ],
   "missing": [],
   "sparse": [
-    "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
+    "We dispatch within {2 working days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
     "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
-    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} charge shown before you order.",
+    "You can pay on delivery on orders up to {₹3,000}. The {₹49} charge shows before you order.",
   ],
   "sparseMissing": [],
 }
@@ -1156,15 +1156,15 @@ exports[`policy words today (S5a·0) > shipping · exchange_only · zones off ·
 exports[`policy words today (S5a·0) > shipping · exchange_only · zones off · EkCode on 1`] = `
 {
   "complete": [
-    "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
+    "We dispatch within {2 working days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
     "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
-    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} charge shown before you order.",
+    "You can pay on delivery on orders up to {₹3,000}. The {₹49} charge shows before you order.",
   ],
   "missing": [],
   "sparse": [
-    "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
+    "We dispatch within {2 working days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
     "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
-    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} charge shown before you order.",
+    "You can pay on delivery on orders up to {₹3,000}. The {₹49} charge shows before you order.",
   ],
   "sparseMissing": [],
 }
@@ -1176,14 +1176,14 @@ exports[`policy words today (S5a·0) > shipping · exchange_only · zones on · 
     "We dispatch within {2 working days}. Delivery cost and time depend on your PIN code.",
     "Delivery to {Metro} costs {₹50}, free above {₹1,999}. It takes {2–3 days}. You can pay on delivery on orders up to {₹3,000}, with a {₹49} charge.",
     "Delivery to {Rest of India} is {free}. It takes {4–7 days}. Pay online.",
-    "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
+    "Checkout shows the cost and the date for your PIN code before you order.",
   ],
   "missing": [],
   "sparse": [
     "We dispatch within {2 working days}. Delivery cost and time depend on your PIN code.",
     "Delivery to {Metro} costs {₹50}, free above {₹1,999}. It takes {2–3 days}. You can pay on delivery on orders up to {₹3,000}, with a {₹49} charge.",
     "Delivery to {Rest of India} is {free}. It takes {4–7 days}. Pay online.",
-    "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
+    "Checkout shows the cost and the date for your PIN code before you order.",
   ],
   "sparseMissing": [],
 }
@@ -1195,14 +1195,14 @@ exports[`policy words today (S5a·0) > shipping · exchange_only · zones on · 
     "We dispatch within {2 working days}. Delivery cost and time depend on your PIN code.",
     "Delivery to {Metro} costs {₹50}, free above {₹1,999}. It takes {2–3 days}. You can pay on delivery on orders up to {₹3,000}, with a {₹49} charge.",
     "Delivery to {Rest of India} is {free}. It takes {4–7 days}. Pay online.",
-    "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
+    "Checkout shows the cost and the date for your PIN code before you order.",
   ],
   "missing": [],
   "sparse": [
     "We dispatch within {2 working days}. Delivery cost and time depend on your PIN code.",
     "Delivery to {Metro} costs {₹50}, free above {₹1,999}. It takes {2–3 days}. You can pay on delivery on orders up to {₹3,000}, with a {₹49} charge.",
     "Delivery to {Rest of India} is {free}. It takes {4–7 days}. Pay online.",
-    "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
+    "Checkout shows the cost and the date for your PIN code before you order.",
   ],
   "sparseMissing": [],
 }
@@ -1211,15 +1211,15 @@ exports[`policy words today (S5a·0) > shipping · exchange_only · zones on · 
 exports[`policy words today (S5a·0) > shipping · exchange_or_refund · zones off · EkCode off 1`] = `
 {
   "complete": [
-    "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
+    "We dispatch within {2 working days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
     "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
-    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} charge shown before you order.",
+    "You can pay on delivery on orders up to {₹3,000}. The {₹49} charge shows before you order.",
   ],
   "missing": [],
   "sparse": [
-    "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
+    "We dispatch within {2 working days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
     "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
-    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} charge shown before you order.",
+    "You can pay on delivery on orders up to {₹3,000}. The {₹49} charge shows before you order.",
   ],
   "sparseMissing": [],
 }
@@ -1228,15 +1228,15 @@ exports[`policy words today (S5a·0) > shipping · exchange_or_refund · zones o
 exports[`policy words today (S5a·0) > shipping · exchange_or_refund · zones off · EkCode on 1`] = `
 {
   "complete": [
-    "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
+    "We dispatch within {2 working days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
     "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
-    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} charge shown before you order.",
+    "You can pay on delivery on orders up to {₹3,000}. The {₹49} charge shows before you order.",
   ],
   "missing": [],
   "sparse": [
-    "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
+    "We dispatch within {2 working days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
     "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
-    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} charge shown before you order.",
+    "You can pay on delivery on orders up to {₹3,000}. The {₹49} charge shows before you order.",
   ],
   "sparseMissing": [],
 }
@@ -1248,14 +1248,14 @@ exports[`policy words today (S5a·0) > shipping · exchange_or_refund · zones o
     "We dispatch within {2 working days}. Delivery cost and time depend on your PIN code.",
     "Delivery to {Metro} costs {₹50}, free above {₹1,999}. It takes {2–3 days}. You can pay on delivery on orders up to {₹3,000}, with a {₹49} charge.",
     "Delivery to {Rest of India} is {free}. It takes {4–7 days}. Pay online.",
-    "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
+    "Checkout shows the cost and the date for your PIN code before you order.",
   ],
   "missing": [],
   "sparse": [
     "We dispatch within {2 working days}. Delivery cost and time depend on your PIN code.",
     "Delivery to {Metro} costs {₹50}, free above {₹1,999}. It takes {2–3 days}. You can pay on delivery on orders up to {₹3,000}, with a {₹49} charge.",
     "Delivery to {Rest of India} is {free}. It takes {4–7 days}. Pay online.",
-    "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
+    "Checkout shows the cost and the date for your PIN code before you order.",
   ],
   "sparseMissing": [],
 }
@@ -1267,14 +1267,14 @@ exports[`policy words today (S5a·0) > shipping · exchange_or_refund · zones o
     "We dispatch within {2 working days}. Delivery cost and time depend on your PIN code.",
     "Delivery to {Metro} costs {₹50}, free above {₹1,999}. It takes {2–3 days}. You can pay on delivery on orders up to {₹3,000}, with a {₹49} charge.",
     "Delivery to {Rest of India} is {free}. It takes {4–7 days}. Pay online.",
-    "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
+    "Checkout shows the cost and the date for your PIN code before you order.",
   ],
   "missing": [],
   "sparse": [
     "We dispatch within {2 working days}. Delivery cost and time depend on your PIN code.",
     "Delivery to {Metro} costs {₹50}, free above {₹1,999}. It takes {2–3 days}. You can pay on delivery on orders up to {₹3,000}, with a {₹49} charge.",
     "Delivery to {Rest of India} is {free}. It takes {4–7 days}. Pay online.",
-    "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
+    "Checkout shows the cost and the date for your PIN code before you order.",
   ],
   "sparseMissing": [],
 }
@@ -1283,15 +1283,15 @@ exports[`policy words today (S5a·0) > shipping · exchange_or_refund · zones o
 exports[`policy words today (S5a·0) > shipping · none · zones off · EkCode off 1`] = `
 {
   "complete": [
-    "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
+    "We dispatch within {2 working days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
     "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
-    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} charge shown before you order.",
+    "You can pay on delivery on orders up to {₹3,000}. The {₹49} charge shows before you order.",
   ],
   "missing": [],
   "sparse": [
-    "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
+    "We dispatch within {2 working days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
     "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
-    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} charge shown before you order.",
+    "You can pay on delivery on orders up to {₹3,000}. The {₹49} charge shows before you order.",
   ],
   "sparseMissing": [],
 }
@@ -1300,15 +1300,15 @@ exports[`policy words today (S5a·0) > shipping · none · zones off · EkCode o
 exports[`policy words today (S5a·0) > shipping · none · zones off · EkCode on 1`] = `
 {
   "complete": [
-    "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
+    "We dispatch within {2 working days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
     "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
-    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} charge shown before you order.",
+    "You can pay on delivery on orders up to {₹3,000}. The {₹49} charge shows before you order.",
   ],
   "missing": [],
   "sparse": [
-    "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
+    "We dispatch within {2 working days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
     "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
-    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} charge shown before you order.",
+    "You can pay on delivery on orders up to {₹3,000}. The {₹49} charge shows before you order.",
   ],
   "sparseMissing": [],
 }
@@ -1320,14 +1320,14 @@ exports[`policy words today (S5a·0) > shipping · none · zones on · EkCode of
     "We dispatch within {2 working days}. Delivery cost and time depend on your PIN code.",
     "Delivery to {Metro} costs {₹50}, free above {₹1,999}. It takes {2–3 days}. You can pay on delivery on orders up to {₹3,000}, with a {₹49} charge.",
     "Delivery to {Rest of India} is {free}. It takes {4–7 days}. Pay online.",
-    "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
+    "Checkout shows the cost and the date for your PIN code before you order.",
   ],
   "missing": [],
   "sparse": [
     "We dispatch within {2 working days}. Delivery cost and time depend on your PIN code.",
     "Delivery to {Metro} costs {₹50}, free above {₹1,999}. It takes {2–3 days}. You can pay on delivery on orders up to {₹3,000}, with a {₹49} charge.",
     "Delivery to {Rest of India} is {free}. It takes {4–7 days}. Pay online.",
-    "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
+    "Checkout shows the cost and the date for your PIN code before you order.",
   ],
   "sparseMissing": [],
 }
@@ -1339,14 +1339,14 @@ exports[`policy words today (S5a·0) > shipping · none · zones on · EkCode on
     "We dispatch within {2 working days}. Delivery cost and time depend on your PIN code.",
     "Delivery to {Metro} costs {₹50}, free above {₹1,999}. It takes {2–3 days}. You can pay on delivery on orders up to {₹3,000}, with a {₹49} charge.",
     "Delivery to {Rest of India} is {free}. It takes {4–7 days}. Pay online.",
-    "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
+    "Checkout shows the cost and the date for your PIN code before you order.",
   ],
   "missing": [],
   "sparse": [
     "We dispatch within {2 working days}. Delivery cost and time depend on your PIN code.",
     "Delivery to {Metro} costs {₹50}, free above {₹1,999}. It takes {2–3 days}. You can pay on delivery on orders up to {₹3,000}, with a {₹49} charge.",
     "Delivery to {Rest of India} is {free}. It takes {4–7 days}. Pay online.",
-    "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
+    "Checkout shows the cost and the date for your PIN code before you order.",
   ],
   "sparseMissing": [],
 }
@@ -1355,15 +1355,15 @@ exports[`policy words today (S5a·0) > shipping · none · zones on · EkCode on
 exports[`policy words today (S5a·0) > shipping · refund_only · zones off · EkCode off 1`] = `
 {
   "complete": [
-    "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
+    "We dispatch within {2 working days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
     "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
-    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} charge shown before you order.",
+    "You can pay on delivery on orders up to {₹3,000}. The {₹49} charge shows before you order.",
   ],
   "missing": [],
   "sparse": [
-    "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
+    "We dispatch within {2 working days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
     "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
-    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} charge shown before you order.",
+    "You can pay on delivery on orders up to {₹3,000}. The {₹49} charge shows before you order.",
   ],
   "sparseMissing": [],
 }
@@ -1372,15 +1372,15 @@ exports[`policy words today (S5a·0) > shipping · refund_only · zones off · E
 exports[`policy words today (S5a·0) > shipping · refund_only · zones off · EkCode on 1`] = `
 {
   "complete": [
-    "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
+    "We dispatch within {2 working days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
     "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
-    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} charge shown before you order.",
+    "You can pay on delivery on orders up to {₹3,000}. The {₹49} charge shows before you order.",
   ],
   "missing": [],
   "sparse": [
-    "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
+    "We dispatch within {2 working days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
     "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
-    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} charge shown before you order.",
+    "You can pay on delivery on orders up to {₹3,000}. The {₹49} charge shows before you order.",
   ],
   "sparseMissing": [],
 }
@@ -1392,14 +1392,14 @@ exports[`policy words today (S5a·0) > shipping · refund_only · zones on · Ek
     "We dispatch within {2 working days}. Delivery cost and time depend on your PIN code.",
     "Delivery to {Metro} costs {₹50}, free above {₹1,999}. It takes {2–3 days}. You can pay on delivery on orders up to {₹3,000}, with a {₹49} charge.",
     "Delivery to {Rest of India} is {free}. It takes {4–7 days}. Pay online.",
-    "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
+    "Checkout shows the cost and the date for your PIN code before you order.",
   ],
   "missing": [],
   "sparse": [
     "We dispatch within {2 working days}. Delivery cost and time depend on your PIN code.",
     "Delivery to {Metro} costs {₹50}, free above {₹1,999}. It takes {2–3 days}. You can pay on delivery on orders up to {₹3,000}, with a {₹49} charge.",
     "Delivery to {Rest of India} is {free}. It takes {4–7 days}. Pay online.",
-    "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
+    "Checkout shows the cost and the date for your PIN code before you order.",
   ],
   "sparseMissing": [],
 }
@@ -1411,14 +1411,14 @@ exports[`policy words today (S5a·0) > shipping · refund_only · zones on · Ek
     "We dispatch within {2 working days}. Delivery cost and time depend on your PIN code.",
     "Delivery to {Metro} costs {₹50}, free above {₹1,999}. It takes {2–3 days}. You can pay on delivery on orders up to {₹3,000}, with a {₹49} charge.",
     "Delivery to {Rest of India} is {free}. It takes {4–7 days}. Pay online.",
-    "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
+    "Checkout shows the cost and the date for your PIN code before you order.",
   ],
   "missing": [],
   "sparse": [
     "We dispatch within {2 working days}. Delivery cost and time depend on your PIN code.",
     "Delivery to {Metro} costs {₹50}, free above {₹1,999}. It takes {2–3 days}. You can pay on delivery on orders up to {₹3,000}, with a {₹49} charge.",
     "Delivery to {Rest of India} is {free}. It takes {4–7 days}. Pay online.",
-    "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
+    "Checkout shows the cost and the date for your PIN code before you order.",
   ],
   "sparseMissing": [],
 }
@@ -1427,14 +1427,14 @@ exports[`policy words today (S5a·0) > shipping · refund_only · zones on · Ek
 exports[`policy words today (S5a·0) > terms · exchange_only · zones off · EkCode off 1`] = `
 {
   "complete": [
-    "This shop is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "This store is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
     "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
     "You can cancel an order at no charge until it is dispatched.",
     "A complaint is acknowledged within 48 hours and resolved within a month. Write to {Riya Mehta} at {care@kesar.in}.",
   ],
   "missing": [],
   "sparse": [
-    "This shop is run by [legal business name], [registered address].",
+    "This store is run by [legal business name], [registered address].",
     "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
     "You can cancel an order at no charge until it is dispatched.",
     "A complaint is acknowledged within 48 hours and resolved within a month. Write to [grievance officer] at [grievance email].",
@@ -1451,14 +1451,14 @@ exports[`policy words today (S5a·0) > terms · exchange_only · zones off · Ek
 exports[`policy words today (S5a·0) > terms · exchange_only · zones off · EkCode on 1`] = `
 {
   "complete": [
-    "This shop is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "This store is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
     "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
     "You can cancel an order at no charge until it is dispatched.",
     "A complaint is acknowledged within 48 hours and resolved within a month. Write to {Riya Mehta} at {care@kesar.in}.",
   ],
   "missing": [],
   "sparse": [
-    "This shop is run by [legal business name], [registered address].",
+    "This store is run by [legal business name], [registered address].",
     "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
     "You can cancel an order at no charge until it is dispatched.",
     "A complaint is acknowledged within 48 hours and resolved within a month. Write to [grievance officer] at [grievance email].",
@@ -1475,14 +1475,14 @@ exports[`policy words today (S5a·0) > terms · exchange_only · zones off · Ek
 exports[`policy words today (S5a·0) > terms · exchange_only · zones on · EkCode off 1`] = `
 {
   "complete": [
-    "This shop is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "This store is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
     "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
     "You can cancel an order at no charge until it is dispatched.",
     "A complaint is acknowledged within 48 hours and resolved within a month. Write to {Riya Mehta} at {care@kesar.in}.",
   ],
   "missing": [],
   "sparse": [
-    "This shop is run by [legal business name], [registered address].",
+    "This store is run by [legal business name], [registered address].",
     "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
     "You can cancel an order at no charge until it is dispatched.",
     "A complaint is acknowledged within 48 hours and resolved within a month. Write to [grievance officer] at [grievance email].",
@@ -1499,14 +1499,14 @@ exports[`policy words today (S5a·0) > terms · exchange_only · zones on · EkC
 exports[`policy words today (S5a·0) > terms · exchange_only · zones on · EkCode on 1`] = `
 {
   "complete": [
-    "This shop is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "This store is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
     "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
     "You can cancel an order at no charge until it is dispatched.",
     "A complaint is acknowledged within 48 hours and resolved within a month. Write to {Riya Mehta} at {care@kesar.in}.",
   ],
   "missing": [],
   "sparse": [
-    "This shop is run by [legal business name], [registered address].",
+    "This store is run by [legal business name], [registered address].",
     "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
     "You can cancel an order at no charge until it is dispatched.",
     "A complaint is acknowledged within 48 hours and resolved within a month. Write to [grievance officer] at [grievance email].",
@@ -1523,14 +1523,14 @@ exports[`policy words today (S5a·0) > terms · exchange_only · zones on · EkC
 exports[`policy words today (S5a·0) > terms · exchange_or_refund · zones off · EkCode off 1`] = `
 {
   "complete": [
-    "This shop is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "This store is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
     "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
     "You can cancel an order at no charge until it is dispatched.",
     "A complaint is acknowledged within 48 hours and resolved within a month. Write to {Riya Mehta} at {care@kesar.in}.",
   ],
   "missing": [],
   "sparse": [
-    "This shop is run by [legal business name], [registered address].",
+    "This store is run by [legal business name], [registered address].",
     "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
     "You can cancel an order at no charge until it is dispatched.",
     "A complaint is acknowledged within 48 hours and resolved within a month. Write to [grievance officer] at [grievance email].",
@@ -1547,14 +1547,14 @@ exports[`policy words today (S5a·0) > terms · exchange_or_refund · zones off 
 exports[`policy words today (S5a·0) > terms · exchange_or_refund · zones off · EkCode on 1`] = `
 {
   "complete": [
-    "This shop is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "This store is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
     "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
     "You can cancel an order at no charge until it is dispatched.",
     "A complaint is acknowledged within 48 hours and resolved within a month. Write to {Riya Mehta} at {care@kesar.in}.",
   ],
   "missing": [],
   "sparse": [
-    "This shop is run by [legal business name], [registered address].",
+    "This store is run by [legal business name], [registered address].",
     "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
     "You can cancel an order at no charge until it is dispatched.",
     "A complaint is acknowledged within 48 hours and resolved within a month. Write to [grievance officer] at [grievance email].",
@@ -1571,14 +1571,14 @@ exports[`policy words today (S5a·0) > terms · exchange_or_refund · zones off 
 exports[`policy words today (S5a·0) > terms · exchange_or_refund · zones on · EkCode off 1`] = `
 {
   "complete": [
-    "This shop is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "This store is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
     "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
     "You can cancel an order at no charge until it is dispatched.",
     "A complaint is acknowledged within 48 hours and resolved within a month. Write to {Riya Mehta} at {care@kesar.in}.",
   ],
   "missing": [],
   "sparse": [
-    "This shop is run by [legal business name], [registered address].",
+    "This store is run by [legal business name], [registered address].",
     "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
     "You can cancel an order at no charge until it is dispatched.",
     "A complaint is acknowledged within 48 hours and resolved within a month. Write to [grievance officer] at [grievance email].",
@@ -1595,14 +1595,14 @@ exports[`policy words today (S5a·0) > terms · exchange_or_refund · zones on �
 exports[`policy words today (S5a·0) > terms · exchange_or_refund · zones on · EkCode on 1`] = `
 {
   "complete": [
-    "This shop is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "This store is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
     "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
     "You can cancel an order at no charge until it is dispatched.",
     "A complaint is acknowledged within 48 hours and resolved within a month. Write to {Riya Mehta} at {care@kesar.in}.",
   ],
   "missing": [],
   "sparse": [
-    "This shop is run by [legal business name], [registered address].",
+    "This store is run by [legal business name], [registered address].",
     "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
     "You can cancel an order at no charge until it is dispatched.",
     "A complaint is acknowledged within 48 hours and resolved within a month. Write to [grievance officer] at [grievance email].",
@@ -1619,14 +1619,14 @@ exports[`policy words today (S5a·0) > terms · exchange_or_refund · zones on �
 exports[`policy words today (S5a·0) > terms · none · zones off · EkCode off 1`] = `
 {
   "complete": [
-    "This shop is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "This store is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
     "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
     "You can cancel an order at no charge until it is dispatched.",
     "A complaint is acknowledged within 48 hours and resolved within a month. Write to {Riya Mehta} at {care@kesar.in}.",
   ],
   "missing": [],
   "sparse": [
-    "This shop is run by [legal business name], [registered address].",
+    "This store is run by [legal business name], [registered address].",
     "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
     "You can cancel an order at no charge until it is dispatched.",
     "A complaint is acknowledged within 48 hours and resolved within a month. Write to [grievance officer] at [grievance email].",
@@ -1643,14 +1643,14 @@ exports[`policy words today (S5a·0) > terms · none · zones off · EkCode off 
 exports[`policy words today (S5a·0) > terms · none · zones off · EkCode on 1`] = `
 {
   "complete": [
-    "This shop is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "This store is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
     "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
     "You can cancel an order at no charge until it is dispatched.",
     "A complaint is acknowledged within 48 hours and resolved within a month. Write to {Riya Mehta} at {care@kesar.in}.",
   ],
   "missing": [],
   "sparse": [
-    "This shop is run by [legal business name], [registered address].",
+    "This store is run by [legal business name], [registered address].",
     "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
     "You can cancel an order at no charge until it is dispatched.",
     "A complaint is acknowledged within 48 hours and resolved within a month. Write to [grievance officer] at [grievance email].",
@@ -1667,14 +1667,14 @@ exports[`policy words today (S5a·0) > terms · none · zones off · EkCode on 1
 exports[`policy words today (S5a·0) > terms · none · zones on · EkCode off 1`] = `
 {
   "complete": [
-    "This shop is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "This store is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
     "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
     "You can cancel an order at no charge until it is dispatched.",
     "A complaint is acknowledged within 48 hours and resolved within a month. Write to {Riya Mehta} at {care@kesar.in}.",
   ],
   "missing": [],
   "sparse": [
-    "This shop is run by [legal business name], [registered address].",
+    "This store is run by [legal business name], [registered address].",
     "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
     "You can cancel an order at no charge until it is dispatched.",
     "A complaint is acknowledged within 48 hours and resolved within a month. Write to [grievance officer] at [grievance email].",
@@ -1691,14 +1691,14 @@ exports[`policy words today (S5a·0) > terms · none · zones on · EkCode off 1
 exports[`policy words today (S5a·0) > terms · none · zones on · EkCode on 1`] = `
 {
   "complete": [
-    "This shop is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "This store is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
     "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
     "You can cancel an order at no charge until it is dispatched.",
     "A complaint is acknowledged within 48 hours and resolved within a month. Write to {Riya Mehta} at {care@kesar.in}.",
   ],
   "missing": [],
   "sparse": [
-    "This shop is run by [legal business name], [registered address].",
+    "This store is run by [legal business name], [registered address].",
     "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
     "You can cancel an order at no charge until it is dispatched.",
     "A complaint is acknowledged within 48 hours and resolved within a month. Write to [grievance officer] at [grievance email].",
@@ -1715,14 +1715,14 @@ exports[`policy words today (S5a·0) > terms · none · zones on · EkCode on 1`
 exports[`policy words today (S5a·0) > terms · refund_only · zones off · EkCode off 1`] = `
 {
   "complete": [
-    "This shop is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "This store is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
     "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
     "You can cancel an order at no charge until it is dispatched.",
     "A complaint is acknowledged within 48 hours and resolved within a month. Write to {Riya Mehta} at {care@kesar.in}.",
   ],
   "missing": [],
   "sparse": [
-    "This shop is run by [legal business name], [registered address].",
+    "This store is run by [legal business name], [registered address].",
     "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
     "You can cancel an order at no charge until it is dispatched.",
     "A complaint is acknowledged within 48 hours and resolved within a month. Write to [grievance officer] at [grievance email].",
@@ -1739,14 +1739,14 @@ exports[`policy words today (S5a·0) > terms · refund_only · zones off · EkCo
 exports[`policy words today (S5a·0) > terms · refund_only · zones off · EkCode on 1`] = `
 {
   "complete": [
-    "This shop is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "This store is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
     "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
     "You can cancel an order at no charge until it is dispatched.",
     "A complaint is acknowledged within 48 hours and resolved within a month. Write to {Riya Mehta} at {care@kesar.in}.",
   ],
   "missing": [],
   "sparse": [
-    "This shop is run by [legal business name], [registered address].",
+    "This store is run by [legal business name], [registered address].",
     "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
     "You can cancel an order at no charge until it is dispatched.",
     "A complaint is acknowledged within 48 hours and resolved within a month. Write to [grievance officer] at [grievance email].",
@@ -1763,14 +1763,14 @@ exports[`policy words today (S5a·0) > terms · refund_only · zones off · EkCo
 exports[`policy words today (S5a·0) > terms · refund_only · zones on · EkCode off 1`] = `
 {
   "complete": [
-    "This shop is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "This store is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
     "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
     "You can cancel an order at no charge until it is dispatched.",
     "A complaint is acknowledged within 48 hours and resolved within a month. Write to {Riya Mehta} at {care@kesar.in}.",
   ],
   "missing": [],
   "sparse": [
-    "This shop is run by [legal business name], [registered address].",
+    "This store is run by [legal business name], [registered address].",
     "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
     "You can cancel an order at no charge until it is dispatched.",
     "A complaint is acknowledged within 48 hours and resolved within a month. Write to [grievance officer] at [grievance email].",
@@ -1787,14 +1787,14 @@ exports[`policy words today (S5a·0) > terms · refund_only · zones on · EkCod
 exports[`policy words today (S5a·0) > terms · refund_only · zones on · EkCode on 1`] = `
 {
   "complete": [
-    "This shop is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "This store is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
     "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
     "You can cancel an order at no charge until it is dispatched.",
     "A complaint is acknowledged within 48 hours and resolved within a month. Write to {Riya Mehta} at {care@kesar.in}.",
   ],
   "missing": [],
   "sparse": [
-    "This shop is run by [legal business name], [registered address].",
+    "This store is run by [legal business name], [registered address].",
     "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
     "You can cancel an order at no charge until it is dispatched.",
     "A complaint is acknowledged within 48 hours and resolved within a month. Write to [grievance officer] at [grievance email].",

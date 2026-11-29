@@ -80,7 +80,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const seen = (CAN_SET_COSTS as readonly string[]).includes(auth.membership.role) ? await shipCostsSeenBy(auth.membership.tenantId, auth.membership.role).catch(() => undefined) : null
   const ship = seen?.visible ? seen.costs : seen === undefined ? undefined : null
   const est = ship === undefined ? null : estimateOf(ship)
-  const shipSummary = ship === undefined ? 'Couldn’t load' : est ? `Delivery ${inr(est.delivery)} · return ${inr(est.ret)} · COD fee ${inr(est.codFee)}` : 'Not confirmed'
+  const shipSummary = ship === undefined ? 'Couldn’t load' : est ? `Delivery ${inr(est.delivery)} · return ${inr(est.ret)} · courier’s pay on delivery fee ${inr(est.codFee)}` : 'Not confirmed'
   const shipNeeds = ship !== undefined && !est
   const sectionNeeds = (k: SectionKey) => missing.some((m) => m.section === k) || (k === 'policies' && policyGaps > 0)
   const role = auth.membership.role

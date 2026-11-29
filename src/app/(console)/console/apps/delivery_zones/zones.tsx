@@ -160,7 +160,7 @@ function ZoneDialog({ zone, onClose, onSave, busy }: { zone: Row | null; onClose
           <Switch id="z-cod" on={d.codOn} onChange={(v) => setD((x) => ({ ...x, codOn: v }))} />
         </div>
         {d.codOn && <>
-          <L id="z-fee" label="Pay on delivery fee, ₹"><input id="z-fee" inputMode="decimal" className={field} value={d.codCharge} onChange={set('codCharge')} /></L>
+          <L id="z-fee" label="Pay on delivery charge, ₹"><input id="z-fee" inputMode="decimal" className={field} value={d.codCharge} onChange={set('codCharge')} /></L>
           <L id="z-max" label="Only up to, ₹"><input id="z-max" inputMode="decimal" className={field} value={d.codMax} onChange={set('codMax')} placeholder="No limit" /></L>
         </>}
         <button type="submit" hidden />

@@ -197,8 +197,9 @@ export const LIMITS = {
   // Ask the owner (PP1): per person in a store ("<tenant>:<user>"), failing closed. The definer writes at most one line a
   // page an India day, so this only bounds the calls (four pages, a few retries).
   askOwner: { action: 'ask_owner:member', max: 20, windowSeconds: 3600 },
-  // S5a·4 (security review LOW 1): a policy page's own words saved, per store, failing closed. Each save purges the
-  // store's settings entry, so ten a minute bounds the purges an editor (or a script) can cause.
+  // S5a·4 (security review LOW 1): a save of the policy pages' own words, per store, failing closed. Each save purges the
+  // store's settings entry, so ten a minute bounds the purges an editor (or a script) can cause. Counted only after PP1's
+  // lock (S5a·4c), so a partner the lock refuses never spends the owner's ten.
   policySave: { action: 'policy_save:shop', max: 10, windowSeconds: 60 },
 } as const satisfies Record<string, Limit>
 

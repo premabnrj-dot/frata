@@ -27,6 +27,10 @@ describe('ownSections', () => {
     expect(cleanOwnWords('é')).toBe('é')
     expect(plain('x‮y')).toEqual([{ heading: null, paragraphs: ['xy'] }])
   })
+  it('U+2028 and U+2029 become a newline, so a "# " line before one is still a heading', () => {
+    expect(cleanOwnWords('# Sizes\u2028S M L\u2029More')).toBe('# Sizes\nS M L\nMore')
+    expect(ownSections('# Sizes\u2029\u2029S M L')[0]!.heading).toBe('Sizes')
+  })
   it('31 sections are capped at 30, 41 paragraphs at 40, and the body at 20,000 characters', () => {
     expect(ownSections(Array.from({ length: 31 }, (_, i) => `# H${i}\n\nP${i}`).join('\n\n'))).toHaveLength(OWN_LIMITS.sections)
     expect(ownSections(Array.from({ length: 41 }, (_, i) => `P${i}`).join('\n\n'))[0]!.paragraphs).toHaveLength(OWN_LIMITS.paragraphs)
@@ -54,11 +58,11 @@ describe('policyDoc: one value for the page, the preview and the API', () => {
 describe('ownProblem: what a save refuses (S5a·4)', () => {
   const heads = (n: number) => Array.from({ length: n }, (_, i) => `# H${i}`).join('\n\n')
   it('over the cap, over 30 sections, a heading over 60 characters; otherwise nothing', () => {
-    expect(ownProblem('x'.repeat(20_001))).toBe('Up to 20,000 characters.')
-    expect(ownProblem(heads(31))).toBe('Up to 30 sections. Join some under one heading.')
+    expect(ownProblem('x'.repeat(20_001))).toBe('Too long. Keep it to 20,000 characters.')
+    expect(ownProblem(heads(31))).toBe('You have more than 30 sections. Join some under one heading.')
     expect(ownProblem(heads(30))).toBeNull()
-    expect(ownProblem(`Intro\n\n${heads(30)}`)).toBe('Up to 30 sections. Join some under one heading.')
-    expect(ownProblem(`# ${'x'.repeat(61)}`)).toBe('A heading is up to 60 characters.')
+    expect(ownProblem(`Intro\n\n${heads(30)}`)).toBe('You have more than 30 sections. Join some under one heading.')
+    expect(ownProblem(`# ${'x'.repeat(61)}`)).toBe('That heading is too long. Keep it to 60 characters.')
     expect(ownProblem('#Sizes is fine as a paragraph')).toBeNull()
     expect(ownProblem('  \n ')).toBe('Write your words, or use your settings again.')
     expect(ownProblem('<script>alert(1)</script>')).toBeNull()

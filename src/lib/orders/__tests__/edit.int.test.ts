@@ -18,6 +18,10 @@
 // The shops and their rows stay in the proof database (frata_app deletes no orders); their outbox rows are marked dead.
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import type { EditReason, Want } from '@/domains/orders/edit'
+import type { ComposeInput } from '@/lib/email/compose'
+
+/** The store the edited email's sender reads: everything composeOrderEmail requires, and what the sender reads itself. */
+type MockShop = ComposeInput['shop'] & { publishedAt: Date; supportEmail: string; slug: string }
 
 const HOST = 'kesar-studio.frata.test'
 const host = process.env.INT_DB_HOST
@@ -39,7 +43,8 @@ const sent: string[] = []
 vi.mock('@/lib/email/ses', async (orig) => ({ ...(await orig<typeof import('@/lib/email/ses')>()), sendEmail: async (m: { subject: string }) => { sent.push(m.subject); return { ok: true as const, providerId: `p-${sent.length}` } } }))
 vi.mock('@/lib/theme-seam/colours', () => ({ emailLookAccent: async () => '#1C1917' }))
 vi.mock('@/lib/queries/storefront', async (orig) => ({ ...(await orig<typeof import('@/lib/queries/storefront')>()), refreshSoldOut: async () => 'now' as const,
-  shopSettingsFor: async () => ({ publishedAt: new Date(), supportEmail: 'help@kesar.test', shopName: 'Int order edit', slug: 'int-ed', host: 'int-ed.frata.test' }),
+  // Typed as what the email needs (security review MED-1): a field composeOrderEmail comes to require fails typecheck here.
+  shopSettingsFor: async (): Promise<MockShop> => ({ publishedAt: new Date(), supportEmail: 'help@kesar.test', shopName: 'Int order edit', slug: 'int-ed', host: 'int-ed.frata.test', refundDays: { min: 5, max: 7 } }),
   collectionMembers: async (t: string) => (await import('@/lib/db/tenant')).withTenant(t, async (tx) => (await import('@/lib/catalogue/collection-members')).collectionMembersIn(tx, t)) }))
 
 const shops: string[] = []

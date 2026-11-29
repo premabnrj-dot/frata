@@ -296,6 +296,10 @@ the form is dynamic-imported; a measured drop lowers the `settings/[section]/pag
 this same task, `scripts/lib/app-budget.mjs:20`);
 `node scripts/check-mockup.mjs` not needed (no mockup change). **words-reviewer**, **design-system-reviewer**,
 **security-reviewer** (the action), **speed-reviewer** (the weight), **impact-reviewer** on the diff.
+**Build note (weight, from the Deviations table, 2026-11-29):** the Settings page's first load went 149.4 → 149.7 kB, over the gate
+"≤ S5a·0's figure"; the pin stays 150.9. The plan assumed the policies form sat inline in the Settings form; on this tree it was
+already loaded with next/dynamic, so extracting it freed nothing, and the Refund time options and the wrapper add 0.3 kB. Under the
+pin by 1.2 kB. Accepted by the orchestrator 2026-11-29 (a gate exception, not a parity matter; S5a·4c's limit: never past 149.9).
 
 ### S5a·5 · API version 2027-01, answering exactly what 2026-12 answers  [Opus]
 **What:** a new dated version, additive (spec § Design review "Storefront API"; frata-storefront-api rule 6). This task
@@ -679,26 +683,33 @@ outside the gate.
 
 **Settings › Policies:** "Settings › Policies" · chips "Follows your settings", "Your own words", "Missing details" ·
 "Needs: <facts>" · card "From your settings" · button "Change" · Returns facts: "Returns" → "Within 7 days of delivery"
-(the kinds: "Returns or exchanges within 7 days", "Exchanges within 7 days", "Returns within 7 days", "None"), "Refund time" →
+(the kinds: "Returns or exchanges within 7 days of delivery", "Exchanges within 7 days of delivery", "Within 7 days of delivery", "None"), "Refund time" →
 "5–7 working days" (the store's setting; drawn in the mockup), "Refund to" →
-"The way they paid, sent within 5–7 working days" (the store's setting), "Grievance
-officer" → the name, its (i) "Set in Settings › Contact." · Shipping facts: "Dispatch" → "Within 2 days", "Delivery" →
+"The way they paid" (S5a·4c words review, owner 2026-11-29), "Grievance
+officer" → the name, its (i) "Set in Settings › Contact." · Shipping facts: "Dispatch" → "Within 2 working days", "Delivery" →
 "Up to 4 days to metros, 7 elsewhere", "Shipping" → "₹79 · free above ₹1,999", "Pay on delivery" → "Up to ₹3,000 · ₹49
 charge" · Privacy facts: "Legal name", "Grievance officer", "Grievance email" · Terms facts: "Legal name", "Registered
 address", "Prices" → "Include GST" or "GST added at checkout" · Contact facts: "Customer care", "Grievance officer" · field "Refund time", options "3–5 working days", "5–7 working days" (default),
-"7–10 working days", "10–14 working days", "14–21 working days", "21–30 working days" · "Write your own words" · "Your words" with its (i) "A blank line starts a
-paragraph. A line starting with # is a heading." and the hint under the field "Start a line with # for a heading." · counter
+"7–10 working days", "10–14 working days", "14–21 working days", "21–30 working days" · "Write your own words" · "Your words" (no (i): § Deviations 15) and the hint under the field "Start a line with # for a heading." · counter
 "n/20000" · locked: chip "Only the owner or a Manager can edit", button "Ask the owner", toast "Asked the owner." · "These words stop following your settings." · "Use my settings again" ·
 toasts "Saved.", "Following your settings again." (Undo) · refusals "We couldn’t save the page. Nothing was changed.",
-"Too many saves. Try again in a minute. Nothing was changed."
+"Too many saves. Try again in a minute. Nothing was changed.", "That page isn’t there. Reload and try again." · the
+words' field errors "Too long. Keep it to 20,000 characters.", "That heading is too long. Keep it to 60 characters.", "You
+have more than 30 sections. Join some under one heading." · a save whose Returns fields went in but whose words didn't:
+"Your words weren’t saved. Your Returns settings were." (S5a·4c, owner 2026-11-29)
 
 **The returns page (refund kinds; facts in braces):** title "Returns and exchanges" (§ Deviations 6) ·
 "You can return an item within {7 days} of delivery. {condition}" (`exchange_or_refund`: "You can return or exchange an
-item within …"; `exchange_only`: "You can exchange an item within …") · "Write to {care@…} with your order number. We pick
-it up from your address where the courier serves your PIN code." · "We send your refund within {5–7 working days} of
-getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer." · "Damaged,
+item within …"; `exchange_only`: "You can exchange an item within …") · "Write to {care@…} with your order number. We collect
+the item from your address where the courier serves your PIN code." · "We send your refund within {5–7 working days} of
+getting the item back. It goes the way you paid. Pay on delivery orders are refunded by UPI or bank transfer." · "Damaged,
 faulty or wrong items are always taken back, whatever the window." · heading "Questions" · "Write to our grievance
-officer, {Meera Rathore}, at {grievance email}." · `none`: today's paragraph, then Questions.
+officer, {Meera Rathore}, at {grievance email}." · `none`: today's paragraph in two sentences ("… Write to {care@…} within
+48 hours of delivery with a photo. We will replace the item or refund you in full."), then Questions. Shipping (S5a·4c
+words review, owner 2026-11-29): "We dispatch within {2 working days}." · "Shipping is free." · "You can pay on delivery on
+orders up to {₹3,000}. The {₹49} charge shows before you order." · zones: "Checkout shows the cost and the date for your
+PIN code before you order." · Terms "This store is run by …" · Privacy "We count visits to this store …" (the rest
+awaits counsel).
 
 **Brand › Checkout:** "Links back to the website" · "Main menu, up to 4 links" · "Order placed message" · "Order placed
 photo" · "Add photo" · "Change photo" · "Remove photo" · "That photo could not be used. Upload it again." · preview pages
@@ -714,7 +725,11 @@ change "The website’s menus on checkout and policy pages." · "The menu change
 **Store pages:** "Place order · ₹2,490" · "Pay · ₹2,490" · trust "Free delivery above ₹1,999", "7-day returns ·
 refund sent in 5–7 working days", "7-day exchange or returns · refund sent in 5–7 working days", "Pay on delivery" · order page "Order
 KS-5012 is placed" (never "confirmed"), "7-day returns", "Track on WhatsApp", "Keep shopping" · refunds row "Refund on its
-way · 5–10 working days" (Razorpay's figure, `RAZORPAY_REFUND_DAYS`) · cancelled email "If you paid online, we send your
+way. Your bank takes 5–10 working days." in the order view and the edited email alike (Razorpay's figure through
+`bankTimeWords()`, `RAZORPAY_REFUND_DAYS`; S5a·4c, owner 2026-11-29) · the console's refund line "sent. Reaches the shopper
+in 5–10 working days." · the email's pay line "Pay ₹x for the changes. Nothing changes until you do." · Delivery Zones'
+field "Pay on delivery charge, ₹" · Settings' Shipping costs row "courier’s pay on delivery fee ₹…" (the courier's cost to
+the store, never the shopper's charge) · cancelled email "If you paid online, we send your
 refund within [Refund time]." (the store's setting) · email subject "Order [Order number] is placed", heading "Thank you, [First name]", button "See
 your order".
 
@@ -749,21 +764,23 @@ Delivery, Pay on delivery and legal facts are in shop."
 ## Deviations
 | # | Mockup element | What is built | Reason | Owner seen |
 |---|---|---|---|---|
-| 1 | Brand › Pages (named in "How it works", not drawn) | Built only after a mockup addition is approved (S5a·11) | BUILT AS DRAWN: nothing undrawn is built | no |
-| 2 | Brand › Checkout's Button colour swatches and Corners | Stay on Brand › Logo, colours and type (one writer, `saveBrand`); the Checkout tab's preview shows them | One field edited from two tabs would need two versions in one save; the brand record's contrast refusal lives there | no |
-| 3 | "Not returnable: Sale items" and "What can't be returned" | Not drawn: no setting holds what is excluded today | A fact the mockup got wrong (§ Open questions 4) | no |
-| 4 | Preview pages Checkout · Order placed · Email | Those three, then Bag link and Policy | P2's approved previews would be lost | no |
-| 5 | Order placed photo: Change photo only | Add photo, Change photo, Remove photo | A broken flow: a photo could never be taken off | no |
-| 6 | Page title "Returns and refunds" | "Returns and exchanges" (`POLICY_PAGES`) | One title for every store, the API's `title`, the FAQ and links; renaming is its own words change | no |
-| 7 | Returns words without "Write to … with your order number", the PIN code clause, the Pay on delivery refund line and the damaged-items line (the drawn refund line also reads "in 5–7 days after the item reaches us"; the facts row "Refund to" "in 5–7 days") | Kept (§ Words), and the refund line reads "We send your refund within 5–7 working days of getting the item back" (the store's setting) | A broken flow (how to start a return) and facts the mockup got wrong | no |
-| 8 | Footers as one line ("Kesar Studio LLP · Jaipur, Rajasthan · GSTIN …") | The P2 legal block (Sold by, Customer care, Grievance officer) | The legal block is fixed by P2 and the law; the mockup abbreviates it | no |
-| 9 | The order-placed page as photo, heading, message, trust, Keep shopping | Those, in that order, then the receipt as today | A broken flow: status, lines, totals, invoice and payment actions | no |
-| 10 | Settings › Policies' Returns block draws the Refund time fact (the mockup now matches the trust line too) but no field to set it | A **Refund time** select in the Returns fields block (§ Words) | The owner's ruling (a setting per store, read by the policy, checkout's trust block, the emails and the API) needs a way to set it; words-reviewer checks the trust line at 390 px, and if it wraps past two lines the owner picks which part drops | no |
-| 11 | The Brand › Checkout review card's menu row "Changed" | Each changed menu's labels and paths, live beside proposed | Security review MED 2: the owner approves the exact menu shown | no |
-| 12 | Settings › Policies shows one page (Returns); the five pages are not drawn | The five pages as a "Policy pages" row of underline buttons above the title (S5a·4) | The plan keeps the five as a list to pick from; the mockup draws only the picked page | no |
-| 13 | **Change** on the facts card | On Returns, focus and scroll to the Returns fields; on the other four, a link to the Settings page that holds their facts (Shipping, Business and GST, Contact) | Their facts are set on other pages; this page has no fields for them | no |
-| 14 | The mockup's facts row "Not returnable" and the "What can't be returned" heading | Not built (as Deviation 3) | No setting holds it | no |
-| 15 | Settings page first load (S5a·4) | 149.4 → 149.7 kB, over the gate "≤ S5a·0's figure"; the pin stays 150.9 | The plan assumed the policies form sat inline in the Settings form; on this tree it was already loaded with next/dynamic, so extracting it freed nothing, and the Refund time options and the wrapper add 0.3 kB. Under the pin by 1.2 kB. Accepted by the orchestrator 2026-11-29 | no |
+| 1 | Brand › Pages (named in "How it works", not drawn) | Built only after a mockup addition is approved (S5a·11) | BUILT AS DRAWN: nothing undrawn is built | yes, 2026-11-29 |
+| 2 | Brand › Checkout's Button colour swatches and Corners | Stay on Brand › Logo, colours and type (one writer, `saveBrand`); the Checkout tab's preview shows them | One field edited from two tabs would need two versions in one save; the brand record's contrast refusal lives there | yes, 2026-11-29 |
+| 3 | "Not returnable: Sale items" and "What can't be returned" (the facts row "Not returnable" and the heading; the former row 14 merged here) | Not drawn: no setting holds what is excluded today | A fact the mockup got wrong (§ Open questions 4) | yes, 2026-11-29 |
+| 4 | Preview pages Checkout · Order placed · Email | Those three, then Bag link and Policy | P2's approved previews would be lost | yes, 2026-11-29 |
+| 5 | Order placed photo: Change photo only | Add photo, Change photo, Remove photo | A broken flow: a photo could never be taken off | yes, 2026-11-29 |
+| 6 | Page title "Returns and refunds" | "Returns and exchanges" (`POLICY_PAGES`) | One title for every store, the API's `title`, the FAQ and links; renaming is its own words change | yes, 2026-11-29 |
+| 7 | Returns words without "Write to … with your order number", the PIN code clause, the Pay on delivery refund line and the damaged-items line (the drawn refund line also reads "in 5–7 days after the item reaches us"; the facts row "Refund to" "in 5–7 days") | Kept (§ Words), and the refund line reads "We send your refund within 5–7 working days of getting the item back" (the store's setting) | A broken flow (how to start a return) and facts the mockup got wrong | yes, 2026-11-29 |
+| 8 | Footers as one line ("Kesar Studio LLP · Jaipur, Rajasthan · GSTIN …") | The P2 legal block (Sold by, Customer care, Grievance officer) | The legal block is fixed by P2 and the law; the mockup abbreviates it | yes, 2026-11-29 |
+| 9 | The order-placed page as photo, heading, message, trust, Keep shopping | Those, in that order, then the receipt as today | A broken flow: status, lines, totals, invoice and payment actions | yes, 2026-11-29 |
+| 10 | Settings › Policies' Returns block draws the Refund time fact (the mockup now matches the trust line too) but no fields block at all | The Returns fields block under the card: What shoppers can ask for, Within, and a **Refund time** select (§ Words) | The owner's ruling (a setting per store, read by the policy, checkout's trust block, the emails and the API) needs a way to set it; words-reviewer checks the trust line at 390 px, and if it wraps past two lines the owner picks which part drops | yes, 2026-11-29 |
+| 11 | The Brand › Checkout review card's menu row "Changed" | Each changed menu's labels and paths, live beside proposed | Security review MED 2: the owner approves the exact menu shown | yes, 2026-11-29 |
+| 12 | Settings › Policies shows one page (Returns); the five pages are not drawn | The five pages as a "Policy pages" row of underline buttons above the title (S5a·4) | The plan keeps the five as a list to pick from; the mockup draws only the picked page | yes, 2026-11-29 |
+| 13 | **Change** on the facts card | On Returns, focus and scroll to the Returns fields; on the other four, a link to the Settings page that holds their facts (Shipping, Business and GST, Contact) | Their facts are set on other pages; this page has no fields for them | yes, 2026-11-29 |
+| 14 | Crumb "Settings › Policies" with the page title straight under it | "Settings › Store", the title "Policies", the group's tabs (`SettingsHead`), then the policy pages' tabs | The settings header approved 2026-11-15 (frata-design-language § Neel layout, Settings in five groups): every settings page opens with it | yes, 2026-11-29 |
+| 15 | "Your words" as a label and the field only | The hint "Start a line with # for a heading.", the n/20000 counter under the field, and the save bar (no (i): the hint says it) | The hint and counter are in § S5a·4 (a limit a person must meet stays visible, Rule 0); the save bar is every settings page's one save | yes, 2026-11-29 |
+| 16 | The store preview in the brand (header, footer) | Theme stores keep the old PolicyPreview (address bar, "Live preview", the theme's page) | § Scope: theme stores keep their look until they move (S5b); only code-site stores draw in the brand | yes, 2026-11-29 |
+| 17 | The preview header's menu links ("New", "Kurtas") | The header draws the store name and "Back to …" only, in Settings' preview and on the live page | The main menu arrives in S5a·9 with the approved menu copy | yes, 2026-11-29 |
 
 ## Open questions for the orchestrator
 All ten are answered in § Owner's answers and orchestrator's rulings below; the body above follows those answers. Kept

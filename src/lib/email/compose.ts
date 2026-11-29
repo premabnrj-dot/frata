@@ -63,7 +63,7 @@ export function composeOrderEmail(c: ComposeInput): { mail: Rendered; subject: s
     heading: words.heading, message: words.message,
     button: ask ? { label: `Pay ${ask} for the changes`, href: orderLink } : words.button ? { label: words.button, href: orderLink } : null,
     order: { number, date: dayMonthIN(o.placedAt), items: c.lines.map((l) => ({ title: l.title, detail: [...(l.values ?? []), `Qty ${l.qty}`].join(' · ') })), total,
-      payLine: o.cancelledAt ? null : ask ? `Pay ${ask} for the changes · nothing changes until then` : refund ? `Refund of ${refund} on its way. Your bank may take ${bankTimeWords()}.`
+      payLine: o.cancelledAt ? null : ask ? `Pay ${ask} for the changes. Nothing changes until you do.` : refund ? `Refund of ${refund} on its way. Your bank takes ${bankTimeWords()}.`
         : cod ? `Pay ${total} on delivery, in cash or UPI` : o.paidAt ? 'Paid online' : null },
     footer: { legalName: shop.legalName || shop.shopName, address: shop.address || '', supportEmail: c.replyTo,
       grievance: shop.grievanceName ? [shop.grievanceName, shop.grievanceEmail].filter(Boolean).join(', ') : null,

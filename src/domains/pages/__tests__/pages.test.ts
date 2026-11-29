@@ -33,7 +33,7 @@ describe('the FAQ', () => {
   it('bound answers come from Settings, in the policy\'s own words', () => {
     const items = (flat(resolvePage('faq', {}, 'shop', ctx)).find((n) => n.kind === 'faq') as { items: { q: string; a: string }[] }).items
     expect(items.map((i) => i.q)).toEqual(['Can I pay on delivery?', 'How fast do you ship?', 'Can I return or exchange?'])
-    expect(items[0]!.a).toMatch(/^Pay on delivery is available on orders up to ₹10,000/)
+    expect(items[0]!.a).toMatch(/^You can pay on delivery on orders up to ₹10,000/)
     expect(items[2]!.a).toMatch(/^You can return or exchange an item within 7 days/)
   })
   it('a rewritten policy: the answer points to it, never a second version', () => {

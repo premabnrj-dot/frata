@@ -27,7 +27,7 @@ describe('the cancelled email’s refund time', () => {
   })
   it('a refund on its way reads Razorpay’s bank time, never the store’s', () => {
     const { mail } = composeOrderEmail(input({ kind: 'edited', order: order(), edit: { refund: 50000, ask: null, total: 199000 } }))
-    expect(mail.text).toContain('Refund of ₹500 on its way. Your bank may take 5–10 working days.')
+    expect(mail.text).toContain('Refund of ₹500 on its way. Your bank takes 5–10 working days.')
     expect(mail.text).not.toContain('3–4')
   })
 })
