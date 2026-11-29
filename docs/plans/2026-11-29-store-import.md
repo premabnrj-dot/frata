@@ -9,7 +9,7 @@
 
 Unit economics: not run, past orders carry no fee and nothing a merchant pays changes (spec § Design review).
 
-Status: building · Spec: `docs/specs/2026-11-29-store-import.md` · Phase SI·1 · Starts after Customers CM·1 ships (`docs/plans/2026-11-29-customers.md`)
+Status: done (SI·1 released 2026-11-29; SI·2, SI·3 not started) · Spec: `docs/specs/2026-11-29-store-import.md` · Phase SI·1 · Starts after Customers CM·1 ships (`docs/plans/2026-11-29-customers.md`)
 
 Goal and design are in the spec. Order: the kind-free job first, then past orders and risk, then customers and photos, then the page.
 

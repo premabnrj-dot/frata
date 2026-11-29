@@ -1,5 +1,5 @@
 # Customers
-Status: active · Date: 2026-11-29 · Mockup: https://claude.ai/artifact/P9erqKLYcaYm3Hcb2RLkQg (`docs/mockups/2026-11-29-customers.html`) · Approved: owner, 2026-11-29 (the four recommended calls)
+Status: built (CM·1, 2026-11-29) · Date: 2026-11-29 · Mockup: https://claude.ai/artifact/P9erqKLYcaYm3Hcb2RLkQg (`docs/mockups/2026-11-29-customers.html`) · Approved: owner, 2026-11-29 (the four recommended calls)
 
 ## Goal
 North star (1) COD/RTO losses and (6) true profit per order. Before confirming a COD order a merchant asks whether this

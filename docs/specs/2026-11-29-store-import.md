@@ -1,5 +1,5 @@
 # Bring your store (Shopify and WooCommerce)
-Status: active · Date: 2026-11-29 · Mockup: https://claude.ai/artifact/Pykb3hFhoeNMJBvrRjwszz (`docs/mockups/2026-11-29-store-import.html`) · Approved: owner, 2026-11-29 (the five recommended calls)
+Status: built (SI·1, 2026-11-29) · Date: 2026-11-29 · Mockup: https://claude.ai/artifact/Pykb3hFhoeNMJBvrRjwszz (`docs/mockups/2026-11-29-store-import.html`) · Approved: owner, 2026-11-29 (the five recommended calls)
 
 ## Owner's calls after the reviews (2026-11-29)
 | Question | Decision |

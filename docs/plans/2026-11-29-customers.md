@@ -8,7 +8,7 @@
 
 Unit economics: not run, nothing a merchant pays or Frrata charges changes.
 
-Status: building · Spec: `docs/specs/2026-11-29-customers.md` · Phase CM·1 (store import follows, `docs/plans/2026-11-29-store-import.md`)
+Status: done (CM·1 released 2026-11-29) · Spec: `docs/specs/2026-11-29-customers.md` · Phase CM·1 (store import follows, `docs/plans/2026-11-29-store-import.md`)
 
 ## What the reviews changed (overrides the spec where they differ)
 | Spec said | Now | Why |
