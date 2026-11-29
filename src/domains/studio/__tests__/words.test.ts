@@ -11,6 +11,11 @@ describe('Studio words', () => {
     for (const w of ['turn_open', 'limit', 'busy', 'input', 'closed']) expect(refusedWords(w)).toMatch(/\.$/)
     // V3b K3: each credit refusal has its words (Credits and billing's own), never a silent Send.
     for (const w of ['rate', 'studio_day', 'credits_day', 'client_budget', 'balance']) expect(refusedWords(w)).toMatch(/\.$/)
+    expect(refusedWords('rate')).toBe('Studio is paused. Frrata is fixing it.')
+    expect(refusedWords('balance')).toBe('Not enough credits. Buy credits to continue.')
+    expect(refusedWords('balance', 'Kabir')).toBe('Not enough credits. Ask Kabir to buy credits.')
+    expect(refusedWords('client_budget', 'Kabir')).toBe('This client’s budget is used up. Ask Kabir to raise it.')
+    expect(refusedWords('credits_day', 'Kabir')).toBe(refusedWords('credits_day'))
     for (const w of ['start', 'send', 'budget', 'error']) expect(refusedWords(w)).toBeNull()
   })
   it('every tool has its done and running line', () => {

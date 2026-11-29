@@ -29,8 +29,11 @@ export const STUDIO_WORDS = {
   noChecks: { title: 'No checks yet', line: 'Checks run when a version is built.' },
 } as const
 
+/** No dollar rate for today: Studio starts no turn until a master admin types one (the Credits and billing page says the same). */
+export const RATE_PAUSED = 'Studio is paused. Frrata is fixing it.'
+
 /** A refused Send, as the composer says it (state 6); null: the chat shows it another way, or nothing to say. */
-export function refusedWords(why: string): string | null {
+export function refusedWords(why: string, ask: string | null = null): string | null {
   switch (why) {
     case 'sessions': return 'Three requests are running. Send this when one finishes.'
     case 'person_day':
@@ -40,13 +43,14 @@ export function refusedWords(why: string): string | null {
     case 'busy': return 'That didn’t go through. Try again.'
     case 'input': return 'Type a request.'
     case 'closed': return 'Studio isn’t open yet.'
-    // Credits (V3b K3): the Credits and billing page's own words (its actions' SAYS); a Lead's variants and the buttons
-    // come with the 2026-11-24 page's § 3.
-    case 'rate': return 'Studio can’t start a turn right now. Try again in a few minutes.'
+    // Credits (V3b K3): the Credits and billing page's own words (its actions' SAYS). `ask`: the partner owner's first name
+    // when the person can't buy or raise (a Lead, § 3 of the 2026-11-24 page); the owner reads the line and a button.
+    // A rate clears only when a master admin types one, so no "try again" (owner 2026-11-29, Deviations).
+    case 'rate': return RATE_PAUSED
     case 'studio_day': return 'Studio is busy today. Try again tomorrow.'
     case 'credits_day': return 'You’ve used 300 credits today. Try again tomorrow.'
-    case 'client_budget': return 'This client’s budget is used up.'
-    case 'balance': return 'Not enough credits. Buy credits to continue.'
+    case 'client_budget': return ask ? `This client’s budget is used up. Ask ${ask} to raise it.` : 'This client’s budget is used up.'
+    case 'balance': return ask ? `Not enough credits. Ask ${ask} to buy credits.` : 'Not enough credits. Buy credits to continue.'
     default: return null // start, send, budget, error: the turn's own card (state 5)
   }
 }

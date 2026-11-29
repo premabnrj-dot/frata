@@ -12,7 +12,8 @@ import { useToast } from '@/components/ui/toast'
 import { Agent, Person, StopCard, WorkLines } from '@/components/studio/chat-parts'
 import { WorkbenchShell } from '@/components/studio/shell'
 import { STUDIO_WORDS as W, refusedWords } from '@/domains/studio/words'
-import type { Chat, ChatCard, ChatLine } from '@/lib/queries/studio'
+import type { Chat, ChatCard, ChatLine, StudioCredits } from '@/lib/queries/studio'
+import { RefusalAction } from './refusal'
 import { applyAction, dismissAction, sendAction, stopAction } from '../actions'
 import dynamic from 'next/dynamic'
 // A card loads when the chat first shows one (the page's script pin).
@@ -29,7 +30,7 @@ const ProposalCard = dynamic(() => import('./card').then((m) => m.ProposalCard),
 /** Drawn on the server and handed in as nodes (the page's script pin): `design`, the brand record as it is now
  *  (./brand-read.tsx); `empty`, the feed's, Code's, Checks' and Versions' empty states (states 2 and 8). */
 export type Empties = { feed: React.ReactNode; code: React.ReactNode; checks: React.ReactNode; versions: React.ReactNode }
-type Props = { chat: Chat; design: React.ReactNode; empty: Empties; store: string; storeId: string; version: number | null }
+type Props = { chat: Chat; credits: StudioCredits; design: React.ReactNode; empty: Empties; store: string; storeId: string; version: number | null }
 const BACKOFF = [3000, 3000, 5000, 5000, 10_000, 20_000]
 
 function merge(lines: ChatLine[], more: ChatLine[]): ChatLine[] {
@@ -40,13 +41,14 @@ function merge(lines: ChatLine[], more: ChatLine[]): ChatLine[] {
 /** The person switched stores in another tab: this tab shows the store it now acts on, never sends to the other. */
 const reload = () => window.location.reload()
 
-export function StudioApp({ store, storeId, chat: first, design, empty, version }: Props) {
+export function StudioApp({ store, storeId, chat: first, credits, design, empty, version }: Props) {
   const router = useRouter()
   const toast = useToast()
   const [chat, setChat] = useState<Chat>(first)
   const [cards, setCards] = useState<Map<string, ChatCard>>(() => new Map(first.cards.map((c) => [c.id, c])))
   const [text, setText] = useState('')
   const [refused, setRefused] = useState<string | null>(null)
+  const [why, setWhy] = useState<string | null>(null)
   const [dayLimit, setDayLimit] = useState(false)
   const [busyCard, setBusyCard] = useState<string | null>(null)
   const [pending, start] = useTransition()
@@ -83,15 +85,15 @@ export function StudioApp({ store, storeId, chat: first, design, empty, version 
   useEffect(() => { feedEnd.current?.scrollIntoView({ block: 'end' }) }, [chat.lines.length, turnState, refused])
 
   const send = (words: string) => start(async () => {
-    setRefused(null)
+    setRefused(null); setWhy(null)
     const r = await sendAction({ text: words, store: storeId })
     if (!r.ok && r.why === 'moved') return reload()
     if (!r.ok) {
-      const line = refusedWords(r.why)
+      const line = refusedWords(r.why, credits.owner ? null : credits.ownerFirst)
       setDayLimit(r.why === 'person_day' || r.why === 'platform_day')
       // A Send that became a turn (and failed on our side) is in the chat now: the box is cleared for the next one.
       if (r.why === 'start' || r.why === 'send' || r.why === 'budget') setText('')
-      if (line) setRefused(line)
+      if (line) { setRefused(line); setWhy(r.why) }
       // start, send, budget: the turn's own card says so (state 5); an error that left no turn, a toast.
       else if (r.why === 'error') toast.error(W.failed.title, { sub: W.failed.line })
       await poll()
@@ -148,13 +150,16 @@ export function StudioApp({ store, storeId, chat: first, design, empty, version 
     <form className="grid gap-2 border-t border-line-soft px-3 py-2.5" onSubmit={(e) => { e.preventDefault(); if (!working && text.trim()) send(text) }}>
       {working ? <p className="text-label text-muted-foreground">{W.working}</p> : null}
       <div className="flex items-center gap-1.5 rounded-md border border-input bg-card py-1 pr-1 pl-2.5 focus-within:border-ring focus-within:ring-3 focus-within:ring-halo">
-        <input ref={box} name="ask" aria-label="Ask for a change" value={text} onChange={(e) => { setText(e.target.value); if (refused) setRefused(null) }} maxLength={2000} placeholder="Ask for a change"
+        <input ref={box} name="ask" aria-label="Ask for a change" value={text} onChange={(e) => { setText(e.target.value); if (refused) { setRefused(null); setWhy(null) } }} maxLength={2000} placeholder="Ask for a change"
           {...fieldProps('ask', refused)} className="min-h-8 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-text-3" />
         {working
           ? <Button type="button" size="sm" variant="secondary" busy={pending} onClick={stop}>Stop</Button>
           : <Button type="submit" size="sm" busy={pending}>Send</Button>}
       </div>
-      <FieldError name="ask" message={refused} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <FieldError name="ask" message={refused} />
+        {refused && why && credits.owner ? <RefusalAction why={why} linkId={credits.linkId} /> : null}
+      </div>
     </form>
   )
 

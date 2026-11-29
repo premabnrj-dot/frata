@@ -276,7 +276,35 @@ export default {
         await chat.getByText('Not enough credits. Buy credits to continue.').waitFor()
         assert.equal(await ask.inputValue(), 'Add a size chart to Product', 'what was typed stays')
         await p.screenshot({ path: 'e2e/.out/99-studio-agent-k3-balance.png' })
+        // § 3 (docs/mockups/2026-11-24-v3b-first.html, approved 2026-11-24): the owner gets Credits and billing's own dialog.
+        await chat.getByRole('button', { name: 'Buy 100 credits' }).click()
+        await p.getByRole('dialog', { name: 'Buy credits' }).waitFor()
+        await p.keyboard.press('Escape')
+        await p.getByRole('dialog', { name: 'Buy credits' }).waitFor({ state: 'detached' })
+        // A Lead is told whom to ask and gets no button.
+        const [pm] = await db`select id from partner_members where partner_id = ${PID} and user_id = ${P.id} and removed_at is null`
+        await db`update partner_members set role = 'lead' where id = ${pm.id}`
+        await db`insert into partner_assignments (partner_member_id, tenant_id) values (${pm.id}, ${S}) on conflict do nothing`
+        try {
+          await p.reload()
+          await say('Add a size chart to Product')
+          await chat.getByText('Not enough credits. Ask Pia to buy credits.').waitFor()
+          assert.equal(await chat.getByRole('button', { name: 'Buy 100 credits' }).count(), 0, 'a Lead has no button')
+          await p.screenshot({ path: 'e2e/.out/99-studio-agent-k3-balance-lead.png' })
+        } finally { await db`update partner_members set role = 'owner' where id = ${pm.id}`; await db`delete from partner_assignments where partner_member_id = ${pm.id} and tenant_id = ${S}` }
       } finally { await db`update partner_credit_entries set credits = credits + ${left - 3} where partner_id = ${PID} and kind = 'grant'` }
+      // The client's budget used up (a budget of 1 under what the store has used): Raise by 50 is the Credits page's own action.
+      const [pm2] = await db`select id from partner_members where partner_id = ${PID} and user_id = ${P.id} and removed_at is null`
+      const [lk] = await db`select id from partner_links where tenant_id = ${S} and removed_at is null`
+      await db`insert into partner_client_budgets (partner_id, link_id, credits, set_by) values (${PID}, ${lk.id}, 1, ${pm2.id}) on conflict (partner_id, link_id) do update set credits = 1`
+      try {
+        await p.reload()
+        await say('Add a size chart to Product')
+        await chat.getByText('This client’s budget is used up.').waitFor()
+        await chat.getByRole('button', { name: 'Raise by 50' }).click()
+        await p.getByText(/budget is now \d+ credits/).first().waitFor()
+        await p.screenshot({ path: 'e2e/.out/99-studio-agent-k3-budget.png' })
+      } finally { await db`delete from partner_client_budgets where partner_id = ${PID} and link_id = ${lk.id}` }
     })
 
     await t.step('K1: on an open store with an owner, Apply sends the change to the owner; Declined follows the owner', async () => {
