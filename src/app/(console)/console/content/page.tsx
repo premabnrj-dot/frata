@@ -8,9 +8,7 @@ import { ViewTabs } from '@/components/ui/view-tabs'
 import { ANY_MEMBER, requireMember } from '@/lib/auth/require-member'
 import { contentEditorData } from '@/lib/queries/content'
 import { previewShop, shopAnnouncement } from '@/lib/queries/storefront'
-import { previewLook } from '@/lib/queries/shop-look'
-import { manifestsFor } from '@/lib/themes/manifests'
-import { themeOf } from '@/lib/themes/page-look'
+import { lookReadFor, menuOptionsOf } from '@/lib/theme-seam/look'
 import { offerBarLive } from '@/components/storefront/announce-bar'
 import { barText } from '@/domains/checkout/offer-text'
 import { barChip, type BarChip } from '@/domains/content/bar'
@@ -62,10 +60,10 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
   const asked = (await searchParams).tab
   const tab: Tab = (TABS as readonly string[]).includes(asked ?? '') ? (asked as Tab) : 'announcement'
   const now = new Date()
-  const read = await Promise.all([contentEditorData(t, auth.userId), previewShop(t), shopAnnouncement(t).catch(() => null), previewLook(t), manifestsFor(t)])
+  const read = await Promise.all([contentEditorData(t, auth.userId), previewShop(t), shopAnnouncement(t).catch(() => null), lookReadFor(t, true)])
     .catch((err) => { console.error('[content]', err instanceof Error ? err.name : 'error'); return null })
   if (!read) return <Panel title="We couldn’t load this screen">Nothing was changed. Try again in a minute.</Panel>
-  const [data, shop, offer, look, src] = read
+  const [data, shop, offer, lookRead] = read
   // A store whose settings aren't made yet (a partner's new store): its content waits for them.
   if (!shop) return <Panel title="Set up your store first" action={<a href="/console/setup" className={button({ variant: 'secondary' })}>Open setup</a>} />
   const saver = contentSaver(auth.membership.role, auth.membership.supportSessionId)
@@ -105,7 +103,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
   ]
 
   // ── Menus ────────────────────────────────────────────────────────────────────────────────────────────────────
-  const theme = themeOf(shop, look, src)
+  const menuOptions = menuOptionsOf(lookRead, shop)
   const menus = Object.fromEntries(MENU_KEYS.map((k) => {
     const r = data.rows.find((x) => x.kind === 'menu' && x.key === k)
     // No row yet: the main menu the store shows today (Shop all and its collections), the others empty.
@@ -139,7 +137,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
       <ViewTabs label="Content" scroll tabs={TABS.map((k) => ({ href: `/console/content?tab=${k}`, label: TAB_NAMES[k], current: k === tab }))} />
       {saver === 'support' && <Banner tone="warn" title="Support visit · read only" />}
       {tab === 'announcement' && <Bars bars={bars} offer={offerRow} canSave={canSave} lock={lock} targets={targets} />}
-      {tab === 'menus' && <Menus menus={menus} canSave={canSave} lock={lock} targets={targets} tabsOn={theme.settings.bottomTabs} splitHeader={theme.settings.header === 'split'} />}
+      {tab === 'menus' && <Menus menus={menus} canSave={canSave} lock={lock} targets={targets} tabsOn={menuOptions.tabsOn} splitHeader={menuOptions.splitHeader} />}
       {tab === 'pages' && <Pages pages={pageRows} canSave={canSave} lock={lock} ctx={ctx} templates={{ about: TEMPLATES.about }} preview={preview} />}
       {tab === 'faq' && <Faq id={faqRow?.id ?? null} version={faqRow?.version ?? null} items={faqItems} answers={answers} canSave={canSave} lock={lock} />}
       {tab === 'contact' && <ContactLine id={contactRow?.id ?? null} version={contactRow?.version ?? null} line={(contactRow && readContactLine(contactRow.value)?.line) ?? ''} details={details} canSave={canSave} lock={lock} />}

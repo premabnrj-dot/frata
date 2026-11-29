@@ -42,8 +42,10 @@ const PREVIEW_FILES = ['src/app/(console)/console/preview/[[...path]]/page.tsx',
 // shoppers see; no shopper, order or cost column.
 // '@/lib/queries/shop-look' (S7a·13, the plan's security review as sign-off): the shop's look block moved out of
 // storefront.ts; previewLook reads the live look's revision body and the platform's withdrawn versions only — no
-// shopper, order or cost column, and no purge of every shop (refreshThemeVersions stays in storefront.ts).
-const PREVIEW_DATA = new Set(['@/lib/queries/storefront', '@/lib/queries/shop-look','@/lib/queries/pages', '@/lib/queries/content', '@/lib/queries/videos', '@/lib/themes/manifests', '@/lib/themes/page-look', '@/lib/themes/sample', '@/lib/auth/require-capability', '@/lib/db/actor', '@/lib/studio/with-studio'])
+// shopper, order or cost column. The pinned files import only the named previewLook from it (checked below), and
+// check:tenant 6d keeps revalidateTag out of the module. (refreshThemeVersions stays in storefront.ts, which is itself
+// admitted above, so a purge is as reachable from a preview as it was before; this pin does not claim otherwise.)
+const PREVIEW_DATA = new Set(['@/lib/queries/storefront', '@/lib/queries/shop-look', '@/lib/queries/pages', '@/lib/queries/content', '@/lib/queries/videos', '@/lib/themes/manifests', '@/lib/themes/page-look', '@/lib/themes/sample', '@/lib/auth/require-capability', '@/lib/db/actor', '@/lib/studio/with-studio'])
 const ACTOR_IMPORTERS = new Set(['src/lib/auth/require-capability.ts', 'src/lib/queries/builder.ts', 'src/lib/studio/as-turn.ts', 'src/lib/studio/advance.ts', 'src/lib/studio/with-studio.ts', ...DOORS])
 
 function walk(dir, out = []) {
@@ -88,6 +90,8 @@ for (const abs of walk(join(ROOT, 'src'))) {
   if (PREVIEW_FILES.includes(file)) {
     for (const m of text.matchAll(/^import\s+(type\s+)?[\s\S]*?from\s+['"](@\/lib\/[^'"]+)['"]/gm)) {
       if (!m[1] && !PREVIEW_DATA.has(m[2])) failures.push(`${file}  preview: imports ${m[2]} — a Builder sees this page as frata_app; read only through the shopper read modules`)
+      // shop-look also exports previewRevision (drafts, for the member's own theme preview): a pinned file takes previewLook only.
+      if (!m[1] && m[2] === '@/lib/queries/shop-look' && !/^import\s*\{\s*previewLook\s*\}\s*from/.test(m[0])) failures.push(`${file}  preview: imports more than the named previewLook from @/lib/queries/shop-look (previewRevision reads drafts)`)
     }
   }
   if (file === 'src/lib/queries/builder.ts') {

@@ -17,11 +17,7 @@ import { Badge } from '@/components/ui/badge'
 import { AskOwner } from '../_components/ask-owner'
 import { liveWithoutRate } from '@/lib/queries/catalogue'
 import { chargesGst, type Scheme } from '@/domains/tax/gst'
-import { previewLook } from '@/lib/queries/shop-look'
-import { resolveStored, schemeVars } from '@/domains/themes/resolve'
-import { codeSource } from '@/domains/themes/source'
-import { manifestsFor } from '@/lib/themes/manifests'
-import { displayFamily } from '@/components/shop-preview/fonts'
+import { lookReadFor, LOOK_READ_FALLBACK, settingsLookOf } from '@/lib/theme-seam/look'
 import { BRAND_FONT_VARS } from '@/components/shop-preview/brand-fonts'
 import { shopFacts, storedValues } from '../_components/facts'
 import { SettingsForm } from '../_components/settings-form'
@@ -61,11 +57,10 @@ export default async function SettingsSectionPage({ params }: { params: Promise<
     : askPage
     ? ownerOnlyFacts(tenantId, mayAskOwner(role, true, support) ? askPage : null, now).catch((err) => { console.error('[settings owner-only]', errName(err)); return { hasOwner: true, askedToday: false } })
     : Promise.resolve(null)
-  const [shop, overrides, live, src, mods, suggest, ownerOnly, store] = await Promise.all([
+  const [shop, overrides, lookRead, mods, suggest, ownerOnly, store] = await Promise.all([
     pol ? pol.then((r) => r.shop) : shopWithSettings(tenantId),
     pol ? pol.then((r) => r.overrides) : Promise.resolve({}),
-    section.preview === 'brand' || section.preview === 'footer' ? previewLook(tenantId) : Promise.resolve(null),
-    manifestsFor(tenantId),
+    lookReadFor(tenantId, section.preview === 'brand' || section.preview === 'footer'),
     zoned ? shopModules(tenantId, new Date().toISOString())
       // Policies reads it only for the privacy preview's EkCode paragraph: a failed read leaves it out, never the page.
       : section.key === 'policies' ? shopModules(tenantId, new Date().toISOString()).catch((err) => { console.error('[settings modules]', errName(err)); return null })
@@ -76,15 +71,14 @@ export default async function SettingsSectionPage({ params }: { params: Promise<
     // Store details only: the saved pickup PIN code's city and state, and products by type for What you sell's warn line
     // (one transaction beside the rest; best effort: without it no city and no count, never an error).
     section.key === 'store' ? storeDetailsFacts(tenantId).catch((err) => { console.error('[settings store]', errName(err)); return null }) : Promise.resolve(null),
-  ]).catch((err) => { console.error('[settings section]', key, errName(err)); return [null, {}, null, codeSource, null, null, null, null] as const })
+  ]).catch((err) => { console.error('[settings section]', key, errName(err)); return [null, {}, LOOK_READ_FALLBACK, null, null, null, null] as const })
   if (!shop) return <Panel title="We couldn’t load this screen">Nothing was changed. Try again in a minute.</Panel>
   // The brand and footer previews wear the shop's published look (Look owns colours and type now).
   // Taxes: a shop that charges GST can't sell a live product with no rate (quote); say which, never block (best effort).
   const unrated = section.key === 'business' && chargesGst({ gstin: shop.settings.gstin, scheme: shop.settings.gstScheme as Scheme })
     ? await liveWithoutRate(tenantId, new Date()).catch((err) => { console.error('[settings taxes] unrated', errName(err)); return null })
     : null
-  const theme = resolveStored(live, shop.settings, src)
-  const facts = { ...shopFacts(shop, SHOP_DOMAIN, !!mods && ekcodeOffered(mods.access)), look: { vars: schemeVars(theme, 'paper'), display: displayFamily(theme.settings.pairing) } }
+  const facts = { ...shopFacts(shop, SHOP_DOMAIN, !!mods && ekcodeOffered(mods.access)), look: settingsLookOf(lookRead, shop.settings) }
   const lock = ownerOnly ? lockOf(lockedFor(role, ownerOnly.hasOwner, support), section.key, shop.settings as unknown as Record<string, unknown>) : null
   const ask = askPage && ownerOnly && lock && mayAskOwner(role, ownerOnly.hasOwner, support) ? { page: askPage, asked: ownerOnly.askedToday } : null
   // A page locked whole says so beside its title, with Ask the owner as the header's one action; a page locked in part

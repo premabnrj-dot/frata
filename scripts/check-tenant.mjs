@@ -33,9 +33,9 @@
 // Whether a policy is RIGHT is what scripts/verify/tenancy.sh proves on a real Postgres.
 import { SENTINELS } from './cost-sentinels.mjs'
 import { adminBrandGrantProblems } from './lib/admin-brand-grants.mjs'
+import { cacheRuleFailures } from './lib/cache-rule.mjs'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
 
 /** Files that may use the raw connection, and why. */
 const PLATFORM_SCOPE = [
@@ -92,56 +92,6 @@ function source(file) {
     `${pre}${q}@/${relative('src', resolve(dirname(file), rel)).split('\\').join('/')}${q}`)
 }
 
-/**
- * 6d. One cache helper: shopCached in src/lib/queries/storefront.ts puts the tenant in every key and tag (the key lookup,
- * storefront-keys.ts, keeps its own). One named exception, theme code that S7b deletes with this entry (S7a·13, tenancy
- * review of S7a): the shop's look in src/lib/queries/shop-look.ts keeps exactly its two caches, each pinned by key and
- * tag. The withdrawn versions: one platform list, no tenant (key ['sf-theme-withdrawn'], tag 'themes', a body that reads
- * only themeVersionRows()). A published revision's body: key ['sf', 'revision', tenantId, …], first tag shop:<tenantId>.
- * A third call there, or one of these keyed or tagged otherwise, fails. `text` is the file's code; comment lines skipped.
- */
-export function cacheRuleFailures(file, text) {
-  const body = text.split(/\r?\n/).filter(l => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n')
-  if (!/\bunstable_cache\b/.test(body) || /^src\/lib\/queries\/storefront(-keys)?\.ts$/.test(file)) return []
-  if (file !== 'src/lib/queries/shop-look.ts') {
-    return [`${file}  unstable_cache outside src/lib/queries/storefront.ts (or the key lookup, storefront-keys.ts) — use shopCached (tenant in key and tags)`]
-  }
-  const out = []
-  const say = (what) => out.push(`${file}  ${what} — shop-look.ts holds only the withdrawn list and the revision cache, pinned by key and tag (check:tenant 6d)`)
-  // Every other mention of the name (an alias, a value passed along) is refused: only its import and direct calls.
-  const rest = body.replace(/import\s*\{\s*unstable_cache\s*\}\s*from\s*['"]next\/cache['"]/, '')
-  const named = [...rest.matchAll(/\bunstable_cache\b/g)].length
-  const calls = [...rest.matchAll(/\bunstable_cache\(/g)].map(m => callArgs(rest, m.index + m[0].length))
-  if (named !== calls.length) say('unstable_cache named other than in its import and direct calls')
-  const flat = (s) => s.replace(/\s+/g, ' ').trim()
-  const seen = { withdrawn: 0, revision: 0 }
-  for (const args of calls) {
-    const [fn = '', key = '', opts = '', ...more] = args.map(flat)
-    if (more.length) say('an unstable_cache call with more than three arguments')
-    else if (key === "['sf-theme-withdrawn']" && fn === 'async () => [...withdrawnKeys(await themeVersionRows())]' &&
-      /^\{ tags: \['themes'\], revalidate: [\d_]+ \}$/.test(opts)) seen.withdrawn++
-    else if (/^\['sf', 'revision', tenantId(, \w+)*\]$/.test(key) && /^\{ tags: \[`shop:\$\{tenantId\}`[,\]]/.test(opts)) seen.revision++
-    else say(`an unstable_cache keyed ${key || '(none)'} that is neither the withdrawn list nor the revision cache`)
-  }
-  if (seen.withdrawn > 1 || seen.revision > 1) say('a second withdrawn list or revision cache')
-  return out
-}
-/** The top-level arguments of a call whose '(' ends just before `at`, as source text ('…' and "…" skipped whole). */
-function callArgs(text, at) {
-  const args = []
-  let depth = 0, start = at
-  for (let i = at; i < text.length; i++) {
-    const c = text[i]
-    if (c === "'" || c === '"') { const end = text.indexOf(c, i + 1); if (end < 0) break; i = end; continue }
-    if ('([{'.includes(c)) depth++
-    else if (')]}'.includes(c)) {
-      if (depth === 0) { args.push(text.slice(start, i)); return args.filter(a => a.trim()) }
-      depth--
-    } else if (c === ',' && depth === 0) { args.push(text.slice(start, i)); start = i + 1 }
-  }
-  return args
-}
-
 for (const file of walk('src')) {
   const text = source(file)
   if (RAW_DB.test(text) && !PLATFORM_SCOPE.some(([re]) => re.test(file))) {
@@ -192,7 +142,7 @@ for (const file of walk('src')) {
   const apiFile0 = (f) => f.startsWith('src/app/api/storefront/') || f.startsWith('src/lib/storefront-api/') || /^src\/lib\/modules\/[^/]+\/api\.ts$/.test(f) || f.startsWith('src/app/(lookpreview)/') || f.startsWith('src/app/(lookeditor)/')
   // 6. A MERCHANT'S COST NEVER REACHES A SHOPPER (ADR-0003): storefront code never names it.
   // Shopper-facing code: pages, views, shop API routes and their reads (checkout review 2026-11-07 adds the API and checkout reads).
-  const shopperRead = /^src\/lib\/(queries\/(storefront|checkout)|storefront\/|storefront-api\/)|^src\/domains\/storefront-api\//.test(file) // lib/storefront: the shop's cached reads' helpers (showcase)
+  const shopperRead = /^src\/lib\/(queries\/(storefront|checkout|shop-look)|storefront\/|storefront-api\/)|^src\/domains\/storefront-api\//.test(file) // lib/storefront: the shop's cached reads' helpers (showcase)
   const shopper = file.startsWith('src/app/s/') || shopperRead || file.startsWith('src/components/shop-preview/')
     || file.startsWith('src/components/storefront/') || file.startsWith('src/app/(console)/console/preview/') || file.startsWith('src/app/api/shop/') || file === 'src/lib/http/shop-api.ts' || file.startsWith('src/app/api/storefront/')
   if (shopper) {
@@ -218,7 +168,7 @@ for (const file of walk('src')) {
   if (file.startsWith('src/components/storefront/blocks/') && (/from\s+['"](@\/lib\/(queries|db|themes|outbox)\b|\.\.?\/[^'"]*\b(queries|db)\b)/.test(text) || /import\s+['"]server-only['"]/.test(text))) {
     failures.push(`${file}  a design block imports a loader or the db — blocks render what their section passes them`)
   }
-  // 6d. One cache helper (cacheRuleFailures, above the loop).
+  // 6d. One cache helper (cacheRuleFailures, scripts/lib/cache-rule.mjs).
   failures.push(...cacheRuleFailures(file, text))
   // 9. The Storefront API's one door (ADR-0018 § Gates and proof).
   const apiFile = file.startsWith('src/app/api/storefront/') || file.startsWith('src/lib/storefront-api/') || /^src\/lib\/modules\/[^/]+\/api\.ts$/.test(file)
@@ -482,11 +432,9 @@ if (/grant\s[^;]*\bon\s+schema\s+ev\b|grant\s[^;]*\bon\s+(?:table\s+|all tables 
   failures.push('drizzle-analytics grants on the schema ev — raw partitions are read only through the parent\'s policy (A·2)')
 }
 
-// Its self-test (scripts/__tests__/check-tenant-6d.test.ts) imports it for cacheRuleFailures: it reports nothing then.
-const MAIN = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href
-if (MAIN && failures.length) {
+if (failures.length) {
   for (const f of failures) console.error(f)
   console.error(`check:tenant — ${failures.length} problem(s). See .claude/skills/frata-architecture/SKILL.md § Tenancy.`)
   process.exit(1)
 }
-if (MAIN) console.log(`check:tenant — clean (${tables.length} tables guarded, ${aTables.length} in analytics)`)
+console.log(`check:tenant — clean (${tables.length} tables guarded, ${aTables.length} in analytics)`)

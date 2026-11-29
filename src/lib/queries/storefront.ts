@@ -38,8 +38,8 @@ import { showcase } from '@/lib/storefront/showcase'
 type Loader<A extends unknown[], R> = (tenantId: string, ...a: A) => Promise<R>
 
 /** The one cache wrapper for a shop's reads (check:tenant 6d; its one named exception is the theme look's two caches in
- *  shop-look.ts, pinned by key and tag, which S7b deletes). Built per call so the tags carry this tenant. */
-/** `revalidate`: the backstop in seconds (default 60; Best sellers 3600: unit-economics review 2026-11-08). */
+ *  shop-look.ts, pinned by key, tag and body, which S7b deletes). Built per call so the tags carry this tenant.
+ *  `revalidate`: the backstop in seconds (default 60; Best sellers 3600: unit-economics review 2026-11-08). */
 // React cache() on top (speed review P3): unstable_cache does not merge misses already in flight, and layout,
 // generateMetadata and page render in parallel — each ran the same queries on its own connection.
 // 'reviews' / 'reviews:product' (Reviews R1, speed review 4): a shopper's review purges its own product, never the shop.
