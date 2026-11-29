@@ -1,5 +1,5 @@
 import { after, NextResponse } from 'next/server'
-import { requireStudio } from '@/lib/studio/with-studio'
+import { requireStudio, StudioUnbound } from '@/lib/studio/with-studio'
 import { studioChat } from '@/lib/queries/studio'
 import { pollAdvance } from '@/lib/studio/sessions'
 import { errName } from '@/lib/log'
@@ -33,6 +33,9 @@ export async function GET(request: Request) {
     if (chat.open && turn && (turn.state === 'running' || turn.state === 'sending')) after_(() => pollAdvance(auth, turn.id))
     return NextResponse.json(chat, { headers: NO_STORE })
   } catch (err) {
+    // The database won't bind this person (signed out, removed, unassigned, the switch off): closed, as the door's refusal,
+    // and not an error (pen test 2026-11-29, L-1: it answered 503 and logged each such poll as a failure).
+    if (err instanceof StudioUnbound) return NextResponse.json({ closed: true }, { status: 403, headers: NO_STORE })
     console.error('[studio] rows', errName(err))
     return NextResponse.json({ error: 'unavailable' }, { status: 503, headers: NO_STORE })
   }
