@@ -2,7 +2,7 @@
 name: frata-design-language
 description: Use when building or changing any Frata UI - a console page, table, filter, form, dialog, badge, empty or error state, the storefront, a theme - or when choosing a colour, font, spacing or motion, or how to show money, an order number, a date, a status or COD risk.
 metadata:
-  version: 10.9.0
+  version: 10.10.0
   owner: owner
   verified: 2026-11-23
   covers: ["src/app/base.css", "src/app/globals.css", "src/app/shop.css", "src/app/site.css", "src/components/brand/site-home.tsx"]
@@ -194,8 +194,14 @@ No other size: `check:scale` fails `text-[Npx]` in app code.
   permission, phone. Use `Panel` for non-data states: a title that says what is
   true, one sentence why, one way on. Error copy: "We could not load this
   screen · Nothing was changed · Try again" (`error.tsx` per surface, `check:states`).
-- No `loading.tsx` in the console (Ekatan: it made search-param navigation commit
-  nothing in production); use a top progress bar.
+- **Loading** (owner call 1, 2026-11-29, speed plan 1·2; proven by e2e `92-loading-boundary` on Next 15.5.29): one
+  generic `loading.tsx` per surface (Console, Admin, partner workspace, customizer) and a page-specific one for the
+  hot pages (Orders, an order, Products, a product, Settings, Analytics, Merchants). A skeleton is drawn with
+  `src/components/ui/skeleton-page.tsx` (the page's own frame as still grey lines, the title only, no other words, no
+  shimmer) and carries `data-loading`; the real page's `PageHeader` carries `data-page-ready`, so "the page has
+  arrived" is never the skeleton. A segment whose child pages have other titles draws a grey title bar. The top
+  progress bar stays for moves a skeleton cannot show. Ekatan's failure (a search-param link committed nothing under a
+  `loading.tsx`) is the thing the flow guards: if it goes red, the boundary comes out.
 - **A server-action form's submit is `<Submit>`** (`src/components/ui/submit.tsx`, 2026-11-11): while the action runs
   it refuses clicks (aria-disabled, keeping focus) and runs the top bar; the label stays, naming the outcome. A GET
   form (search, a month picker) keeps `Button`. A refusal or a form that doesn't parse says so on the page, never a

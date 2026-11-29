@@ -4,7 +4,7 @@ import { Skeleton } from '@/components/ui/empty'
  *  still grey lines (§ Motion: no shimmer). */
 export default function Loading() {
   return (
-    <div aria-busy="true" aria-label="Loading plan and billing" className="flex max-w-5xl flex-col gap-5">
+    <div data-loading="" aria-busy="true" aria-label="Loading plan and billing" className="flex max-w-5xl flex-col gap-5">
       <h1 className="text-title font-semibold">Plan and billing</h1>
       <div className="grid gap-4 md:grid-cols-2">
         <Skeleton lines={[30, 60, 100, 100, 70]} />

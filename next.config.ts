@@ -8,6 +8,11 @@ const APP_SHELL_ENTRY = /^app\/\((?:console|admin|lookeditor)\)\/|^app\/\(partne
 
 const config: NextConfig = {
   reactStrictMode: true,
+  // Speed plan 1·2 (owner call 1, 2026-11-29): the browser reuses a dynamic page it fetched in the last 30 s when a link
+  // leads back to it (Next's default is 0, so every link was a server round trip). A page that is live work (the Orders
+  // queue, Notices) still refreshes on window focus and after any action's revalidation; TenantCheck stays in the console
+  // layout, so a cached page that belongs to another store is caught. One-line revert: delete this block.
+  experimental: { staleTimes: { dynamic: 30 } },
   // Documents (D0): React-PDF runs on the server only, as itself; its fonts are files read at render, so they are
   // traced into every function that may make a document (src/lib/documents/fonts.ts).
   serverExternalPackages: ['@react-pdf/renderer'],
