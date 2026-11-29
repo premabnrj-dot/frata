@@ -2,7 +2,7 @@
 name: frata-design-language
 description: Use when building or changing any Frata UI - a console page, table, filter, form, dialog, badge, empty or error state, the storefront, a theme - or when choosing a colour, font, spacing or motion, or how to show money, an order number, a date, a status or COD risk.
 metadata:
-  version: 10.8.1
+  version: 10.9.0
   owner: owner
   verified: 2026-11-23
   covers: ["src/app/base.css", "src/app/globals.css", "src/app/shop.css", "src/app/site.css", "src/components/brand/site-home.tsx"]
@@ -72,7 +72,7 @@ Neel N4 with every rule but the glossary below (merchant, token, API are staff w
 - **Roles:** Owner · **Manager** (was Admin; the stored value `admin` keeps its spelling) · Staff · Accountant ·
   Partner · Partner owner and Lead (the agency's) · Frrata support (on a **support visit**). "Admin" is never a person.
 - **Words:** store (never shop; "Shop all", "Shop now", "Shop the look" stay as the store's verbs) · shopper (never
-  customer; the invoice says buyer by law) · product in the catalogue, item in an order or bag (never piece) · sizes
+  customer; the invoice says buyer by law; Console › Customers is the one exception, its owner-approved name, 2026-11-29) · product in the catalogue, item in an order or bag (never piece) · sizes
   and colours (never variants) · offer · code · discount (never coupon, voucher) · payout (never settlement,
   remittance) · app (never module, add-on) · Archive (hide and keep) · Delete (gone) · Remove · Disconnect · Turn off.
 - **Order states** (console · shopper sees): To confirm · Order placed; To pack · Confirmed; To ship · Packed;

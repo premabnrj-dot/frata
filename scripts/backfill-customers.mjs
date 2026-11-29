@@ -18,6 +18,7 @@ const WANTED = `o.customer_id is null and o.erased_at is null and o.phone ~ '^[6
 
 /** One batch for one shop (or every shop when tenant is null): customers first, then up to BATCH orders linked. */
 export const batchSql = (tenant) => {
+  if (tenant !== null && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(tenant)) throw new Error('a shop id is a uuid')
   const shop = tenant ? `and o.tenant_id = '${tenant}'` : ''
   return `with wanted as (
   select o.id, o.tenant_id, o.phone from orders o where ${WANTED} ${shop} order by o.placed_at limit ${BATCH}
@@ -41,6 +42,7 @@ export const batchSql = (tenant) => {
 select (select count(*) from made) as customers_made, (select count(*) from linked) as orders_linked;`
 }
 
+export const PLACED_SQL = PLACED
 export const checkSql = `select count(*)::int as unlinked from orders o where ${WANTED};`
 
 const args = process.argv.slice(2)

@@ -49,7 +49,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
     id ? customerView(tenantId, id, now).catch(log) : null,
     orderPrefixFor(tenantId).catch(() => ''),
   ])
-  if (!list) return <><PageHeader title="Customers" /><Panel title="We couldn’t load this screen">Nothing was changed. Try again in a minute.</Panel></>
+  if (!list) return <><PageHeader title="Customers" /><Panel title="We couldn’t load customers">Try again in a minute.</Panel></>
 
   const base = (o: { chip?: Chip; q?: string; page?: number; id?: string | null }) => {
     const p = new URLSearchParams()
@@ -107,7 +107,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
       </div>
       {open
         ? <CustomerSide c={open} now={now} prefix={prefix} closeHref={here} {...(prev ? { prevHref: base({ page, id: prev }) } : {})} {...(next ? { nextHref: base({ page, id: next }) } : {})} />
-        : id ? <Panel title="We couldn’t find that customer" /> : null}
+        : id ? <Panel title="We couldn’t find that customer"><Link href={base({ page })} className={button({ variant: 'secondary' })}>Back to customers</Link></Panel> : null}
     </>
   )
 }

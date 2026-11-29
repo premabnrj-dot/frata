@@ -13,18 +13,18 @@ import { button } from '@/components/ui/button'
 // =============================================================================
 
 export function RecordFrame({ title, closeHref, prevHref, nextHref, children, footer }: {
-  title: string; closeHref: string; prevHref?: string; nextHref?: string; children: ReactNode; footer: ReactNode
+  title: string; closeHref: string; prevHref?: string; nextHref?: string; children: ReactNode; footer?: ReactNode
 }) {
   const router = useRouter()
   const move = (by: 1 | -1) => { const to = by === 1 ? nextHref : prevHref; if (to) router.push(to) }
   return (
     <>
       <section aria-label={title} className="flex flex-col gap-4 rounded-lg border border-line-soft bg-card p-4 md:hidden">
-        <header className="flex items-center gap-2"><h2 className="min-w-0 flex-1 truncate text-section font-semibold">{title}</h2><Link href={closeHref} className={button({ variant: 'ghost', size: 'sm' })} aria-label="Close cost">Close</Link></header>
+        <header className="flex items-center gap-2"><h2 className="min-w-0 flex-1 truncate text-section font-semibold">{title}</h2><Link href={closeHref} className={button({ variant: 'ghost', size: 'sm' })}>Close</Link></header>
         {children}
-        <footer className="flex flex-wrap items-center gap-2">{footer}</footer>
+        {footer ? <footer className="flex flex-wrap items-center gap-2">{footer}</footer> : null}
       </section>
-      <QuickLook title={title} onClose={() => router.push(closeHref)} onMove={move} footer={<div className="flex w-full flex-wrap items-center gap-2">{footer}</div>}>
+      <QuickLook title={title} onClose={() => router.push(closeHref)} onMove={move} {...(footer ? { footer: <div className="flex w-full flex-wrap items-center gap-2">{footer}</div> } : {})}>
         <div className="flex flex-col gap-4">{children}</div>
       </QuickLook>
     </>

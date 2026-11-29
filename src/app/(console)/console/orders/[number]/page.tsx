@@ -249,7 +249,7 @@ export default async function OrderPage({ params }: { params: Promise<{ number: 
             {facts && !o.erasedAt ? (() => {
               // Customers CM·1: the line opens the customer (counts are as of this order; the customer page counts now).
               const words = facts.earlierOrders === 0 ? 'First order from this phone' : `${ordinal(facts.earlierOrders + 1)} order${facts.cameBack ? (facts.earlierOrders === 1 ? ' · the first came back' : ` · ${facts.cameBack === 1 ? 'one' : facts.cameBack} came back before this order`) : ''}`
-              return <p className="text-sm text-muted-foreground">{o.customerId ? <Link href={`/console/customers?id=${o.customerId}`} className="underline-offset-2 hover:underline">{words}</Link> : words}</p>
+              return <p className="text-sm text-muted-foreground">{o.customerId ? <Link href={`/console/customers?id=${o.customerId}`} className="underline underline-offset-2">{words}</Link> : words}</p>
             })() : null}
             {/* feedback-ok: the PIN code's own record, red when many came back, not a failure after a button */}
             {d.pin && d.pin.outcomes ? <p className={`text-sm ${pinIsRisky(d.pin) ? 'text-danger-text' : 'text-muted-foreground'}`}>PIN code {o.pincode} · {d.pin.back} of {d.pin.outcomes} came back</p> : null}

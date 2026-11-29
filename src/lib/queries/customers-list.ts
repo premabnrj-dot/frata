@@ -3,6 +3,7 @@ import { sql, type SQL } from 'drizzle-orm'
 import { CUSTOMERS_PAGE, readSearch, type Chip } from '@/domains/customers/list'
 import { escapeLike } from '@/domains/orders/search'
 import type { OrderState } from '@/domains/orders/order-state'
+import { monthStartIST } from '@/domains/time/month'
 import type { Tx } from '@/lib/db'
 import { cameBackSql, currentMethodSql, placedSql, stateSql } from '@/lib/db/order-predicates'
 import { withTenant } from '@/lib/db/tenant'
@@ -13,7 +14,7 @@ import { shopCached } from './storefront'
 // task 4). Console only: never imported by shop pages, the Storefront API or a Builder's code (check:tenant). Every figure is
 // worked out from the shop's orders when read, never stored: an order counts once it is placed (placedSql) and not cancelled;
 // came back is cameBackSql; spent is what the shop kept, delivered orders' net revenue less what credit notes gave back
-// (creditedSql's notes). The first page with no chip or search, and the chip counts, are cached a minute per shop (a 60k-customer
+// (creditedSql's notes). The first page with no chip or search, and the chip counts, are cached a minute per shop (up to a minute behind an order's change, accepted in the plan) (a 60k-customer
 // shop takes 120–260 ms to work them out: speed review 2026-11-29); a chip, a search or page 2 reads live.
 // =============================================================================
 
@@ -43,13 +44,8 @@ const creditsSql = (tenantId: string): SQL => sql`(
   group by o.customer_id
 ) k`
 
-const monthStart = (now: Date) => {
-  const ist = new Date(now.getTime() + 330 * 60_000)
-  return new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), 1) - 330 * 60_000)
-}
-
 const chipWhere = (chip: Chip, now: Date): SQL => chip === 'repeat' ? sql`s.delivered >= 2` : chip === 'came_back' ? sql`s.came_back >= 1`
-  : chip === 'new' ? sql`s.first_at >= ${monthStart(now).toISOString()}::timestamptz` : sql`true`
+  : chip === 'new' ? sql`s.first_at >= ${monthStartIST(now).toISOString()}::timestamptz` : sql`true`
 
 const searchWhere = (q: string | undefined): SQL => {
   const s = readSearch(q)
