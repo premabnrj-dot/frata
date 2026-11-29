@@ -68,7 +68,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
   const prev = at > 0 ? list.rows[at - 1]!.id : null, next = at >= 0 && at < list.rows.length - 1 ? list.rows[at + 1]!.id : null
 
   if (list.counts.all === 0 && !searching) {
-    return <><PageHeader title="Customers" /><Empty picto="owner" title="Customers appear with their first order" /></>
+    return <><PageHeader title="Customers" /><Empty picto="owner" title="Customers appear with their first order"><Link href="/console/import" className={button({ variant: 'secondary' })}>Bring your store</Link></Empty></>
   }
   return (
     <>

@@ -7,7 +7,8 @@ import { shopCustomers } from '@/lib/db/schema-customers'
 import { importJobs, importRows, pastOrders } from '@/lib/db/schema-imports'
 import { deleteDrafts } from '@/lib/catalogue/import-drafts'
 import { Refused, type Job } from '@/lib/catalogue/imports'
-import { hasOwnerHeldIn } from '@/lib/queries/settings'
+import { costsVisibleIn, hasOwnerHeldIn, hasOwnerIn } from '@/lib/queries/settings'
+import type { MemberRole } from '@/domains/tenancy/roles'
 import { holds, importsPeople } from '@/domains/tenancy/roles'
 import { withTenant } from '@/lib/db/tenant'
 
@@ -149,3 +150,11 @@ export async function erasePastOrders(tx: Tx, tenantId: string, now: Date): Prom
 
 /** The daily cron's call: one shop's old past orders, in that shop's own transaction. */
 export const erasePastOrdersOf = (tenantId: string, now: Date) => withTenant(tenantId, (tx) => erasePastOrders(tx, tenantId, now))
+
+/** Whether this member may open Bring your store (the page asks; every write asks again in its own transaction). */
+export const mayBringStore = (tenantId: string, role: MemberRole, supportSessionId: string | null) =>
+  withTenant(tenantId, async (tx) => {
+    const [owner, costs] = await Promise.all([hasOwnerIn(tx, tenantId), costsVisibleIn(tx, tenantId, role)])
+    return { may: importsPeople(role, owner, !!supportSessionId), costs }
+  })
+

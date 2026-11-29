@@ -12,8 +12,9 @@ export type Picked = { ok: true; name: string; sheet: Sheet; hash: string } | { 
 
 const UNREADABLE = 'We can’t read this file. Save it as .xlsx or .csv.'
 
-export async function readFile(file: File, onRows: (n: number) => void): Promise<Picked> {
-  if (file.size > MAX_FILE_BYTES) return { ok: false, error: 'Up to 15 MB. Split the file.' }
+/** `maxBytes`: Bring your store reads an order export up to 25 MB (spec § Speed); products and customers stay at 15 MB. */
+export async function readFile(file: File, onRows: (n: number) => void, maxBytes = MAX_FILE_BYTES, maxRows?: number): Promise<Picked> {
+  if (file.size > maxBytes) return { ok: false, error: `Up to ${Math.round(maxBytes / 1024 / 1024)} MB. Split the file.` }
   const kind = /\.xlsx$/i.test(file.name) ? 'xlsx' : /\.(csv|txt)$/i.test(file.name) || file.type === 'text/csv' ? 'csv' : null
   if (!kind) return { ok: false, error: UNREADABLE }
   try {
@@ -21,7 +22,7 @@ export async function readFile(file: File, onRows: (n: number) => void): Promise
       kind === 'xlsx' ? import('read-excel-file/universal').then(({ readSheet }) => readSheet(file)) : readCsv(file, onRows),
       file.arrayBuffer().then((b) => crypto.subtle.digest('SHA-256', b)),
     ])
-    const s = sheetOf(grid)
+    const s = sheetOf(grid, maxRows)
     if (!s.ok) return s
     onRows(s.sheet.rows.length)
     const hash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
