@@ -69,7 +69,6 @@ export const PREVIEW_PAGES = [
 
 /** Files that still import theme code, each with the S7a task that moves it off. Only ever shrinks. */
 export const ALLOW = [
-  ['src/domains/content/kinds.ts', 'S7a·6 json bytes'],
   ['src/domains/pages/page.ts', 'S7a·7 design parts'],
   ['src/domains/pages/templates.ts', 'S7a·7 design parts'],
   ['src/domains/pages/__tests__/pages.test.ts', 'S7a·7 design parts'],
