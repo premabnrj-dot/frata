@@ -32,6 +32,7 @@
 //      a support visit). Relative imports are resolved to @/ before matching.
 // Whether a policy is RIGHT is what scripts/verify/tenancy.sh proves on a real Postgres.
 import { SENTINELS } from './cost-sentinels.mjs'
+import { adminBrandGrantProblems } from './lib/admin-brand-grants.mjs'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 
@@ -283,6 +284,8 @@ for (const m of sql.matchAll(/grant\s+(?:select|insert|update|delete|all|referen
 for (const m of sql.matchAll(/grant\s+(?:select|insert|update|delete|all|references|trigger|truncate)[^;]*?\bon\s+(?:table\s+)?[^;]*?\b(partner_(?:billing|seats|credit_purchases|invoices|credit_uses|credit_entries|client_budgets|credit_notices|credit_tries|mandate_cancels)|fx_rates)\b[^;]*?\bto\b/g)) {
   failures.push(`grant on ${m[1]}  — Studio credit tables have no table grants; the app_partner_credit* / app_pc_* definers are the only door (C1)`)
 }
+// The checkout design and the waiting brand changes: no frata_admin grant (S5a·2b; scripts/lib/admin-brand-grants.mjs).
+failures.push(...adminBrandGrantProblems(sql))
 // 10. ADMIN-ONLY PLATFORM TABLES (Admin › Costs drizzle/0172; tenancy review 2026-11-23 and its re-audit; Cashflow plan task 1).
 // Each family is a few platform tables only frata_admin touches, named once here with the grants it may have and the only two files
 // that may name them. A grant on one to any other role or beyond its list, a policy that is not exactly "for all to frata_admin

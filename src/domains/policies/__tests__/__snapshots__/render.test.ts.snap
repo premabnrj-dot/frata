@@ -1061,16 +1061,16 @@ exports[`policy words today (S5a·0) > shipping · exchange_only · zones off ·
 exports[`policy words today (S5a·0) > shipping · exchange_only · zones on · EkCode off 1`] = `
 {
   "complete": [
-    "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
-    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} charge.",
-    "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
+    "We dispatch within {2 working days}. Delivery cost and time depend on your PIN code.",
+    "Delivery to {Metro} costs {₹50}, free above {₹1,999}. It takes {2–3 days}. You can pay on delivery on orders up to {₹3,000}, with a {₹49} charge.",
+    "Delivery to {Rest of India} is {free}. It takes {4–7 days}. Pay online.",
     "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
   ],
   "missing": [],
   "sparse": [
-    "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
-    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} charge.",
-    "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
+    "We dispatch within {2 working days}. Delivery cost and time depend on your PIN code.",
+    "Delivery to {Metro} costs {₹50}, free above {₹1,999}. It takes {2–3 days}. You can pay on delivery on orders up to {₹3,000}, with a {₹49} charge.",
+    "Delivery to {Rest of India} is {free}. It takes {4–7 days}. Pay online.",
     "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
   ],
   "sparseMissing": [],
@@ -1080,16 +1080,16 @@ exports[`policy words today (S5a·0) > shipping · exchange_only · zones on · 
 exports[`policy words today (S5a·0) > shipping · exchange_only · zones on · EkCode on 1`] = `
 {
   "complete": [
-    "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
-    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} charge.",
-    "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
+    "We dispatch within {2 working days}. Delivery cost and time depend on your PIN code.",
+    "Delivery to {Metro} costs {₹50}, free above {₹1,999}. It takes {2–3 days}. You can pay on delivery on orders up to {₹3,000}, with a {₹49} charge.",
+    "Delivery to {Rest of India} is {free}. It takes {4–7 days}. Pay online.",
     "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
   ],
   "missing": [],
   "sparse": [
-    "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
-    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} charge.",
-    "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
+    "We dispatch within {2 working days}. Delivery cost and time depend on your PIN code.",
+    "Delivery to {Metro} costs {₹50}, free above {₹1,999}. It takes {2–3 days}. You can pay on delivery on orders up to {₹3,000}, with a {₹49} charge.",
+    "Delivery to {Rest of India} is {free}. It takes {4–7 days}. Pay online.",
     "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
   ],
   "sparseMissing": [],
@@ -1133,16 +1133,16 @@ exports[`policy words today (S5a·0) > shipping · exchange_or_refund · zones o
 exports[`policy words today (S5a·0) > shipping · exchange_or_refund · zones on · EkCode off 1`] = `
 {
   "complete": [
-    "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
-    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} charge.",
-    "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
+    "We dispatch within {2 working days}. Delivery cost and time depend on your PIN code.",
+    "Delivery to {Metro} costs {₹50}, free above {₹1,999}. It takes {2–3 days}. You can pay on delivery on orders up to {₹3,000}, with a {₹49} charge.",
+    "Delivery to {Rest of India} is {free}. It takes {4–7 days}. Pay online.",
     "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
   ],
   "missing": [],
   "sparse": [
-    "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
-    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} charge.",
-    "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
+    "We dispatch within {2 working days}. Delivery cost and time depend on your PIN code.",
+    "Delivery to {Metro} costs {₹50}, free above {₹1,999}. It takes {2–3 days}. You can pay on delivery on orders up to {₹3,000}, with a {₹49} charge.",
+    "Delivery to {Rest of India} is {free}. It takes {4–7 days}. Pay online.",
     "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
   ],
   "sparseMissing": [],
@@ -1152,16 +1152,16 @@ exports[`policy words today (S5a·0) > shipping · exchange_or_refund · zones o
 exports[`policy words today (S5a·0) > shipping · exchange_or_refund · zones on · EkCode on 1`] = `
 {
   "complete": [
-    "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
-    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} charge.",
-    "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
+    "We dispatch within {2 working days}. Delivery cost and time depend on your PIN code.",
+    "Delivery to {Metro} costs {₹50}, free above {₹1,999}. It takes {2–3 days}. You can pay on delivery on orders up to {₹3,000}, with a {₹49} charge.",
+    "Delivery to {Rest of India} is {free}. It takes {4–7 days}. Pay online.",
     "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
   ],
   "missing": [],
   "sparse": [
-    "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
-    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} charge.",
-    "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
+    "We dispatch within {2 working days}. Delivery cost and time depend on your PIN code.",
+    "Delivery to {Metro} costs {₹50}, free above {₹1,999}. It takes {2–3 days}. You can pay on delivery on orders up to {₹3,000}, with a {₹49} charge.",
+    "Delivery to {Rest of India} is {free}. It takes {4–7 days}. Pay online.",
     "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
   ],
   "sparseMissing": [],
@@ -1205,16 +1205,16 @@ exports[`policy words today (S5a·0) > shipping · none · zones off · EkCode o
 exports[`policy words today (S5a·0) > shipping · none · zones on · EkCode off 1`] = `
 {
   "complete": [
-    "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
-    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} charge.",
-    "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
+    "We dispatch within {2 working days}. Delivery cost and time depend on your PIN code.",
+    "Delivery to {Metro} costs {₹50}, free above {₹1,999}. It takes {2–3 days}. You can pay on delivery on orders up to {₹3,000}, with a {₹49} charge.",
+    "Delivery to {Rest of India} is {free}. It takes {4–7 days}. Pay online.",
     "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
   ],
   "missing": [],
   "sparse": [
-    "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
-    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} charge.",
-    "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
+    "We dispatch within {2 working days}. Delivery cost and time depend on your PIN code.",
+    "Delivery to {Metro} costs {₹50}, free above {₹1,999}. It takes {2–3 days}. You can pay on delivery on orders up to {₹3,000}, with a {₹49} charge.",
+    "Delivery to {Rest of India} is {free}. It takes {4–7 days}. Pay online.",
     "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
   ],
   "sparseMissing": [],
@@ -1224,16 +1224,16 @@ exports[`policy words today (S5a·0) > shipping · none · zones on · EkCode of
 exports[`policy words today (S5a·0) > shipping · none · zones on · EkCode on 1`] = `
 {
   "complete": [
-    "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
-    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} charge.",
-    "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
+    "We dispatch within {2 working days}. Delivery cost and time depend on your PIN code.",
+    "Delivery to {Metro} costs {₹50}, free above {₹1,999}. It takes {2–3 days}. You can pay on delivery on orders up to {₹3,000}, with a {₹49} charge.",
+    "Delivery to {Rest of India} is {free}. It takes {4–7 days}. Pay online.",
     "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
   ],
   "missing": [],
   "sparse": [
-    "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
-    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} charge.",
-    "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
+    "We dispatch within {2 working days}. Delivery cost and time depend on your PIN code.",
+    "Delivery to {Metro} costs {₹50}, free above {₹1,999}. It takes {2–3 days}. You can pay on delivery on orders up to {₹3,000}, with a {₹49} charge.",
+    "Delivery to {Rest of India} is {free}. It takes {4–7 days}. Pay online.",
     "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
   ],
   "sparseMissing": [],
@@ -1277,16 +1277,16 @@ exports[`policy words today (S5a·0) > shipping · refund_only · zones off · E
 exports[`policy words today (S5a·0) > shipping · refund_only · zones on · EkCode off 1`] = `
 {
   "complete": [
-    "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
-    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} charge.",
-    "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
+    "We dispatch within {2 working days}. Delivery cost and time depend on your PIN code.",
+    "Delivery to {Metro} costs {₹50}, free above {₹1,999}. It takes {2–3 days}. You can pay on delivery on orders up to {₹3,000}, with a {₹49} charge.",
+    "Delivery to {Rest of India} is {free}. It takes {4–7 days}. Pay online.",
     "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
   ],
   "missing": [],
   "sparse": [
-    "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
-    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} charge.",
-    "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
+    "We dispatch within {2 working days}. Delivery cost and time depend on your PIN code.",
+    "Delivery to {Metro} costs {₹50}, free above {₹1,999}. It takes {2–3 days}. You can pay on delivery on orders up to {₹3,000}, with a {₹49} charge.",
+    "Delivery to {Rest of India} is {free}. It takes {4–7 days}. Pay online.",
     "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
   ],
   "sparseMissing": [],
@@ -1296,16 +1296,16 @@ exports[`policy words today (S5a·0) > shipping · refund_only · zones on · Ek
 exports[`policy words today (S5a·0) > shipping · refund_only · zones on · EkCode on 1`] = `
 {
   "complete": [
-    "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
-    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} charge.",
-    "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
+    "We dispatch within {2 working days}. Delivery cost and time depend on your PIN code.",
+    "Delivery to {Metro} costs {₹50}, free above {₹1,999}. It takes {2–3 days}. You can pay on delivery on orders up to {₹3,000}, with a {₹49} charge.",
+    "Delivery to {Rest of India} is {free}. It takes {4–7 days}. Pay online.",
     "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
   ],
   "missing": [],
   "sparse": [
-    "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
-    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} charge.",
-    "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
+    "We dispatch within {2 working days}. Delivery cost and time depend on your PIN code.",
+    "Delivery to {Metro} costs {₹50}, free above {₹1,999}. It takes {2–3 days}. You can pay on delivery on orders up to {₹3,000}, with a {₹49} charge.",
+    "Delivery to {Rest of India} is {free}. It takes {4–7 days}. Pay online.",
     "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
   ],
   "sparseMissing": [],

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { messageKey, sendAfter, ORDER_MESSAGES } from '../events'
 import { stillTrue } from '../still'
-import { fill, firstName, unknownPlaceholders } from '../placeholders'
+import { fill, firstName, placeholdersFor, unknownPlaceholders } from '../placeholders'
 import type { OrderMoments } from '@/domains/orders/order-state'
 
 const t0 = new Date('2026-11-11T10:00:00Z')
@@ -56,6 +56,15 @@ describe('placeholders', () => {
     expect(fill('From [Store name]', { 'Store name': 'Kesar Studio' })).toBe('From Kesar Studio')
     expect(fill('From [Shop name]', { 'Store name': 'Kesar Studio' })).toBe('From Kesar Studio')
     expect(unknownPlaceholders('[Store name] and [Shop name]')).toEqual([])
+  })
+  it('[Refund time] is on the cancelled email\'s menu only, and accepted only there (S5a·2b)', () => {
+    expect(placeholdersFor('cancelled')).toContain('Refund time')
+    for (const k of ORDER_MESSAGES.filter((x) => x !== 'cancelled')) {
+      expect(placeholdersFor(k)).not.toContain('Refund time')
+      expect(unknownPlaceholders('Back in [Refund time]', k)).toEqual(['Refund time'])
+    }
+    expect(unknownPlaceholders('Back in [Refund time]')).toEqual(['Refund time'])
+    expect(unknownPlaceholders('Back in [Refund time]', 'cancelled')).toEqual([])
   })
   it('first name only, capped', () => {
     expect(firstName('  Asha Rao ')).toBe('Asha')

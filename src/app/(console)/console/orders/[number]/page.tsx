@@ -217,7 +217,7 @@ export default async function OrderPage({ params }: { params: Promise<{ number: 
                 <div key={`${x.class}-${i}`} className="flex justify-between text-ok-text"><dt>{x.class === 'payment' ? (saysOnline(x.title) ? x.title : `${x.title} (paid online)`) : `Offer · ${x.title}`}</dt><dd>−<Money paise={paise(x.amount)} /></dd></div>
               ))}
               <div className="flex justify-between"><dt>Delivery{offers.some((x) => x.class === 'shipping') ? ' (offer)' : ''}</dt><dd>{o.shipping ? <Money paise={paise(o.shipping)} /> : 'Free'}</dd></div>
-              {o.codCharge ? <div className="flex justify-between"><dt>Pay on delivery fee</dt><dd><Money paise={paise(o.codCharge)} /></dd></div> : null}
+              {o.codCharge ? <div className="flex justify-between"><dt>Pay on delivery charge</dt><dd><Money paise={paise(o.codCharge)} /></dd></div> : null}
               {Number(o.gstTotal) !== 0 ? <div className="flex justify-between text-muted-foreground"><dt>GST {o.pricesIncludeGst ? '(included)' : ''}</dt><dd><Money paise={paise(o.gstTotal)} /></dd></div> : null}
               <div className="flex justify-between pt-1 font-medium"><dt>Total</dt><dd><Money paise={paise(o.total)} /></dd></div>
             </dl>

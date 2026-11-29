@@ -346,7 +346,7 @@ export function Checkout({ shopName, legalName, privacyHref, returnLine, gst = {
         {q && (codOk ? (
           <label className={`store-pay block cursor-pointer rounded-[var(--store-radius)] border bg-store-paper p-3 ${method === 'cod' ? 'border-store-ink shadow-[0_0_0_1px_var(--store-ink)]' : 'border-store-line'}`}>
             <span className="flex items-center gap-2"><input type="radio" name="pay" checked={method === 'cod'} onChange={() => choose('cod')} className="accent-store-ink" /><b className="font-medium">Pay on delivery</b><span className="ml-auto tabular-nums">{inr(q.cod!.total)}</span></span>
-            <span className="ml-6 block text-sm text-store-sub">{q.cod!.charge ? `Includes a ${inr(q.cod!.charge)} Pay on delivery fee. ` : ''}Cash or UPI to the courier.{saving ? ` No ${inr(saving.amount)} online saving.` : ''}</span>
+            <span className="ml-6 block text-sm text-store-sub">{q.cod!.charge ? `Includes a ${inr(q.cod!.charge)} Pay on delivery charge. ` : ''}Cash or UPI to the courier.{saving ? ` No ${inr(saving.amount)} online saving.` : ''}</span>
           </label>
         ) : (
           // feedback-ok: rule 5 — why Pay on delivery is not offered, on its own card
@@ -368,7 +368,7 @@ export function Checkout({ shopName, legalName, privacyHref, returnLine, gst = {
         <div className="mt-2 space-y-1 text-sm">
           <OfferRows applied={method === 'cod' ? q.cod?.applied ?? [] : q.appliedPrepaid.filter((a) => a.class !== 'payment' || method === 'prepaid')} />
           <p className="flex justify-between"><span>Delivery</span><span>{q.shipping ? inr(q.shipping) : 'Free'}</span></p>
-          {method === 'cod' && q.cod?.charge ? <p className="flex justify-between"><span>Pay on delivery fee</span><span>{inr(q.cod.charge)}</span></p> : null}
+          {method === 'cod' && q.cod?.charge ? <p className="flex justify-between"><span>Pay on delivery charge</span><span>{inr(q.cod.charge)}</span></p> : null}
           {q.arrives && q.deliverable && <p className="flex justify-between text-store-sub"><span>Arrives</span><span>{dayRange(q.arrives)}</span></p>}
           {/* feedback-ok: the address's answer beside the total it stops (a state of this PIN code, not a failure after a button) */}
           {!q.deliverable && <p role="alert" className="ck-fe text-sm text-store-bad">{mark('#ck-a')}This shop does not deliver to this PIN code yet.</p>}

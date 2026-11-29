@@ -16,6 +16,12 @@ const known = (name: string): Placeholder | null => (PLACEHOLDERS as readonly st
 
 const TOKEN = /\[([A-Za-z ]{2,24})\]/g
 
+/** The placeholders an email kind's words may use: [Refund time] only where its words speak of a refund (the cancelled
+ *  email, S5a·2b words review). Without a kind, the menu without it. */
+export function placeholdersFor(kind?: string): readonly Placeholder[] {
+  return kind === 'cancelled' ? PLACEHOLDERS : PLACEHOLDERS.filter((p) => p !== 'Refund time')
+}
+
 /** Fills each line; drops a line naming a placeholder with no value (or an unknown one). */
 export function fill(text: string, values: Values): string {
   return text.split('\n').flatMap((line) => {
@@ -30,9 +36,10 @@ export function fill(text: string, values: Values): string {
   }).join('\n')
 }
 
-/** The placeholders a text names that are not on the menu (refused when a shop saves). */
-export function unknownPlaceholders(text: string): string[] {
-  return [...text.matchAll(TOKEN)].map((m) => m[1]!).filter((n) => !known(n))
+/** The placeholders a text names that are not on this kind's menu (refused when a shop saves). */
+export function unknownPlaceholders(text: string, kind?: string): string[] {
+  const menu = placeholdersFor(kind)
+  return [...text.matchAll(TOKEN)].map((m) => m[1]!).filter((n) => { const k = known(n); return !k || !menu.includes(k) })
 }
 
 /** A first name for a subject line: the first word, at most 30 characters (security review S4). */

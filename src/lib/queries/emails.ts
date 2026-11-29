@@ -36,10 +36,11 @@ export async function shopEmailSettings(tenantId: string) {
 }
 
 /** A save's words, checked: within limits, placeholders from the menu only, plain text (links are the button's). */
-export function checkWords(w: EmailWords): string | null {
+export function checkWords(w: EmailWords, kind: OrderMessage): string | null {
   for (const f of WORD_FIELDS) {
     if (w[f].length > WORD_LIMITS[f]) return `Too long: ${f} (up to ${WORD_LIMITS[f]} characters).`
-    if (unknownPlaceholders(w[f]).length) return `Pick from the Insert menu. [${unknownPlaceholders(w[f])[0]}] is not one of them.`
+    const unknown = unknownPlaceholders(w[f], kind)
+    if (unknown.length) return `Pick from the Insert menu. [${unknown[0]}] is not one of them.`
     if (/<[a-z/!]|https?:\/\//i.test(w[f])) return 'Text only. The button links to the order.'
   }
   return w.subject.trim() && w.heading.trim() ? null : 'A subject and a heading are needed.'

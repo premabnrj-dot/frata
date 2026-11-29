@@ -86,9 +86,9 @@ export type FactKey = (typeof FACT_KEYS)[number]
 export const FACT_LABEL: Record<FactKey, string> = {
   return_window: 'return window', refund_time: 'refund time', care_email: 'customer care email', care_phone: 'customer care phone',
   grievance_officer: 'grievance officer', grievance_email: 'grievance email', grievance_phone: 'grievance phone', legal_name: 'legal business name',
-  registered_address: 'registered address', shop_name: 'shop name', dispatch_time: 'dispatch time', metro_time: 'metro delivery time',
+  registered_address: 'registered address', shop_name: 'store name', dispatch_time: 'dispatch time', metro_time: 'metro delivery time',
   rest_time: 'delivery time elsewhere', delivery_zone: 'delivery zone', shipping_charge: 'shipping charge', free_above: 'free shipping above',
-  delivery_time: 'delivery time', cod_limit: 'Pay on delivery limit', cod_charge: 'Pay on delivery charge',
+  delivery_time: 'delivery time', cod_limit: 'pay on delivery limit', cod_charge: 'pay on delivery charge',
 }
 
 /** A run of text, or a fact from settings — `value` null when the merchant has not filled it in. */
@@ -116,12 +116,14 @@ export function renderPolicy(page: PolicyPage, f: PolicyFacts, inr: (paise: numb
       ]
     case 'shipping':
       if (f.zones?.length) return [
-        [t('We dispatch within '), fact('dispatch_time', `${f.dispatchDays} working day${f.dispatchDays === 1 ? '' : 's'}`), t('. What delivery costs and how long it takes depend on your PIN code:')],
-        ...f.zones.map((z) => [fact('delivery_zone', z.name), t(': delivery '), fact('shipping_charge', z.charge ? inr(z.charge) : 'free'),
-          ...(z.charge && z.freeAbove ? [t(', free on orders above '), fact('free_above', inr(z.freeAbove))] : []),
-          t(', in '), fact('delivery_time', `${z.daysMin}–${z.daysMax} days`), t('; '),
-          ...(f.codOn && z.codOn ? [t('Pay on delivery available'), ...(z.codMax ? [t(' on orders up to '), fact('cod_limit', inr(z.codMax))] : []),
-            ...(z.codCharge ? [t(', with a '), fact('cod_charge', inr(z.codCharge)), t(' charge')] : [])] : [t('pay online')]), t('.')]),
+        [t('We dispatch within '), fact('dispatch_time', `${f.dispatchDays} working day${f.dispatchDays === 1 ? '' : 's'}`), t('. Delivery cost and time depend on your PIN code.')],
+        // One zone, short sentences (S5a·2b words review): "Delivery to {zone} costs {charge}, free above {amount}. It takes
+        // {days}. You can pay on delivery on orders up to {limit}."
+        ...f.zones.map((z) => [t('Delivery to '), fact('delivery_zone', z.name),
+          ...(z.charge ? [t(' costs '), fact('shipping_charge', inr(z.charge)), ...(z.freeAbove ? [t(', free above '), fact('free_above', inr(z.freeAbove))] : [])] : [t(' is '), fact('shipping_charge', 'free')]),
+          t('. It takes '), fact('delivery_time', `${z.daysMin}–${z.daysMax} days`), t('. '),
+          ...(f.codOn && z.codOn ? [t('You can pay on delivery'), ...(z.codMax ? [t(' on orders up to '), fact('cod_limit', inr(z.codMax))] : []),
+            ...(z.codCharge ? [t(', with a '), fact('cod_charge', inr(z.codCharge)), t(' charge')] : []), t('.')] : [t('Pay online.')])]),
         [t('The product page and checkout show the charge, the fee and the date for your PIN code before you order.')],
       ]
       return [

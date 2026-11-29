@@ -22,7 +22,8 @@ export function boundAnswer(kind: Bound, f: PolicyFacts, overrides: Partial<Reco
   const paras = renderPolicy(page, f, inr)
   const pick = kind === 'returns' ? paras[0]
     : kind === 'delivery' ? paras[0]
-    : f.codOn ? paras.find((p) => p.some((x) => 'text' in x && x.text.startsWith('Pay on delivery')))
+    // The flat page's "Pay on delivery is available…", or a zone's "…You can pay on delivery…" (S5a·2b's zone sentences).
+    : f.codOn ? paras.find((p) => p.some((x) => 'text' in x && /^(?:Pay on delivery|You can pay on delivery)\b/.test(x.text)))
     : [{ text: 'No. Every order is paid online when you place it.' }] as Piece[]
   if (!pick || pick.some((x) => 'fact' in x && x.value === null)) return null
   return { pieces: pick }

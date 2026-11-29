@@ -25,7 +25,7 @@ export function CodPreview({ f }: { f: ShopFacts }) {
       ) : cod.offered ? (
         <div className={card}>
           <span className="flex justify-between gap-3"><b className="font-medium">Pay on delivery</b><span className="font-num tabular-nums">{inr(bag + ship + f.codCharge)}</span></span>
-          <span className="text-label text-muted-foreground">{f.codCharge > 0 ? `Includes a ${inr(f.codCharge)} Pay on delivery fee. ` : ''}Cash or UPI to the courier.</span>
+          <span className="text-label text-muted-foreground">{f.codCharge > 0 ? `Includes a ${inr(f.codCharge)} Pay on delivery charge. ` : ''}Cash or UPI to the courier.</span>
         </div>
       ) : (
         <div className={card}><b className="font-medium">A {inr(bag)} bag</b><span className="text-label text-muted-foreground">{codWhyNot(cod, inr)}</span></div>

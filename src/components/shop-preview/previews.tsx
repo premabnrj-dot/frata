@@ -116,7 +116,7 @@ export function CheckoutPreview({ f }: { f: ShopFacts }) {
         {f.codOn && (
           <div className={`rounded-sm border border-store-line p-2 ${why ? 'text-store-sub' : ''}`}>
             Pay on delivery{why ? <><br /><span className="text-xs text-store-bad">{why}</span></>
-              : <> · <b className="font-mono">{inr(codTotal)}</b>{f.codCharge > 0 && <><br /><span className="text-xs">Includes a {inr(f.codCharge)} Pay on delivery fee</span></>}</>}
+              : <> · <b className="font-mono">{inr(codTotal)}</b>{f.codCharge > 0 && <><br /><span className="text-xs">Includes a {inr(f.codCharge)} Pay on delivery charge</span></>}</>}
           </div>
         )}
         {f.codOn && f.codBlockedPincodes.length > 0 && <p className="text-xs text-store-sub">Not offered to {f.codBlockedPincodes.length} pincode{f.codBlockedPincodes.length === 1 ? '' : 's'} you listed.</p>}

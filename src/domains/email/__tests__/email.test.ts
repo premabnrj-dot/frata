@@ -69,7 +69,7 @@ describe('default words', () => {
   it('fit their limits and use only menu placeholders', () => {
     for (const k of ORDER_MESSAGES) for (const f of WORD_FIELDS) {
       expect(DEFAULT_WORDS[k][f].length).toBeLessThanOrEqual(WORD_LIMITS[f])
-      expect(unknownPlaceholders(DEFAULT_WORDS[k][f])).toEqual([])
+      expect(unknownPlaceholders(DEFAULT_WORDS[k][f], k)).toEqual([])
     }
   })
 })

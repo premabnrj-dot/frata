@@ -4,7 +4,7 @@ import { useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
-import { PLACEHOLDERS } from '@/domains/messaging/placeholders'
+import { placeholdersFor } from '@/domains/messaging/placeholders'
 import { WORD_LIMITS, type EmailWords } from '@/domains/email/words'
 import { saveEmailAction, sendTestAction } from '../actions'
 import { FIELD_BOX } from '@/components/ui/field'
@@ -43,7 +43,7 @@ export function Editor({ kind, words, defaults, on, readOnly }: { kind: string; 
       ))}
       {!readOnly ? (
         <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">Insert:
-          {PLACEHOLDERS.map((p) => <button key={p} type="button" onClick={() => insert(p)} className="rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-foreground hover:bg-accent">{p}</button>)}
+          {placeholdersFor(kind).map((p) => <button key={p} type="button" onClick={() => insert(p)} className="rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-foreground hover:bg-accent">{p}</button>)}
         </p>
       ) : null}
       {!readOnly ? (

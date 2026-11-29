@@ -198,7 +198,7 @@ export default {
         const wc = p.getByRole('region', { name: 'What changes' })
         await wc.getByText('Paid online').waitFor()
         // Its fee in rupees: Razorpay keeps all of it (unit-economics review 2026-11-12).
-        await wc.locator('[data-settle="refund"]').filter({ hasText: 'Refund ₹2,490' }).filter({ hasText: `Razorpay keeps its ${inrE(H.payment.fee)} fee` }).waitFor()
+        await wc.locator('[data-settle="refund"]').filter({ hasText: 'Refund ₹2,490' }).filter({ hasText: `Razorpay keeps its ${inrE(H.payment.fee)} fee.` }).waitFor()
         assert.ok(await wc.getByLabel(/Email Page the refund/).isChecked())
         await wc.getByRole('button', { name: 'Save and refund ₹2,490' }).waitFor()
         await p.screenshot({ path: t.out('paid-lower'), fullPage: true })
@@ -221,7 +221,7 @@ export default {
         assert.ok(sent, 'Razorpay got the refund')
         assert.deepEqual([sent.amount, sent.speed_requested, sent.idempotency_key, sent.payment_id], [249000, 'normal', r.id, H.payment.id])
         await p.reload()
-        await p.locator('[data-refunds]').getByText(/refunded · 5–10 working days/).waitFor()
+        await p.locator('[data-refunds]').getByText(/sent · reaches the shopper in 5–10 working days/).waitFor()
         // Cancelling now: the dialog names what the payments still hold and what has gone back already.
         await p.getByRole('button', { name: 'More' }).click(); await p.getByRole('menuitem', { name: 'Cancel order…' }).click()
         const dlg = p.getByRole("dialog").filter({ hasText: `Cancel ${label(top + 4)}?` })
@@ -233,7 +233,7 @@ export default {
         assert.equal(await total(H.id), 249000)
         // The shopper's page: the refund is on its way.
         const s = await t.browser.newContext(); const q = await s.newPage()
-        await q.goto(SHOP + `/orders#t=${orderToken(H.id)}`); await q.getByText('Refund on its way · 5–10 working days').waitFor()
+        await q.goto(SHOP + `/orders#t=${orderToken(H.id)}`); await q.getByText('Refund on its way. Your bank takes 5–10 working days.').waitFor()
         await s.close()
       })
 

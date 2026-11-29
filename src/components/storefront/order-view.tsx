@@ -156,11 +156,11 @@ export function OrderView({ prefix, returnsHref, thanks }: { prefix: string; ret
       <dl className="space-y-1 text-sm">
         {(v.savings ?? []).map((s, i) => <div key={`${s.title}-${i}`} className="flex justify-between text-store-good"><dt>{s.title}</dt><dd className="tabular-nums">−{inr(s.amount)}</dd></div>)}
         <div className="flex justify-between"><dt>Delivery</dt><dd>{v.shipping ? inr(v.shipping) : 'Free'}</dd></div>
-        {v.method === 'cod' && v.codCharge > 0 && <div className="flex justify-between"><dt>Pay on delivery fee</dt><dd>{inr(v.codCharge)}</dd></div>}
+        {v.method === 'cod' && v.codCharge > 0 && <div className="flex justify-between"><dt>Pay on delivery charge</dt><dd>{inr(v.codCharge)}</dd></div>}
         <div className="flex justify-between pt-1 text-base"><dt className="font-medium">{v.collect > 0 && cashAtDoor(v.state) ? `Keep ${inr(v.collect)} ready` : v.collect > 0 && v.state === 'delivered' ? 'Paid on delivery' : v.method === 'prepaid' && placed ? 'Paid online' : 'Total'}</dt>
           <dd className="tabular-nums">{v.method === 'cod' ? 'cash or UPI' : inr(v.total)}</dd></div>
         {v.paidAfterSwitch && <p className="text-store-good">Your online payment went through: nothing to pay on delivery.</p>}
-        {(v.refunds ?? []).map((x, i) => <div key={`refund-${i}`} className="flex justify-between gap-4 text-store-good"><dt>Refund on its way · {bankTimeWords()}</dt><dd className="tabular-nums">{inr(x.amount)}</dd></div>)}
+        {(v.refunds ?? []).map((x, i) => <div key={`refund-${i}`} className="flex justify-between gap-4 text-store-good"><dt>Refund on its way. Your bank takes {bankTimeWords()}.</dt><dd className="tabular-nums">{inr(x.amount)}</dd></div>)}
         <div className="flex justify-between text-store-sub"><dt>To</dt><dd>{v.to}{v.phone ? ` · phone ${v.phone}` : ''}</dd></div>
         {v.email ? <div className="flex justify-between gap-4 text-store-sub"><dt>Updates to</dt><dd className="break-all text-right">{v.email}</dd></div> : null}
       </dl>

@@ -38,7 +38,7 @@ export async function saveEmailAction(kind: string, words: EmailWords | null | u
     const w = Words.safeParse(words)
     if (!w.success) return { ok: false, error: 'Check the fields.' }
     clean = Object.fromEntries(WORD_FIELDS.map((f) => [f, w.data[f].replace(/\r/g, '').trim()])) as EmailWords
-    const bad = checkWords(clean)
+    const bad = checkWords(clean, k.data)
     if (bad) return { ok: false, error: bad }
   }
   try {
@@ -59,7 +59,7 @@ export async function sendTestAction(kind: string, words: EmailWords): Promise<R
   const k = Kind.safeParse(kind)
   const w = Words.safeParse(words)
   if (!k.success || !w.success) return { ok: false, error: 'Check the fields.' }
-  const bad = checkWords(w.data)
+  const bad = checkWords(w.data, k.data)
   if (bad) return { ok: false, error: bad }
   if (!EMAIL_SHOP_DOMAIN) return { ok: false, error: 'Email is not set up yet.' }
   try {

@@ -8091,7 +8091,10 @@ do $$ declare r text; c text; begin
   foreach c in array array['site_links', 'placed_photo', 'site_links_approved'] loop
     if not has_column_privilege('frata_app', 'public.checkout_design', c, 'update') then raise exception 'FAIL: 113 frata_app can''t update %', c; end if;
     if has_column_privilege('frata_builder', 'public.checkout_design', c, 'update') then raise exception 'FAIL: 113 frata_builder may update %', c; end if;
-    foreach r in array array['anon', 'authenticated', 'service_role', 'frata_admin'] loop
+    -- every role but the two (S5a·2b, tenancy audit LOW 4: frata_studio_cron and any role added later count too); a
+    -- superuser, Postgres's own pg_* roles and a role that holds the two by membership are not this check's business
+    for r in select rolname from pg_roles where not rolsuper and rolname !~ '^pg_' and rolname not in ('frata_app', 'frata_builder')
+        and not pg_has_role(rolname, 'frata_app', 'usage') and not pg_has_role(rolname, 'frata_builder', 'usage') loop
       if has_column_privilege(r, 'public.checkout_design', c, 'select') or has_column_privilege(r, 'public.checkout_design', c, 'update') then raise exception 'FAIL: 113 % holds %', r, c; end if;
     end loop;
   end loop;

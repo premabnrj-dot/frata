@@ -23,6 +23,8 @@ import * as discounts from '../checkout/discounts'
 import * as discountStyles from '../checkout/discount-styles'
 import * as offerText from '../checkout/offer-text'
 import * as saysOnline from '../checkout/says-online'
+import * as answers from '../policies/answers'
+import * as answersFacts from '../policies/answers-facts'
 
 // Page weight (2026-11-23, docs/plans/2026-11-23-page-weight.md): a browser imports a domain file's zod-free half, the
 // server its original, which re-exports the half. They must be ONE value, never a copy that drifts: each name a half
@@ -32,6 +34,7 @@ const pairs: [string, Record<string, unknown>, Record<string, unknown>][] = [
   ['themes/site', site, siteFacts], ['themes/layer', layer, layerFacts], ['catalogue/stories', stories, storiesFacts],
   ['catalogue/product-form', productForm, readiness], ['orders/documents', documents, printCap],
   ['checkout/discounts', discounts, discountStyles], ['checkout/offer-text', offerText, saysOnline],
+  ['policies/answers', answers, answersFacts],
 ]
 
 describe('a browser half and its original are one value', () => {

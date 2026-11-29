@@ -1,11 +1,13 @@
-// The risk facts query (src/lib/queries/order-risk.ts) on a real Postgres, tenant A of the proof, then the rules.
-// Skipped unless INT_DB_HOST is set (CI). It commits rows under a random phone so runs do not meet.
+// The risk facts query (src/lib/queries/order-risk.ts) on a real Postgres, then the rules. Shop A is a throwaway store
+// of its own (S5a·2b impact review): the proof's tenant A gathers cheap COD orders from other int tests and earlier runs,
+// and once it holds enough of them its usual COD order made this test's first order "Over twice your usual" (medium).
+// Shop B is the proof's B. Skipped unless INT_DB_HOST is set (CI). It commits rows under a random phone so runs do not meet.
 import { describe, expect, it } from 'vitest'
+import postgres from 'postgres'
 
 const host = process.env.INT_DB_HOST
 const dbName = process.env.INT_DB_NAME ?? 'frata_proof'
 const pass = process.env.INT_DB_PASSWORD ?? 'x'
-const A = '11111111-1111-1111-1111-111111111111'
 const B = '22222222-2222-2222-2222-222222222222'
 
 describe.skipIf(!host)('risk facts', () => {
@@ -16,6 +18,9 @@ describe.skipIf(!host)('risk facts', () => {
     const { riskFactsFor } = await import('@/lib/queries/order-risk')
     const { eq } = await import('drizzle-orm')
     const { risk } = await import('@/domains/orders/risk')
+    const su = postgres(process.env.ADMIN_URL ?? `postgresql://postgres@${host}/${dbName}`, { max: 1, onnotice: () => {} })
+    const [{ id: A }] = await su<[{ id: string }]>`insert into tenants (slug, name) values (${'int-risk-' + Date.now()}, 'Int risk') returning id`
+    await su.end()
     const phone = `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`
     const t0 = new Date('2026-11-07T04:00:00Z') // 09:30 IST
     const at = (h: number) => new Date(t0.getTime() + h * 3_600_000)

@@ -108,6 +108,11 @@ describe('FAQ answers follow the policy (S5a·0)', () => {
     expect(said('delivery')).toBe(text([renderPolicy('shipping', full, inr)[0]!]))
     expect(said('cod')).toBe('Pay on delivery is available on orders up to ₹3,000, with a ₹49 charge shown before you order.')
     expect(boundAnswer('cod', { ...full, codOn: false }, none, inr)).toEqual({ pieces: [{ text: 'No. Every order is paid online when you place it.' }] })
+    // With Delivery Zones, the first zone that takes Pay on delivery answers (S5a·2b's zone sentences).
+    const zoned = { ...full, zones: [{ name: 'Rest of India', charge: 0, freeAbove: null, daysMin: 4, daysMax: 7, codOn: false, codCharge: 0, codMax: null },
+      { name: 'Metro', charge: 5000, freeAbove: 199900, daysMin: 2, daysMax: 3, codOn: true, codCharge: 4900, codMax: 300000 }] }
+    const r = boundAnswer('cod', zoned, none, inr)
+    expect(r && 'pieces' in r ? answerText(r.pieces) : r).toBe('Delivery to Metro costs ₹50, free above ₹1,999. It takes 2–3 days. You can pay on delivery on orders up to ₹3,000, with a ₹49 charge.')
   })
   it('a rewritten page answers { policy }; a blank one does not; a missing fact leaves the question out', () => {
     expect(boundAnswer('returns', full, { returns: 'Our own words.' }, inr)).toEqual({ policy: 'returns' })
