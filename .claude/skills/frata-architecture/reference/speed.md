@@ -8,6 +8,20 @@ Part of `frata-architecture` (SKILL.md holds the rules every change obeys: layer
 
 ## Speed (review 2026-11-08; findings P1–P15 in `docs/research/2026-11-08-performance-security-motion-review.md`)
 
+**Targets per surface (owner, 2026-11-29; spec `docs/specs/2026-11-29-speed.md`, plan `docs/plans/2026-11-29-speed.md`).**
+p75 over 28 days; met when 95 % of a surface's events fall inside the limit. Read on Admin › Speed.
+
+| Who | Measure | Good | Limit |
+|---|---|---|---|
+| Everyone | Click to first visible change (INP) | ≤ 100 ms | 200 ms |
+| Merchants, partners, staff | Click to the new page's content | ≤ 500 ms | 1 s |
+| Merchants, partners, staff | A save shown | ≤ 100 ms | 300 ms |
+| Merchants, partners, staff | Server time per page | p75 ≤ 150 ms | p95 ≤ 400 ms |
+| Shoppers (390 px, 4G) | LCP · CLS · TTFB | ≤ 2.0 s · ≤ 0.05 · ≤ 400 ms | 2.5 s · 0.1 · 800 ms |
+| Shoppers | Add to bag shown · Pay tapped to Razorpay open | ≤ 100 ms · ≤ 1.0 s | 200 ms · 2.0 s |
+| Database | A statement p95 · statements per page | ≤ 50 ms · ≤ 12 | 100 ms · 20 |
+| Background | Oldest message waiting · webhook to applied | ≤ 1 min · ≤ 30 s | 5 min · 5 min |
+
 Budgets. Each says whether a gate holds it yet:
 
 | Budget | Held by |
