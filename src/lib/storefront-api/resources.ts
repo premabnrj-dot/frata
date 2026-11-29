@@ -2,6 +2,8 @@ import 'server-only'
 import { apiBrand, previewBrand } from '@/lib/queries/brand'
 import { rasterLogoMade } from '@/lib/media/brand-files'
 import * as S from '@/domains/storefront-api/2026-12/schemas'
+import * as S2701 from '@/domains/storefront-api/2027-01/schemas'
+import { policiesIn, policiesOut } from '@/domains/storefront-api/2027-01/policies-map'
 import { collectionOut, collectionPageOut, fromOurStore, MAX_PAGE, offersOut, pageOut, productOut, searchOut, shopOut } from '@/domains/storefront-api/2026-12/map'
 import { apiAnnouncement, apiCatalogue, apiProduct, apiShop, draftCatalogue, previewProduct, shopAnnouncement, shopSettingsFor, type Lookup } from '@/lib/queries/storefront'
 import { BadParam, type ApiCtx } from './request'
@@ -170,4 +172,18 @@ export const RESOURCES = {
     filterPageOut(mapCtx(ctx), await loaders(ctx).catalogue(ctx.tenantId), p.filter, p.page, ctx.now) },
   search: { schema: S.Search, run: async (ctx: ApiCtx, p: { q: string }) =>
     searchOut(mapCtx(ctx), (await loaders(ctx).catalogue(ctx.tenantId)).products, p.q, ctx.now) },
+} as const
+
+/**
+ * VERSION 2027-01's RESOURCES (S5a·5–6): 2026-12's, answering the same, plus `policies`. It reads the shop entry alone:
+ * on the live tree `apiShop` (the API's hour, tags shop:<t> and shop:<t>:settings, so a Settings save and an own-words
+ * save, `refreshShop(t, 'settings')`, make it fresh while the catalogue's copies stay warm; a delivery-zone save purges
+ * shop:<t>); on test and build keys the 60 s settings entry those saves purge too. The mapper gets the named pick.
+ */
+export const RESOURCES_2027_01 = {
+  ...RESOURCES,
+  policies: { schema: S2701.Policies, run: async (ctx: ApiCtx) => {
+    const s = await loaders(ctx).shop(ctx.tenantId)
+    return s ? policiesOut(policiesIn(s), { checkout: `https://${s.host}` }, (n) => formatInr(paise(n))) : null
+  } },
 } as const

@@ -21,7 +21,7 @@ const of = (S: typeof S2612) => ({ Shop: S.Shop, Page: S.Page, Product: S.Produc
 /** What each version answers, resource by resource, and its published description. */
 const VERSIONS: Record<ApiVersion, { resources: Record<string, z.ZodType>; openApi: () => unknown }> = {
   '2026-12': { resources: of(S2612), openApi: openApi2612 },
-  '2027-01': { resources: of(S2701), openApi: openApi2701 },
+  '2027-01': { resources: { ...of(S2701), Policies: S2701.Policies }, openApi: openApi2701 }, // S5a·6: policies
 }
 const shapes = (v: ApiVersion) => Object.fromEntries(Object.entries(VERSIONS[v].resources).map(([k, s]) => [k, z.toJSONSchema(s, { io: 'output' }) as J]))
 const fileOf = (v: string) => join(__dirname, 'released', `${v}.json`)
