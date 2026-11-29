@@ -7,6 +7,7 @@
 // =============================================================================
 import assert from 'node:assert/strict'
 import { CONSOLE, signedIn } from '../lib.mjs'
+import { USERS } from '../constants.mjs'
 
 export default {
   name: 'store-import',
@@ -24,6 +25,7 @@ export default {
       `#S${tag}2,meera@example.com,paid,,fulfilled,,${day(900)},Kurta,,Razorpay,${ph(1)},,`].join('\n')
 
     await t.step('staff are sent to Products › Import', async () => {
+      await db`insert into members (tenant_id, user_id, role) values (${T}, ${USERS.staff.id}, 'staff') on conflict do nothing`
       const ctx = await signedIn(t.browser, 'staff')
       const p = await ctx.newPage(); p.setDefaultTimeout(10_000)
       await p.goto(CONSOLE + '/console/import')
