@@ -1,5 +1,5 @@
 # Bring your store (Shopify and WooCommerce)
-Status: draft · Date: 2026-11-29 · Mockup: https://claude.ai/artifact/Pykb3hFhoeNMJBvrRjwszz (`docs/mockups/2026-11-29-store-import.html`) · Approved: pending
+Status: active · Date: 2026-11-29 · Mockup: https://claude.ai/artifact/Pykb3hFhoeNMJBvrRjwszz (`docs/mockups/2026-11-29-store-import.html`) · Approved: owner, 2026-11-29 (the five recommended calls)
 
 ## Goal
 North star (3) catalogue operations and (1) COD/RTO losses. A brand moving from Shopify or WooCommerce brings three files
