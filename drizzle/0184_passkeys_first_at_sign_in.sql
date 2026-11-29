@@ -92,7 +92,7 @@ begin
   exception when unique_violation then raise exception 'duplicate' using errcode = 'P0001';
   end;
   insert into public.audit_events (tenant_id, actor_user_id, actor_email, actor_kind, action, target, detail)
-    select null, p_uid, pm.email, 'member', 'partner.passkey.add', pm.id::text, jsonb_build_object('name', v_name, 'via', v_via)
+    select null, p_uid, pm.email, 'member', 'partner.passkey.add', pm.id::text, jsonb_build_object('name', v_name, 'via', v_via, 'session', p_session, 'passkey', v_id)
       from public.partner_members pm where pm.id = me.member_id;
   -- A partner owner's first passkey is told to every master admin too (spec § C2).
   perform public.app_partner_notify(me.member_id, 'partner_passkey_added', null, v_name, v_via = 'first' and me.role = 'owner');
@@ -113,7 +113,8 @@ create or replace function app_partner_pk_state(p_uid uuid, p_session uuid) retu
     'fresh', (select jsonb_build_object('name', k.name, 'createdAt', k.created_at) from public.partner_passkeys k
                where k.partner_member_id = me.member_id and k.created_at > now() - interval '15 minutes'
                  and (select count(*) from public.partner_passkeys k2 where k2.partner_member_id = me.member_id) = 1
-                 and not exists (select 1 from public.partner_stepups s where s.user_id = p_uid and s.session_id = p_session)),
+                 and exists (select 1 from public.audit_events a where a.action = 'partner.passkey.add' and a.target = me.member_id::text
+                               and a.detail->>'via' = 'first' and a.detail->>'passkey' = k.id::text and a.detail->>'session' <> p_session::text)),
     'request', (select jsonb_build_object('expiresAt', r.expires_at, 'approved', r.approved_at is not null, 'declined', r.declined_at is not null,
                          'approvedUntil', r.approved_at + interval '10 minutes', 'opensAt', r.opens_at,
                          'approvedBy', case when r.approved_kind = 'staff' then 'Frrata' else (select o.email from public.partner_members o where o.user_id = r.approved_by and o.partner_id = me.partner_id and o.removed_at is null limit 1) end)
@@ -125,7 +126,7 @@ create or replace function app_partner_pk_state(p_uid uuid, p_session uuid) retu
 $$;--> statement-breakpoint
 
 -- "That wasn't me" (screen 6a): this browser lost the race for the first passkey and its person did not make it. The
--- passkey (the only one, saved in the last 15 minutes, by a browser session other than this one) is deleted with its
+-- passkey (the only one, saved as the first in the last 15 minutes, by ANOTHER browser session, as its audit row says) is deleted with its
 -- checks; everyone concerned is told; the window stays closed (the add is on the record), so the next passkey goes
 -- through a person (P2b).
 create or replace function app_partner_pk_disown(p_uid uuid, p_session uuid) returns void
@@ -138,7 +139,8 @@ begin
   select k.id, k.name into v_id, v_name from public.partner_passkeys k
    where k.partner_member_id = me.member_id and k.created_at > now() - interval '15 minutes'
      and (select count(*) from public.partner_passkeys k2 where k2.partner_member_id = me.member_id) = 1
-     and not exists (select 1 from public.partner_stepups s where s.user_id = p_uid and s.session_id = p_session);
+     and exists (select 1 from public.audit_events a where a.action = 'partner.passkey.add' and a.target = me.member_id::text
+                   and a.detail->>'via' = 'first' and a.detail->>'passkey' = k.id::text and a.detail->>'session' <> p_session::text);
   if v_id is null then raise exception 'not_found' using errcode = 'P0001'; end if;
   delete from public.partner_passkeys where id = v_id;
   delete from public.partner_stepups where partner_member_id = me.member_id;

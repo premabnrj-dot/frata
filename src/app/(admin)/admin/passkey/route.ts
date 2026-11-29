@@ -8,7 +8,7 @@ import { passkeySite, staffCookieName, staffCookieSecure } from '@/lib/auth/staf
 import { partnerCookieName, partnerCookieOptions } from '@/lib/auth/partner-cookie'
 import { PASSKEY_BODY_MAX, PasskeyResponse, readCapped } from '@/lib/auth/webauthn'
 import {
-  addOptions, addVerify, approveRequest, partnerCheckFromStaff, confirmOptions, confirmVerify, removePasskey, requestPasskey, type Result,
+  addOptions, addVerify, allowRequest, partnerCheckFromStaff, redeemCode, stopRequest, confirmOptions, confirmVerify, removePasskey, requestPasskey, type Result,
 } from '@/lib/admin/passkeys'
 
 // =============================================================================
@@ -23,7 +23,7 @@ import {
 export const maxDuration = 15
 
 const Body = z.object({
-  op: z.enum(['confirm-options', 'confirm-verify', 'add-options', 'add-verify', 'request', 'approve', 'remove']),
+  op: z.enum(['confirm-options', 'confirm-verify', 'add-options', 'add-verify', 'request', 'redeem', 'allow', 'stop', 'remove']),
   response: PasskeyResponse.optional(),
   name: z.string().trim().min(1).max(40).optional(),
   email: z.string().trim().toLowerCase().email().max(200).optional(),
@@ -50,7 +50,7 @@ export async function POST(request: Request) {
   const proof = staff.ok ? await staffProof(staff.userId) : null
 
   // A change that queued security emails (approve, add, remove) sends them after the response, not at the next drain.
-  if (parsed.op === 'approve' || parsed.op === 'add-verify' || parsed.op === 'remove') after(() => sendStaffNotices().then(() => undefined, () => undefined))
+  if (parsed.op === 'allow' || parsed.op === 'add-verify' || parsed.op === 'remove') after(() => sendStaffNotices().then(() => undefined, () => undefined))
   switch (parsed.op) {
     case 'confirm-options': return send(await confirmOptions(identity, site))
     case 'confirm-verify': {
@@ -70,9 +70,17 @@ export async function POST(request: Request) {
       return send(await addVerify(identity, proof, parsed.response as never, parsed.name, site))
     }
     case 'request': return send(await requestPasskey(identity))
-    case 'approve': {
-      if (!staff.ok || !proof || !parsed.email || !parsed.code) return no(staff.ok ? 'Bad request' : 'Confirm it\'s you first', staff.ok ? 400 : 403)
-      return send(await approveRequest(staff, proof, parsed.email, parsed.code))
+    case 'redeem': {
+      if (!parsed.code) return no('Bad request')
+      return send(await redeemCode(identity, parsed.code))
+    }
+    case 'allow': {
+      if (!staff.ok || !proof || !parsed.email) return no(staff.ok ? 'Bad request' : 'Confirm it\'s you first', staff.ok ? 400 : 403)
+      return send(await allowRequest(staff, proof, parsed.email))
+    }
+    case 'stop': {
+      if (!staff.ok || !proof || !parsed.email) return no(staff.ok ? 'Bad request' : 'Confirm it\'s you first', staff.ok ? 400 : 403)
+      return send(await stopRequest(staff, proof, parsed.email))
     }
     case 'remove': {
       if (!staff.ok || !proof || !parsed.passkeyId) return no(staff.ok ? 'Bad request' : 'Confirm it\'s you first', staff.ok ? 400 : 403)

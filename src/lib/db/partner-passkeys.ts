@@ -36,7 +36,8 @@ const SAYS: Record<string, string> = {
   own_request: 'Someone else must approve your request.',
   bad_code: 'That code doesn’t match. Ask them to read it again.',
   no_person: 'That person left your team. Refresh the page.',
-  no_request: 'That request has ended. Ask them for a new code.',
+  no_request: 'That request has ended.',
+  passkeys_off: 'Passkeys are off. Nothing to ask for.',
   in_use: 'Sign in with another passkey to delete this one.',
   not_found: 'That passkey is already gone.',
 }
@@ -57,7 +58,6 @@ const ceremony = passkeyCeremony({ rpName: 'Frrata Partners', tag: 'partner-pass
 const run = ceremony.run
 const signInAgain = { ok: false as const, error: 'Sign in again.' }
 const fresh = (p: PartnerOk): Result<never> | null => (confirmedRecently(p) ? null : { ok: false, error: CONFIRM_AGAIN })
-const refuse = (code: string) => Object.assign(new Error(code), { cause: { message: code } })
 
 /** What the gate shows: confirm, ask, wait, declined, or add. Null: sign in again (no session id). */
 export async function gateState(p: PartnerIdentity | PartnerOk): Promise<PartnerGate | null> {
@@ -86,17 +86,32 @@ export async function addVerify(p: PartnerIdentity | PartnerOk, response: Regist
   return w ? ceremony.addVerify(w, stepupOf(p), response, name, site) : signInAgain
 }
 
-/** "Ask Pia to call you": a 6-digit code this session shows (15 minutes; an owner's own recovery opens after 24 hours).
- *  `device` and `city` are context for the approver only. */
+/** "Send request" (passkeys, simpler screens 6, 7): no code now (the approver's code comes back with Allow). One open
+ *  request a person: `twice` when another browser had asked too (both ended). `device` and `city` are the approver's context. */
 export async function requestPasskey(p: PartnerIdentity | PartnerOk, device: string | null, city: string | null):
-  Promise<Result<{ code: string; expiresAt: string; opensAt: string | null }>> {
+  Promise<Result<{ expiresAt: string | null; twice: boolean }>> {
   const w = who(p)
   if (!w) return signInAgain
-  const code = String(randomInt(0, 1_000_000)).padStart(6, '0')
   return run('request', async () => {
-    const r = await one<{ expiresAt: string; opensAt: string | null }>(sql`select app_partner_pk_request(${w.userId}::uuid, ${w.sessionId}::uuid, ${codeHash(code)}, ${device}, ${city}) as r`)
-    return { code, expiresAt: r.expiresAt, opensAt: r.opensAt ?? null }
+    const r = await one<{ expiresAt?: string; twice?: boolean }>(sql`select app_partner_pk_request(${w.userId}::uuid, ${w.sessionId}::uuid, null, ${device}, ${city}) as r`)
+    return { expiresAt: r.expiresAt ?? null, twice: !!r.twice }
   })
+}
+
+/** Allow passkey (Team, screen 11): the owner allows a Lead's or Builder's request and gets the 6-digit code to send them
+ *  (shown once; the database keeps its hash, 15 minutes). A check in the last 5 minutes. */
+export async function allowRequest(p: PartnerOk, memberId: string): Promise<Result<{ code: string; email: string }>> {
+  const again = fresh(p)
+  if (again) return again
+  const code = String(randomInt(0, 1_000_000)).padStart(6, '0')
+  return run('allow', async () => ({ code, email: await one<string>(sql`select app_partner_pk_allow(${p.userId}::uuid, ${p.sessionId}::uuid, ${p.stepup}, ${memberId}::uuid, ${codeHash(code)}) as r`) }))
+}
+
+/** The person types the approver's code on the browser that asked (screen 8). False: not that code, or it ended. */
+export async function redeemCode(p: PartnerIdentity | PartnerOk, code: string): Promise<Result<boolean>> {
+  const w = who(p)
+  if (!w) return signInAgain
+  return run('redeem', () => one<boolean>(sql`select app_partner_pk_redeem(${w.userId}::uuid, ${w.sessionId}::uuid, ${codeHash(code)}) as r`))
 }
 
 /** "That wasn't me" (passkeys, simpler screen 6a): this browser lost the race for the person's first passkey and they
@@ -107,19 +122,7 @@ export async function disownPasskey(p: PartnerIdentity | PartnerOk): Promise<Res
   return run('disown', async () => { await db().execute(sql`select app_partner_pk_disown(${w.userId}::uuid, ${w.sessionId}::uuid)`); return null })
 }
 
-/** The owner approves a Lead's request with the code the Lead reads out; a check in the last 5 minutes. */
-export async function approveRequest(p: PartnerOk, memberId: string, code: string): Promise<Result<string>> {
-  const again = fresh(p)
-  if (again) return again
-  // A wrong code comes back null (the definer keeps its counted try); it reads as "doesn't match".
-  return run('approve', async () => {
-    const r = await one<string | null>(sql`select app_partner_pk_approve(${p.userId}::uuid, ${p.sessionId}::uuid, ${p.stepup}, ${memberId}::uuid, ${codeHash(code)}) as r`)
-    if (r === null) throw refuse('bad_code')
-    return r
-  })
-}
-
-/** "Decline request": the owner did not start the call, or doesn't know the device. */
+/** "Stop request" (Team): the owner stops a Lead's or Builder's request (their self path closes for 7 days). */
 export async function declineRequest(p: PartnerOk, memberId: string): Promise<Result<null>> {
   return run('decline', async () => { await db().execute(sql`select app_partner_pk_decline(${p.userId}::uuid, ${p.sessionId}::uuid, ${p.stepup}, ${memberId}::uuid)`); return null })
 }

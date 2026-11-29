@@ -138,7 +138,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
               </div>
             ) : <p className="text-muted-foreground">The team couldn&apos;t be read. Reload to try again.</p>)}
             {tab === 'passkeys' && open.approvedAt && (pk.off ? <p className="text-muted-foreground">Passkeys are off</p>
-              : keys ? <OwnerPasskeysPanel partnerId={open.id} s={keys} now={now.toISOString()} admin={isAdmin} /> : <p className="text-muted-foreground">Confirm it&apos;s you to see passkeys.</p>)}
+              : keys ? <OwnerPasskeysPanel partnerId={open.id} s={keys} admin={isAdmin} /> : <p className="text-muted-foreground">Confirm it&apos;s you to see passkeys.</p>)}
           </Section>
         )}
       </div>

@@ -23,8 +23,6 @@ import { ANY_STAFF, requireStaff } from '@/lib/auth/require-staff'
 import { partnerReturnPath, returnLabel } from '@/domains/partners/passkeys'
 import { signOutAction } from '@/app/(admin)/admin/sign-out/actions'
 
-/** "+91 98450 •••21" (mockup screen 11): the number Frrata will call, its middle hidden. */
-const maskPhone = (phone: string) => { const d = phone.replace(/\D/g, '').slice(-10); return d.length === 10 ? `+91 ${d.slice(0, 5)} •••${d.slice(8)}` : null }
 
 export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { title: { template: '%s · Frrata Partners', default: 'Frrata Partners' } }
@@ -47,7 +45,7 @@ export default async function PartnerLayout({ children }: { children: React.Reac
     const staffWho = staffAuth.ok ? staffAuth : staffAuth.reason === 'needs_passkey' ? staffAuth.identity : null
     const staffState = staffWho && staffWho.userId === auth.identity.userId ? await staffGateState(staffWho).catch(() => null) : null
     const staff = staffState && staffState.passkeys > 0 ? { passkeys: staffState.passkeys, saved: staffState.saved ?? [] } : null
-    return <Toaster calm><PartnerFrame><PartnerGate state={state} ownerName={(p.name || p.businessName).split(' ')[0] || 'your partner owner'} phone={maskPhone(p.phone)} signOut={signOut}
+    return <Toaster calm><PartnerFrame><PartnerGate state={state} ownerName={(p.name || p.businessName).split(' ')[0] || 'your partner owner'} signOut={signOut}
       staff={staff} /></PartnerFrame></Toaster>
   }
   // Signed out (mockup screen 16): back to the same page after signing in again.

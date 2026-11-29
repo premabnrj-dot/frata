@@ -32,13 +32,24 @@ export const staffEnrolmentRequests = pgTable('staff_enrolment_requests', {
   id: id(),
   userId: uuid('user_id').notNull().references(() => platformStaff.userId, { onDelete: 'cascade' }),
   sessionId: uuid('session_id').notNull(),
-  codeHash: text('code_hash').notNull(),
+  /** The hash of the code the approver sends (passkeys, simpler P2b); null until a master admin allows the request. */
+  codeHash: text('code_hash'),
   createdAt: createdAt(),
   expiresAt: at('expires_at').notNull(),
+  /** Another master admin pressed Allow passkey: the code is theirs to send, for 15 minutes. */
+  allowedBy: uuid('allowed_by').references(() => platformStaff.userId, { onDelete: 'cascade' }),
+  allowedAt: at('allowed_at'),
+  /** The person typed the code on the browser that asked: this session may add one passkey for 10 minutes. */
   approvedBy: uuid('approved_by').references(() => platformStaff.userId, { onDelete: 'cascade' }),
   approvedAt: at('approved_at'),
   usedAt: at('used_at'),
-}, (t) => [index('staff_enrolment_requests_user').on(t.userId, t.createdAt)])
+  /** Ended without a passkey: stopped by an admin, a second request ('twice'), a check with a passkey ('checked'). */
+  declinedAt: at('declined_at'),
+  endedReason: text('ended_reason'),
+}, (t) => [
+  index('staff_enrolment_requests_user').on(t.userId, t.createdAt),
+  check('staff_enrolment_requests_ended', sql`${t.endedReason} is null or ${t.endedReason} in ('stopped','twice','checked','release')`),
+])
 
 /** One WebAuthn challenge: bound to (user, session, purpose), 5 minutes, used once. */
 export const staffWebauthnChallenges = pgTable('staff_webauthn_challenges', {
@@ -102,7 +113,7 @@ export const staffNotices = pgTable('staff_notices', {
 }, (t) => [
   index('staff_notices_due').on(t.createdAt).where(sql`${t.sentAt} is null`),
   // T1b: the same pipe sends partner security emails (to the person and the partner's owner; drizzle/0129).
-  check('staff_notices_kind', sql`${t.kind} in ('staff_added','staff_removed','request_approved','passkey_added','passkey_removed','partner_passkey_added','partner_passkey_removed','partner_request_made','partner_request_approved','partner_role_changed','passkeys_off','passkeys_on','store_invite','store_partner_invite')`),
+  check('staff_notices_kind', sql`${t.kind} in ('staff_added','staff_removed','request_approved','passkey_added','passkey_removed','partner_passkey_added','partner_passkey_removed','partner_request_made','partner_request_approved','partner_role_changed','passkeys_off','passkeys_on','store_invite','store_partner_invite','passkey_request_closed')`),
 ])
 
 /**

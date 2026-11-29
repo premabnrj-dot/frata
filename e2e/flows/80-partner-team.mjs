@@ -1,9 +1,9 @@
 // =============================================================================
 // FLOW: partner-team — partner teams T1a and passkeys T1b (docs/plans/2026-11-12-studio-build.md; partner sign-in
-// mockup). The partner's owner invites a lead to one store; the lead signs in and joins; their first passkey needs the
-// owner: a code the lead reads out, declined once ("Did you start this call yourself?" No), then approved; the lead
-// creates the passkey with Chromium's virtual authenticator and sees only that store; the owner gives another, then
-// removes them; Frrata suspends the partner and reinstates it. Screen and database at each step.
+// mockup; passkeys, simpler 2026-11-23). The partner's owner invites a lead to one store; the lead signs in, joins and
+// saves a first passkey with no approval and no call (Chromium's virtual authenticator), seeing only that store; after a
+// lost phone the lead asks, the owner presses Allow passkey and the lead types the code shown to the owner; the owner
+// gives another store, then removes them; Frrata suspends the partner and reinstates it. Screen and database each step.
 // Guards: a lead seeing every store, a lead running the team, a removed lead keeping access, a suspended partner
 // keeping access, an invite field mistake leaving the dialog.
 // =============================================================================
@@ -48,8 +48,6 @@ export default {
 
     const lead = await open('lead', { viewport: { width: 1280, height: 900 } })
     await withAuthenticator(lead)
-    const readCode = async () => lead.locator('[data-code]').getAttribute('data-code')
-    const leadRow = () => pia.getByRole('listitem').filter({ hasText: L.email })
     await t.step('the lead joins (step 1), then saves a first passkey (step 2): no approval, no call (passkeys, simpler P2a)', async () => {
       await lead.goto(CONSOLE + '/join')
       await lead.getByRole('heading', { name: `Join ${partnerName}` }).waitFor()
@@ -112,7 +110,7 @@ export default {
       assert.equal(await lead.evaluate(() => document.activeElement?.textContent), 'No passkey on this browser', 'focus moves to the new heading')
       await lead.screenshot({ path: t.out('no-passkey-here') })
       await lead.getByRole('button', { name: 'Ask for a new passkey' }).click()
-      await lead.getByRole('heading', { name: /^Ask .+ to call you$/ }).waitFor()
+      await lead.getByRole('heading', { name: /^Ask .+ for a new passkey$/ }).waitFor()
       await lead.getByRole('button', { name: 'Use my passkey' }).click()
       await lead.getByRole('heading', { name: 'Confirm it’s you' }).waitFor()
       await lead.getByRole('button', { name: 'Use passkey' }).click()
@@ -133,8 +131,22 @@ export default {
       assert.equal((await db`select count(*)::int n from partner_passkeys k join partner_members pm on pm.id = k.partner_member_id where pm.user_id = ${L.id}`)[0].n, 0)
       await lead.goto(CONSOLE + '/console')
       await lead.getByText('Confirm it’s you in the partner workspace').waitFor()
+      // Passkeys, simpler P2b: no call. The lead asks; the owner allows and reads the code shown; the lead types it.
       await lead.goto(CONSOLE + '/partner')
-      await lead.getByRole('heading', { name: /^Ask .+ to call you$/ }).waitFor()
+      await lead.getByRole('heading', { name: /^Ask .+ for a new passkey$/ }).waitFor()
+      await lead.getByRole('button', { name: 'Send request' }).click()
+      await lead.getByRole('heading', { name: /^Waiting for / }).waitFor()
+      assert.equal(await lead.locator('[data-code]').count(), 0, 'nothing to read aloud')
+      await pia.goto(CONSOLE + '/partner/team')
+      await pia.getByText('Asked for a new passkey').first().waitFor({ timeout: 15_000 })
+      await pia.getByRole('button', { name: 'Allow passkey' }).click()
+      const code = await pia.locator('[data-code]').getAttribute('data-code', { timeout: 15_000 })
+      assert.match(code, /^\d{6}$/)
+      await pia.screenshot({ path: t.out('allow-card') })
+      await lead.getByLabel(/^Code from /).fill(code)
+      await lead.getByRole('button', { name: 'Save passkey' }).click()
+      await lead.getByRole('table', { name: 'Clients' }).waitFor({ timeout: 15_000 })
+      assert.equal((await db`select count(*)::int n from partner_passkey_requests r join partner_members pm on pm.id = r.partner_member_id where pm.user_id = ${L.id} and r.used_at is not null and r.approved_kind = 'owner'`)[0].n, 1)
       await pia.goto(CONSOLE + '/partner/team')
       await row.getByRole('button', { name: 'Remove' }).click()
       const dialog = pia.getByRole('dialog', { name: `Remove ${L.email}?` })
