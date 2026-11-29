@@ -19,7 +19,7 @@ export function LockedFacts({ fields, values, chip = false }: { fields: Field[];
   return (
     <Facts className="grid-cols-[120px_minmax(0,1fr)] md:grid-cols-[180px_minmax(0,1fr)]" rows={fields.map((f) => [
       <span key="l" className="inline-flex items-center">{f.label}{f.tip ? <InfoTip about={f.label.toLowerCase()}>{f.tip}</InfoTip> : null}</span>,
-      chip ? <span key="v" className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1">{valueOf(f, values[f.key])}<Badge>{OWNER_ONLY_WORDS.chip}</Badge></span> : valueOf(f, values[f.key]),
+      chip ? <span key="v" className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1">{valueOf(f, values[f.key])}<Badge className="max-w-full whitespace-normal">{OWNER_ONLY_WORDS.chip}</Badge></span> : valueOf(f, values[f.key]),
     ])} />
   )
 }

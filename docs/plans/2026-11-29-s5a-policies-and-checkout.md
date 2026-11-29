@@ -760,6 +760,9 @@ Delivery, Pay on delivery and legal facts are in shop."
 | 9 | The order-placed page as photo, heading, message, trust, Keep shopping | Those, in that order, then the receipt as today | A broken flow: status, lines, totals, invoice and payment actions | no |
 | 10 | Settings › Policies' Returns block draws the Refund time fact (the mockup now matches the trust line too) but no field to set it | A **Refund time** select in the Returns fields block (§ Words) | The owner's ruling (a setting per store, read by the policy, checkout's trust block, the emails and the API) needs a way to set it; words-reviewer checks the trust line at 390 px, and if it wraps past two lines the owner picks which part drops | no |
 | 11 | The Brand › Checkout review card's menu row "Changed" | Each changed menu's labels and paths, live beside proposed | Security review MED 2: the owner approves the exact menu shown | no |
+| 12 | Settings › Policies shows one page (Returns); the five pages are not drawn | The five pages as a "Policy pages" row of underline buttons above the title (S5a·4) | The plan keeps the five as a list to pick from; the mockup draws only the picked page | no |
+| 13 | **Change** on the facts card | On Returns, focus and scroll to the Returns fields; on the other four, a link to the Settings page that holds their facts (Shipping, Business and GST, Contact) | Their facts are set on other pages; this page has no fields for them | no |
+| 14 | The mockup's facts row "Not returnable" and the "What can't be returned" heading | Not built (as Deviation 3) | No setting holds it | no |
 
 ## Open questions for the orchestrator
 All ten are answered in § Owner's answers and orchestrator's rulings below; the body above follows those answers. Kept

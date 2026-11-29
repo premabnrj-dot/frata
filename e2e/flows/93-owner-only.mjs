@@ -70,6 +70,7 @@ export default {
         const returnsCard = p.locator('section').filter({ has: p.getByRole('heading', { name: 'Returns', exact: true }) })
         await returnsCard.locator('dd').filter({ hasText: 'working days' }).getByText(CHIP, { exact: true }).waitFor()
         const pages = p.getByRole('navigation', { name: 'Policy pages' })
+        await p.waitForLoadState('networkidle')
         await pages.getByRole('button', { name: 'Shipping', exact: true }).click()
         assert.equal(await pages.getByRole('button', { name: 'Shipping', exact: true }).getAttribute('aria-current'), 'page', 'a page still picks the screen')
         await p.getByRole('region', { name: 'Preview of Shipping' }).waitFor()
@@ -219,11 +220,15 @@ export default {
       })
 
       await t.step('S5a·4: a support visit sees Refund time as the same Facts row, with no Ask the owner', async () => {
+        // Meera is Frrata staff only where a flow makes her so (90-ux's fixture): here for this step, as she was after.
+        const wasStaff = await db`select role from platform_staff where user_id = ${USERS.frata.id}`
+        await db`insert into platform_staff (user_id, email, role) values (${USERS.frata.id}, ${USERS.frata.email}, 'support') on conflict (user_id) do nothing`
         const fc = await signedIn(t.browser, 'frata', { viewport: { width: 1280, height: 900 } })
         const q = await fc.newPage(); q.setDefaultTimeout(15_000)
         try {
           await q.goto(CONSOLE + `/admin/merchants/${KESAR}/support`)
-          await q.getByRole('button', { name: /^Open .+ console$/ }).click(); await q.locator('[data-support-banner]').waitFor()
+          await q.getByRole('button', { name: /^Open .+ console$/ }).click().catch(async (e) => { await q.screenshot({ path: t.out('support-start-failed'), fullPage: true }); throw e })
+          await q.locator('[data-support-banner]').waitFor()
           await q.goto(CONSOLE + '/console/settings/policies')
           await q.getByRole('heading', { level: 1, name: 'Policies' }).waitFor()
           const returnsCard = q.locator('section').filter({ has: q.getByRole('heading', { name: 'Returns', exact: true }) })
@@ -234,6 +239,7 @@ export default {
         } finally {
           await db`update support_sessions set ended_at = now() where staff_user_id = ${USERS.frata.id} and ended_at is null`
           await fc.close()
+          if (!wasStaff.length) await db`delete from platform_staff where user_id = ${USERS.frata.id}`.catch(() => {})
         }
       })
 
@@ -243,6 +249,7 @@ export default {
         p.on('dialog', (d) => { scripts.push(d.message()); void d.dismiss() })
         const body = async () => (await db`select body from shop_policies where tenant_id = ${KESAR} and kind = 'returns'`)[0]?.body ?? null
         await p.goto(CONSOLE + '/console/settings/policies')
+        await p.waitForLoadState('networkidle') // a button pressed before the page hydrates does nothing
         await p.getByRole('button', { name: 'Write your own words' }).click()
         const words = p.getByRole('textbox', { name: 'Your words' })
         await words.waitFor()
@@ -274,6 +281,7 @@ export default {
       await t.step('S5a·4: own words over the cap: the error at the textarea, the typed text kept, nothing saved', async () => {
         const p = owner.p
         await p.goto(CONSOLE + '/console/settings/policies')
+        await p.waitForLoadState('networkidle')
         const words = p.getByRole('textbox', { name: 'Your words' })
         await words.waitFor()
         await words.fill('x'.repeat(20_001))

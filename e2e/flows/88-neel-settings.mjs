@@ -169,6 +169,8 @@ export default {
         await db`delete from shop_policies where tenant_id = ${T} and kind = 'returns'`
         await p.setViewportSize({ width: 1280, height: 900 })
         await p.goto(`${CONSOLE}/console/settings/policies`)
+        // A controlled field changed before the page hydrates keeps nothing (as Pickup PIN code above).
+        await p.waitForLoadState('networkidle')
         const refund = p.getByRole('combobox', { name: 'Refund time' })
         assert.equal(await refund.inputValue(), '5-7', 'the default is 5–7 working days')
         await refund.selectOption({ label: '7–10 working days' })
@@ -178,14 +180,16 @@ export default {
         await expectToast(p, 'Saved.', 'ok')
         const [r] = await db`select refund_days_min, refund_days_max from shop_settings where tenant_id = ${T}`
         assert.deepEqual([r.refund_days_min, r.refund_days_max], [7, 10])
-        await until(async () => (await shopPage('/policies/returns')).includes('We send your refund within 7–10 working days of getting the item back'), 90_000)
+        // The page's words as a shopper reads them: each fact is its own element, so the tags come out first.
+        const said = async () => (await shopPage('/policies/returns')).replace(/<[^>]+>/g, '')
+        await until(async () => (await said()).includes('We send your refund within 7–10 working days of getting the item back'), 90_000)
         await p.screenshot({ path: t.out('policies-refund-1280'), fullPage: true })
         // Exchanges only: nothing to promise, the field and the refund line both go.
         await p.getByRole('combobox', { name: 'What shoppers can ask for' }).selectOption({ label: 'An exchange only' })
         assert.equal(await refund.count(), 0, 'Refund time is not drawn')
         await p.getByRole('region', { name: 'Unsaved changes' }).getByRole('button', { name: /^Save/ }).click()
         await expectToast(p, 'Saved.', 'ok')
-        await until(async () => { const b = await shopPage('/policies/returns'); return b.includes('You can exchange an item within') && !b.includes('We send your refund') }, 90_000)
+        await until(async () => { const b = await said(); return b.includes('You can exchange an item within') && !b.includes('We send your refund') }, 90_000)
         const issues = await audit(p)
         assert.deepEqual(issues, [], 'axe: no serious or critical issues')
         await p.setViewportSize({ width: 390, height: 844 })

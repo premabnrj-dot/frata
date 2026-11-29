@@ -284,7 +284,7 @@ export function PoliciesForm({ head, initial, version: startVersion, facts, over
               <h2 ref={fieldsRef} tabIndex={-1} className="text-section font-semibold outline-none">Returns</h2>
               {readOnly
                 ? <LockedFacts fields={fields} values={values} chip />
-                : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                : <div className="grid gap-3 sm:grid-cols-2">
                     {fields.map((f) => <FieldInput key={f.key} f={f} value={values[f.key]} error={errors[f.key]} onChange={(v) => set(f.key, v)} />)}
                   </div>}
             </Section>

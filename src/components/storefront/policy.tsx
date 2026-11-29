@@ -41,7 +41,7 @@ export function PolicyArticle({ page, facts, override, whatsapp, line, shopper =
   override?: string | null; whatsapp?: string | null; line?: string | null; shopper?: boolean; className?: string }) {
   const wa = page === 'contact' ? waLink(whatsapp) : null
   return (
-    <article className={`${className} ck-col max-w-3xl space-y-4 py-10 leading-relaxed`}>
+    <article className={`${className} ck-col max-w-3xl space-y-4 py-10 leading-relaxed [overflow-wrap:anywhere]`}>
       <h1 className="ck-h1 text-3xl" style={{ fontFamily: 'var(--store-display)' }}>{POLICY_TITLE[page]}</h1>
       {page === 'contact' && line && <p className="text-lg text-store-sub">{line}</p>}
       {wa && <p><a className="store-btn inline-flex min-h-11 items-center gap-2 rounded-[var(--store-radius)] bg-store-button px-5 text-sm font-medium text-store-on-button" href={wa} rel="noopener">Chat on WhatsApp</a></p>}

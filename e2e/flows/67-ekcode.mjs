@@ -165,6 +165,9 @@ export default {
             on conflict (tenant_id, kind) do update set body = excluded.body`
           try {
             await q.goto(CONSOLE + '/console/settings/policies')
+            // S5a·4: the picked page is the screen; Privacy says what it needs.
+            await q.waitForLoadState('networkidle')
+            await q.getByRole('navigation', { name: 'Policy pages' }).getByRole('button', { name: 'Privacy', exact: true }).click()
             await q.getByText('Add a line saying your checkout offers EkCode.').waitFor()
             await q.screenshot({ path: t.out('console-privacy-notice'), fullPage: true })
           } finally { await db`delete from shop_policies where tenant_id = ${shop.id} and kind = 'privacy'` }
