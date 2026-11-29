@@ -763,6 +763,7 @@ Delivery, Pay on delivery and legal facts are in shop."
 | 12 | Settings › Policies shows one page (Returns); the five pages are not drawn | The five pages as a "Policy pages" row of underline buttons above the title (S5a·4) | The plan keeps the five as a list to pick from; the mockup draws only the picked page | no |
 | 13 | **Change** on the facts card | On Returns, focus and scroll to the Returns fields; on the other four, a link to the Settings page that holds their facts (Shipping, Business and GST, Contact) | Their facts are set on other pages; this page has no fields for them | no |
 | 14 | The mockup's facts row "Not returnable" and the "What can't be returned" heading | Not built (as Deviation 3) | No setting holds it | no |
+| 15 | Settings page first load (S5a·4) | 149.4 → 149.7 kB, over the gate "≤ S5a·0's figure"; the pin stays 150.9 | The plan assumed the policies form sat inline in the Settings form; on this tree it was already loaded with next/dynamic, so extracting it freed nothing, and the Refund time options and the wrapper add 0.3 kB. Under the pin by 1.2 kB. Accepted by the orchestrator 2026-11-29 | no |
 
 ## Open questions for the orchestrator
 All ten are answered in § Owner's answers and orchestrator's rulings below; the body above follows those answers. Kept
