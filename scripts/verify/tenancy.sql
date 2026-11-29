@@ -6562,7 +6562,7 @@ do $$ begin
 end $$;
 rollback;
 -- A new transaction on A with no bind: nothing to read, spend and closing refuse, the turn binds only while live.
--- The cron's lists run as the runner's own login (K6, 0185); the rest as the app's.
+-- The cron's lists run as the runner's own login (K6, 0188); the rest as the app's.
 begin; set local role frata_app;
 do $$ declare a constant uuid := 'c9100000-0000-0000-0000-000000000001'; b constant uuid := 'c9100000-0000-0000-0000-000000000002';
   p constant uuid := 'c9100000-0000-0000-0000-0000000000f1'; s uuid; t uuid; n int;
@@ -6665,7 +6665,7 @@ do $$ begin
   if exists (select 1 from studio_sessions) or exists (select 1 from studio_messages) or exists (select 1 from studio_turns) then raise exception 'FAIL: 91 a later partner reads the earlier partner''s Studio'; end if;
 end $$;
 rollback;
--- § 108 · V3b K6 (drizzle/0184–0185; docs/plans/2026-11-24-v3b-first.md § K6). Studio for partners who are not staff:
+-- § 108 · V3b K6 (drizzle/0187–0188; docs/plans/2026-11-24-v3b-first.md § K6). Studio for partners who are not staff:
 -- only while the database's own switch is on (platform_switches 'studio_partners'), an owner or an assigned Lead with a
 -- live partner step-up of the membership and a live Supabase session (auth.sessions, tenancy L2); a members row names a
 -- partner membership of the same person (tenancy L3); the cron's lists are the runner's own login's (tenancy M1).

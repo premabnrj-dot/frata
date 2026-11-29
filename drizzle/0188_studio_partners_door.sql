@@ -15,7 +15,7 @@ revoke all on function app_studio_due(integer), app_studio_session_facts(uuid), 
 grant execute on function app_studio_due(integer), app_studio_session_facts(uuid), app_studio_cleanup_of(uuid), app_studio_delete_of(uuid),
   app_studio_mark(uuid, text), app_studio_sweep_binds() to frata_studio_cron;--> statement-breakpoint
 
--- Row 5: the database's own switch for partners who are not staff (platform_switches 'studio_partners', 0184; its
+-- Row 5: the database's own switch for partners who are not staff (platform_switches 'studio_partners', 0187; its
 -- trigger writes the audit row). Off, the door is staff only, as before, whatever the code's switch says.
 create function app_studio_partners_open() returns boolean
   language sql stable security definer set search_path = '' as $$
