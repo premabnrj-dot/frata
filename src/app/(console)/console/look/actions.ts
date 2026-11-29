@@ -20,7 +20,7 @@ import { BLOB_STORE_ID } from '@/lib/env'
 import { refreshShop } from '@/lib/queries/storefront'
 import { lookFacts } from '@/lib/themes/facts'
 import { drainSoon } from '@/lib/outbox/drain'
-import { cleanVideos, releaseUnusedVideos } from '@/lib/queries/videos'
+import { cleanVideos, releaseUnusedVideos } from '@/lib/themes/videos'
 import { discardDraft, lookFor, newDraft, publishRevision, revisionOf, saveDraft, themeAccess, undoPublish } from '@/lib/themes/look'
 
 // =============================================================================

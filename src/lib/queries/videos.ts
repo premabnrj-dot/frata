@@ -3,7 +3,6 @@ import { and, eq, gt, inArray, isNull, lt, lte, sql } from 'drizzle-orm'
 import type { Tx } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant'
 import { planVersions, plans, tenantPlans } from '@/lib/db/schema'
-import { shopThemePublishes, shopThemeRevisions } from '@/lib/db/schema-themes'
 import { products, productVideos, videos } from '@/lib/db/schema-catalogue'
 import { enqueue } from '@/lib/outbox'
 import { capPlan, isLive, MAX_LIVE, mp4Of, notReadyAfterMs, PRODUCT_VIDEO_CAPS, PRODUCT_VIDEO_FAILS_PER_DAY, PRODUCT_VIDEO_PER_HOUR, videoState, type VideoRow, type VideoState, type VideoUse } from '@/domains/video/state'
@@ -20,7 +19,7 @@ export const PER_DAY = 10, PER_DAY_TRIAL = 3, PER_MONTH = 30
 // Product videos (PV·1) count their own rows only, so neither use eats the other's; their caps are by plan
 // (src/domains/video/state.ts PRODUCT_VIDEO_CAPS, owner 2026-11-10).
 
-const ROW = {
+export const ROW = {
   id: videos.id, uploadId: videos.uploadId, assetId: videos.assetId, playbackId: videos.playbackId, muxEnv: videos.muxEnv,
   durationMs: videos.durationMs, width: videos.width, height: videos.height, createdAt: videos.createdAt, readyAt: videos.readyAt,
   mp4ReadyAt: videos.mp4ReadyAt, erroredAt: videos.erroredAt, error: videos.error, removedAt: videos.removedAt, use: videos.use, mp4: videos.mp4,
@@ -166,57 +165,7 @@ export async function removeVideo(tx: Tx, tenantId: string, v: Pick<Video, 'id' 
   else if (v.uploadId) await enqueue(tx, { tenantId, kind: 'mux.upload.cancel', dedupeKey: `mux.upload.cancel:${v.id}`, payload: { videoId: v.id } })
 }
 
-/** Publishes an Undo can still reach: their looks keep their videos (beyond them, history shows the photo). */
-const KEEP_PUBLISHES = 5
-
-/** The videos the shop's open draft or its recent publishes reference (speed review: never every revision ever). */
-async function referenced(tx: Tx, tenantId: string): Promise<Set<string>> {
-  const rows = await tx.execute<{ id: string }>(sql`
-    select distinct s->'video'->>'id' as id
-    from ${shopThemeRevisions} r, jsonb_array_elements(coalesce(r.settings->'home', '[]'::jsonb)) s
-    where r.tenant_id = ${tenantId} and jsonb_typeof(s->'video') = 'object'
-      and (r.id in (select p.revision_id from ${shopThemePublishes} p where p.tenant_id = ${tenantId} order by p.published_at desc limit ${KEEP_PUBLISHES})
-           or not exists (select 1 from ${shopThemePublishes} p where p.tenant_id = ${tenantId} and p.revision_id = r.id))`)
-  return new Set((rows as unknown as { id: string }[]).map((r) => r.id).filter(Boolean))
-}
-
-/** Young rows may be mid-upload, not yet saved into the draft: they are left alone until the upload window is long shut. */
-const SETTLED_MS = 2 * 60 * 60_000
-
-/**
- * At publish and at discard: every video neither the draft nor a recent publish references, and older than an upload
- * could still be, is removed and its Mux side queued. Draft edits (Replace, Remove) only detach; nothing is deleted
- * while Undo can come back to it (architecture review 2026-11-09, finding 5).
- */
-export async function releaseUnusedVideos(tx: Tx, tenantId: string, now: Date): Promise<number> {
-  const used = await referenced(tx, tenantId)
-  const cutoff = new Date(now.getTime() - SETTLED_MS)
-  // Loops only (PV·1): a product's video is never the Look's to release (releaseProductVideos is its net).
-  const rows = await tx.select(ROW).from(videos).where(and(eq(videos.tenantId, tenantId), isNull(videos.removedAt), lt(videos.createdAt, cutoff), eq(videos.use, 'loop')))
-  const gone = rows.filter((v) => !used.has(v.id))
-  for (const v of gone) await removeVideo(tx, tenantId, v, now)
-  return gone.length
-}
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-/**
- * The save check (architecture review minor): a video id in a saved look must be one of this shop's own rows, not
- * removed. Anything else is dropped from the section (the photo shows). Ids that aren't uuids never reach the query.
- */
-export async function cleanVideos<L extends { home?: unknown[] }>(tx: Tx, tenantId: string, layer: L): Promise<L> {
-  const idOf = (s: unknown) => { const id = (s as { video?: { id?: unknown } } | null)?.video?.id; return typeof id === 'string' && UUID.test(id) ? id : null }
-  const ids = (layer.home ?? []).flatMap((s) => { const id = idOf(s); return id ? [id] : [] })
-  const ok = ids.length ? new Set((await tx.select({ id: videos.id }).from(videos).where(and(eq(videos.tenantId, tenantId), inArray(videos.id, ids), isNull(videos.removedAt), eq(videos.use, 'loop')))).map((r) => r.id)) : new Set<string>()
-  const home = (layer.home ?? []).map((s) => {
-    if ((s as { video?: unknown } | null)?.video === undefined) return s
-    const id = idOf(s)
-    if (id && ok.has(id)) return s
-    const { video: _drop, ...rest } = s as Record<string, unknown>
-    return rest
-  })
-  return layer.home ? { ...layer, home } : layer
-}
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** The console's field: one video's state, derived. */
 export async function videoStatus(tx: Tx, tenantId: string, id: string, now: Date, use: VideoUse = 'loop'): Promise<(VideoState & { durationMs: number | null; width: number | null; height: number | null }) | null> {

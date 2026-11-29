@@ -16,7 +16,7 @@ describe.skipIf(!host)('a design\'s loop: kept, held and freed', () => {
     process.env.DATABASE_URL = `postgresql://frata_app:${pass}@${host}/${dbName}`
     const { withTenant } = await import('@/lib/db/tenant')
     const L = await import('@/lib/themes/look')
-    const V = await import('@/lib/queries/videos')
+    const V = await import('@/lib/themes/videos')
     const { videos } = await import('@/lib/db/schema-catalogue')
     const { and, eq, sql } = await import('drizzle-orm')
     const run = <T,>(f: (tx: Parameters<Parameters<typeof withTenant>[1]>[0]) => Promise<T>) => withTenant(A, f)

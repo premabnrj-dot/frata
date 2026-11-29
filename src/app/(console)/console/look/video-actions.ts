@@ -18,7 +18,7 @@ import { createUpload } from '@/lib/video/mux'
 // The look's builders only (CAN_BUILD), never in a support visit. Start: the row is committed BEFORE Mux is asked for
 // the upload (ADR-0008), under the shop's caps, the member's and Frrata's limits (fail closed); the browser gets the
 // upload URL and our video id, nothing else, and sends the file straight to Mux. Replace and Remove are draft edits
-// (the section's `video`); nothing is deleted until publish or discard (queries/videos.ts releaseUnusedVideos).
+// (the section's `video`); nothing is deleted until publish or discard (themes/videos.ts releaseUnusedVideos).
 // =============================================================================
 
 type R<T = object> = ({ ok: true } & T) | { ok: false; error: string }
