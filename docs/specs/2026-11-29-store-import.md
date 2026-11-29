@@ -26,6 +26,16 @@ Status: active · Date: 2026-11-29 · Mockup: https://claude.ai/artifact/Pykb3hF
 - Per-kind allow-lists of columns (unmapped columns never leave the browser) and cell caps; formula escaping keeps the
   product importer's, and the phone reader strips a leading `'`. Phones read through `cleanMobile`.
 
+## Speed review folded in (2026-11-29, measured at the 10× seed)
+- Risk: one `left join lateral` in `riskFactsWith` on index `(tenant_id, phone, placed_at) include (came_back)`: +0.5 ms per
+  Orders page (2.0 ms today); never a pre-aggregate or a stored count. Plus `(tenant_id, job_id)` for Undo.
+- Limits per kind: orders about 40k rows and 25 MB; customers 15 MB. Chunks of 500 orders (about 200 kB), capped by bytes
+  and records so a statement stays far under 65,535 parameters.
+- Past orders skip the lease's re-read of earlier chunks; `import_rows` holds only rows to fix, never cells.
+- Browser parse: papaparse `chunkSize` 1 MB with a yield between chunks, rows built in `step`, only mapped columns kept.
+- First load: Start and Files in the page, the rest through `import()`; target about 142 kB.
+- Past-order chunks revalidate the import page only; the order page's risk read moves into its main transaction.
+
 ## Goal
 North star (3) catalogue operations and (1) COD/RTO losses. A brand moving from Shopify or WooCommerce brings three files
 (products, customers, orders); today only products have a door, under Products. Measure: share of new shops from those
