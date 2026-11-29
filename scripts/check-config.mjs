@@ -22,7 +22,7 @@ const PLATFORM = new Set(['NODE_ENV', 'VERCEL', 'VERCEL_ENV', 'NEXT_RUNTIME'])
 
 /** A constructor and the only place it may be called. */
 const OWNED_CALLS = [
-  ['postgres()', /(^|[^.\w])postgres\(/, f => f === 'src/lib/db/index.ts' || f === 'src/lib/db/admin.ts' || f === 'src/lib/db/actor.ts' || f === 'src/lib/db/analytics.ts', 'src/lib/db/index.ts (frata_app), src/lib/db/admin.ts (frata_admin), src/lib/db/actor.ts (frata_builder) or src/lib/db/analytics.ts (the analytics database)'],
+  ['postgres()', /(^|[^.\w])postgres\(/, f => f === 'src/lib/db/index.ts' || f === 'src/lib/db/admin.ts' || f === 'src/lib/db/actor.ts' || f === 'src/lib/db/analytics.ts' || f === 'src/lib/db/studio-cron.ts', 'src/lib/db/index.ts (frata_app), src/lib/db/admin.ts (frata_admin), src/lib/db/actor.ts (frata_builder), src/lib/db/studio-cron.ts (frata_studio_cron) or src/lib/db/analytics.ts (the analytics database)'],
   ['a Supabase client', /\bcreate(Server|Browser)Client\(/, f => f.startsWith('src/lib/supabase/'), 'src/lib/supabase/'],
   ['an Anthropic client', /\bnew\s+Anthropic\(/, f => f === 'src/lib/studio/client.ts', 'src/lib/studio/client.ts (Studio\'s one client: the key, base URL, no logging, timeouts)'],
 ]

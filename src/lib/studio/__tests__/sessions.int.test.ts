@@ -31,6 +31,7 @@ describe.skipIf(!host)('Studio sessions: Send, start, Stop, the cron', () => {
     Object.assign(process.env, {
       DATABASE_URL: `postgresql://frata_app:${pass}@${host}/${dbName}`,
       DATABASE_URL_BUILDER: `postgresql://frata_builder:${pass}@${host}/${dbName}`,
+      DATABASE_URL_STUDIO_CRON: `postgresql://frata_studio_cron:${pass}@${host}/${dbName}`,
       STUDIO_ANTHROPIC_KEY: fake.key, STUDIO_ANTHROPIC_BASE: fake.url, STUDIO_OPEN: 'staff',
       STUDIO_AGENT_ID: 'agent_0123', STUDIO_AGENT_VERSION: '3', STUDIO_ENVIRONMENT_ID: 'env_0123',
     })

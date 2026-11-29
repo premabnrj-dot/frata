@@ -8,7 +8,7 @@ import { STUDIO_WORDS as W } from '@/domains/studio/words'
 import { requirePartner } from '@/lib/auth/require-partner'
 import { brandPage } from '@/lib/queries/brand'
 import { EMPTY_CHAT, studioChat, studioCredits } from '@/lib/queries/studio'
-import { studioEntry, type StudioStep } from '@/lib/studio/with-studio'
+import { studioEntry, StudioUnbound, type StudioStep } from '@/lib/studio/with-studio'
 import { errName } from '@/lib/log'
 import { StudioApp } from './_live/studio-app'
 import { BrandRead } from './_live/brand-read'
@@ -67,10 +67,12 @@ export default async function StudioPage() {
   if (!auth.ok) return auth.reason === 'step' ? <Step step={auth.step} /> : <Closed />
   if (!partner.ok) return <Closed /> // the door passed, so the partner check is made: narrows the type
   const [chat, brand, credits] = await Promise.all([
-    studioChat(auth, null).catch((e) => { console.error('[studio] page', errName(e)); return EMPTY_CHAT }),
+    // The database won't bind this person (V3b K6: Studio open to partners in the code, its own switch still off): Closed.
+    studioChat(auth, null).catch((e) => e instanceof StudioUnbound ? null : (console.error('[studio] page', errName(e)), EMPTY_CHAT)),
     brandPage(auth.tenantId, new Date()),
     studioCredits(auth, partner),
   ])
+  if (!chat) return <Closed />
   return (
     <Toaster>
       <h1 className="sr-only">Studio</h1>

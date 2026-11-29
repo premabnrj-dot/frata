@@ -1,5 +1,5 @@
 {
-  "id": "516ae020-f182-4404-b1b4-a1379e33964c",
+  "id": "3b5bd8b7-dda1-4562-8cc8-5d937444dc55",
   "prevId": "28ccd51b-6196-4806-9369-3a2b50763591",
   "version": "7",
   "dialect": "postgresql",
@@ -16283,12 +16283,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "import_job_id": {
-          "name": "import_job_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -17488,7 +17482,7 @@
       "checkConstraints": {
         "platform_switches_key": {
           "name": "platform_switches_key",
-          "value": "\"platform_switches\".\"key\" in ('passkeys_off')"
+          "value": "\"platform_switches\".\"key\" in ('passkeys_off', 'studio_partners')"
         },
         "platform_switches_reason": {
           "name": "platform_switches_reason",
@@ -18587,19 +18581,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'products'"
-        },
-        "run_id": {
-          "name": "run_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "mapping": {
           "name": "mapping",
           "type": "jsonb",
@@ -18800,13 +18781,9 @@
           "name": "import_jobs_chunks",
           "value": "\"import_jobs\".\"chunks\" between 1 and 1000 and \"import_jobs\".\"next_chunk\" between 0 and \"import_jobs\".\"chunks\""
         },
-        "import_jobs_kind": {
-          "name": "import_jobs_kind",
-          "value": "\"import_jobs\".\"kind\" in ('products', 'customers', 'past_orders')"
-        },
         "import_jobs_counts": {
           "name": "import_jobs_counts",
-          "value": "\"import_jobs\".\"planned\" between 0 and (case when \"import_jobs\".\"kind\" = 'products' then 600 else 100000 end) and \"import_jobs\".\"added\" >= 0 and \"import_jobs\".\"left_out\" >= 0 and \"import_jobs\".\"in_shop\" >= 0"
+          "value": "\"import_jobs\".\"planned\" between 0 and 600 and \"import_jobs\".\"added\" >= 0 and \"import_jobs\".\"left_out\" >= 0 and \"import_jobs\".\"in_shop\" >= 0"
         },
         "import_jobs_finished": {
           "name": "import_jobs_finished",
@@ -18971,200 +18948,6 @@
         "import_rows_errors": {
           "name": "import_rows_errors",
           "value": "\"import_rows\".\"errors\" is null or (jsonb_typeof(\"import_rows\".\"errors\") = 'array' and octet_length(\"import_rows\".\"errors\"::text) <= 4096)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.past_orders": {
-      "name": "past_orders",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "job_id": {
-          "name": "job_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "order_name": {
-          "name": "order_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "phone": {
-          "name": "phone",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "placed_at": {
-          "name": "placed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "cod": {
-          "name": "cod",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "outcome": {
-          "name": "outcome",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "past_orders_name": {
-          "name": "past_orders_name",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "source",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "order_name",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "past_orders_job": {
-          "name": "past_orders_job",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "job_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "past_orders_old": {
-          "name": "past_orders_old",
-          "columns": [
-            {
-              "expression": "placed_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "past_orders_tenant_id_tenants_id_fk": {
-          "name": "past_orders_tenant_id_tenants_id_fk",
-          "tableFrom": "past_orders",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "past_orders_job_fk": {
-          "name": "past_orders_job_fk",
-          "tableFrom": "past_orders",
-          "tableTo": "import_jobs",
-          "columnsFrom": [
-            "tenant_id",
-            "job_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "past_orders_tenant_id": {
-          "name": "past_orders_tenant_id",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "past_orders_source": {
-          "name": "past_orders_source",
-          "value": "\"past_orders\".\"source\" in ('shopify', 'woocommerce')"
-        },
-        "past_orders_phone": {
-          "name": "past_orders_phone",
-          "value": "\"past_orders\".\"phone\" ~ '^[6-9][0-9]{9}$'"
-        },
-        "past_orders_name_size": {
-          "name": "past_orders_name_size",
-          "value": "length(\"past_orders\".\"order_name\") between 1 and 40"
-        },
-        "past_orders_outcome": {
-          "name": "past_orders_outcome",
-          "value": "\"past_orders\".\"outcome\" in ('delivered', 'cancelled', 'refunded', 'open', 'came_back')"
         }
       },
       "isRLSEnabled": false

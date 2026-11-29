@@ -17,6 +17,8 @@ export async function makeStudioStore(su: Sql, stamp: string): Promise<StudioFix
   await su`insert into partner_links (tenant_id, partner_id, share_bps, share_months, notice_days) values (${t.id}, ${p.id}, 2000, 24, 90)`
   await su`insert into members (tenant_id, user_id, role, partner_member_id) values (${t.id}, ${u.u}, 'partner', ${pm.id})`
   await su`insert into shop_settings (tenant_id) values (${t.id}) on conflict do nothing`
+  // The browser's Supabase session, live (the bind checks auth.sessions: V3b K6, tenancy L2).
+  await su`insert into auth.sessions (id, user_id) values (${u.b}, ${u.u})`
   await su`insert into platform_staff (user_id, email, role) values (${u.u}, ${email}, 'support')`
   const [sk] = await su<[{ id: string }]>`insert into staff_passkeys (user_id, credential_id, public_key, name) values (${u.u}, ${'int-' + stamp}, 'k', 'Int') returning id`
   const [ss] = await su<[{ id: string }]>`insert into staff_stepups (user_id, session_id, passkey_id, token_hash, expires_at) values (${u.u}, ${u.b}, ${sk.id}, ${'sh-' + stamp}, now() + interval '1 hour') returning id`
@@ -43,6 +45,7 @@ export async function addLead(su: Sql, f: StudioFixture, stamp: string): Promise
   const [pm] = await su<[{ id: string }]>`insert into partner_members (partner_id, user_id, email, role, accepted_at) values (${f.partner}, ${u.u}, ${email}, 'lead', now()) returning id`
   await su`insert into partner_assignments (partner_member_id, tenant_id) values (${pm.id}, ${f.tenant})`
   await su`insert into members (tenant_id, user_id, role, partner_member_id) values (${f.tenant}, ${u.u}, 'partner', ${pm.id})`
+  await su`insert into auth.sessions (id, user_id) values (${u.b}, ${u.u})`
   await su`insert into platform_staff (user_id, email, role) values (${u.u}, ${email}, 'support')`
   const [sk] = await su<[{ id: string }]>`insert into staff_passkeys (user_id, credential_id, public_key, name) values (${u.u}, ${'intl-' + stamp}, 'k', 'Int') returning id`
   await su`insert into staff_stepups (user_id, session_id, passkey_id, token_hash, expires_at) values (${u.u}, ${u.b}, ${sk.id}, ${'shl-' + stamp}, now() + interval '1 hour')`

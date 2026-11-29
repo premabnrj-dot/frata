@@ -2,7 +2,7 @@ import 'server-only'
 import { sql } from 'drizzle-orm'
 import type { Tx } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant'
-import { isStudioConfigured, STUDIO_OPEN } from '@/lib/env'
+import { isStudioConfigured, STUDIO_OPEN, studioOpen } from '@/lib/env'
 import { requireMember } from '@/lib/auth/require-member'
 import type { MemberRole } from '@/domains/tenancy/roles'
 import { requirePartner } from '@/lib/auth/require-partner'
@@ -16,6 +16,9 @@ import { gateState } from '@/lib/admin/passkeys'
 //   Studio open to staff (STUDIO_OPEN=staff, the key and the agent configured), the person Frrata staff with a live
 //   staff passkey check (requireStaff), a live partner person with their partner check (requirePartner), and the store
 //   the switcher chose (requireMember: never a URL) one where they are the partner (role `partner`), not a support visit.
+//   STUDIO_OPEN=partners (V3b K6): a live partner person (an owner, or a Lead assigned to the store) with their partner
+//   check, staff or not; the database admits them only while its own switch is on too (platform_switches
+//   'studio_partners', drizzle/0186). A Builder is never a `partner` member, so never here.
 // withStudio opens that store's transaction and asks the database to bind the person (app_studio_partner: the REAL step-
 // ups, the membership, the link, the assignment). Without a bind nothing is read: the partner lock is the database's.
 // =============================================================================
@@ -37,7 +40,8 @@ export function requireStudio(): Promise<StudioOk | StudioClosed> {
 }
 
 async function studioDoor(): Promise<StudioOk | StudioClosed> {
-  if (STUDIO_OPEN !== 'staff' || !isStudioConfigured()) return { ok: false, reason: 'closed', message: STUDIO_CLOSED }
+  if (!studioOpen() || !isStudioConfigured()) return { ok: false, reason: 'closed', message: STUDIO_CLOSED }
+  if (STUDIO_OPEN === 'partners') return partnerDoor()
   const [staff, partner] = await Promise.all([requireStaff(ANY_STAFF), requirePartner()])
   if (!staff.ok) return { ok: false, reason: 'not_staff', message: STUDIO_CLOSED }
   if (!partner.ok || partner.userId !== staff.userId) return { ok: false, reason: 'not_partner', message: STUDIO_CLOSED }
@@ -50,6 +54,20 @@ async function studioDoor(): Promise<StudioOk | StudioClosed> {
   if (pk.off) return { ...base, authSession: staff.sessionId, staffHash: sp?.sessionId === staff.sessionId ? sp.hash : '', partnerHash: pp?.sessionId === staff.sessionId ? pp.hash : '' }
   if (!sp || !pp || sp.sessionId !== pp.sessionId || sp.sessionId !== staff.sessionId) return { ok: false, reason: 'not_staff', message: STUDIO_CLOSED }
   return { ...base, authSession: sp.sessionId, staffHash: sp.hash, partnerHash: pp.hash }
+}
+
+/** The door under STUDIO_OPEN=partners: the partner person and their check (requirePartner: none asked while passkeys
+ *  are off, but the database then admits only staff), on a store the switcher chose where they are the partner, never a support visit. No staff step-up. */
+async function partnerDoor(): Promise<StudioOk | StudioClosed> {
+  const partner = await requirePartner()
+  if (!partner.ok) return { ok: false, reason: 'not_partner', message: STUDIO_CLOSED }
+  const member = await requireMember(STUDIO_ROLES)
+  if (!member.ok || member.userId !== partner.userId || member.membership.supportSessionId) return { ok: false, reason: 'no_store', message: STUDIO_CLOSED }
+  // Frrata staff keep their own staff check (tenancy and security reviews 2026-11-29): with the database's switch off they
+  // still bind as staff; anyone else sends none.
+  const sp = await staffProof(partner.userId)
+  return { ok: true, userId: partner.userId, email: partner.email, tenantId: member.membership.tenantId, tenantName: member.membership.tenantName,
+    authSession: partner.sessionId, staffHash: sp?.sessionId === partner.sessionId ? sp.hash : '', partnerHash: partner.stepup }
 }
 
 /** What a person who is Frrata staff and a live partner person, as one user, still needs to open Studio (the entry
@@ -71,6 +89,15 @@ export function studioEntry(): Promise<StudioEntry> {
 async function entry(): Promise<StudioEntry> {
   const door = await studioDoor()
   if (door.ok || door.reason === 'closed') return door
+  if (STUDIO_OPEN === 'partners') {
+    // A partner person signed in on this session: their passkey check, or their own partner stores to open.
+    const partner = await requirePartner()
+    const p = partner.ok ? partner : partner.reason === 'needs_passkey' ? partner.identity : null
+    if (!p || !p.sessionId) return door
+    if (!partner.ok) return { ok: false, reason: 'step', step: { kind: 'check', staff: true, partner: false } }
+    const stores = await partnerStoresOf(p.userId)
+    return stores.length ? { ok: false, reason: 'step', step: { kind: 'store', stores } } : door
+  }
   const { staff, partner, s, p } = await theSamePerson()
   if (!s || !p || s.userId !== p.userId || !s.sessionId || s.sessionId !== p.sessionId) return door
   // Passkeys off (Admin › Staff, drizzle/0171): no step-up cookie is asked for, so both checks count as made.
@@ -112,7 +139,12 @@ async function partnerStoresOf(userId: string) {
  *  It is wider than the door on purpose while a passkey check is pending: the entry then shows that person the step. */
 export function studioStoreIds(): Promise<ReadonlySet<string>> {
   return oncePerCall(async () => {
-    if (STUDIO_OPEN !== 'staff' || !isStudioConfigured()) return new Set<string>()
+    if (!studioOpen() || !isStudioConfigured()) return new Set<string>()
+    if (STUDIO_OPEN === 'partners') {
+      const partner = await requirePartner()
+      const p = partner.ok ? partner : partner.reason === 'needs_passkey' ? partner.identity : null
+      return p?.sessionId ? new Set((await partnerStoresOf(p.userId)).map((m) => m.tenantId)) : new Set<string>()
+    }
     const { s, p } = await theSamePerson()
     if (!s || !p || s.userId !== p.userId || !s.sessionId || s.sessionId !== p.sessionId) return new Set<string>()
     return new Set((await partnerStoresOf(s.userId)).map((m) => m.tenantId))

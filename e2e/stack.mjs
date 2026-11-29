@@ -74,6 +74,9 @@ export async function up({ build = true } = {}) {
   // T1c: a partner's Builder reads the catalogue as frata_builder, its own login.
   const builderPw = randomBytes(18).toString('hex')
   await db.unsafe(`alter role frata_builder password '${builderPw}'`)
+  // V3b K6: Studio's runner, its own login (the cron's ids-only lists).
+  const cronPw = randomBytes(18).toString('hex')
+  await db.unsafe(`alter role frata_studio_cron password '${cronPw}'`)
 
   run('fake-auth', 'node', ['e2e/fakes/auth.mjs'], { PORT: String(PORTS.auth) })
   run('fake-razorpay', 'node', ['e2e/fakes/razorpay.mjs'], { PORT: String(PORTS.razorpay) })
@@ -97,10 +100,11 @@ export async function up({ build = true } = {}) {
   }
   sh('rm -rf .next/cache')
   const host = new URL(server).host
-  run('next', 'npx', ['next', 'start', '-p', String(PORTS.app)], {
+  const appEnv = {
     ...PUBLIC_ENV, NODE_OPTIONS: `--import ${ROOT}e2e/fakes/blob-read.mjs`, E2E_BLOB_PORT: String(PORTS.blob),
     // Studio (V3a R7): the fake Managed Agents server, open to staff; the base is refused on Vercel (src/lib/env.ts).
     STUDIO_ANTHROPIC_KEY: 'sk-ant-e2e', STUDIO_ANTHROPIC_BASE: `http://127.0.0.1:${PORTS.anthropic}`, STUDIO_OPEN: 'staff', STUDIO_AGENT_ID: 'agent_e2e', STUDIO_AGENT_VERSION: '1', STUDIO_ENVIRONMENT_ID: 'env_e2e',
+    DATABASE_URL_STUDIO_CRON: `postgres://frata_studio_cron:${cronPw}@${host}/${DB}`,
     DATABASE_URL: `postgres://frata_app:${pw}@${host}/${DB}`, ADMIN_DATABASE_URL: `postgres://frata_admin:${adminPw}@${host}/${DB}`, DATABASE_URL_BUILDER: `postgres://frata_builder:${builderPw}@${host}/${DB}`, ANALYTICS_DATABASE_URL: `postgres://frata_app:${pw}@${host}/${DB}_analytics`, ANALYTICS_INGEST_ON: '1', PAYMENT_KEYS_SECRET: 'e2e-only-secret', STOREFRONT_PREVIEW_SECRET: Buffer.alloc(32, 9).toString('base64'), TRIAL_CLAIM_SECRET: 'e2e-trial-claim-secret', FRRATA_WA_PHONE_NUMBER_ID: '200000000099', FRRATA_WA_TOKEN: 'EAAe2efrratasignup', FRRATA_WA_SIGNUP_TEMPLATE: 'frrata_signup_code',
     RAZORPAY_API_BASE: `http://localhost:${PORTS.razorpay}`, BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_x_y', BLOB_STORE_ID: 'store_e2e', CRON_SECRET: 'e2e-cron', E2E_FIXTURES: '1', GSP_PROVIDER: 'fake', BILLING_TEST_ISSUE: '1', RAZORPAY_BILLING_KEY_ID: BILLING_KEYS.id, RAZORPAY_BILLING_KEY_SECRET: BILLING_KEYS.secret, RAZORPAY_BILLING_WEBHOOK_SECRET: BILLING_KEYS.webhook,
     META_APP_SECRET: META.appSecret, WA_VERIFY_TOKEN: META.verifyToken, META_GRAPH_BASE: `http://localhost:${PORTS.meta}`,
@@ -114,8 +118,12 @@ export async function up({ build = true } = {}) {
     // Email (ADR-0011): the fake SES on loopback, a static test key (never read on Vercel), the fake SNS topic.
     SES_API_BASE: `http://127.0.0.1:${PORTS.ses}`, SES_TEST_KEY: SES.key, SES_SNS_TOPIC_ARN: SES.topic, SES_ROLE_ARN: 'arn:aws:iam::000000000000:role/frrata-e2e', SES_ACCOUNT_ID: '000000000000',
     EMAIL_SHOP_DOMAIN: SES.shopDomain, EMAIL_NOTICES_FROM: SES.noticesFrom, EMAIL_KEYS: SES.keys, SEND_EMAIL_HOOK_SECRET: SES.hookSecret,
-  })
+  }
+  run('next', 'npx', ['next', 'start', '-p', String(PORTS.app)], appEnv)
+  // V3b K6: the same build with Studio open to partners (the `studio` workspace's marker set), for 99-studio-agent only.
+  run('next-partners', 'npx', ['next', 'start', '-p', String(PORTS.appPartners)], { ...appEnv, STUDIO_OPEN: 'partners', STUDIO_ANTHROPIC_WORKSPACE: 'studio' })
   await until(async () => { try { return (await fetch(CONSOLE)).status > 0 } catch { return false } }, 60_000)
+  await until(async () => { try { return (await fetch(`http://localhost:${PORTS.appPartners}`)).status > 0 } catch { return false } }, 60_000)
   // The analytics database as its owner (the fold runs as pg_cron would): flows read events and run analytics_fold().
   const adb = adminSql(`${server}/${DB}_analytics`)
   return { db, adb, adminUrl }

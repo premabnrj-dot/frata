@@ -136,7 +136,7 @@ Part of `frata-architecture` (SKILL.md holds the rules every change obeys: layer
   and "Publish the N ready" read nothing else. Drafts never reach shoppers, so a chunk revalidates `/console/products`
   only; only a publish purges the catalogue. `import_jobs`/`import_rows`: no frata_admin grant, no delete for anyone,
   column-level updates (tenancy.sql § 72).
-- **Bring your store (SI·1, 2026-11-29; drizzle/0185, proof § 109)**: `import_jobs.kind` (products, customers, past_orders) and
+- **Bring your store (SI·1, 2026-11-29; drizzle/0187, proof § 110)**: `import_jobs.kind` (products, customers, past_orders) and
   `run_id` (a composite self-FK to the run's first job; Undo removes a run, and a run continues only from a fresh, unfinished root).
   Customers and past orders have their own writer (`src/lib/import/store.ts`): no re-read of earlier chunks, `import_rows` only for
   rows to fix (by row number, words that never quote a cell, no cells), never past the Check's count. `past_orders` is history

@@ -4,7 +4,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 const st = { open: 'staff' as 'staff' | 'off', actor: [{ session_id: 's1' }] as unknown[], bind: [{ p: 'partner-1' }] as unknown[], sql: [] as string[] }
-vi.mock('@/lib/env', () => ({ get STUDIO_OPEN() { return st.open }, isStudioConfigured: () => true }))
+vi.mock('@/lib/env', () => ({ get STUDIO_OPEN() { return st.open }, studioOpen: () => st.open !== 'off', isStudioConfigured: () => true }))
 vi.mock('@/lib/db/actor', () => ({ builderActor: vi.fn(() => ({ kind: 'builder', role: 'builder' })) }))
 vi.mock('@/lib/db/tenant', () => ({
   withTenant: vi.fn(async (_t: string, work: (tx: unknown) => Promise<unknown>) => work({

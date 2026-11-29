@@ -1300,8 +1300,22 @@
     {
       "idx": 185,
       "version": "7",
-      "when": 1795923839354,
-      "tag": "0185_store_import",
+      "when": 1795923776014,
+      "tag": "0185_studio_partners_switch",
+      "breakpoints": true
+    },
+    {
+      "idx": 186,
+      "version": "7",
+      "when": 1795923778667,
+      "tag": "0186_studio_partners_door",
+      "breakpoints": true
+    },
+    {
+      "idx": 187,
+      "version": "7",
+      "when": 1795926031582,
+      "tag": "0187_store_import",
       "breakpoints": true
     }
   ]

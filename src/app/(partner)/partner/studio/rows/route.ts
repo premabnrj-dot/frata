@@ -3,6 +3,7 @@ import { requireStudio } from '@/lib/studio/with-studio'
 import { studioChat } from '@/lib/queries/studio'
 import { pollAdvance } from '@/lib/studio/sessions'
 import { errName } from '@/lib/log'
+import { withClaimsOnly } from '@/lib/auth/session'
 
 // Studio's chat poll (plan docs/plans/2026-11-22-v3a-runtime.md § Advance, R7): the person's own chat after a keyset,
 // private and never stored; then, after the answer, their own open turn advanced (no id from the request: the turn is
@@ -17,7 +18,8 @@ export async function GET(request: Request) {
   // Read by this page's own script only: a cross-site request (a link elsewhere) neither reads nor advances anything
   // (security review of R7, LOW-3; the advance's lease already skips repeats within 5 s).
   if (request.headers.get('sec-fetch-site') === 'cross-site') return NextResponse.json({ closed: true }, { status: 403, headers: NO_STORE })
-  const auth = await requireStudio()
+  // The person from the token's verified claims (V3b K6 row 4: no Auth round trip each poll; the bind checks the session).
+  const auth = await withClaimsOnly(() => requireStudio())
   if (!auth.ok) return NextResponse.json({ closed: true }, { status: 403, headers: NO_STORE })
   const url = new URL(request.url)
   // The tab's own store, compared only (never used): another store now means the person switched in another tab.
@@ -26,7 +28,9 @@ export async function GET(request: Request) {
   const after = raw && /^\d{1,15}$/.test(raw) ? Number(raw) : null
   try {
     const chat = await studioChat(auth, after)
-    if (chat.turn?.state === 'running' || chat.turn?.state === 'sending') after_(() => pollAdvance(auth))
+    // One bind a request (K6 row 4): the open turn read under this bind is the one advanced (its own turn bind re-checks).
+    const turn = chat.turn
+    if (chat.open && turn && (turn.state === 'running' || turn.state === 'sending')) after_(() => pollAdvance(auth, turn.id))
     return NextResponse.json(chat, { headers: NO_STORE })
   } catch (err) {
     console.error('[studio] rows', errName(err))

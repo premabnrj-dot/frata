@@ -32,7 +32,7 @@ http.createServer((req, res) => {
       if (!u || (hash && usedHashes.has(hash))) { res.writeHead(403, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ code: 403, error_code: 'otp_expired', msg: 'Email link is invalid or has expired' })) }
       if (hash) usedHashes.add(hash)
       const exp = Math.floor(Date.now() / 1000) + 3600
-      const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: u.id, who, role: 'authenticated', aud: 'authenticated', exp, session_id: crypto.randomUUID() })}.sig`
+      const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: u.id, email: u.email, who, role: 'authenticated', aud: 'authenticated', exp, session_id: crypto.randomUUID() })}.sig`
       const now = new Date().toISOString()
       res.writeHead(200, { 'content-type': 'application/json' })
       res.end(JSON.stringify({ access_token: token, refresh_token: 'r', token_type: 'bearer', expires_in: 3600, expires_at: exp,
