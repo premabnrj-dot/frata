@@ -36,6 +36,13 @@
       "when": 1794419299021,
       "tag": "0004_brin_day",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795969798294,
+      "tag": "0005_tenant_fn_atomic",
+      "breakpoints": true
     }
   ]
 }

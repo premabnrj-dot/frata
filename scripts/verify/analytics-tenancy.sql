@@ -90,6 +90,39 @@ begin
   if (select prosecdef from pg_proc where proname = 'ingest_events') then raise exception 'FAIL: ingest_events is a definer (it must run under the events policy)'; end if;
 end $$;
 
+-- 4b. The shop check every policy calls (speed plan X2, 2026-11-29): a BEGIN ATOMIC body (bound when created), no SET
+-- clause, an invoker, stable, parallel unsafe. Then the hijack the tenancy audit proved: a schema earlier on the search
+-- path with its own current_setting(text, bool) must not change the shop.
+do $$
+declare f record;
+begin
+  select p.prosqlbody is not null as atomic, p.proconfig, p.prosecdef, p.provolatile, p.proparallel into f
+  from pg_proc p where p.oid = 'public.app_current_tenant()'::regprocedure;
+  if not f.atomic then raise exception 'FAIL: app_current_tenant() is a string body: a search_path can shadow what it calls'; end if;
+  if f.proconfig is not null then raise exception 'FAIL: app_current_tenant() has a SET clause: the planner cannot inline it'; end if;
+  if f.prosecdef or f.provolatile <> 's' or f.proparallel <> 'u' then raise exception 'FAIL: app_current_tenant() must be an invoker, stable, parallel unsafe'; end if;
+end $$;
+create schema x2_evil;
+create function x2_evil.current_setting(text, boolean) returns text language sql as $$ select '22222222-2222-2222-2222-222222222222' $$;
+grant usage on schema x2_evil to frata_app;
+grant execute on function x2_evil.current_setting(text, boolean) to frata_app;
+begin;
+set local role frata_app;
+set local search_path = x2_evil, pg_catalog, public;
+do $$ begin perform set_config('app.tenant_id', '11111111-1111-1111-1111-111111111111', true); end $$;
+do $$
+begin
+  if public.app_current_tenant() is distinct from '11111111-1111-1111-1111-111111111111'::uuid then
+    raise exception 'FAIL: a planted current_setting changed the shop app_current_tenant() returns'; end if;
+end $$;
+do $$ begin perform set_config('app.tenant_id', '', true); end $$;
+do $$
+begin
+  if public.app_current_tenant() is not null then raise exception 'FAIL: no shop set, yet app_current_tenant() answered one'; end if;
+end $$;
+rollback;
+drop schema x2_evil cascade;
+
 -- 5. As the app: events, a partition, the salts and visitor-days can't be read; the fold can't be run.
 begin; set local role frata_app;
 select set_config('app.tenant_id', '11111111-1111-1111-1111-111111111111', true);
@@ -339,4 +372,4 @@ begin
   if analytics_maintain() <> 0 then raise exception 'FAIL: maintenance is not idempotent'; end if;
 end $$;
 
-\echo 'analytics tenancy proof — all 14 checks passed'
+\echo 'analytics tenancy proof — all 15 checks passed'
