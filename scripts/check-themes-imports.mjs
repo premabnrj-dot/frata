@@ -69,7 +69,6 @@ export const PREVIEW_PAGES = [
 
 /** Files that still import theme code, each with the S7a task that moves it off. Only ever shrinks. */
 export const ALLOW = [
-  ['src/app/(console)/console/content/_components/pages.tsx', 'S7a·11 design forms'],
   ['src/components/storefront/card.tsx', 'S7a·12 Href'],
   ['src/components/storefront/product-stories.tsx', 'S7a·12 Href'],
   ['src/components/storefront/pages.tsx', 'S7a·12 HomeView, CollectionTop, Href'],

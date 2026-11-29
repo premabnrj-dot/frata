@@ -15,3 +15,12 @@ export const BLOCK_ID = /^[a-z0-9-]{1,40}$/
 export const GRID_PIECES = 4, MAX_TILES = 4
 /** How many designs a page may hold (spec § Sections; the section library's MAX_PER_PAGE.design reads it). */
 export const MAX_DESIGNS_PER_PAGE = 4
+/** What a design's form is given (components/designs/form-ctx.ts, S7a·11) names a theme's product layouts, its promises
+ *  and the sections that may carry a loop (a design among them), so the lists live here; the section library
+ *  re-exports them. */
+export const ALL_PRODUCT_LAYOUTS = ['grid', 'rail', 'tabs'] as const
+export type ProductLayout = (typeof ALL_PRODUCT_LAYOUTS)[number]
+export const PROMISES = ['cod', 'free_shipping', 'returns', 'dispatch'] as const
+/** The sections that may carry a V1 loop (where a theme lists them in allowed.videoSections): one list, read everywhere. */
+export const VIDEO_KEYS = ['hero', 'image_text', 'design'] as const
+export type VideoKey = (typeof VIDEO_KEYS)[number]
