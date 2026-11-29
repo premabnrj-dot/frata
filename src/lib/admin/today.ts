@@ -136,23 +136,26 @@ async function gather(staff: StaffOk): Promise<Gathered> {
   const now = new Date()
   const sources = sourcesFor(staff.role)
   const missed: TodayKind[] = []
-  // One source at a time, each with its own limit (production, 2026-11-15: nine reads at once on Admin's two pooled
-  // connections left one stuck mid-transaction and the page loading for ever). A late or failing source is left out
-  // and named ("Couldn't check"), never waited on: Today always renders. The whole gather stays under ~4 s.
-  const lists: TodayItem[][] = []
-  const until = Date.now() + 4_000
-  for (const s of sources) {
-    const left = until - Date.now()
-    if (left <= 0) { missed.push(s.kind); continue }
+  // Every source at once, each with its own limit (speed plan 1·8: one at a time, up to 14 reads in a row held every
+  // Admin page until the last one answered). The hang of 2026-11-15 (nine reads at once on Admin's two connections, the
+  // page loading for ever) was an answer lost behind another on one connection; Admin's pool now sends one query a
+  // connection at a time (onePerConnection, 2026-11-23), so these wait their turn for its two connections instead.
+  // Every reader here is plain reads, never a transaction (one that waited on its own pool with both connections held
+  // would never finish). A late or failing source is left out and named ("Couldn't check"), never waited on past 1.5 s.
+  const lists = await Promise.all(sources.map(async (s): Promise<TodayItem[]> => {
     let timer: ReturnType<typeof setTimeout> | undefined
-    const late = new Promise<'late'>((r) => { timer = setTimeout(() => r('late'), Math.min(1_500, left)) })
+    const late = new Promise<'late'>((r) => { timer = setTimeout(() => r('late'), 1_500) })
     try {
       const got = await Promise.race([READERS[s.kind](staff, now), late])
-      if (got === 'late') { console.error('[admin today]', s.kind, 'late'); missed.push(s.kind) } else lists.push(got)
+      if (got !== 'late') return got
+      console.error('[admin today]', s.kind, 'late'); missed.push(s.kind); return []
     } catch (err) {
-      console.error('[admin today]', s.kind, errName(err)); missed.push(s.kind)
+      console.error('[admin today]', s.kind, errName(err)); missed.push(s.kind); return []
     } finally { clearTimeout(timer) }
-  }
+  }))
+  // Named in the sources' order, as before.
+  const at = new Map(sources.map((s, i) => [s.kind, i]))
+  missed.sort((x, y) => (at.get(x) ?? 0) - (at.get(y) ?? 0))
   return { items: orderItems(lists.flat()), missed }
 }
 
