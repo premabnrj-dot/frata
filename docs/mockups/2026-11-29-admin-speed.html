@@ -1,0 +1,455 @@
+<title>Admin Speed</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Frrata Admin in Neel (docs/mockups/2026-11-13-design-language-neel.html). Production server figures where marked; the rest are samples. Every number on a
+   screen is computed from the sample rows in § Sample rows below. Notes live outside the screens (Rule 0). */
+:root {
+  --g0:#FFFFFF; --g25:#FBFAF9; --g50:#F6F5F3; --g100:#EEEDEA; --g200:#E3E1DD; --g300:#CFCCC7; --g500:#8F8A84; --g600:#67625C; --g700:#4D4944; --g900:#22201E; --g950:#171615;
+  --n50:#EEF0FD; --n100:#E0E3FB; --n200:#C3C9F6; --n500:#4C57D6; --n600:#3A44C2; --n700:#2F37A3;
+  --ok-bg:#E7F5EC; --ok-fg:#1A6B43; --warn-bg:#FDF3DC; --warn-fg:#85500B; --bad-bg:#FDECEC; --bad-fg:#A82828; --info-bg:#E8F1FD; --info-fg:#1F5BA8; --neu-bg:#F1F0EE; --neu-fg:#57524D;
+  --ok-dot:#2F9E62; --warn-dot:#C98318; --bad-dot:#DC3B3B; --neu-dot:#8F8A84;
+  --page:var(--g0); --side:var(--g25); --sunk:var(--g50); --line:var(--g200); --line-soft:var(--g100); --text:var(--g950); --text-2:var(--g600); --text-3:var(--g500);
+  --action:var(--n600); --action-text:#fff; --link:var(--n700); --focus:var(--n500); --select:var(--n50); --bar:#171615;
+  --e1:0 1px 2px rgba(23,22,21,.06); --e3:0 24px 48px -12px rgba(23,22,21,.28); --chart:var(--n600);
+  --font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --g0:#141312; --g25:#191817; --g50:#1F1E1C; --g100:#272523; --g200:#302E2B; --g300:#3D3A37; --g500:#7A756F; --g600:#A39E98; --g700:#C2BDB7; --g900:#E8E5E1; --g950:#F3F1EE;
+  --n50:#1C1F3D; --n100:#232854; --n200:#3A3F7A; --n500:#8A93F0; --n600:#7C86EE; --n700:#A3ABF5;
+  --ok-bg:#12291C; --ok-fg:#7FD3A6; --warn-bg:#33270B; --warn-fg:#F2C14E; --bad-bg:#3A1617; --bad-fg:#F59A9C; --info-bg:#132341; --info-fg:#9DC0F7; --neu-bg:#272523; --neu-fg:#C2BDB7;
+  --action-text:#0E0F24; --bar:#0C0B0B; color-scheme:dark } }
+* { box-sizing:border-box }
+[hidden] { display:none !important }
+html { scroll-padding-top:64px; scroll-behavior:smooth }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior:auto } * { transition:none !important } }
+body { background:var(--page); color:var(--text); font:400 14px/20px var(--font); margin:0; padding-block:0 80px; padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)) }
+body::before { content:""; position:fixed; inset:0 0 auto; height:env(safe-area-inset-top, 0px); z-index:30; background:var(--page) }
+h1,h2,h3,h4,p { margin:0 } h1,h2,h3 { text-wrap:balance }
+button,input,select { font:inherit; color:inherit }
+button { cursor:pointer }
+:focus-visible { outline:2px solid var(--focus); outline-offset:2px }
+.num { font-variant-numeric:tabular-nums }
+svg.i { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; flex:none }
+.doc { max-width:1240px; margin:0 auto }
+.top { position:sticky; top:env(safe-area-inset-top, 0px); z-index:20; background:var(--page); border-bottom:1px solid var(--line); margin:0 -16px; padding:0 16px }
+.top nav { max-width:1240px; margin:0 auto; display:flex; gap:4px; overflow-x:auto; padding:8px 0; scrollbar-width:none }
+.top nav a { color:var(--text-2); text-decoration:none; padding:6px 10px; border-radius:8px; white-space:nowrap; font-weight:500; font-size:13px }
+.top nav a:hover { background:var(--sunk) }
+.head { padding:28px 0 8px } .head h1 { font:600 26px/32px var(--font) }
+.sec { padding:36px 0 0 } .sec > h2 { font:600 18px/24px var(--font); margin-bottom:4px }
+.cap { color:var(--text-2); font-size:13px; margin:0 0 14px }
+.grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px }
+.pcard { border:1px solid var(--line); border-radius:12px; padding:16px; background:var(--g0); display:grid; gap:6px; align-content:start }
+.pcard h3 { font:600 14px/20px var(--font) } .pcard p { color:var(--text-2) }
+.take { color:var(--ok-fg); font-weight:600 } .skip { color:var(--warn-fg); font-weight:600 }
+table.plain { border-collapse:collapse; width:100%; font-size:13px } table.plain th, table.plain td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line-soft); vertical-align:top }
+table.plain th { background:var(--sunk); font-weight:600; color:var(--text-2) }
+.scroll { overflow-x:auto; border:1px solid var(--line); border-radius:12px }
+.scroll table.plain { min-width:560px }
+.call { border:1px solid var(--line); border-radius:12px; padding:14px 16px; display:grid; gap:4px; margin-bottom:10px }
+.call b { font-weight:600 } .rec { color:var(--ok-fg); font-weight:500 }
+
+/* ---------- a screen (Admin chrome) ---------- */
+.screen { border:1px solid var(--line); border-radius:16px; overflow:hidden; background:var(--page); box-shadow:var(--e1); position:relative }
+.app { display:grid; grid-template-columns:220px minmax(0,1fr); min-height:640px }
+.side { background:var(--bar); color:#fff; padding:14px 10px; display:grid; align-content:start; gap:2px; font-size:13px }
+.side .brand { display:flex; align-items:center; gap:8px; padding:6px 10px 14px; font-weight:600 }
+.side .tag { font-size:10px; letter-spacing:.06em; background:#34312E; border-radius:4px; padding:1px 5px; font-weight:600 }
+.side .grp { color:#8F8A84; font-size:11px; font-weight:600; padding:12px 10px 4px; letter-spacing:.04em; text-transform:uppercase }
+.side a { display:flex; align-items:center; gap:10px; padding:7px 10px; border-radius:8px; color:#CFCCC7; text-decoration:none }
+.side a.on { background:#2B2927; color:#fff; font-weight:500 }
+.pill { margin-left:auto; background:var(--warn-bg); color:var(--warn-fg); border-radius:999px; font-size:11px; font-weight:600; padding:0 7px; line-height:18px }
+.main { padding:24px 28px 32px; min-width:0; display:grid; gap:18px; align-content:start }
+.ph { display:flex; align-items:center; gap:12px; flex-wrap:wrap }
+.ph h2 { font:600 22px/28px var(--font); margin-right:auto }
+.btn { display:inline-flex; align-items:center; gap:6px; border-radius:8px; border:1px solid transparent; padding:0 14px; height:36px; font-weight:500; background:var(--action); color:var(--action-text) }
+.btn.sec2 { background:var(--g0); color:var(--text); border-color:var(--g300); box-shadow:var(--e1) }
+.btn.sm { height:30px; padding:0 10px; font-size:13px } .btn.ghost { background:transparent; color:var(--text-2) }
+.btn.danger { background:#C42F2F; color:#fff }
+.tabs { display:flex; gap:20px; border-bottom:1px solid var(--line); overflow-x:auto }
+.tabs a { padding:8px 0; color:var(--text-2); text-decoration:none; font-weight:500; border-bottom:2px solid transparent; margin-bottom:-1px; white-space:nowrap }
+.tabs a.on { color:var(--text); border-color:var(--action) }
+.figs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); border:1px solid var(--line); border-radius:12px }
+.fig { padding:14px 16px; border-left:1px solid var(--line-soft); display:grid; gap:2px } .fig:first-child { border-left:0 }
+.fig small { color:var(--text-2); font-size:12px; font-weight:500 } .fig b { font:600 22px/28px var(--font) } .fig span { font-size:12px; color:var(--text-2) }
+.card { border:1px solid var(--line); border-radius:12px; background:var(--g0); min-width:0 }
+.card > header { display:flex; align-items:center; gap:10px; padding:12px 16px; border-bottom:1px solid var(--line-soft) }
+.card > header h3 { font:600 16px/24px var(--font); margin-right:auto }
+.band { display:flex; align-items:center; gap:12px; padding:10px 14px; border-radius:10px; background:var(--warn-bg); color:var(--warn-fg); font-weight:500 }
+.band .btn { margin-left:auto }
+.row { display:grid; grid-template-columns:minmax(0,2.2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) auto; gap:12px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--line-soft); min-height:52px }
+.row:last-child { border-bottom:0 }
+.row.hd { background:var(--sunk); min-height:36px; padding-block:6px; color:var(--text-2); font-weight:600; font-size:12px; border-radius:12px 12px 0 0 }
+.row .nm { display:grid; min-width:0 } .row .nm b { font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap } .row .nm span { color:var(--text-2); font-size:12px }
+.row .r { text-align:right } .row.on { background:var(--select) }
+a.row { color:inherit; text-decoration:none }
+.badge { display:inline-flex; align-items:center; gap:6px; border-radius:999px; padding:0 8px; line-height:20px; font-size:12px; font-weight:500; white-space:nowrap }
+.badge::before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor }
+.b-ok { background:var(--ok-bg); color:var(--ok-fg) } .b-warn { background:var(--warn-bg); color:var(--warn-fg) } .b-bad { background:var(--bad-bg); color:var(--bad-fg) } .b-neu { background:var(--neu-bg); color:var(--neu-fg) } .b-info { background:var(--info-bg); color:var(--info-fg) }
+.tag { display:inline-flex; border:1px solid var(--line); border-radius:6px; padding:0 6px; line-height:18px; font-size:12px; color:var(--text-2); white-space:nowrap }
+.chips { display:flex; gap:6px; flex-wrap:wrap }
+.chip { border:1px solid var(--line); background:var(--g0); border-radius:999px; padding:0 12px; height:30px; display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:500; color:var(--text-2) }
+.chip.on { background:var(--select); border-color:var(--n200); color:var(--n700) } .chip em { font-style:normal; color:var(--text-3); font-size:12px }
+.search { display:flex; align-items:center; gap:8px; border:1px solid var(--g500); border-radius:8px; height:36px; padding:0 10px; color:var(--text-3); min-width:200px; flex:1 }
+.bars { display:grid; gap:0 } .bar { display:grid; grid-template-columns:150px minmax(0,1fr) 96px 80px; gap:12px; align-items:center; padding:9px 16px; border-bottom:1px solid var(--line-soft) } .bar:last-child { border-bottom:0 }
+.bar i { display:block; height:8px; border-radius:4px; background:var(--chart) } .bar .tr { background:var(--sunk); border-radius:4px }
+.up { color:var(--bad-fg) } .down { color:var(--ok-fg) }
+.pager { display:flex; align-items:center; gap:8px; padding:10px 16px; color:var(--text-2); font-size:13px; border-top:1px solid var(--line-soft) }
+.pager .btn { margin-left:auto } .pager .btn + .btn { margin-left:0 }
+
+/* panels, dialogs, toast */
+.scrim { position:absolute; inset:0; background:rgba(23,22,21,.38) }
+.sidepanel { position:absolute; top:0; right:0; bottom:0; width:min(420px,100%); background:var(--g0); border-left:1px solid var(--line); box-shadow:var(--e3); display:grid; grid-template-rows:auto minmax(0,1fr) auto }
+.sidepanel > header { padding:16px 20px 12px; display:grid; gap:6px; border-bottom:1px solid var(--line-soft) }
+.sidepanel > header h3 { font:600 18px/24px var(--font) }
+.sp-body { padding:16px 20px; display:grid; gap:16px; align-content:start; overflow:auto }
+.sp-foot { padding:12px 20px; border-top:1px solid var(--line-soft); display:flex; gap:8px; flex-wrap:wrap }
+.facts { display:grid; grid-template-columns:130px minmax(0,1fr); gap:8px 12px } .facts dt { color:var(--text-2) } .facts dd { margin:0; min-width:0 }
+.dlg { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:min(460px,calc(100% - 24px)); max-height:calc(100% - 24px); overflow:auto; background:var(--g0); border-radius:16px; box-shadow:var(--e3); padding:20px; display:grid; gap:14px }
+.dlg h3 { font:600 18px/24px var(--font) } .dlg .foot { display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap }
+.seg { display:inline-grid; grid-auto-flow:column; background:var(--sunk); border:1px solid var(--line); border-radius:10px; padding:2px; gap:2px }
+.seg button { border:0; background:transparent; height:30px; padding:0 14px; border-radius:8px; font-weight:500; color:var(--text-2) } .seg button[aria-pressed="true"] { background:var(--g0); color:var(--text); box-shadow:var(--e1) }
+.fld { display:grid; gap:4px } .fld label { font-size:13px; font-weight:500 }
+.in { height:36px; border:1px solid var(--g500); border-radius:8px; padding:0 10px; background:var(--g0); display:flex; align-items:center; gap:8px; min-width:0 } .in.err { border-color:#C42F2F; box-shadow:0 0 0 3px var(--bad-bg) } .in.ph2 { color:var(--text-3) }
+.in .cur { color:var(--text-2); border-right:1px solid var(--line); padding-right:8px; margin-right:2px }
+.ferr { color:var(--bad-fg); font-size:13px }
+.two { display:grid; grid-template-columns:1fr 1fr; gap:12px } .three { display:grid; grid-template-columns:2fr 1fr 1fr; gap:12px }
+.sw { display:flex; align-items:center; gap:10px } .sw i { width:34px; height:20px; border-radius:10px; background:var(--g500); position:relative } .sw i::after { content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff } .sw.on i { background:var(--action) } .sw.on i::after { left:16px }
+.toast { position:absolute; left:50%; bottom:18px; transform:translateX(-50%); background:var(--g950); color:var(--g0); border-radius:10px; padding:10px 14px; display:flex; align-items:center; gap:12px; box-shadow:var(--e3); max-width:calc(100% - 24px) }
+.toast .ok { width:8px; height:8px; border-radius:50%; background:#2F9E62; flex:none } .toast .bad { width:8px; height:8px; border-radius:50%; background:var(--bad-dot); flex:none } .toast button { background:none; border:0; color:#C3C9F6; font-weight:600; padding:0 }
+.tile { width:64px; height:64px; border-radius:12px; background:var(--select); display:grid; place-items:center; color:var(--n700) } .tile svg { width:32px; height:32px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round }
+.empty { display:grid; justify-items:center; gap:12px; padding:48px 16px; text-align:center } .empty h3 { font:600 16px/24px var(--font) }
+.skel { background:linear-gradient(90deg,var(--sunk),var(--line-soft),var(--sunk)); border-radius:6px; height:14px } .skel.t { height:28px; width:120px }
+.statebox { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)) } .statebox .screen { min-height:300px }
+.phone { width:390px; max-width:100%; margin:0 auto }
+.phone .ptop { display:flex; align-items:center; gap:10px; padding:12px 16px; border-bottom:1px solid var(--line) } .phone .ptop b { font-weight:600; margin-right:auto }
+.phone .pbody { padding:16px; display:grid; gap:14px; min-height:620px; align-content:start }
+.phone .pfigs { display:grid; grid-template-columns:1fr 1fr; border:1px solid var(--line); border-radius:12px } .phone .pfigs .fig:nth-child(odd) { border-left:0 } .phone .pfigs .fig:nth-child(n+3) { border-top:1px solid var(--line-soft) } .phone .pfigs .fig b { font-size:18px; line-height:24px }
+.phone .prow { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; padding:12px 16px; border-bottom:1px solid var(--line-soft); align-items:center } .phone .prow:last-child { border-bottom:0 }
+.phone .prow .nm { display:grid } .phone .prow .nm span { color:var(--text-2); font-size:12px }
+.phone .pbar { display:grid; grid-template-columns:repeat(5,1fr); border-top:1px solid var(--line); background:var(--g0); text-align:center; font-size:11px; color:var(--text-2) } .phone .pbar span { padding:8px 0 10px; display:grid; justify-items:center; gap:2px } .phone .pbar .on { color:var(--n700); font-weight:600 }
+@media (max-width:900px) {
+  .app { grid-template-columns:minmax(0,1fr) } .app .side { display:none } .main { padding:16px }
+  .figs { grid-template-columns:1fr 1fr } .fig:nth-child(odd) { border-left:0 } .fig:nth-child(n+3) { border-top:1px solid var(--line-soft) }
+  .row { grid-template-columns:minmax(0,1fr) auto } .row .hide-s, .row.hd { display:none }
+  .bar { grid-template-columns:100px minmax(0,1fr) 80px } .bar .chg { display:none }
+  .three, .two { grid-template-columns:1fr }
+}
+</style>
+<style>
+/* VOICE work · IDEA an instrument panel for one number per surface: how long a person waits after a click
+   PICTURE the four surface cards, each a target line and where p75 sits against it
+   COLOUR Neel tokens (above), ok / warn / bad as the only working colours · TYPE Inter
+   LAYOUT laptop: Admin chrome, figures, four cards, then tables · phone: cards stacked, tables as rows */
+.slo { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px }
+.sc { border:1px solid var(--line); border-radius:12px; padding:14px 16px; display:grid; gap:8px; background:var(--g0); min-width:0 }
+.sc .t { display:flex; align-items:center; gap:8px } .sc .t h3 { font:600 14px/20px var(--font); margin-right:auto }
+.sc .big { font:600 26px/32px var(--font) } .sc .big small { display:block; font-size:13px; line-height:18px; font-weight:500; color:var(--text-2) }
+.gauge { position:relative; height:10px; border-radius:5px; background:linear-gradient(90deg,var(--ok-bg) 0 40%,var(--warn-bg) 40% 75%,var(--bad-bg) 75%) }
+.gauge i { position:absolute; top:-3px; width:3px; height:16px; border-radius:2px; background:var(--g950) }
+.gauge b { position:absolute; top:-3px; width:1px; height:16px; background:var(--g600) }
+.sc dl { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 10px; margin:0; font-size:13px } .sc dt { color:var(--text-2) } .sc dd { margin:0; text-align:right }
+.spark { height:28px; width:100%; display:block }
+.row.r6 { grid-template-columns:minmax(0,2fr) minmax(0,.8fr) repeat(3,minmax(0,.8fr)) 92px }
+.row.r5 { grid-template-columns:minmax(0,2.6fr) repeat(3,minmax(0,.7fr)) 92px }
+.split { display:grid; gap:6px } .split .ln { display:grid; grid-template-columns:120px minmax(0,1fr) 64px; gap:10px; align-items:center; font-size:13px }
+.split .ln i { display:block; height:8px; border-radius:4px; background:var(--chart) } .split .ln i.w { background:var(--warn-dot) }
+code { font-size:12px; background:var(--sunk); border-radius:4px; padding:0 4px; overflow-wrap:anywhere }
+.legend { display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--text-2) } .legend span { display:inline-flex; align-items:center; gap:6px } .legend i { width:10px; height:10px; border-radius:2px; display:inline-block }
+@media (max-width:1100px) { .slo { grid-template-columns:repeat(2,minmax(0,1fr)) } }
+@media (max-width:900px) { .row.r6, .row.r5 { grid-template-columns:minmax(0,1fr) auto } }
+@media (max-width:560px) { .slo { grid-template-columns:minmax(0,1fr) } }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-speed" viewBox="0 0 24 24"><path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5"/><path d="M12 16h.01"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0zM12 16v5"/></symbol>
+</svg>
+
+<div class="top"><nav aria-label="Sections">
+  <a href="#short">In short</a><a href="#audit">Today</a><a href="#take">What to take</a><a href="#targets">Targets</a><a href="#overview">Overview</a><a href="#pages">Pages</a><a href="#db">Database</a><a href="#bg">Background</a><a href="#states">States</a><a href="#phone">Phone</a><a href="#calls">Your calls</a>
+</nav></div>
+
+<div class="doc">
+<div class="head"><h1>Frrata Admin › Speed</h1><p class="cap" style="margin:6px 0 0">Proposal and mockup for phase SP·0 · 2026-11-29 · spec <code>docs/specs/2026-11-29-speed.md</code> · phases <code>docs/specs/2026-11-29-speed-phases.md</code> · server figures are production (16–29 Nov), the rest are samples</p></div>
+
+<section class="sec" id="short">
+  <h2>In short</h2>
+  <div class="grid2">
+    <div class="pcard"><h3>What</h3><p>A speed programme in five phases. It opens with one Admin page that shows how long each kind of person waits after a click.</p></div>
+    <div class="pcard"><h3>Why now</h3><p>Typical pages are quick. One request in twenty takes 0.8 to 1.3 s, even on pages that read almost nothing. A click shows no change until the server is done. Nothing measures what people feel.</p></div>
+    <div class="pcard"><h3>What it costs</h3><p>No new vendor. Measurements go into the visits database we already run. Optional: Speed Insights Plus at $10 a month plus $0.65 per 10,000 events.</p></div>
+    <div class="pcard"><h3>What we need from you</h3><p>Approve these screens and the seven calls at the end. One check in Supabase: JWT Keys shows an ES256 key as current.</p></div>
+  </div>
+</section>
+
+<section class="sec" id="audit">
+  <h2>Today, measured</h2>
+  <p class="cap">Production 16–29 Nov (Vercel observability, Supabase pg_stat_statements since 6 Nov), code read file by file.</p>
+  <div class="scroll"><table class="plain">
+    <tr><th>What</th><th>Measured</th><th>Why it gets in the way</th><th>Proposed</th></tr>
+    <tr><td>Server time, signed-in pages</td><td>p75 16–300 ms · p95 792–1,329 ms (Home 1,027, Products 1,043, a product 1,329, Notices 977)</td><td>A slow tail on a page with no data is a fixed cost every request pays</td><td>SP·1 removes the fixed cost</td></tr>
+    <tr><td>Feedback on click</td><td>3 of 50 Console pages and 0 of 43 Admin and partner pages have a loading boundary · 0 Suspense</td><td>The old screen stays until the new one is whole. Nothing is prefetched.</td><td>A skeleton at once (your call 1)</td></tr>
+    <tr><td>Sign-in check</td><td><code>getUser()</code> asks Supabase on every page and action. A bulk confirm of 25 orders asks 26 times.</td><td>A network round trip before any work</td><td>Local token check plus the session row (call 2)</td></tr>
+    <tr><td>After a save</td><td>36 actions re-render the whole Console layout · 114 <code>router.refresh()</code> · 0 <code>useOptimistic</code></td><td>One click can cost two or three full renders</td><td>Show the result at once, refresh only what changed (call 4)</td></tr>
+    <tr><td>Admin pages</td><td>The layout awaits 14 count reads in a row (capped at 1.5 s) on every page</td><td>Every Admin click waits on them</td><td>Counts stream in after the page</td></tr>
+    <tr><td>Database connections</td><td>20,124 new connections each re-read the type list (1.8 ms, about 500 rows) · <code>app_access_for</code> mean 8.8 ms, max 823 ms</td><td>Reconnects and a slow access check sit on the click path</td><td>Warm pool, no type re-read, a faster access check</td></tr>
+    <tr><td>Shop taps</td><td>Razorpay loads after the order is placed · the bag waits for a server price · no early connection to the photo host</td><td>The pay sheet and the bag feel slow on a 4G phone</td><td>SP·2</td></tr>
+    <tr><td>Real-user numbers</td><td>Speed Insights off (402) · no web-vitals reporter</td><td>We cannot say what a merchant or shopper waited</td><td>This page</td></tr>
+  </table></div>
+</section>
+
+<section class="sec" id="take">
+  <h2>What to take</h2>
+  <p class="cap">Sources read 2026-11-29, each dated in <code>docs/research/2026-11-29-speed/research.md</code>.</p>
+  <div class="grid2">
+    <div class="pcard"><h3>vercel/shop (commit 24 Nov 2026)</h3><p><span class="take">Take:</span> a skeleton for every page that loads later, prefetch on hover, tagged caches.</p><p><span class="skip">Skip:</span> Cache Components. It needs no nonce, and our signed-in pages use one.</p></div>
+    <div class="pcard"><h3>Dub and cal.com consoles</h3><p><span class="take">Take:</span> a change shows before the server answers. A list keeps its rows while it refreshes.</p><p><span class="skip">Skip:</span> a client data library. Server components plus <code>useOptimistic</code> do the same here.</p></div>
+    <div class="pcard"><h3>Vercel Speed Insights</h3><p><span class="take">Take:</span> p75 by route, a soft-navigation filter, the five web vitals.</p><p><span class="skip">Skip:</span> as the source. It cannot split by merchant, and the read API is not published.</p></div>
+    <div class="pcard"><h3>Google SRE · SLOs</h3><p><span class="take">Take:</span> one target per surface, the share of clicks inside it, the budget left this month.</p><p><span class="skip">Skip:</span> Apdex. A p75 and a share inside target read plainer.</p></div>
+  </div>
+</section>
+
+<section class="sec" id="targets">
+  <h2>Targets</h2>
+  <p class="cap">p75 over 28 days unless stated. A target is met when 95 % of a surface's events fall inside its limit.</p>
+  <div class="scroll"><table class="plain">
+    <tr><th>Who</th><th>Measure</th><th>Good</th><th>Limit</th><th>Source</th></tr>
+    <tr><td>Everyone</td><td>Click to first visible change</td><td>≤ 100 ms</td><td>200 ms (INP)</td><td>web-vitals INP</td></tr>
+    <tr><td>Merchants, partners, staff</td><td>Click to the new page's content</td><td>≤ 500 ms</td><td>1 s</td><td>Our soft-navigation mark</td></tr>
+    <tr><td>Merchants, partners, staff</td><td>A save shown</td><td>≤ 100 ms</td><td>300 ms</td><td>Optimistic UI, then the action's reply</td></tr>
+    <tr><td>Merchants, partners, staff</td><td>Server time per page</td><td>p75 ≤ 150 ms</td><td>p95 ≤ 400 ms</td><td>Request timings + Vercel</td></tr>
+    <tr><td>Shoppers (390 px, 4G)</td><td>LCP · CLS · TTFB</td><td>≤ 2.0 s · ≤ 0.05 · ≤ 400 ms</td><td>2.5 s · 0.1 · 800 ms</td><td>Shop beacon</td></tr>
+    <tr><td>Shoppers</td><td>Add to bag shown · Pay tapped to Razorpay open</td><td>≤ 100 ms · ≤ 1.0 s</td><td>200 ms · 2.0 s</td><td>Shop beacon</td></tr>
+    <tr><td>Database</td><td>A statement · statements per page</td><td>p95 ≤ 50 ms · ≤ 12</td><td>100 ms · 20</td><td>pg_stat_statements + timings</td></tr>
+    <tr><td>Background</td><td>Oldest message waiting · webhook to applied</td><td>≤ 1 min · ≤ 30 s</td><td>5 min · 5 min</td><td>outbox, webhook_events</td></tr>
+  </table></div>
+</section>
+
+<!-- ============ 1 OVERVIEW ============ -->
+<section class="sec" id="overview">
+  <h2>1 · Overview</h2>
+  <p class="cap">Opens here. A surface outside its target leads with a band.</p>
+  <div class="screen"><div class="app">
+    <aside class="side" aria-label="Admin">
+      <div class="brand">Frrata <span class="tag">STAFF</span></div>
+      <a href="#overview"><svg class="i"><use href="#i-home"/></svg>Today<span class="pill">3</span></a>
+      <div class="grp">Platform</div>
+      <a href="#overview">Infrastructure</a><a href="#overview" class="on"><svg class="i"><use href="#i-speed"/></svg>Speed<span class="pill">2</span></a><a href="#overview">Activity</a>
+      <div class="grp">Money</div><a href="#overview">Billing</a><a href="#overview">Costs</a>
+    </aside>
+    <div class="main">
+      <div class="ph"><h2>Speed</h2><div class="chips"><span class="chip">24 hours</span><span class="chip">7 days</span><span class="chip on">28 days</span></div></div>
+      <div class="tabs"><a class="on" href="#overview">Overview</a><a href="#pages">Pages</a><a href="#db">Database</a><a href="#bg">Background</a></div>
+      <div class="band">2 surfaces are outside target · Merchants · Staff<button class="btn sm sec2">Show pages</button></div>
+      <div class="slo" id="slo"></div>
+      <div class="figs">
+        <div class="fig"><small>Clicks measured</small><b class="num">41,860</b><span>28 days</span></div>
+        <div class="fig"><small>Inside target</small><b class="num">91.4 %</b><span>target 95 %</span></div>
+        <div class="fig"><small>Server p95</small><b class="num">1,027 ms</b><span>Console Home</span></div>
+        <div class="fig"><small>Slowest statement p95</small><b class="num">48 ms</b><span><code>app_access_for</code></span></div>
+      </div>
+      <div class="card">
+        <header><h3>Slowest pages</h3><span class="tag">click to content, p75</span></header>
+        <div class="row r5 hd"><div>Page</div><div class="r">Clicks</div><div class="r">p75</div><div class="r">p95</div><div class="r">Target</div></div>
+        <div id="slowest"></div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============ 2 PAGES ============ -->
+<section class="sec" id="pages">
+  <h2>2 · Pages, with a page open</h2>
+  <p class="cap">A row opens a side panel with where the time went. The list stays put.</p>
+  <div class="screen"><div class="app" style="min-height:720px">
+    <aside class="side" aria-hidden="true"><div class="brand">Frrata <span class="tag">STAFF</span></div><a>Today</a><div class="grp">Platform</div><a>Infrastructure</a><a class="on">Speed</a></aside>
+    <div class="main">
+      <div class="ph"><h2>Speed</h2></div>
+      <div class="tabs"><a href="#overview">Overview</a><a class="on" href="#pages">Pages</a><a href="#db">Database</a><a href="#bg">Background</a></div>
+      <div class="ph"><div class="chips"><span class="chip on">All <em>96</em></span><span class="chip">Console <em>50</em></span><span class="chip">Admin <em>32</em></span><span class="chip">Partner <em>11</em></span><span class="chip">Shop <em>14</em></span><span class="chip">Outside target <em>9</em></span></div></div>
+      <div class="card">
+        <div class="row r6 hd"><div>Page</div><div class="r">Calls</div><div class="r">Server p75</div><div class="r">Server p95</div><div class="r">Click p75</div><div class="r">Target</div></div>
+        <div id="pagerows"></div>
+        <div class="pager"><span>1–8 of 96</span><button class="btn sm sec2">Previous</button><button class="btn sm sec2">Next</button></div>
+      </div>
+    </div>
+    <div class="scrim"></div>
+    <aside class="sidepanel" aria-label="Console › a product">
+      <header><div class="ph"><h3>Console › a product</h3><button class="btn sm ghost" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></div><div class="chips"><span class="badge b-bad">Outside target</span><span class="tag">/console/products/[handle]</span></div></header>
+      <div class="sp-body">
+        <div class="figs" style="grid-template-columns:1fr 1fr"><div class="fig"><small>Click to content p75</small><b class="num">1,180 ms</b><span>target 500 ms</span></div><div class="fig"><small>Server p95</small><b class="num">1,329 ms</b><span>125 calls</span></div></div>
+        <div class="split">
+          <h4 style="font:600 14px/20px var(--font)">Where a slow request went (p95)</h4>
+          <div class="ln"><span>Sign-in check</span><span class="tr"><i class="w" style="width:14%"></i></span><span class="r num">96 ms</span></div>
+          <div class="ln"><span>Access check</span><span class="tr"><i class="w" style="width:7%"></i></span><span class="r num">48 ms</span></div>
+          <div class="ln"><span>New connection</span><span class="tr"><i class="w" style="width:20%"></i></span><span class="r num">140 ms</span></div>
+          <div class="ln"><span>Database</span><span class="tr"><i style="width:44%"></i></span><span class="r num">302 ms</span></div>
+          <div class="ln"><span>Render</span><span class="tr"><i style="width:100%"></i></span><span class="r num">690 ms</span></div>
+        </div>
+        <dl class="facts"><dt>Statements</dt><dd class="num">23 · 3 repeated</dd><dt>Transactions</dt><dd class="num">3, in series</dd><dt>Cold starts</dt><dd class="num">18 %</dd><dt>First-load script</dt><dd class="num">176.0 kB · limit 150</dd><dt>Slowest merchant</dt><dd>Kesar Studio · 1,420 ms</dd></dl>
+      </div>
+      <div class="sp-foot"><button class="btn sec2"><svg class="i"><use href="#i-down"/></svg>Export timings</button></div>
+    </aside>
+  </div></div>
+</section>
+
+<!-- ============ 3 DATABASE ============ -->
+<section class="sec" id="db">
+  <h2>3 · Database</h2>
+  <p class="cap">Statements are grouped as Postgres groups them, literals removed. Figures here are production since 6 Nov.</p>
+  <div class="screen"><div class="app" style="min-height:560px">
+    <aside class="side" aria-hidden="true"><div class="brand">Frrata <span class="tag">STAFF</span></div><a>Today</a><div class="grp">Platform</div><a>Infrastructure</a><a class="on">Speed</a></aside>
+    <div class="main">
+      <div class="ph"><h2>Speed</h2></div>
+      <div class="tabs"><a href="#overview">Overview</a><a href="#pages">Pages</a><a class="on" href="#db">Database</a><a href="#bg">Background</a></div>
+      <div class="figs">
+        <div class="fig"><small>Connections</small><b class="num">17 / 60</b><span>now</span></div>
+        <div class="fig"><small>New connections</small><b class="num">20,124</b><span>since 6 Nov</span></div>
+        <div class="fig"><small>Cache hit</small><b class="num">100 %</b><span>index 99.98 %</span></div>
+        <div class="fig"><small>Foreign keys without an index</small><b class="num">70</b><span>Supabase advisor</span></div>
+      </div>
+      <div class="card">
+        <header><h3>Statements by total time</h3><span class="tag">since 6 Nov</span></header>
+        <div class="row r5 hd"><div>Statement</div><div class="r">Calls</div><div class="r">Mean</div><div class="r">Max</div><div class="r">Role</div></div>
+        <div id="stmts"></div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============ 4 BACKGROUND ============ -->
+<section class="sec" id="bg">
+  <h2>4 · Background</h2>
+  <div class="screen"><div class="app" style="min-height:480px">
+    <aside class="side" aria-hidden="true"><div class="brand">Frrata <span class="tag">STAFF</span></div><a>Today</a><div class="grp">Platform</div><a>Infrastructure</a><a class="on">Speed</a></aside>
+    <div class="main">
+      <div class="ph"><h2>Speed</h2></div>
+      <div class="tabs"><a href="#overview">Overview</a><a href="#pages">Pages</a><a href="#db">Database</a><a class="on" href="#bg">Background</a></div>
+      <div class="figs">
+        <div class="fig"><small>Oldest message waiting</small><b class="num">0 min</b><span>outbox</span></div>
+        <div class="fig"><small>Webhooks waiting</small><b class="num">0</b><span>oldest —</span></div>
+        <div class="fig"><small>Jobs late</small><b class="num">0</b><span>of 6</span></div>
+        <div class="fig"><small>Job runs</small><b class="num">13,402</b><span>7 days</span></div>
+      </div>
+      <div class="card">
+        <header><h3>Scheduled jobs</h3><span class="tag">7 days</span></header>
+        <div class="row r5 hd"><div>Job</div><div class="r">Runs</div><div class="r">Server p75</div><div class="r">Server p95</div><div class="r">Last run</div></div>
+        <div id="jobs"></div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============ STATES ============ -->
+<section class="sec" id="states">
+  <h2>States</h2>
+  <div class="statebox">
+    <div class="screen"><div class="main">
+      <div class="ph"><h2>Speed</h2></div>
+      <div class="empty"><div class="tile"><svg><use href="#i-speed"/></svg></div><h3>No clicks measured yet</h3><p class="cap" style="margin:0">Figures appear an hour after the first visit.</p></div>
+    </div></div>
+    <div class="screen"><div class="main">
+      <div class="ph"><h2>Speed</h2></div>
+      <div class="tabs"><a class="on">Overview</a><a>Pages</a><a>Database</a><a>Background</a></div>
+      <div class="slo"><div class="sc"><div class="skel" style="width:60%"></div><div class="skel t"></div><div class="skel"></div></div><div class="sc"><div class="skel" style="width:60%"></div><div class="skel t"></div><div class="skel"></div></div></div>
+      <div class="card"><div class="row"><div class="skel" style="width:70%"></div></div><div class="row"><div class="skel" style="width:55%"></div></div></div>
+    </div></div>
+    <div class="screen"><div class="main">
+      <div class="ph"><h2>Speed</h2></div>
+      <div class="band" style="background:var(--neu-bg);color:var(--neu-fg)"><svg class="i"><use href="#i-plug"/></svg>Vercel isn't connected · server times show our own timings only<button class="btn sm sec2">Open Infrastructure</button></div>
+      <div class="band" style="background:var(--bad-bg);color:var(--bad-fg)">The visits database didn't answer · Click times are missing<button class="btn sm sec2">Try again</button></div>
+    </div></div>
+    <div class="screen"><div class="main">
+      <div class="empty"><h3>We could not load this screen</h3><p class="cap" style="margin:0">Nothing was changed.</p><button class="btn sec2">Try again</button></div>
+    </div></div>
+  </div>
+</section>
+
+<!-- ============ PHONE ============ -->
+<section class="sec" id="phone">
+  <h2>Phone</h2>
+  <div class="screen phone">
+    <div class="ptop"><b>Speed</b><span class="chip on">28 days</span></div>
+    <div class="pbody">
+      <div class="tabs"><a class="on">Overview</a><a>Pages</a><a>Database</a><a>Background</a></div>
+      <div class="band">2 surfaces outside target</div>
+      <div class="slo" id="slo-phone" style="grid-template-columns:minmax(0,1fr)"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CALLS ============ -->
+<section class="sec" id="calls">
+  <h2>Your calls</h2>
+  <div class="call"><b>1 · A skeleton the moment a page is clicked</b><span>Today the design language forbids <code>loading.tsx</code> in the Console, after an Ekatan failure with search-param links. We first prove in an e2e flow that Next 15.5 no longer fails, then add a skeleton per page. If it still fails, pages stream inside Suspense instead.</span><span class="rec">Recommended: allow it, behind that proof.</span></div>
+  <div class="call"><b>2 · Check the sign-in on our side</b><span>Verify the token locally (<code>getClaims</code>) and confirm the session is still live in the same database read as the access check. This removes a Supabase round trip from every click and save. A revoked session ends at once, as now. Needs security-reviewer, and your check that JWT Keys shows ES256 as current.</span><span class="rec">Recommended: yes.</span></div>
+  <div class="call"><b>3 · Where real-user numbers come from</b><span>Our own reporter into the visits database: no new vendor, split by merchant. Or Speed Insights Plus: $10 a month plus $0.65 per 10,000 events, no split by merchant.</span><span class="rec">Recommended: our own. Speed Insights later as a cross-check, if wanted.</span></div>
+  <div class="call"><b>4 · Show a change before the server answers</b><span>Confirm, hold, deliver, toggles and status changes show at once. If the server refuses, the row goes back and the toast says why.</span><span class="rec">Recommended: yes.</span></div>
+  <div class="call"><b>5 · The targets above</b><span>They become the budgets in <code>frata-architecture</code> § Speed and the thresholds on this page.</span><span class="rec">Recommended: approve as drawn.</span></div>
+  <div class="call"><b>6 · Spend</b><span>No Supabase compute change yet. Try the dedicated pooler (Pro, on the database machine) and keep it if it measures faster. Vercel Performance CPU (2 vCPU) only if render time leads after SP·1. Next 16 as its own plan after SP·2.</span><span class="rec">Recommended: as written.</span></div>
+  <div class="call"><b>7 · The REST API service</b><span>PostgREST 14.18 is running and is the largest user of database time (59,920 calls). CLAUDE.md says the Data API is off. Confirm it in Supabase › API settings.</span><span class="rec">Recommended: confirm it is off.</span></div>
+  <div class="call"><b>Not built</b><span>Alerts by email or WhatsApp, per-shopper traces, session replay, a public status page.</span></div>
+</section>
+</div>
+
+<script>
+{
+const SURF = [
+  { n:'Shoppers', k:'LCP p75', v:2.3, u:'s', t:2.0, lim:2.5, max:4, badge:'b-warn', w:'Near target', rows:[['INP p75','160 ms'],['Server p95','940 ms'],['Inside target','93.8 %']], s:[2.6,2.5,2.5,2.4,2.4,2.3,2.3] },
+  { n:'Merchants', k:'Click to content p75', v:820, u:'ms', t:500, lim:1000, max:1600, badge:'b-bad', w:'Outside target', rows:[['INP p75','240 ms'],['Server p95','1,027 ms'],['Inside target','88.1 %']], s:[900,880,860,850,840,830,820] },
+  { n:'Partners', k:'Click to content p75', v:610, u:'ms', t:500, lim:1000, max:1600, badge:'b-warn', w:'Near target', rows:[['INP p75','190 ms'],['Server p95','815 ms'],['Inside target','94.2 %']], s:[700,680,650,640,630,620,610] },
+  { n:'Staff', k:'Click to content p75', v:1180, u:'ms', t:500, lim:1000, max:1600, badge:'b-bad', w:'Outside target', rows:[['INP p75','210 ms'],['Server p95','941 ms'],['Inside target','84.6 %']], s:[1300,1260,1240,1220,1210,1190,1180] },
+]
+const fmt = (v, u) => u === 's' ? v.toFixed(1) + ' s' : v.toLocaleString('en-IN') + ' ms'
+const spark = (s) => { const mx = Math.max(...s), mn = Math.min(...s), W = 200, H = 28, p = s.map((v, i) => `${(i / (s.length - 1)) * W},${H - 3 - ((v - mn) / ((mx - mn) || 1)) * (H - 6)}`).join(' '); return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${p}" fill="none" stroke="var(--chart)" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>` }
+const card = (c) => `<div class="sc"><div class="t"><h3>${c.n}</h3><span class="badge ${c.badge}">${c.w}</span></div>
+  <div class="big num">${fmt(c.v, c.u)} <small>${c.k}</small></div>
+  <div class="gauge" role="img" aria-label="${c.k} ${fmt(c.v, c.u)}, target ${fmt(c.t, c.u)}"><b style="left:${(c.t / c.max) * 100}%"></b><i style="left:${Math.min(98, (c.v / c.max) * 100)}%"></i></div>
+  <div class="legend"><span>Target ${fmt(c.t, c.u)}</span><span>Limit ${fmt(c.lim, c.u)}</span></div>
+  ${spark(c.s)}<dl>${c.rows.map(([a, b]) => `<dt>${a}</dt><dd class="num">${b}</dd>`).join('')}</dl></div>`
+document.getElementById('slo').innerHTML = SURF.map(card).join('')
+document.getElementById('slo-phone').innerHTML = SURF.map(card).join('')
+
+const badge = (ok) => ok === 2 ? '<span class="badge b-bad">Outside</span>' : ok === 1 ? '<span class="badge b-warn">Near</span>' : '<span class="badge b-ok">Inside</span>'
+// Server p75 / p95 and calls: production, 16–29 Nov. Click p75: sample.
+const PAGES = [
+  ['Console › a product', 'Console', 125, 293, 1329, 1180, 2],
+  ['Admin › Today', 'Admin', 82, 125, 941, 1120, 2],
+  ['Console › Home', 'Console', 258, 184, 1027, 980, 2],
+  ['Console › Products', 'Console', 215, 99, 1043, 760, 1],
+  ['Console › Analytics', 'Console', 164, 184, 1010, 940, 2],
+  ['Console › Orders', 'Console', 279, 40, 921, 640, 1],
+  ['Partner › Team', 'Partner', 84, 83, 815, 600, 1],
+  ['Shop › a collection', 'Shop', 84, 996, 1313, 2900, 2],
+]
+document.getElementById('slowest').innerHTML = PAGES.slice(0, 5).map((p) => `<a class="row r5" href="#pages"><div class="nm"><b>${p[0]}</b><span>${p[1]}</span></div><div class="r num hide-s">${p[2]}</div><div class="r num">${p[5].toLocaleString('en-IN')} ms</div><div class="r num hide-s">${Math.round(p[5] * 1.7).toLocaleString('en-IN')} ms</div><div class="r">${badge(p[6])}</div></a>`).join('')
+document.getElementById('pagerows').innerHTML = PAGES.map((p, i) => `<a class="row r6${i === 0 ? ' on' : ''}" href="#pages"><div class="nm"><b>${p[0]}</b><span>${p[1]}</span></div><div class="r num hide-s">${p[2]}</div><div class="r num hide-s">${p[3].toLocaleString('en-IN')} ms</div><div class="r num hide-s">${p[4].toLocaleString('en-IN')} ms</div><div class="r num">${p[5].toLocaleString('en-IN')} ms</div><div class="r">${badge(p[6])}</div></a>`).join('')
+
+// pg_stat_statements, production since 6 Nov (read 2026-11-29).
+const ST = [
+  ['PostgREST role settings', 59920, '2.06', '30', 'authenticator'],
+  ['Type list on a new connection', 20124, '1.78', '210', 'frata_app'],
+  ['app_access_for (sign-in access)', 3536, '8.75', '823', 'frata_app'],
+  ['app_studio_due (Studio job)', 8445, '2.06', '100', 'frata_app'],
+  ['Sold quantity per variant', 2308, '6.31', '71', 'frata_app'],
+  ['app_shop_for_name (shop by address)', 1539, '7.76', '460', 'frata_app'],
+]
+document.getElementById('stmts').innerHTML = ST.map((s) => `<div class="row r5"><div class="nm"><b>${s[0]}</b></div><div class="r num">${s[1].toLocaleString('en-IN')}</div><div class="r num hide-s">${s[2]} ms</div><div class="r num hide-s">${s[3]} ms</div><div class="r"><span class="tag">${s[4]}</span></div></div>`).join('')
+
+// Vercel observability, 23–29 Nov.
+const JOBS = [
+  ['Studio', 9160, 47, 104, 'Today, 9:07 pm'],
+  ['Drain', 1916, 130, 349, 'Today, 9:05 pm'],
+  ['Domains', 958, 37, 454, 'Today, 9:00 pm'],
+  ['Infrastructure', 160, 1431, 1502, 'Today, 8:23 pm'],
+  ['Credits', 152, 205, 422, 'Today, 8:41 pm'],
+  ['Outbox safety net', 7, '—', '—', 'Today, 8:47 am'],
+]
+document.getElementById('jobs').innerHTML = JOBS.map((j) => `<div class="row r5"><div class="nm"><b>${j[0]}</b></div><div class="r num">${j[1].toLocaleString('en-IN')}</div><div class="r num hide-s">${typeof j[2] === 'number' ? j[2].toLocaleString('en-IN') + ' ms' : j[2]}</div><div class="r num hide-s">${typeof j[3] === 'number' ? j[3].toLocaleString('en-IN') + ' ms' : j[3]}</div><div class="r hide-s">${j[4]}</div></div>`).join('')
+}
+</script>
