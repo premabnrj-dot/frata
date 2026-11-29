@@ -11,7 +11,7 @@ for pair in C:a1264c0066eda6a92 D:a330457f5cc0dc4ca A:a3e296b41880cf946 B:aefbbd
   ( cd $wt && cp .git/index $tmp 2>/dev/null || cp "$(git rev-parse --git-dir)/index" $tmp; GIT_INDEX_FILE=$tmp git add -A >/dev/null 2>&1; GIT_INDEX_FILE=$tmp git diff --cached --binary 7503be6 ) > $OUT/lane-$lane.patch
   ( cd $wt && git log --oneline 7503be6..HEAD ) > $OUT/lane-$lane.commits.txt
   rm -f $tmp
-  [ -f $S/lane-$lane.md ] && cp $S/lane-$lane.md $OUT/lane-$lane.status.md || true
+  for f in $S/lane-$lane.md $S/lane-$(echo $lane | tr A-Z a-z).md; do [ -f $f ] && cp $f $OUT/lane-$lane.status.md; done; true
   echo "$lane $(wc -l < $OUT/lane-$lane.patch) patch lines, $(wc -l < $OUT/lane-$lane.commits.txt) commits"
 done
 mkdir -p $OUT/lab && cp $S/lab/*.mjs $S/lab/*.json $OUT/lab/ 2>/dev/null || true
