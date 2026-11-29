@@ -240,7 +240,9 @@ export function feeBucketSql(a: string, feeChanges: readonly Date[]): SQL<number
  * restocked keeps its cost (hypothesis H-resale in frata-unit-economics; unit-economics review 2026-11-09).
  */
 export const creditedSql = (a: string) =>
-  sql`(select coalesce(sum(cn.taxable), 0) from credit_notes cn where cn.tenant_id = ${c(a, 'tenant_id')} and cn.order_id = ${c(a, 'id')} and cn.kind in ('return', 'discount', 'goodwill'))`
+  sql`(select coalesce(sum(cn.taxable), 0) from credit_notes cn where cn.tenant_id = ${c(a, 'tenant_id')} and cn.order_id = ${c(a, 'id')} and ${creditedNoteSql('cn')})`
+/** creditedSql's notes: what comes off what the order earned (a reversal is the outcome itself). */
+const creditedNoteSql = (cn: string) => sql.raw(`${cn}.kind in ('return', 'discount', 'goodwill')`)
 
 /**
  * The taxable value of the order's items returned on credit notes issued before `before` (kind 'return' only: a discount
@@ -251,8 +253,10 @@ export const creditedSql = (a: string) =>
  * document but no longer a return for the fee (unit-economics review 2026-11-12, the abuse path).
  */
 export const returnedSql = (a: string, before: Date) =>
-  sql`(select coalesce(sum(cn.taxable), 0) from credit_notes cn where cn.tenant_id = ${c(a, 'tenant_id')} and cn.order_id = ${c(a, 'id')} and cn.kind = 'return' and cn.issued_at < ${before.toISOString()}::timestamptz
-    and cn.issued_at <= coalesce(${c(a, 'delivered_at')}, ${c(a, 'shipped_at')} + interval '30 days') + make_interval(days => coalesce(${c(a, 'return_days')}, 0) + 15))`
+  sql`(select coalesce(sum(cn.taxable), 0) from credit_notes cn where cn.tenant_id = ${c(a, 'tenant_id')} and cn.order_id = ${c(a, 'id')} and ${returnedNoteSql('cn', a, before)})`
+/** returnedSql's notes: a return issued before `before`, inside the return window of its order (at `a`). */
+const returnedNoteSql = (cn: string, a: string, before: Date) => sql`${c(cn, 'kind')} = 'return' and ${c(cn, 'issued_at')} < ${before.toISOString()}::timestamptz
+    and ${c(cn, 'issued_at')} <= coalesce(${c(a, 'delivered_at')}, ${c(a, 'shipped_at')} + interval '30 days') + make_interval(days => coalesce(${c(a, 'return_days')}, 0) + 15)`
 
 /**
  * The goods' cost of the pieces a return put back in stock (credit_note_lines.restocked_qty × the line's own unit cost,
@@ -260,10 +264,29 @@ export const returnedSql = (a: string, before: Date) =>
  * (never a guessed cost; its order's COGS is unknown anyway). Only `return` notes restock (issueCredit).
  */
 export const restockedCostSql = (a: string) =>
-  sql`(select coalesce(sum(l.restocked_qty * ol.unit_cost), 0) from credit_notes cn
-    join credit_note_lines l on l.tenant_id = cn.tenant_id and l.credit_note_id = cn.id
-    join order_lines ol on ol.tenant_id = l.tenant_id and ol.id = l.order_line_id
+  sql`(select coalesce(sum(${restockedLineCost}), 0) from credit_notes cn ${restockedLinesSql}
    where cn.tenant_id = ${c(a, 'tenant_id')} and cn.order_id = ${c(a, 'id')} and cn.kind = 'return' and l.restocked_qty > 0)`
+/** restockedCostSql's lines of a note `cn` (joined as l, their order line as ol) and what each puts back. */
+const restockedLinesSql = sql.raw(`join credit_note_lines l on l.tenant_id = cn.tenant_id and l.credit_note_id = cn.id
+    join order_lines ol on ol.tenant_id = l.tenant_id and ol.id = l.order_line_id`)
+const restockedLineCost = sql.raw('l.restocked_qty * ol.unit_cost')
+
+/**
+ * creditedSql, returnedSql and restockedCostSql for every order of a shop at once (Analytics' window, speed plan 3·3):
+ * one row per order with such a note — `order_id, credited, returned, restocked` — from the same rules. Join it with
+ * `left join … cr on cr.order_id = <order>.id` and read each through `coalesce(cr.<col>, 0)`: equal to the three
+ * subqueries per order (src/lib/queries/__tests__/analytics-credits.int.test.ts), which cost three index probes per
+ * order row (~450 ms at the 10× seed's 80k-order window). It reads the shop's credit notes of those kinds, not reversals.
+ * Pass `before` as returnedSql's (feeBaseSql's `now`); the columns go to creditedSql's, cogsSql's and feeBaseSql's places.
+ */
+export const creditsByOrderSql = (tenantId: string, before: Date): SQL => sql`(select x.order_id, sum(x.credited) credited, sum(x.returned) returned, sum(x.restocked) restocked from (
+    select cn.order_id, case when ${creditedNoteSql('cn')} then cn.taxable end credited, case when ${returnedNoteSql('cn', 'co', before)} then cn.taxable end returned, null::bigint restocked
+      from credit_notes cn join ${orders} co on co.tenant_id = cn.tenant_id and co.id = cn.order_id
+     where cn.tenant_id = ${tenantId} and ${creditedNoteSql('cn')}
+    union all
+    select cn.order_id, null, null, ${restockedLineCost} from credit_notes cn ${restockedLinesSql}
+     where cn.tenant_id = ${tenantId} and cn.kind = 'return' and l.restocked_qty > 0) x
+  group by x.order_id)`
 
 /**
  * A return whose stock was put back: its came-back event recorded it (`reason = 'restocked'`, markCameBack in
@@ -272,11 +295,21 @@ export const restockedCostSql = (a: string) =>
  * reads order_events by (tenant_id, order_id).
  */
 export const rtoRestockedSql = (a: string): SQL<boolean> => sql<boolean>`(${c(a, 'rto_initiated_at')} is not null and exists (
-  select 1 from order_events re where re.tenant_id = ${c(a, 'tenant_id')} and re.order_id = ${c(a, 'id')} and re.kind = 'rto' and re.reason = 'restocked'
-     and not exists (select 1 from order_events ru where ru.tenant_id = re.tenant_id and ru.order_id = re.order_id and ru.undoes = re.id)))`
+  select 1 from order_events re where re.tenant_id = ${c(a, 'tenant_id')} and re.order_id = ${c(a, 'id')} and ${restockedEventSql}))`
+/** rtoRestockedSql's event `re`: a came-back event that put the stock back, not undone (index order_events_restocked). */
+const restockedEventSql = sql.raw(`re.kind = 'rto' and re.reason = 'restocked'
+     and not exists (select 1 from order_events ru where ru.tenant_id = re.tenant_id and ru.order_id = re.order_id and ru.undoes = re.id)`)
+/**
+ * The orders of a shop whose came-back event put the stock back (rtoRestockedSql's events, one row per order), for a
+ * grouped read over many orders (Analytics' window, speed plan 3·3): `left join … rs on rs.order_id = <order>.id`, then
+ * `(<order>.rto_initiated_at is not null and rs.order_id is not null)` is rtoRestockedSql (the parity int test holds it).
+ * As a per-row EXISTS the planner costed it per order and kept a sort over a hash grouping that was 30% faster.
+ */
+export const restockedOrdersSql = (tenantId: string): SQL => sql`(select distinct re.order_id from order_events re where re.tenant_id = ${tenantId} and ${restockedEventSql})`
 
-/** The order's COGS for ₹ kept: as placed, less what returns put back in stock; null while unknown. keptSql and Analytics alike. */
-export const cogsSql = (a: string) => sql`(${c(a, 'cogs')} - ${restockedCostSql(a)})`
+/** The order's COGS for ₹ kept: as placed, less what returns put back in stock; null while unknown. keptSql and Analytics alike.
+ * `restocked`: that amount already read for the order (creditsByOrderSql's `coalesce(cr.restocked, 0)`). */
+export const cogsSql = (a: string, restocked: SQL = restockedCostSql(a)) => sql`(${c(a, 'cogs')} - ${restocked})`
 
 /**
  * ₹ KEPT, GROUPED (Analytics A·1; speed review: never one row per order). The expressions `keptOf`
@@ -287,7 +320,7 @@ export const cogsSql = (a: string) => sql`(${c(a, 'cogs')} - ${restockedCostSql(
  */
 /** Frrata's fee base for ₹ kept: what the shopper kept (merchandise less returns within the window), never below 0.
  * keptSql and Analytics alike (impact review 2026-11-12: Analytics charged the fee on returned pieces). */
-export const feeBaseSql = (a: string, now: Date) => sql`greatest(${c(a, 'merchandise_net')} - ${returnedSql(a, now)}, 0)`
+export const feeBaseSql = (a: string, now: Date, returned: SQL = returnedSql(a, now)) => sql`greatest(${c(a, 'merchandise_net')} - ${returned}, 0)`
 
 export function keptSql(now: Date, a: string, feeChanges: readonly Date[], providerCol?: SQL) {
   const st = stateSql(now, a)

@@ -2,6 +2,9 @@
 // against scripts/verify/seed-10x.sql in a throwaway frata_speed database. Skipped unless SPEED is set. Budget: the
 // page under 1 s; measured 2026-11-08 after the A1·7 reviews (one snapshot transaction per page; a source page reuses the
 // grouped rows, skips pincodes and fences its list read) at 267–320 / 453–490 / 708 ms, and 606–729 ms for a source page.
+// Speed plan 3·3 (2026-11-29), on seed-10x.sql + seed-10x-more.sql: baseline 7 days 1,094–1,139 ms (fails); after D1, D3
+// and D4 today 422–451, 7 days 598–665, 30 days 907–917, month 821–960 ms on a quiet machine. The longest window
+// (92 days) is still 1.3–1.5 s: it needs the per-day rollup (database lane M1), a later task.
 import { expect, it } from 'vitest'
 it.skipIf(!process.env.SPEED)('analytics at 10×', { timeout: 60_000 }, async () => {
   process.env.DATABASE_URL = `postgresql://frata_app:x@${process.env.INT_DB_HOST}/frata_speed`

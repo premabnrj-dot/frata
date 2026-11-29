@@ -1359,6 +1359,13 @@
       "when": 1795971107698,
       "tag": "0193_tenant_fn_atomic",
       "breakpoints": true
+    },
+    {
+      "idx": 194,
+      "version": "7",
+      "when": 1795971519453,
+      "tag": "0194_order_events_restocked",
+      "breakpoints": true
     }
   ]
 }
