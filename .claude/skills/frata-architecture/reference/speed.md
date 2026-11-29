@@ -32,7 +32,7 @@ Budgets. Each says whether a gate holds it yet:
 | Largest shop page HTML ≤ 300 kB raw, RSC ≤ 150 kB; lists paged | lists page at 48 (`PAGE_SIZE`, `/products/page/N`, e2e 13-paging); HTML bytes a review |
 | A cached loader entry ≤ 1 MB (Next refuses > 2 MB, silently) | `catalogue-size.int.test.ts` (880 kB at 600 products with an offer; `src/lib/storefront/catalogue-entry.ts`) |
 | A cold shop page ≤ 12 statements, none repeated | review (loaders are `cache()`d since P3) |
-| No preloaded font and `priority` only on the first section's photos | review (P6, P15 fixed) |
+| No preloaded font (by design, see Fonts below) and `priority` only on the first section's photos | review (P6, P15 fixed) |
 | Console page < 1 s p95; a query < 100 ms at the 10× seed, no seq scan on `orders` | review + EXPLAIN |
 | **Named exception:** Analytics' window aggregate (one grouped read of a period and the one before) is held to the page's 1 s, not 100 ms (the timings at 10× live in the test's header) | `analytics-speed.int.test.ts` (`SPEED=1`) |
 | **Named exception:** Orders' filter values with counts and saved views' counts (N1c): their own transaction, `jit = off`, an 800 ms ceiling, no count on a timeout; never inside another read | review (speed N1c: 18–212 ms at 150 k) |
@@ -75,7 +75,7 @@ Rules:
 - A cached loader (`shopCached`) never runs inside a `withTenant`: it opens a second connection while the first is
   held, and at a drop the pool deadlocks (P4). Read it before the transaction, or after it closes (`quoteData`
   resolves offer collections after its transaction).
-- Fonts: a shop preloads only its own face; console faces never reach `/s/` (P6).
+- Fonts: a shop preloads none (corrected 2026-11-29, speed 2·1): its faces are `@font-face` in `store-fonts.css` with build-hashed files, `font-display: swap` and size-adjusted fallbacks, and the page's largest paint is a photo, so a preload would add a request ahead of the photo for a face that only swaps headings. The photo host is preconnected in the shop shell instead. Console faces never reach `/s/` (P6).
 - Pool: `POOL` in src/lib/db/index.ts (`idle_timeout: 20, connect_timeout: 5, max_lifetime: 600`), and
   `attachDatabasePool` on Vercel through a pg-shaped adapter: `withTenant` reports each release
   (`poolReleased`). It does not know postgres-js and throws on it unadapted.

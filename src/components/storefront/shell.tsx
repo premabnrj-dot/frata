@@ -1,4 +1,6 @@
 import Link from 'next/link'
+import { preconnect } from 'react-dom'
+import { storeHost } from '@/domains/media/sizes'
 import { displayFamily, STORE_FONT_VARS } from '@/components/shop-preview/fonts'
 import type { PolicyFacts } from '@/domains/policies/render'
 import { classicFromSettings, schemeVars, settingAttrs, settingVars } from '@/domains/themes/resolve'
@@ -12,7 +14,7 @@ import { FooterMenu } from './nav'
 import { CaptureAttribution } from './capture'
 import { StoreToaster } from './store-toaster'
 import { BEACON_VERSION } from '@/lib/analytics/beacon-version'
-import { isCountingVisits } from '@/lib/env'
+import { BLOB_STORE_ID, isCountingVisits } from '@/lib/env'
 import { wordsFor, type Lang, type Words } from './words'
 import type { PhotoData } from './photo'
 import { CircleRow, ClassicHeader, FloatHeader, Logo, MenuHeader, SplitHeader } from './headers'
@@ -37,6 +39,9 @@ export function ShopShell({ shop, href, banner, children, content, gated = false
   strip?: StripPiece[]
   /** The focused checkout (2.0 choice): the logo and the legal footer only; no menu, announcement, tabs or social links. */
   focused?: boolean }) {
+  // Photos are a second origin on the page's largest paint: open the connection in the document's head (speed plan 2·1).
+  const photoHost = capture ? storeHost(BLOB_STORE_ID) : null
+  if (photoHost) preconnect(`https://${photoHost}`)
   const t = theme ?? classicFromSettings(shop.accent, shop.displayFont)
   const s = t.settings
   const bare = gated || focused
