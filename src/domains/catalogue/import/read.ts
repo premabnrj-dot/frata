@@ -21,6 +21,7 @@
 // - A product with any problem is left out whole (design language: "Imports check before they write").
 // =============================================================================
 
+import { photoUrlsOf } from '@/domains/import/photo-urls'
 import { optionKind } from '../option-kind'
 import { cleanProduct, type CleanVariant, type ProductInput, type VariantInput } from '../product-form'
 import { combinations, handleFor, keyOf, type Option } from '../variants'
@@ -43,6 +44,8 @@ export type ImportProduct = {
   handle: string
   skus: string[]
   draft: ImportDraft | null
+  /** Its photo links, to fetch after the import (https only, ten at most: domains/import/photo-urls.ts). */
+  photoUrls?: string[]
 }
 export type Read = { products: ImportProduct[]; problems: Problem[] }
 /** SKUs (upper case) and barcodes already met, with their row: the earlier chunks' when a file is checked in parts. */
@@ -55,7 +58,7 @@ export const clip = (s: string, n = 60) => (s.length > n ? `${s.slice(0, n - 1)}
 export const CELL_CAPS: Partial<Record<Field, number>> = {
   title: 200, handle: 200, size: 500, colour: 500, option1Value: 500, option2Value: 500, option3Value: 500, stock: 500,
   option1Name: 100, option2Name: 100, option3Name: 100, sku: 100, price: 100, sale: 100, compareAt: 100, cost: 100, barcode: 100,
-  hsn: 100, gst: 100, tags: 1000, rowId: 100, parent: 100, kind: 100,
+  hsn: 100, gst: 100, tags: 1000, rowId: 100, parent: 100, kind: 100, photos: 5000,
 }
 const code = (v: string) => v.toUpperCase().normalize('NFKD').replace(/[^A-Z0-9]/g, '').slice(0, 6) || 'X'
 
@@ -188,6 +191,7 @@ export function readImport(m: Mapping, rows: readonly SheetRow[], ctx: ReadConte
     problems.push(...mine)
     products.push({
       key: g.key, rows: g.rows.map((r) => r.n), title, handle, skus: cells.flatMap((c) => (c.sku ? [c.sku.toUpperCase()] : [])),
+      ...(has('photos') ? { photoUrls: photoUrlsOf(g.rows.map((r) => get(r, 'photos'))) } : {}),
       draft: ok ? {
         title: ok.title, handle: ok.handle, options: ok.options, variants: ok.variants,
         row: { description: ok.description, hsn: ok.tax?.hsn ?? null, uqc: ok.tax?.uqc ?? 'NOS', gstBps: ok.tax?.gstBps ?? null, tags: ok.tags },

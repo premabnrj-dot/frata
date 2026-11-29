@@ -1,5 +1,5 @@
 import 'server-only'
-import { desc, eq } from 'drizzle-orm'
+import { and, desc, eq } from 'drizzle-orm'
 import { SOURCES, type Mapping, type Source } from '@/domains/catalogue/import/fields'
 import type { SheetRow } from '@/domains/catalogue/import/group'
 import { checkedOf, type Checked } from '@/domains/catalogue/import/plan'
@@ -38,7 +38,8 @@ export async function importPage(tenantId: string, role: MemberRole, now: Date):
   return withTenant(tenantId, async (tx) => {
     const [costs, counts, hsnDigits, jobs] = await Promise.all([
       costsVisibleIn(tx, tenantId, role), shopCounts(tx, tenantId), hsnDigitsIn(tx, tenantId),
-      tx.select().from(importJobs).where(eq(importJobs.tenantId, tenantId)).orderBy(desc(importJobs.createdAt)).limit(20),
+      // Products › Import shows product jobs only (a store import's customers and past orders are Bring your store's).
+      tx.select().from(importJobs).where(and(eq(importJobs.tenantId, tenantId), eq(importJobs.kind, 'products'))).orderBy(desc(importJobs.createdAt)).limit(20),
     ])
     const open = jobs.find((j) => !j.finishedAt)
     const last = jobs.find((j) => j.finishedAt && !j.draftsDeletedAt)

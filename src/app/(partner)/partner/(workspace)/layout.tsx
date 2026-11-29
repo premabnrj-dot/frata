@@ -14,14 +14,15 @@ import { BUILDER_LABEL, ROLE_LABEL, type MemberRole } from '@/domains/tenancy/ro
 import { Toaster } from '@/components/ui/toast'
 import { Submit } from '@/components/ui/submit'
 import { PartnerFrame } from '@/components/passkeys/partner-frame'
-import { PartnerGate } from '@/components/passkeys/partner-gate'
+import { PartnerGate } from '@/components/passkeys/lazy-gates'
 import { CheckTimer } from '@/components/passkeys/check-timer'
+import { PasskeySaved } from '@/components/passkeys/passkey-saved'
 import { gateState } from '@/lib/db/partner-passkeys'
+import { gateState as staffGateState } from '@/lib/admin/passkeys'
+import { ANY_STAFF, requireStaff } from '@/lib/auth/require-staff'
 import { partnerReturnPath, returnLabel } from '@/domains/partners/passkeys'
 import { signOutAction } from '@/app/(admin)/admin/sign-out/actions'
 
-/** "+91 98450 •••21" (mockup screen 11): the number Frrata will call, its middle hidden. */
-const maskPhone = (phone: string) => { const d = phone.replace(/\D/g, '').slice(-10); return d.length === 10 ? `+91 ${d.slice(0, 5)} •••${d.slice(8)}` : null }
 
 export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { title: { template: '%s · Frrata Partners', default: 'Frrata Partners' } }
@@ -38,7 +39,14 @@ export default async function PartnerLayout({ children }: { children: React.Reac
     const state = await gateState(auth.identity).catch(() => 'error' as const)
     if (state === 'error') return <main data-shell data-neel="" className="p-6"><Panel title="We couldn’t load this screen">Nothing was changed. Try again in a minute.</Panel></main>
     const p = auth.identity.partner
-    return <Toaster calm><PartnerFrame><PartnerGate state={state} ownerName={(p.name || p.businessName).split(' ')[0] || 'your partner owner'} phone={maskPhone(p.phone)} signOut={signOut} /></PartnerFrame></Toaster>
+    // Passkeys, simpler P1 (one way): Frrata staff with a staff passkey confirm here with it, which makes both checks. Their
+    // OWN staff passkeys are read as frata_admin (gateState), never through the partner side's frata_app (security LOW-1).
+    const staffAuth = await requireStaff(ANY_STAFF)
+    const staffWho = staffAuth.ok ? staffAuth : staffAuth.reason === 'needs_passkey' ? staffAuth.identity : null
+    const staffState = staffWho && staffWho.userId === auth.identity.userId ? await staffGateState(staffWho).catch(() => null) : null
+    const staff = staffState && staffState.passkeys > 0 ? { passkeys: staffState.passkeys, saved: staffState.saved ?? [] } : null
+    return <Toaster calm><PartnerFrame><PartnerGate state={state} ownerName={(p.name || p.businessName).split(' ')[0] || 'your partner owner'} signOut={signOut}
+      staff={staff} /></PartnerFrame></Toaster>
   }
   // Signed out (mockup screen 16): back to the same page after signing in again.
   if (!auth.ok && auth.reason === 'signed_out') {
@@ -84,6 +92,7 @@ export default async function PartnerLayout({ children }: { children: React.Reac
   return (
     <AppShell rail={railFrom((await cookies()).get('rail')?.value)} title={name} tag="PARTNER" navLabel="Partner" groups={[{ label: '', items }]} tabs={bar.slice(0, 3)} more={[...bar.slice(3), developer]} foot={[]}
       email={auth.email} places={places} signOutTo="partner">
+      <PasskeySaved />
       <CheckTimer confirmedAt={auth.confirmedAt.toISOString()} signOut={<form action={signOutAction}><input type="hidden" name="to" value="partner" /><Submit variant="secondary">Sign out</Submit></form>} />
       {children}
     </AppShell>

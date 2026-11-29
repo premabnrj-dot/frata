@@ -22,17 +22,27 @@ export type CustomerRow = { id: string; name: string; phone: string; orders: num
 export type ChipCounts = Record<Chip, number>
 export type CustomersPage = { rows: CustomerRow[]; counts: ChipCounts; more: boolean }
 
-/** One row per customer of the shop with a counted order, with its figures, as a subquery named `s`. */
+/** One row per customer of the shop with a counted order, with its figures, as a subquery named `s`. A counted order is a
+ *  placed, uncancelled order here, or an uncancelled past order from the store the shop moved from (Bring your store: history
+ *  with no totals, so it adds to orders, delivered and came back, never to spent; it carries no name). */
 const statsSql = (tenantId: string): SQL => sql`(
   select c.id, c.phone,
-    coalesce((array_agg(nullif(btrim(o.customer_name), '') order by o.placed_at desc) filter (where o.erased_at is null and btrim(o.customer_name) <> ''))[1], c.name) as name,
+    coalesce((array_agg(u.name order by u.placed_at desc) filter (where u.name is not null))[1], c.name) as name,
     count(*)::int as orders,
-    count(*) filter (where o.delivered_at is not null and not ${cameBackSql('o')})::int as delivered,
-    count(*) filter (where ${cameBackSql('o')})::int as came_back,
-    coalesce(sum(o.net_revenue) filter (where o.delivered_at is not null and not ${cameBackSql('o')}), 0)::bigint as delivered_net,
-    min(o.placed_at) as first_at, max(o.placed_at) as last_at
-  from orders o join shop_customers c on c.tenant_id = o.tenant_id and c.id = o.customer_id
-  where o.tenant_id = ${tenantId} and o.customer_id is not null and o.cancelled_at is null and ${placedSql('o')}
+    count(*) filter (where u.delivered)::int as delivered,
+    count(*) filter (where u.came_back)::int as came_back,
+    coalesce(sum(u.net) filter (where u.delivered), 0)::bigint as delivered_net,
+    min(u.placed_at) as first_at, max(u.placed_at) as last_at
+  from (
+    select o.customer_id as cid, o.placed_at, case when o.erased_at is null then nullif(btrim(o.customer_name), '') end as name,
+      (o.delivered_at is not null and not ${cameBackSql('o')}) as delivered, ${cameBackSql('o')} as came_back, o.net_revenue as net
+    from orders o
+    where o.tenant_id = ${tenantId} and o.customer_id is not null and o.cancelled_at is null and ${placedSql('o')}
+    union all
+    select c2.id, p.placed_at, null, p.outcome = 'delivered', p.outcome = 'came_back', 0
+    from past_orders p join shop_customers c2 on c2.tenant_id = p.tenant_id and c2.phone = p.phone
+    where p.tenant_id = ${tenantId} and p.outcome <> 'cancelled'
+  ) u join shop_customers c on c.tenant_id = ${tenantId} and c.id = u.cid
   group by c.id, c.phone, c.name
 ) s`
 
@@ -100,7 +110,7 @@ export async function customersPage(tenantId: string, ask: { chip: Chip; q?: str
 // ── One customer ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export type CustomerOrder = { id: string; number: number; placedAt: string; total: number; state: OrderState }
-export type CustomerView = CustomerRow & { cod: number; online: number; updates: { at: string } | null; ekcode: boolean; orderList: CustomerOrder[] }
+export type CustomerView = CustomerRow & { cod: number; online: number; updates: { at: string } | null; ekcode: boolean; orderList: CustomerOrder[]; oldStore: number }
 
 /** One customer of the shop by id, with their orders (newest first, 50) and how they pay. Null when not this shop's. */
 export async function customerView(tenantId: string, id: string, now: Date): Promise<CustomerView | null> {
@@ -110,18 +120,19 @@ export async function customerView(tenantId: string, id: string, now: Date): Pro
       tx.execute<Raw>(sql`select s.*, k.credited from ${statsSql(tenantId)} left join ${creditsSql(tenantId)} on k.customer_id = s.id where s.id = ${id}`),
       tx.execute<{ id: string; number: number; placed_at: Date | string; total: string | number; state: OrderState }>(sql`select o.id, o.number, o.placed_at, o.total, ${stateSql(now, 'o')} as state
         from orders o where o.tenant_id = ${tenantId} and o.customer_id = ${id} and ${placedSql('o')} order by o.placed_at desc limit 50`),
-      tx.execute<{ cod: number; online: number; updates_at: Date | string | null; ekcode: boolean }>(sql`select
+      tx.execute<{ cod: number; online: number; updates_at: Date | string | null; ekcode: boolean; old_store: number }>(sql`select
         count(*) filter (where ${currentMethodSql('o')} = 'cod' and o.cancelled_at is null)::int as cod,
         count(*) filter (where ${currentMethodSql('o')} = 'prepaid' and o.cancelled_at is null)::int as online,
         max(o.wa_opt_in_at) as updates_at,
-        exists (select 1 from customer_sessions cs where cs.tenant_id = ${tenantId} and cs.customer_id = ${id}) as ekcode
+        exists (select 1 from customer_sessions cs where cs.tenant_id = ${tenantId} and cs.customer_id = ${id}) as ekcode,
+        (select count(*)::int from past_orders p join shop_customers c on c.tenant_id = p.tenant_id and c.phone = p.phone where p.tenant_id = ${tenantId} and c.id = ${id}) as old_store
         from orders o where o.tenant_id = ${tenantId} and o.customer_id = ${id} and ${placedSql('o')}`),
     ])
     const s = stats[0]
     if (!s) return null
     const e = extra[0]
     return {
-      ...toRow(s), cod: Number(e?.cod ?? 0), online: Number(e?.online ?? 0), updates: e?.updates_at ? { at: iso(e.updates_at) } : null, ekcode: !!e?.ekcode,
+      ...toRow(s), cod: Number(e?.cod ?? 0), online: Number(e?.online ?? 0), updates: e?.updates_at ? { at: iso(e.updates_at) } : null, ekcode: !!e?.ekcode, oldStore: Number(e?.old_store ?? 0),
       orderList: list.map((o) => ({ id: o.id, number: Number(o.number), placedAt: iso(o.placed_at), total: Number(o.total), state: o.state })),
     }
   }, { snapshot: true })

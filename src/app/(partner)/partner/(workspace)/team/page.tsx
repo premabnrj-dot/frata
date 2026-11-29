@@ -60,7 +60,7 @@ export default async function TeamPage() {
                     {p.role === 'owner' && <Badge tone="info">{PARTNER_ROLE_LABEL[p.role]}</Badge>}
                   </p>
                   {!p.isYou && <p className="truncate text-small text-muted-foreground">{PARTNER_ROLE_LABEL[p.role]} · {
-                    state === 'active' ? (p.request ? 'waiting for your approval' : p.passkeys === 0 ? 'joined, no passkey' : `${p.passkeys} ${p.passkeys === 1 ? 'passkey' : 'passkeys'}`)
+                    state === 'active' ? (p.request ? (p.request.allowedUntil ? 'allowed' : 'waiting for your approval') : p.passkeys === 0 ? 'joined, no passkey' : `${p.passkeys} ${p.passkeys === 1 ? 'passkey' : 'passkeys'}`)
                       : state === 'invited' && p.inviteExpiresAt ? `invited · ${daysLeft(p.inviteExpiresAt, now)} ${daysLeft(p.inviteExpiresAt, now) === 1 ? 'day' : 'days'} left` : state === 'expired' ? 'invite ended' : ''}</p>}
                 </div>
               </div>
@@ -70,13 +70,15 @@ export default async function TeamPage() {
               </div>
               <div className="flex flex-wrap items-center gap-1 md:justify-end">
                 {state === 'active' && p.role !== 'owner' && p.passkeys > 0 && !p.request && <Badge tone="ok">Active</Badge>}
-                {state === 'active' && p.request && !p.isYou && <ApprovePasskey w={{ memberId: p.memberId, email: p.email, name: firstName(p.email), device: p.request.device, city: p.request.city,
-                  askedMinutes: Math.max(0, Math.floor((now.getTime() - p.request.createdAt.getTime()) / 60_000)) }} />}
                 {state === 'active' && p.role !== 'owner' && p.passkeys > 0 && <DeletePasskeys memberId={p.memberId} name={firstName(p.email)} count={p.passkeys} />}
                 {state === 'invited' && <ResendInvite memberId={p.memberId} />}
                 {p.role !== 'owner' && state !== 'expired' && <RoleSelect memberId={p.memberId} role={p.role} />}
                 {p.role !== 'owner' && <RemovePerson memberId={p.memberId} label={p.email} invited={state !== 'active'} />}
               </div>
+              {state === 'active' && p.request && !p.isYou && (
+                <div className="md:col-span-full"><ApprovePasskey w={{ memberId: p.memberId, email: p.email, role: PARTNER_ROLE_LABEL[p.role], name: firstName(p.email), device: p.request.device, city: p.request.city,
+                  requestId: p.request.id, createdAt: p.request.createdAt.toISOString(), allowedUntil: p.request.allowedUntil }} /></div>
+              )}
             </li>
           )
         })}

@@ -3,7 +3,7 @@ import { risk, type RiskFacts } from '../risk'
 
 const ok: RiskFacts = {
   cod: true, total: 249000, customerName: 'Ananya Sharma', addressLine: 'B-14, Tilak Marg', city: 'Jaipur', pincodeCity: 'Jaipur',
-  sameItemsWithin24h: 0, codFromPhoneToday: 1, cancelledAsFake: 0, cameBack: 0, earlierOrders: 2, medianCod: 200000,
+  sameItemsWithin24h: 0, codFromPhoneToday: 1, cancelledAsFake: 0, cameBack: 0, earlierOrders: 2, fromOldStore: { earlier: 0, cameBack: 0 }, medianCod: 200000,
 }
 
 describe('COD risk', () => {

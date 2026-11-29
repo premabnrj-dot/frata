@@ -14,6 +14,7 @@ import { hsnDigitsIn } from '@/lib/queries/settings'
 import { ensureTypes } from './handles'
 import { typeFor } from '@/domains/catalogue/kind'
 import { writeProducts } from './write'
+import { enqueuePhotoLinks } from './photo-fetch'
 
 // =============================================================================
 // FILE: src/lib/catalogue/imports.ts
@@ -102,7 +103,7 @@ export type ChunkResult = { next: number; done: boolean; added: number; leftOut:
 /** The job's next chunk, read again and written as drafts. */
 export async function writeChunk(tx: Tx, tenantId: string, jobId: string, n: number, rows: SheetRow[], opts: { costs: boolean; now: Date }): Promise<ChunkResult> {
   const [job] = await tx.select().from(importJobs).where(and(eq(importJobs.tenantId, tenantId), eq(importJobs.id, jobId))).for('update')
-  if (!job) throw new Refused('This import isn’t in your store.')
+  if (!job || job.kind !== 'products') throw new Refused('This import isn’t in your store.')
   const counts = (j: Job): ChunkResult => ({ next: j.nextChunk, done: !!j.finishedAt, added: j.added, leftOut: j.leftOut, inShop: j.inShop })
   if (n < job.nextChunk) return counts(job)
   if (job.finishedAt) throw new Refused('This import has ended.')
@@ -150,6 +151,8 @@ export async function writeChunk(tx: Tx, tenantId: string, jobId: string, n: num
     fresh = fresh.filter((_, i) => i !== w.draft)
   }
   const idOf = new Map(fresh.map((p, i) => [p, written[i]!.id]))
+  // Bring your store SI·1: each new draft's photo links are fetched after this commits (lib/catalogue/photo-fetch.ts).
+  for (const p of fresh) if (p.photoUrls?.length) await enqueuePhotoLinks(tx, tenantId, idOf.get(p)!, p.photoUrls)
 
   // Every row: its draft, or what to fix (a writer's refusal on the product's first row), or neither (in the shop).
   // What to fix is kept short: the row's errors hold at most 4 kB (import_rows_errors).

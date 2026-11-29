@@ -6,7 +6,7 @@ import { decidePartner, reinstatePartner, suspendPartner } from '@/lib/admin/par
 import { ADMIN_ONLY, confirmedRecently, requireStaff } from '@/lib/auth/require-staff'
 import { sendSignInLink } from '@/lib/auth/send-link'
 import { staffProof } from '@/lib/auth/session'
-import { approveOwnerRequest, deleteOwnerPasskeys } from '@/lib/admin/partner-passkeys'
+import { allowOwnerRequest, stopOwnerRequest, deleteOwnerPasskeys } from '@/lib/admin/partner-passkeys'
 import type { ActionResult } from '@/components/ui/action-form'
 
 const Decide = z.object({ id: z.uuid(), decision: z.enum(['approve', 'decline']), reason: z.string().trim().max(300).optional() })
@@ -71,17 +71,31 @@ export async function reinstatePartnerAction(form: FormData): Promise<ActionResu
 // for a lost device. Admins only; the browser confirms the staff passkey first (a check in the last 5 minutes).
 const Owner = z.object({ id: z.uuid(), code: z.string().regex(/^\d{6}$/).optional() })
 
-export async function approveOwnerPasskeyAction(input: { id: string; code: string }): Promise<{ ok: true; text: string } | { ok: false; error: string }> {
+/** Allow passkey (passkeys, simpler screen 12): the code comes back once, for the admin to send the partner owner. */
+export async function allowOwnerPasskeyAction(input: { id: string; requestId: string }): Promise<{ ok: true; code: string } | { ok: false; error: string }> {
   const staff = await requireStaff(ADMIN_ONLY)
-  if (!staff.ok) return { ok: false, error: 'Only a master admin can approve this.' }
-  const p = Owner.safeParse(input)
-  if (!p.success || !p.data.code) return { ok: false, error: 'Enter the 6-digit code the partner owner reads out.' }
+  if (!staff.ok) return { ok: false, error: 'Only a master admin can allow this.' }
+  const p = Owner.extend({ requestId: z.uuid() }).safeParse(input)
+  if (!p.success) return { ok: false, error: 'We couldn’t save that. Nothing changed. Try again.' }
   const proof = await staffProof(staff.userId)
   if (!proof) return { ok: false, error: 'Confirm with your passkey first.' }
-  const r = await approveOwnerRequest(staff, proof, p.data.id, p.data.code)
+  const r = await allowOwnerRequest(staff, proof, p.data.id, p.data.requestId)
   if (!r.ok) return r
   revalidatePath('/admin/partners')
-  return { ok: true, text: `Approved. ${r.email} can create a passkey for 10 minutes.` }
+  return { ok: true, code: r.code }
+}
+
+export async function stopOwnerPasskeyAction(input: { id: string }): Promise<{ ok: true; text: string } | { ok: false; error: string }> {
+  const staff = await requireStaff(ADMIN_ONLY)
+  if (!staff.ok) return { ok: false, error: 'Only a master admin can do this.' }
+  const p = Owner.safeParse(input)
+  if (!p.success) return { ok: false, error: 'We couldn’t save that. Nothing changed. Try again.' }
+  const proof = await staffProof(staff.userId)
+  if (!proof) return { ok: false, error: 'Confirm with your passkey first.' }
+  const r = await stopOwnerRequest(staff, proof, p.data.id)
+  if (!r.ok) return r
+  revalidatePath('/admin/partners')
+  return { ok: true, text: 'Request stopped.' }
 }
 
 export async function deleteOwnerPasskeysAction(input: { id: string }): Promise<{ ok: true; text: string } | { ok: false; error: string }> {

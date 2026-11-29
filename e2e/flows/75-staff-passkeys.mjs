@@ -29,7 +29,6 @@ async function addStrayPasskey(a) {
     credentialId: randomBytes(32).toString('base64'), isResidentCredential: true, rpId: new URL(CONSOLE).hostname, privateKey,
     userHandle: randomBytes(16).toString('base64'), signCount: 0 } }) // its own handle: the virtual authenticator keeps one per person
 }
-const codeOn = async (p) => (await p.getByText(/^\d{3} \d{3}$/).textContent()).replace(/\D/g, '')
 
 export default {
   name: 'staff-passkeys',
@@ -42,26 +41,23 @@ export default {
     try {
       const meera = await withAuthenticator(t, 'frata')
 
-      await t.step('No passkey: Admin shows only "Add a passkey"; asking shows a 6-digit code', async () => {
+      await t.step('No passkey: Admin shows only the ask screen; Send request waits for another master admin (no code to read)', async () => {
         await meera.p.goto(CONSOLE + '/admin/merchants')
-        await meera.p.getByRole('heading', { name: 'Add a passkey' }).waitFor()
+        await meera.p.getByRole('heading', { name: 'Ask another master admin for your first passkey' }).waitFor()
         assert.equal(await meera.p.getByRole('link', { name: 'Merchants' }).count(), 0, 'no Admin page behind the gate')
-        await meera.p.getByRole('button', { name: 'Ask to add a passkey' }).click()
-        meeraCode = await codeOn(meera.p)
-        assert.match(meeraCode, /^\d{6}$/)
+        await meera.p.getByRole('button', { name: 'Send request' }).click()
+        await meera.p.getByRole('heading', { name: 'Waiting for another master admin' }).waitFor()
+        assert.equal(await meera.p.locator('[data-code]').count(), 0, 'nothing to read aloud')
         await meera.p.screenshot({ path: t.out('ask') })
       })
 
-      await t.step('The owner\'s break-glass approves; she adds a passkey on this browser and Admin opens', async () => {
-        // Without the code on her screen the break-glass refuses (someone else holding her sign-in could have asked).
-        await assert.rejects(db`select app_staff_bootstrap(${F.email}, ${meeraCode === '000000' ? '111111' : '000000'}) as r`, /no_request_with_that_code/)
-        const [{ r }] = await db`select app_staff_bootstrap(${F.email}, ${meeraCode}) as r`
-        assert.match(r, /approved/)
-        await meera.p.getByRole('heading', { name: 'Add a passkey' }).waitFor()
-        await meera.p.getByLabel('Name').waitFor({ timeout: 15_000 })
-        await meera.p.getByLabel('Name').fill('Meera laptop')
-        await meera.p.getByRole('button', { name: 'Add passkey' }).click()
-        await meera.p.getByRole('link', { name: 'Merchants' }).first().waitFor()
+      await t.step('The owner\'s break-glass allows with a code the owner chooses; she types it, saves a passkey, Admin opens', async () => {
+        await assert.rejects(db`select app_staff_bootstrap(${F.email}, '12') as r`, /six_digits/)
+        const [{ r }] = await db`select app_staff_bootstrap(${F.email}, '135 790') as r`
+        assert.match(r, /allowed/)
+        await meera.p.getByLabel('Code from a master admin').fill('135790')
+        await meera.p.getByRole('button', { name: 'Save passkey' }).click()
+        await meera.p.getByRole('link', { name: 'Merchants' }).first().waitFor({ timeout: 15_000 })
         await addStrayPasskey(meera)
         const [k] = await db`select count(*)::int n from staff_passkeys where user_id = ${F.id}`
         assert.equal(k.n, 1)
@@ -69,29 +65,29 @@ export default {
         assert.ok(a.n >= 3, 'bootstrap, add and confirm audited')
       })
 
-      await t.step('A second admin asks; Meera approves from Staff with the code, confirming with her passkey first', async () => {
+      await t.step('A second admin asks; Meera presses Allow passkey in Staff (her passkey first) and reads the code shown', async () => {
         await db`insert into platform_staff (user_id, email, role) values (${O.id}, ${O.email}, 'admin') on conflict (user_id) do update set role = 'admin'`
         riya = await withAuthenticator(t, 'owner')
         await riya.p.goto(CONSOLE + '/admin')
-        await riya.p.getByRole('button', { name: 'Ask to add a passkey' }).click()
-        const code = await codeOn(riya.p)
+        await riya.p.getByRole('button', { name: 'Send request' }).click()
+        await riya.p.getByRole('heading', { name: 'Waiting for another master admin' }).waitFor()
         await meera.p.goto(CONSOLE + '/admin/staff')
-        await meera.p.getByText(`${O.email} asks for a first passkey.`).waitFor()
-        await meera.p.getByRole('button', { name: 'Approve' }).click()
-        await meera.p.getByLabel(/Code .* reads to you/).fill('000000' === code ? '111111' : '000000')
-        await meera.p.getByRole('button', { name: 'Confirm with passkey and approve' }).click()
-        await expectToast(meera.p, 'doesn\'t match')
-        await meera.p.getByLabel(/Code .* reads to you/).fill(code)
-        await meera.p.getByRole('button', { name: 'Confirm with passkey and approve' }).click()
-        await until(async () => (await db`select 1 from staff_enrolment_requests where user_id = ${O.id} and approved_by = ${F.id}`).length > 0, 10_000)
+        await meera.p.getByText('Asked for a new passkey').first().waitFor()
+        await meera.p.getByRole('button', { name: 'Allow passkey' }).click()
+        const code = await meera.p.locator('[data-code]').getAttribute('data-code', { timeout: 15_000 })
+        assert.match(code, /^\d{6}$/)
         await meera.p.screenshot({ path: t.out('staff') })
+        meeraCode = code
       })
 
-      await t.step('The second admin adds a passkey on her own browser (the approval was for that session) and Admin opens', async () => {
-        await riya.p.getByLabel('Name').waitFor({ timeout: 15_000 })
-        await riya.p.getByLabel('Name').fill('Riya phone')
-        await riya.p.getByRole('button', { name: 'Add passkey' }).click()
-        await riya.p.getByRole('link', { name: 'Merchants' }).first().waitFor()
+      await t.step('The second admin types the code on her own browser (it counts there only), saves a passkey, Admin opens', async () => {
+        await riya.p.getByLabel('Code from a master admin').fill(meeraCode === '000000' ? '111111' : '000000')
+        await riya.p.getByRole('button', { name: 'Save passkey' }).click()
+        await expectToast(riya.p, /doesn’t match/)
+        await riya.p.getByLabel('Code from a master admin').fill(meeraCode)
+        await riya.p.getByRole('button', { name: 'Save passkey' }).click()
+        await riya.p.getByRole('link', { name: 'Merchants' }).first().waitFor({ timeout: 15_000 })
+        await until(async () => (await db`select 1 from staff_enrolment_requests where user_id = ${O.id} and approved_by = ${F.id} and used_at is not null`).length > 0, 10_000)
       })
 
       await t.step('Every approval and new passkey emailed the person and every admin (rows written with the change)', async () => {
@@ -145,11 +141,12 @@ export default {
 
       await t.step('Removing her passkey sends her back to the gate', async () => {
         await meera.p.goto(CONSOLE + `/admin/staff?id=${O.id}`)
-        await meera.p.getByRole('button', { name: 'Remove Riya phone' }).click()
+        const [{ name: riyaKey }] = await db`select name from staff_passkeys where user_id = ${O.id} order by created_at limit 1`
+        await meera.p.getByRole('button', { name: `Remove ${riyaKey}` }).click()
         await meera.p.getByRole('button', { name: 'Confirm with passkey and remove' }).click()
         await until(async () => (await db`select 1 from staff_passkeys where user_id = ${O.id}`).length === 0, 10_000)
         await riya.p.goto(CONSOLE + '/admin/merchants')
-        await riya.p.getByRole('heading', { name: 'Add a passkey' }).waitFor()
+        await riya.p.getByRole('heading', { name: 'Ask another master admin for your first passkey' }).waitFor()
       })
 
       await t.step('The passkey route answers on the console host and origin only', async () => {
@@ -165,6 +162,21 @@ export default {
         assert.equal(big.status, 413)
       })
 
+      await t.step('Passkeys, simpler P1: one staff passkey opens the partner workspace too (one way)', async () => {
+        const [{ id: pid }] = await db`insert into partners (user_id, email, name, phone, city, brands_now, terms_version, agreed_at, approved_at)
+          values (${F.id}, ${F.email}, 'Meera Partners', '919800000175', 'Pune', '0', 1, now(), now()) returning id`
+        await db`insert into partner_members (partner_id, user_id, email, role, accepted_at) values (${pid}, ${F.id}, ${F.email}, 'owner', now())`
+        await meera.p.goto(CONSOLE + '/partner')
+        await meera.p.getByRole('heading', { name: 'Confirm it’s you' }).waitFor()
+        await meera.p.getByRole('button', { name: 'No passkey here?' }).click()
+        await meera.p.getByRole('list', { name: 'Your passkeys' }).getByText('Staff', { exact: true }).first().waitFor()
+        await meera.p.screenshot({ path: t.out('partner-staff-list') })
+        await meera.p.getByRole('button', { name: 'Use another device' }).click()
+        await until(async () => (await db`select count(*)::int n from partner_stepups where user_id = ${F.id} and staff_stepup_id is not null and passkey_id is null`)[0].n === 1, 15_000)
+        await meera.p.getByRole('heading', { name: 'Confirm it’s you' }).waitFor({ state: 'detached', timeout: 15_000 })
+        assert.equal((await db`select count(*)::int n from partner_passkeys where user_id = ${F.id}`)[0].n, 0, 'no partner passkey was needed')
+      })
+
       await t.step('Sign-out ends the step-up; phone width: the gate fits', async () => {
         const before = (await db`select count(*)::int n from staff_stepups where user_id = ${F.id}`)[0].n
         assert.ok(before >= 1)
@@ -174,11 +186,34 @@ export default {
         await until(async () => (await db`select count(*)::int n from staff_stepups where user_id = ${F.id} and session_id = ${meera.ctx.frrataSession}`)[0].n === 0, 10_000)
         const phone = await withAuthenticator(t, 'frata', { viewport: { width: 390, height: 844 } })
         await phone.p.goto(CONSOLE + '/admin')
-        await phone.p.getByRole('heading', { name: 'Confirm it\'s you' }).waitFor()
+        await phone.p.getByRole('heading', { name: 'Confirm it’s you' }).waitFor()
         assert.ok(await phone.p.evaluate(() => document.documentElement.scrollWidth <= 390))
         await phone.p.screenshot({ path: t.out('phone') })
+        // Passkeys, simpler P0: the same every-day screens as the partner gate, then the ask flow and back.
+        await phone.p.getByRole('button', { name: 'No passkey here?' }).click()
+        await phone.p.getByRole('heading', { name: 'No passkey on this browser' }).waitFor()
+        assert.ok(await phone.p.evaluate(() => document.documentElement.scrollWidth <= 390))
+        await phone.p.screenshot({ path: t.out('no-passkey-here') })
+        await phone.p.getByRole('button', { name: 'Ask for a new passkey' }).click()
+        await phone.p.getByRole('heading', { name: 'Ask another master admin for a new passkey' }).waitFor()
+        await phone.p.getByRole('button', { name: 'Use my passkey' }).click()
+        await phone.p.getByRole('heading', { name: 'Confirm it’s you' }).waitFor()
+        assert.equal(await phone.p.evaluate(() => document.activeElement?.tagName), 'H1', 'back from the ask flow, focus is on the heading')
       })
     } finally {
+      // The test partner and every row that points at it (credits, billing, members…: many tables, more to come), in a
+      // few passes so rows that point at each other go in any order. The throwaway e2e database only.
+      await db.unsafe(`do $$ declare p uuid; r record; pass int; begin
+        for p in select id from partners where user_id = '${F.id}' and name = 'Meera Partners' loop
+          for pass in 1..4 loop
+            for r in select c.conrelid::regclass as t, a.attname as col from pg_constraint c
+                       join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any(c.conkey)
+                      where c.contype = 'f' and c.confrelid = 'partners'::regclass loop
+              begin execute format('delete from %s where %I = $1', r.t, r.col) using p; exception when foreign_key_violation then null; end;
+            end loop;
+          end loop;
+          delete from partners where id = p;
+        end loop; end $$`)
       await db`delete from platform_staff where user_id in (${O.id}, ${USERS.accountant.id})`
       await db`delete from staff_passkeys where user_id = ${F.id}`
     }

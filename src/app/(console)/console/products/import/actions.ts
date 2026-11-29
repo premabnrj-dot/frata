@@ -18,6 +18,7 @@ import { checkRows } from '@/lib/queries/imports'
 import type { Checked } from '@/domains/catalogue/import/plan'
 import { costsVisibleIn } from '@/lib/queries/settings'
 import { refreshShop } from '@/lib/queries/storefront'
+import { drainSoon } from '@/lib/outbox/drain'
 
 // =============================================================================
 // Product import (plan 2026-11-12-product-import PI·1 · 6). The browser reads the file and sends it in chunks while
@@ -122,6 +123,8 @@ export async function importChunk(input: unknown): Promise<({ ok: true } & Chunk
       return out
     })
     if (!r.ok) return { ok: false, error: r.error }
+    // A draft's photo links were queued with it (Bring your store SI·1): fetch them now, not at the next cron.
+    drainSoon()
     revalidatePath('/console/products')
     return { ok: true, ...r.value }
   } catch (err) {

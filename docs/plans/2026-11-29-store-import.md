@@ -9,7 +9,7 @@
 
 Unit economics: not run, past orders carry no fee and nothing a merchant pays changes (spec § Design review).
 
-Status: planned · Spec: `docs/specs/2026-11-29-store-import.md` · Phase SI·1 · Starts after Customers CM·1 ships (`docs/plans/2026-11-29-customers.md`)
+Status: building · Spec: `docs/specs/2026-11-29-store-import.md` · Phase SI·1 · Starts after Customers CM·1 ships (`docs/plans/2026-11-29-customers.md`)
 
 Goal and design are in the spec. Order: the kind-free job first, then past orders and risk, then customers and photos, then the page.
 
@@ -45,4 +45,22 @@ Each task ends with `npm test`, `npm run typecheck` and `impact-reviewer` on its
 | Mockup element | Built | Reason | Owner seen |
 |---|---|---|---|
 | Entry points (Home's setup list, Settings) not drawn | Both link to the page | The spec names them; the mockup shows the page only | Told in the plan, 2026-11-29 |
-| WooCommerce Files drew three files (customers and orders through the export extension) | Two files: products, and customers from Analytics › Customers; past orders wait for Connect (SI·3) | WooCommerce's docs (2026-11-13): the Orders report CSV carries no phone | Mockup updated and told in the build report, 2026-11-29 |
+| WooCommerce Files drew three files (customers and orders through the export extension), and its Start card "Products, customers, orders" | Two files: products, and customers from Analytics › Customers; past orders wait for Connect (SI·3) | WooCommerce's docs (2026-11-13): the Orders report CSV carries no phone | Mockup updated and told in the build report, 2026-11-29 |
+| The page remembers files added earlier (emailed exports) | Files are chosen again; the checklist shows which exports to make | A File can't be kept across visits; names alone would only say "choose it again" | Told in the build report, 2026-11-29 |
+| Mockup's "Photos for 12 products · links didn't open" | Photos arrive after the import; a draft whose links fail stays "Needs photos" in Products | The fetch runs after the import commits (outbox), so Done can't count failures yet | Told in the build report, 2026-11-29 |
+| Mockup Done's GST and photo rows | One "Review and publish the drafts" row (Products shows what each draft needs) | Products' own readiness list already says it per draft | Told in the build report, 2026-11-29 |
+| A step strip on every step | The page's steps change in place with no strip | Fewer things on screen; the buttons name the next step | Told in the build report, 2026-11-29 |
+| The platform cards' round logo tiles (green S, purple W) | Cards with the platform's name only | Brand colours would be literals outside the design tokens (check:hex) | Told in the build report, 2026-11-29 |
+| "Keep my shop as it is", "Already in your shop", "already in your shop" (Check and its empty state) | "store" in each | The glossary says store, never shop | Told in the build report, 2026-11-29 |
+| Importing's "You can close this page" | "Keep this page open until it finishes" | The browser sends each part: closing pauses the import (a fact the mockup got wrong) | Told in the build report, 2026-11-29 |
+| A step strip and per-step titles exactly as drawn | Each view has its own title, back link, meta and actions as drawn; no step strip | (above) | Told in the build report, 2026-11-29 |
+| "Drop more files" with a "Choose files" button | The shared drop zone ("Drop more files or choose") | One drop zone across the console (Products › Import and Photos use it) | Told in the build report, 2026-11-29 |
+
+## Built differently from the tasks (reasons)
+- Task 1: the product importer is not moved into a kind-free module; customers and past orders have their own writer on the same job table
+  (kind, run_id, one running job a shop, chunks in order). Lower risk to a shipped importer; nothing is computed twice.
+- Task 3: "came back" is never inferred from a Shopify export (no column tells a refusal from a return); a real dated export must prove
+  one before it is (owner's clear-evidence rule). Past orders still count as earlier orders in COD risk.
+- Task 7: the browser parse is papaparse's step reading (as Products › Import), up to 25 MB and 60,000 rows for an order export; the
+  1 MB chunked parse with yields waits for a phone test that needs it.
+

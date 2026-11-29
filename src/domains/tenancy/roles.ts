@@ -57,6 +57,10 @@ export const CAPABILITIES = {
   /** Console › Content (lane B): the owner, a Manager and the store's partner, before and after handover (owner,
    *  2026-11-15); a partner's save tells the store in Notices (drizzle/0137). */
   'content.write': ['owner', 'admin', 'partner'],
+  /** Bring your store's customers and past orders (shoppers' phones): the owner, a Manager, and the store's partner only
+   *  before handover (`hasOwnerHeldIn`, checked in each chunk's transaction); never staff or a support visit (owner,
+   *  2026-11-29). Products stay `shop.work`. */
+  'shop.import': ['owner', 'admin', 'partner'],
 } as const satisfies Record<string, readonly ShopRole[]>
 export type Capability = keyof typeof CAPABILITIES
 
@@ -98,6 +102,15 @@ export function seesCosts(role: MemberRole, hasOwner: boolean): boolean {
   if (role === 'owner' || role === 'admin') return true
   if (role === 'partner') return !hasOwner
   return false
+}
+
+/**
+ * Who imports a store's customers and past orders (Bring your store, owner 2026-11-29): shop.import's roles, a partner only
+ * while the shop has no owner, never a support visit. The one rule; lib/import/store.ts asks it inside each transaction.
+ */
+export function importsPeople(role: string, hasOwner: boolean, supportVisit: boolean): boolean {
+  if (supportVisit || !holds(role, 'shop.import')) return false
+  return role === 'partner' ? !hasOwner : true
 }
 
 /** How a role is said, everywhere (People, the switcher, /choose). */

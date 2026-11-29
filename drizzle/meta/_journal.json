@@ -1317,6 +1317,27 @@
       "when": 1795924262828,
       "tag": "0187_studio_builders",
       "breakpoints": true
+    },
+    {
+      "idx": 188,
+      "version": "7",
+      "when": 1795926467231,
+      "tag": "0188_store_import",
+      "breakpoints": true
+    },
+    {
+      "idx": 189,
+      "version": "7",
+      "when": 1795926376385,
+      "tag": "0189_passkeys_simpler",
+      "breakpoints": true
+    },
+    {
+      "idx": 190,
+      "version": "7",
+      "when": 1795926379228,
+      "tag": "0190_passkeys_simpler_access",
+      "breakpoints": true
     }
   ]
 }
