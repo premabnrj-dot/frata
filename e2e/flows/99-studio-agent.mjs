@@ -48,7 +48,7 @@ export default {
     // Turns are paid in credits (V3b K3, docs/plans/2026-11-24-v3b-first.md): the partner's free lot, and today's rate.
     const [{ id: PID }] = await db`select id from partners where user_id = ${P.id}`
     await db`insert into partner_credit_entries (partner_id, kind, credits, expires_at) values (${PID}, 'grant', 500, now() + interval '90 days')
-      on conflict (partner_id) where kind = 'grant' do update set credits = 500, expires_at = now() + interval '90 days'`
+      on conflict (partner_id) where kind = 'grant' and granted_by is null do update set credits = 500, expires_at = now() + interval '90 days'`
     await db`insert into fx_rates (day, rate_e4, source) values ((now() at time zone 'Asia/Kolkata')::date, 941997, 'manual') on conflict (day) do nothing`
 
     const open = async (viewport) => {
