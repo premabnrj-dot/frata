@@ -25,12 +25,13 @@ export function registry<const P extends readonly Pack[]>(packs: P) {
   const byKey = new Map<string, Pack>(packs.map((p) => [p.key, p]))
   /** The packs a store sells, in the store's own order; an empty list is UNSAID, an unknown key is ignored. */
   const of = (sells: readonly string[]): Pack[] => (sells.length ? sells : UNSAID).flatMap((k) => byKey.get(k) ?? [])
+  const startingHsn = (sells: readonly string[]): string =>
+    of(sells).reduce<Pack | null>((best, p) => (!best || p.startingHsn.rank < best.startingHsn.rank ? p : best), null)?.startingHsn.code ?? FALLBACK_HSN
   return {
     keys: keysOf(packs),
     tiles: tilesOf(packs),
     /** shop_settings.default_hsn at sign-up: the lowest-ranked pack's code. A prefill, never a fallback at checkout. */
-    startingHsn: (sells: readonly string[]): string =>
-      of(sells).reduce<Pack | null>((best, p) => (!best || p.startingHsn.rank < best.startingHsn.rank ? p : best), null)?.startingHsn.code ?? FALLBACK_HSN,
+    startingHsn,
     /** Whether the store sells clothing or footwear (size charts, the model line, Size and fit). */
     sized: (sells: readonly string[]): boolean => of(sells).some((p) => p.sized),
     /** The starting charts, in the store's order, then One size, each once. */
@@ -41,6 +42,17 @@ export function registry<const P extends readonly Pack[]>(packs: P) {
     returnLines: (sells: readonly string[]): string[] => {
       const lines = new Map<string, ReturnLine>(of(sells).map((p) => [p.returns.text, p.returns]))
       return [...lines.values()].sort((a, b) => a.rank - b.rank).map((l) => l.text)
+    },
+    /**
+     * What a change of "what you sell" means (C1b·1): the known keys added and dropped, in list order, and the starting
+     * HSN, moved to `after`'s only while the store still has `before`'s (a merchant's own code is never replaced).
+     */
+    change: (before: readonly string[], after: readonly string[], defaultHsn: string): { added: string[]; removed: string[]; hsn: string | null } => {
+      const keys = packs.map((p) => p.key)
+      const added = keys.filter((k) => after.includes(k) && !before.includes(k))
+      const removed = keys.filter((k) => before.includes(k) && !after.includes(k))
+      const from = startingHsn(before), to = startingHsn(after)
+      return { added, removed, hsn: defaultHsn === from && from !== to ? to : null }
     },
   }
 }

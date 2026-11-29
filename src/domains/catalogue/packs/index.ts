@@ -25,3 +25,5 @@ export const chartKeys = (sells: readonly string[]) => R.chartKeys(sells)
 export const labelAsked = (sells: readonly string[]) => R.labelAsked(sells)
 /** The returns page's condition sentences (policies/render.ts). */
 export const returnLines = (sells: readonly string[]) => R.returnLines(sells)
+/** A change of what the store sells: the packs added and dropped, and the starting HSN to move to (or null). Settings' save. */
+export const packChange = (before: readonly string[], after: readonly string[], defaultHsn: string) => R.change(before, after, defaultHsn)
