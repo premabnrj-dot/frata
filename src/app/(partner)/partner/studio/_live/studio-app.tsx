@@ -156,10 +156,10 @@ export function StudioApp({ store, storeId, chat: first, credits, design, empty,
           ? <Button type="button" size="sm" variant="secondary" busy={pending} onClick={stop}>Stop</Button>
           : <Button type="submit" size="sm" busy={pending}>Send</Button>}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      {refused ? <div className="flex flex-wrap items-center justify-between gap-2">
         <FieldError name="ask" message={refused} />
-        {refused && why && credits.owner ? <RefusalAction why={why} linkId={credits.linkId} /> : null}
-      </div>
+        {why && credits.owner ? <RefusalAction why={why} linkId={credits.linkId} /> : null}
+      </div> : null}
     </form>
   )
 

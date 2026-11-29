@@ -11,12 +11,12 @@ import { PACK } from '@/domains/studio/prices'
 // A person who may not buy or raise sees the words only (refusedWords' `ask`).
 // =============================================================================
 
-const wait = (label: string) => () => <Button size="sm" disabled>{label}</Button>
+const wait = (label: string) => () => <Button size="sm" variant="secondary" disabled>{label}</Button>
 const Buy = dynamic(() => import('../../(workspace)/credits/credits-parts').then((m) => m.BuyCredits), { ssr: false, loading: wait(`Buy ${PACK.credits} credits`) })
 const Raise = dynamic(() => import('../../(workspace)/credits/credits-parts').then((m) => m.RaiseBudget), { ssr: false, loading: wait('Raise by 50') })
 
 export function RefusalAction({ why, linkId }: { why: string; linkId: string | null }) {
-  if (why === 'balance') return <Buy label={`Buy ${PACK.credits} credits`} />
-  if (why === 'client_budget' && linkId) return <Raise linkId={linkId} />
+  if (why === 'balance') return <Buy label={`Buy ${PACK.credits} credits`} variant="secondary" />
+  if (why === 'client_budget' && linkId) return <Raise linkId={linkId} variant="secondary" />
   return null
 }

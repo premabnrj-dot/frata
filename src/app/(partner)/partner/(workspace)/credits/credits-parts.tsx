@@ -273,10 +273,10 @@ export function ChangePlan({ to, from, credits, label, variant = 'primary' }: { 
 
 // ── Client budgets ──────────────────────────────────────────────────────────────────────────────────────────────────
 
-export function RaiseBudget({ linkId, client }: { linkId: string; client?: string }) {
+export function RaiseBudget({ linkId, client, variant }: { linkId: string; client?: string; variant?: 'primary' | 'secondary' }) {
   const router = useRouter(), toast = useToast()
   const [busy, setBusy] = useState(false)
-  return <Button size="sm" busy={busy} onClick={async () => {
+  return <Button size="sm" variant={variant} busy={busy} onClick={async () => {
     setBusy(true); const r = await freshly(() => raiseBudgetAction({ linkId })); setBusy(false)
     if (!r.ok) { toast.error(r.error); return } toast.ok(r.text); settle(router)
   }} aria-label={client ? `Raise by 50 for ${client}` : undefined}>Raise by 50</Button>
