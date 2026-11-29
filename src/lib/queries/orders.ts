@@ -1,7 +1,7 @@
 import 'server-only'
 import { unreadNotices } from './notices'
 import { cache } from 'react'
-import { and, asc, desc, eq, ilike, isNull, like as like_, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, ilike, inArray, isNull, like as like_, or, sql } from 'drizzle-orm'
 import { orderEvents, orderLines, orders, shipments } from '@/lib/db/schema-orders'
 import type { Tx } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant'
@@ -41,6 +41,11 @@ export async function listOrdersWith(tx: Tx, tenantId: string, { tab = 'all', pa
   // A name or a phone is a scan of the shop's orders (no index helps a leading % under RLS): any search gets a ceiling.
   // It covers the rest of ordersPage's transaction too (the prefix, the risk facts): a timeout there fails safe.
   if (search) await tx.execute(sql`set local statement_timeout = '1500ms'`)
+  // The page's ids first, then its columns and per-row subqueries for those 51 only (speed plan 3·4, database review M4:
+  // with the subqueries in the paged select, page 1000 ran the lines and shipments subplans for all 50,001 rows it
+  // skipped). Same order both times: placed_at, then number, newest first.
+  const ids = tx.select({ id: orders.id }).from(orders).where(where)
+    .orderBy(desc(orders.placedAt), desc(orders.number)).limit(ORDERS_PAGE + 1).offset((page - 1) * ORDERS_PAGE)
   return tx.select({
     id: orders.id, number: orders.number, total: orders.total, customerName: orders.customerName, city: orders.city,
     ...momentColumns,
@@ -50,8 +55,8 @@ export async function listOrdersWith(tx: Tx, tenantId: string, { tab = 'all', pa
     // What the search matched, for the mark (N1c): the phone only when the phone was searched, the AWB only when one was.
     phone: search?.phoneDigits ? orders.phone : sql<string | null>`null`,
     awb: search?.awb ? sql<string | null>`(select s.tracking_number from ${shipments} s where s.tenant_id = ${tenantId} and s.order_id = "orders"."id" and s.tracking_number = ${search.awb} limit 1)` : sql<string | null>`null`,
-  }).from(orders).where(where)
-    .orderBy(desc(orders.placedAt), desc(orders.number)).limit(ORDERS_PAGE + 1).offset((page - 1) * ORDERS_PAGE)
+  }).from(orders).where(and(eq(orders.tenantId, tenantId), inArray(orders.id, ids)))
+    .orderBy(desc(orders.placedAt), desc(orders.number))
 }
 
 /** One search as SQL, by what was typed (src/domains/orders/search.ts): a fast test is never ORed with the name scan. */
