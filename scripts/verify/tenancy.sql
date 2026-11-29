@@ -2521,7 +2521,7 @@ do $$ declare v record; begin
              where t.schemaname = 'public' and t.tablename like 'ekcode\_%' and (has_table_privilege(r, t.tablename, 'select') or has_table_privilege(r, t.tablename, 'insert')
                or has_table_privilege(r, t.tablename, 'update') or has_table_privilege(r, t.tablename, 'delete')))
   then raise exception 'FAIL: a role holds a privilege on an EkCode table'; end if;
-  if exists (select 1 from unnest(array['frata_admin', 'anon', 'authenticated', 'service_role']) r, unnest(array['shop_customers', 'customer_sessions', 'customer_consents']) t where has_table_privilege(r, t, 'select'))
+  if exists (select 1 from unnest(array['frata_admin', 'frata_builder', 'anon', 'authenticated', 'service_role']) r, unnest(array['shop_customers', 'customer_sessions', 'customer_consents']) t where has_table_privilege(r, t, 'select'))
   then raise exception 'FAIL: another role reads a shop''s shoppers'; end if;
   -- Every EkCode definer: security definer, search_path pinned, never PUBLIC; app ones never to frata_admin, admin ones never to frata_app.
   for v in select p.oid, p.proname, p.prosecdef, p.proconfig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -7145,4 +7145,25 @@ do $$ begin
   if has_function_privilege('frata_builder', 'admin_fx_rates_recent(integer)', 'execute') then raise exception 'FAIL: 105 frata_builder may read the rate list'; end if;
   if not has_function_privilege('frata_admin', 'admin_fx_rates_recent(integer)', 'execute') then raise exception 'FAIL: 105 frata_admin can''t read the rate list'; end if;
 end $$;
-\echo 'tenancy proof — all checks passed (through § 106)'
+
+-- § 107 · Customers CM·1 (drizzle/0182; docs/plans/2026-11-29-customers.md). A customer is one row per phone in a shop; two shops
+-- may hold the same phone; `source` takes only its four values; checkout's conflict clause (do nothing) leaves an EkCode
+-- row's name, pairwise and source as they were; frata_app still cannot delete a customer.
+insert into shop_customers (id, tenant_id, phone, name, pairwise, source) values
+  ('cececece-0000-0000-0000-0000000000a7', '11111111-1111-1111-1111-111111111111', '9845012345', 'A verified', 'cececece-0000-0000-0000-0000000000f7', 'ekcode');
+begin; set local role frata_app;
+select set_config('app.tenant_id', '11111111-1111-1111-1111-111111111111', true);
+do $$ begin
+  -- B holds the same phone (above); A's row is A's own.
+  if (select count(*) from shop_customers where phone = '9845012345') <> 1 then raise exception 'FAIL: 107 A sees a customer count other than its own for one phone'; end if;
+  insert into shop_customers (tenant_id, phone, name, source) values ('11111111-1111-1111-1111-111111111111', '9845012345', 'A guest typed this', 'checkout')
+    on conflict (tenant_id, phone) do nothing;
+  if not exists (select 1 from shop_customers where id = 'cececece-0000-0000-0000-0000000000a7' and name = 'A verified' and source = 'ekcode' and pairwise = 'cececece-0000-0000-0000-0000000000f7')
+  then raise exception 'FAIL: 107 checkout changed an EkCode customer'; end if;
+  begin insert into shop_customers (tenant_id, phone, name, source) values ('11111111-1111-1111-1111-111111111111', '9845099999', 'x', 'facebook');
+    raise exception 'FAIL: 107 a customer took an unknown source'; exception when check_violation then null; end;
+  if has_table_privilege('frata_app', 'shop_customers', 'delete') then raise exception 'FAIL: 107 frata_app may delete a customer'; end if;
+end $$;
+rollback;
+delete from shop_customers where id = 'cececece-0000-0000-0000-0000000000a7';
+\echo 'tenancy proof — all checks passed (through § 107)'

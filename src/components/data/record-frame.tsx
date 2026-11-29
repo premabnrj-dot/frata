@@ -7,12 +7,12 @@ import { QuickLook } from '@/components/data/quick-look'
 import { button } from '@/components/ui/button'
 
 // =============================================================================
-// FILE: src/app/(admin)/admin/costs/_components/cost-frame.tsx — A COST BESIDE ITS LIST (mockup § All costs). From 768 px the
-// shared QuickLook (it takes focus, closes on Esc, ↑ ↓ move to the next cost, the list stays usable: the one deviation from
-// the drawn scrim, in the plan's table); on a phone the cost is a page of its own with a way back, as drawn.
+// FILE: src/components/data/record-frame.tsx — A RECORD BESIDE ITS LIST (Admin › Costs, Console › Customers). From 768 px the
+// shared QuickLook (it takes focus, closes on Esc, ↑ ↓ move to the next record, the list stays usable: the one deviation from
+// the drawn scrim, in the plan's table); on a phone the record is a section of its own with a way back, as drawn.
 // =============================================================================
 
-export function CostFrame({ title, closeHref, prevHref, nextHref, children, footer }: {
+export function RecordFrame({ title, closeHref, prevHref, nextHref, children, footer }: {
   title: string; closeHref: string; prevHref?: string; nextHref?: string; children: ReactNode; footer: ReactNode
 }) {
   const router = useRouter()

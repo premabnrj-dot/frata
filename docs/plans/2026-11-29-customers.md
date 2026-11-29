@@ -8,7 +8,7 @@
 
 Unit economics: not run, nothing a merchant pays or Frrata charges changes.
 
-Status: planned · Spec: `docs/specs/2026-11-29-customers.md` · Phase CM·1 (store import follows, `docs/plans/2026-11-29-store-import.md`)
+Status: building · Spec: `docs/specs/2026-11-29-customers.md` · Phase CM·1 (store import follows, `docs/plans/2026-11-29-store-import.md`)
 
 ## What the reviews changed (overrides the spec where they differ)
 | Spec said | Now | Why |
@@ -62,4 +62,6 @@ Each task ends with `npm test`, `npm run typecheck` and `impact-reviewer` on its
 ## Deviations
 | Mockup element | Built | Reason | Owner seen |
 |---|---|---|---|
-| — | — | — | — |
+| Empty state's "Bring your store" button | No button | Store import isn't built yet; the button arrives with it | Told in the build report, 2026-11-29 |
+| A customer's own page on a phone (`/console/customers/[id]`) | The customer opens as a section above the list (`?id=`), as Admin › Costs does | One shared record frame (`src/components/data/record-frame.tsx`); the mockup drew no phone quick look | Told in the build report, 2026-11-29 |
+| "Came back before" on the order page | "came back before this order" | The order page counts as of the order, the customer page counts now (architecture review) | Told in the build report, 2026-11-29 |
