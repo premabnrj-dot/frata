@@ -1,0 +1,3 @@
+f726d31 Speed 3·2 (D1): app_current_tenant() as BEGIN ATOMIC, no SET, parallel unsafe (drizzle/0193)
+599c48d Speed 3·1 (D3): partial index order_lines_untaken for "stock not taken" (drizzle/0192)
+a18f43e Speed 0·0: the enriched 10× seed (scripts/verify/seed-10x-more.sql)

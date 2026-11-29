@@ -1,0 +1,65 @@
+{
+ "/console": {
+  "ms": 131,
+  "stmts": 65,
+  "begins": 11,
+  "setcfg": 11,
+  "pids": 8,
+  "selects": 27,
+  "writes": 0
+ },
+ "/console/orders": {
+  "ms": 77,
+  "stmts": 51,
+  "begins": 9,
+  "setcfg": 9,
+  "pids": 8,
+  "selects": 22,
+  "writes": 0
+ },
+ "/console/orders/1008": {
+  "ms": 83,
+  "stmts": 64,
+  "begins": 9,
+  "setcfg": 9,
+  "pids": 8,
+  "selects": 34,
+  "writes": 0
+ },
+ "/console/products": {
+  "ms": 71,
+  "stmts": 45,
+  "begins": 8,
+  "setcfg": 9,
+  "pids": 8,
+  "selects": 20,
+  "writes": 0
+ },
+ "/console/analytics": {
+  "ms": 90,
+  "stmts": 70,
+  "begins": 9,
+  "setcfg": 11,
+  "pids": 9,
+  "selects": 28,
+  "writes": 0
+ },
+ "/console/content": {
+  "ms": 47,
+  "stmts": 63,
+  "begins": 9,
+  "setcfg": 9,
+  "pids": 8,
+  "selects": 33,
+  "writes": 0
+ },
+ "/console/customers": {
+  "ms": 51,
+  "stmts": 36,
+  "begins": 7,
+  "setcfg": 7,
+  "pids": 8,
+  "selects": 15,
+  "writes": 0
+ }
+}

@@ -1,0 +1,1648 @@
+diff --git a/src/app/(admin)/admin/layout.tsx b/src/app/(admin)/admin/layout.tsx
+index e125520..ec6edd3 100644
+--- a/src/app/(admin)/admin/layout.tsx
++++ b/src/app/(admin)/admin/layout.tsx
+@@ -1,6 +1,7 @@
+ import { railFrom } from '@/components/shell/rail'
+ import { cookies } from 'next/headers'
+ import Link from 'next/link'
++import { Suspense } from 'react'
+ import type { Metadata } from 'next'
+ import { AppShell } from '@/components/shell/app-shell'
+ import type { NavItem } from '@/components/shell/nav'
+@@ -32,6 +33,16 @@ export const dynamic = 'force-dynamic'
+ /** Tab titles "Merchants · Frrata Admin" (rule 11). */
+ export const metadata: Metadata = { title: { template: '%s · Frrata Admin', default: 'Frrata Admin' } }
+ 
++/** When this instance last saw Admin's database answer; within the minute after, the layout does not ask again. */
++let healthyUntil = 0
++const HEALTH_KEEP_MS = 60_000
++
++/** One nav item's count of what waits in it (Neel N4), from the one gather a request (todayCounts); none on failure. */
++async function AdminCount({ counts, area }: { counts: Promise<Partial<Record<TodayArea, number>> | null>; area: TodayArea }) {
++  const n = (await counts)?.[area]
++  return n ? <NavPill n={n} label="waiting" /> : null
++}
++
+ /** The frame and the refusal. ⚠️ It guards nothing below: every page calls requireStaff itself. */
+ export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+   const staff = await requireStaff(ANY_STAFF)
+@@ -52,7 +63,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
+       </main>
+     )
+   }
+-  const health = await adminHealth(staff)
++  // One `select 1` an instance a minute at most (speed plan 1·8: it ran before every Admin page); a page whose own read
++  // fails still says so in its own panel meanwhile.
++  const health = Date.now() < healthyUntil ? { ok: true as const } : await adminHealth(staff)
++  if (health.ok) healthyUntil = Date.now() + HEALTH_KEEP_MS
+   if (!health.ok) {
+     return (
+       <main data-shell data-neel="" className="p-6">
+@@ -64,8 +78,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
+       </main>
+     )
+   }
+-  // Both at once (speed review on the plan): neither waits on the other.
+-  const [own, n, pk, newest] = await Promise.all([requireMember(ANY_MEMBER), todayCounts(staff).catch(() => null), passkeys(),
++  // The nav's counts stream (speed plan 1·8): the frame never waits for Today's sources, each item's pill fills in when
++  // they answer. The rest at once (speed review on the plan): neither waits on the other.
++  const counts = todayCounts(staff).catch(() => null)
++  const [own, pk, newest] = await Promise.all([requireMember(ANY_MEMBER), passkeys(),
+     newestRateDay().catch((e) => { console.error('[admin] rate', errName(e)); return undefined })])
+   // The dollar rate (V3b K2, mockup docs/mockups/2026-11-24-v3b-first.html § 1): ageing from its third day, then stopped.
+   // One banner at a time (Neel § Banners): Studio stopped first, then passkeys off, then the rate ageing.
+@@ -77,7 +93,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
+   // The same shell as the console; Admin differs only in chrome (ink, reversed mark, STAFF). Neel N4 (owner-approved
+   // mockup): Today first, then four groups, each item with the count of what waits in it (todayCounts, the same list
+   // Today shows, filtered by this person's role; none when it can't be read).
+-  const item = (href: string, label: string, icon: NavItem['icon'], key?: TodayArea): NavItem => ({ href, label, icon, ...(key && n?.[key] ? { badge: <NavPill n={n[key]!} label="waiting" /> } : {}) })
++  const item = (href: string, label: string, icon: NavItem['icon'], key?: TodayArea): NavItem => ({ href, label, icon, ...(key ? { badge: <Suspense fallback={null}><AdminCount counts={counts} area={key} /></Suspense> } : {}) })
+   const today = item('/admin', 'Today', 'home', 'today')
+   const merchants = item('/admin/merchants', 'Merchants', 'merchants', 'merchants')
+   const trialsItem = item('/admin/trials', 'Trials', 'activity', 'trials')
+diff --git a/src/app/(console)/console/layout.tsx b/src/app/(console)/console/layout.tsx
+index 181ec6c..bcafefa 100644
+--- a/src/app/(console)/console/layout.tsx
++++ b/src/app/(console)/console/layout.tsx
+@@ -22,6 +22,7 @@ import { partnerClients } from '@/lib/db/partners'
+ import { requirePartner } from '@/lib/auth/require-partner'
+ import { clientStage } from '@/domains/partners/stage'
+ import { MODULE_KEYS, MODULES } from '@/domains/modules/registry'
++import { consoleShell, managesShop } from '@/lib/queries/shell'
+ import { shopModules } from '@/lib/queries/modules'
+ import { MODULE_ICON } from '@/components/modules/icons'
+ import { BUILDER_LABEL, CONSOLE_ROLES, ROLE_LABEL } from '@/domains/tenancy/roles'
+@@ -130,7 +131,11 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
+   const offers: NavItem = { href: '/console/offers', label: 'Offers', icon: 'offers' }
+   // Started together (speed review M2): the brand (Brand or Look in the menu) and the store's apps.
+   const brand$ = accountantRole(role) ? Promise.resolve(false) : shopBrand(tenantId).then((b) => !!b, () => false)
+-  const mods$ = shopModules(tenantId, now.toISOString()).catch((err: unknown) => { console.error('[console layout] apps', err instanceof Error ? err.name : err); return null })
++  // The shell's one transaction a request (speed plan 1·7b): the store's apps and, for owners and admins, what the
++  // banners below read (the trial, the pause, a failing main domain). A page's own shopModules shares it.
++  // Started before shopModules so the apps come from the shell's read (handed over as soon as they are read).
++  consoleShell(tenantId, managesShop(role)).catch(() => undefined)
++  const mods$ = shopModules(tenantId).catch((err: unknown) => { console.error('[console layout] apps', err instanceof Error ? err.name : err); return null })
+   // One-address P1 (owner call 1): a code-site store has Brand in Look's place; a theme shop keeps Look (O19). The brand
+   // loader is the store's cached `settings` read (no extra statement on a warm cache); a failure keeps Look.
+   const look: NavItem = (await brand$) ? { href: '/console/brand', label: 'Brand', icon: 'look' } : { href: '/console/look', label: 'Look', icon: 'look' }
+diff --git a/src/app/(console)/console/orders/[number]/page.tsx b/src/app/(console)/console/orders/[number]/page.tsx
+index 603ec35..2a0d9e8 100644
+--- a/src/app/(console)/console/orders/[number]/page.tsx
++++ b/src/app/(console)/console/orders/[number]/page.tsx
+@@ -18,7 +18,6 @@ import { ANY_MEMBER, requireMember } from '@/lib/auth/require-member'
+ import { ModuleSlot } from '@/components/modules/slots'
+ import { dateTimeIN, dayMonthIN, momentIN } from '@/lib/format-date'
+ import { orderDetail } from '@/lib/queries/order-detail'
+-import { orderPrefixFor } from '@/lib/queries/orders'
+ import { EmailsCard } from '../_components/emails-card'
+ import { EMAIL_NAMES } from '@/domains/email/words'
+ import { AddNote, EditContact } from '../_components/contact-and-notes'
+@@ -74,12 +73,13 @@ export default async function OrderPage({ params }: { params: Promise<{ number:
+   const raw = (await params).number
+   const n = /^\d{1,9}$/.test(raw) ? Number(raw) : NaN
+   const now = new Date()
+-  const [d, prefix] = await Promise.all([orderDetail(tenantId, n, now, role).catch((err) => { console.error('[order]', err instanceof Error ? err.name : err); return undefined }), orderPrefixFor(tenantId)])
++  // One transaction: the order, everything around it, its risk and the shop's order letters (speed plan 1·7, F13).
++  const d = await orderDetail(tenantId, n, now, role).catch((err) => { console.error('[order]', err instanceof Error ? err.name : err); return undefined })
+   if (d === undefined) return <Panel title="We couldn’t load this order">Nothing was changed. Try again in a minute.</Panel>
+   // Another shop's order is the same "not found" as one that does not exist.
+   if (d === null) return <Panel title="No such order in your store">Check the number, or find it from <a href="/console/orders?tab=all" className="underline">all orders</a>.</Panel>
+ 
+-  const { o, lines, events, notes, facts, offers, shipment, source, emails } = d
++  const { o, lines, events, notes, facts, offers, shipment, source, emails, prefix } = d
+   const label = `${prefix}-${o.number}`
+   const state = orderState(o, now)
+   const method = currentMethod(o)
+diff --git a/src/app/(console)/console/page.tsx b/src/app/(console)/console/page.tsx
+index 315fa66..8146dc9 100644
+--- a/src/app/(console)/console/page.tsx
++++ b/src/app/(console)/console/page.tsx
+@@ -6,8 +6,7 @@ import { redirect } from 'next/navigation'
+ import { ANY_MEMBER, requireMember } from '@/lib/auth/require-member'
+ import { todayLongIN } from '@/lib/format-date'
+ import { requireCapability } from '@/lib/auth/require-capability'
+-import { setupFor } from '@/lib/queries/settings'
+-import { todaySummary } from '@/lib/queries/today'
++import { homeFor } from '@/lib/queries/today'
+ import { SetupCard } from './_components/setup/setup-card'
+ import { OpenMoment } from './_components/open-moment'
+ import { Today } from './_components/today'
+@@ -41,14 +40,14 @@ export default async function ConsoleHome() {
+   if (!auth.ok) return <Panel title={auth.message} />
+   const tenantId = auth.membership.tenantId
+   const now = new Date()
+-  const setup = await setupFor(tenantId).catch((err) => { console.error('[console home]', err instanceof Error ? err.name : 'error'); return null })
++  // The setup card and Today in ONE snapshot transaction (speed plan 1·7). A failed summary is a page of "Couldn't
++  // count", never of zeros. The share card's cached loaders run after the transaction closes, never inside it (speed
++  // rule P4), and only once the store is open; a failed share read only hides the button.
++  const home = await homeFor(tenantId, now).catch((err) => { console.error('[console home]', err instanceof Error ? err.name : 'error'); return null })
++  const setup = home?.setup
+   if (!setup) return <Panel title="We couldn’t load this screen">Nothing was changed. Try again in a minute.</Panel>
+-  // A failed summary is a page of "Couldn't count", never of zeros. The summary and the share card do not wait for each
+-  // other (speed review 2026-11-13); a failed share read only hides the button.
+-  const [s, share] = setup.open ? await Promise.all([
+-    todaySummary(tenantId, now).catch((err) => { console.error('[today]', err instanceof Error ? err.name : 'error'); return null }),
+-    shareFor(tenantId, { kind: 'shop' }, now).catch(() => null),
+-  ]) : [null, null]
++  const s = home.today
++  const share = setup.open ? await shareFor(tenantId, { kind: 'shop' }, now).catch(() => null) : null
+   // Neel § Screens · Home: "Today" and the day; Store open (a link to Setup, where the store closes for now) and Share
+   // store at the right. The store's name and address live in the sidebar now.
+   // Before opening: "Home" with Opening soon beside it, no meta line (mockup § 2).
+diff --git a/src/app/(console)/console/preview/[[...path]]/page.tsx b/src/app/(console)/console/preview/[[...path]]/page.tsx
+index 7a93ed3..f771edc 100644
+--- a/src/app/(console)/console/preview/[[...path]]/page.tsx
++++ b/src/app/(console)/console/preview/[[...path]]/page.tsx
+@@ -29,10 +29,10 @@ export default async function Preview({ params }: { params: Promise<{ path?: str
+   if (!cap.ok) return <Panel title={cap.message} />
+   const tenantId = cap.kind === 'builder' ? previewTenantOf(cap.actor) : cap.auth.membership.tenantId
+   const path = (await params).path ?? []
+-  const shop = await previewShop(tenantId)
++  // The shop, its look, the manifests and its content together (speed review F20: the shop was a stage of its own).
++  const [shop, look, src, content] = await Promise.all([previewShop(tenantId), previewLook(tenantId), manifestsFor(tenantId), previewContent(tenantId)])
+   if (!shop) notFound()
+   const now = new Date()
+-  const [look, src, content] = await Promise.all([previewLook(tenantId), manifestsFor(tenantId), previewContent(tenantId)])
+   const theme = themeOf(shop, look, src)
+   const { circles, strip } = shellPictures(theme, shellNeedsCatalogue(theme) ? await previewCatalogue(tenantId) : null, now)
+   const { body, note } = await previewPage({ tenantId, shop, path, href, now, theme, contact: content.contact ?? undefined })
+diff --git a/src/app/(console)/console/products/[handle]/page.tsx b/src/app/(console)/console/products/[handle]/page.tsx
+index 0e80527..cb3c352 100644
+--- a/src/app/(console)/console/products/[handle]/page.tsx
++++ b/src/app/(console)/console/products/[handle]/page.tsx
+@@ -10,8 +10,8 @@ import { ANY_MEMBER, requireMember } from '@/lib/auth/require-member'
+ import { isBlobConfigured } from '@/lib/env'
+ import { placeForPincode } from '@/lib/db/platform'
+ import { shopHost } from '@/lib/public-env'
+-import { mainHostFor } from '@/lib/queries/addresses'
+-import { productForEdit, productHandleById, productIdByHandle } from '@/lib/queries/catalogue'
++import { mainAddress } from '@/domains/addresses/names'
++import { productEditorFor, productHandleById } from '@/lib/queries/catalogue'
+ import { chargesGst, type Scheme } from '@/domains/tax/gst'
+ import { labelInput, readLabel } from '@/domains/catalogue/label'
+ import { labelAsked } from '@/domains/catalogue/packs'
+@@ -23,7 +23,6 @@ import { NowProvider } from '@/components/time/now'
+ import { readStories } from '@/domains/catalogue/stories'
+ import { refusal } from '@/lib/auth/as-module'
+ import { shopModules } from '@/lib/queries/modules'
+-import { productVideoOf } from '@/lib/queries/videos'
+ import { ON_SHOP, productVideoView } from '@/lib/video/product-view'
+ import { VideoPanel } from '../_components/video-panel'
+ 
+@@ -31,7 +30,9 @@ import { VideoPanel } from '../_components/video-panel'
+ export async function generateMetadata({ params }: { params: Promise<{ handle: string }> }) {
+   const auth = await requireMember(ANY_MEMBER)
+   if (!auth.ok) return { title: 'Product' }
+-  const p = await productIdByHandle(auth.membership.tenantId, decodeURIComponent((await params).handle).toLowerCase()).catch(() => null)
++  // The page's own one read (per request, same arguments): the title costs no transaction of its own.
++  const handle = decodeURIComponent((await params).handle).toLowerCase()
++  const p = /^[a-z0-9-]{1,100}$/.test(handle) && !UUID.test(handle) ? (await productEditorFor(auth.membership.tenantId, handle, auth.membership.role).catch(() => null))?.found : null
+   return { title: p?.title ?? 'Product' }
+ }
+ 
+@@ -50,13 +51,12 @@ export default async function ProductPage({ params }: { params: Promise<{ handle
+     redirect(`/console/products/${h}`)
+   }
+   if (!/^[a-z0-9-]{1,100}$/.test(handle)) notFound()
+-  const found = await productIdByHandle(tenantId, handle).catch(() => undefined)
+-  if (found === undefined) return <Panel title="We couldn’t load this screen">Nothing was changed. Try again in a minute.</Panel>
++  // One transaction: the product by its handle, the editor's reads, the main address and the video (speed plan 1·7).
++  const read = await productEditorFor(tenantId, handle, auth.membership.role).catch((err) => { console.error('[product]', err instanceof Error ? err.name : err); return undefined })
++  if (read === undefined) return <Panel title="We couldn’t load this screen">Nothing was changed. Try again in a minute.</Panel>
++  const { found, data } = read
+   if (!found) notFound()
+   if (found.handle !== handle) redirect(`/console/products/${found.handle}`)
+-
+-  const data = await productForEdit(tenantId, found.id, auth.membership.role).catch((err) => { console.error('[product]', err instanceof Error ? err.name : err); return undefined })
+-  if (data === undefined) return <Panel title="We couldn’t load this screen">Nothing was changed. Try again in a minute.</Panel>
+   if (!data || !data.shop) notFound()
+   const { product: p, shop } = data
+   // The editor gets rupees as text; the cost travels as `cost` (the merchant's own), and only to whoever seesCosts.
+@@ -78,15 +78,15 @@ export default async function ProductPage({ params }: { params: Promise<{ handle
+     in: c.kind === 'manual' ? data.memberOf.includes(c.id) : matches(c.rules as Rule[], c.matchAll === 1, facts),
+   }))
+ 
+-  // What the editor needs besides the product, at once (products PR·2: five round trips in a row became one wait): the
+-  // pickup's city, the video and whether the shop may add one (PV·1), the share card, the main address (D2·9). Each
+-  // fails on its own: the video's failure is its own state, never the page's.
+-  const [place, video, modules, share, address] = await Promise.all([
++  // What the editor needs besides its transaction, after it closes (speed rule P4: cached loaders never inside one): the
++  // pickup's city, whether the shop may add a video (PV·1; the shell's per-request module read) and the share card. The
++  // video (its own state on failure) and the main address (D2·9) came with the product.
++  const video = read.video
++  const address = mainAddress(shopHost(shop.slug), read.mainDomain)
++  const [place, modules, share] = await Promise.all([
+     shop.pickup ? placeForPincode(shop.pickup).catch(() => null) : null,
+-    productVideoOf(tenantId, p.id).catch(() => undefined),
+     shopModules(tenantId, now.toISOString()),
+     shareFor(tenantId, { kind: 'product', id: p.id }, now).catch(() => null),
+-    mainHostFor(tenantId, shop.slug).catch(() => shopHost(shop.slug)),
+   ])
+   const va = modules.access.product_video
+   // One render time for the whole editor, server and browser alike (src/components/time/now.tsx, check:clock).
+diff --git a/src/app/(console)/console/settings/page.tsx b/src/app/(console)/console/settings/page.tsx
+index 8dada72..bd4cab5 100644
+--- a/src/app/(console)/console/settings/page.tsx
++++ b/src/app/(console)/console/settings/page.tsx
+@@ -12,13 +12,10 @@ import { estimateOf } from '@/domains/settings/ship-costs'
+ import { CAN_BUILD, CAN_MANAGE, CAN_SET_COSTS, requireMember } from '@/lib/auth/require-member'
+ import { formatInr } from '@/lib/format'
+ import { SHOP_DOMAIN, shopHost } from '@/lib/public-env'
+-import { liveNamesFor, mainHostFor } from '@/lib/queries/addresses'
+-import { policyOverrides, shipCostsSeenBy, shopWithSettings } from '@/lib/queries/settings'
++import { settingsOverview } from '@/lib/queries/settings'
+ import { shopModules } from '@/lib/queries/modules'
+ import { ekcodeOffered } from '@/lib/ekcode/offered'
+-import { paymentStatusFor } from '@/lib/queries/payments'
+ import { planLine } from '@/lib/queries/billing'
+-import { takesLivePayments } from '@/lib/payments/keys'
+ import { shopFacts } from './_components/facts'
+ import { Section } from '@/components/layout/section'
+ import { errName } from '@/lib/log'
+@@ -42,24 +39,25 @@ const inr = (p: number) => formatInr(paise(p))
+ export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ group?: string }> }) {
+   const auth = await requireMember(CAN_BUILD)
+   if (!auth.ok) return <Panel title={auth.reason === 'no_access' ? 'You can’t change this store’s settings' : auth.message} />
+-  const shop = await shopWithSettings(auth.membership.tenantId).catch((err) => { console.error('[settings]', errName(err)); return null })
+-  if (!shop) return <Panel title="We couldn’t load this screen">Nothing was changed. Try again in a minute.</Panel>
+   const manages = (CAN_MANAGE as readonly string[]).includes(auth.membership.role)
+-  // Policies' row also counts a rewritten privacy page that doesn't say the checkout offers EkCode (default-on
+-  // precondition c). Best effort: without them the row counts as before.
+-  const [pay, plan, mods, overrides] = await Promise.all([
+-    paymentStatusFor(auth.membership.tenantId).catch(() => null),
++  // Shipping costs: whoever seesCosts (owners and admins; a partner before handover). Staff never read them.
++  const setsCosts = (CAN_SET_COSTS as readonly string[]).includes(auth.membership.role)
++  // One transaction for the page's own reads (speed plan 1·7); the plan's row and the apps come from the shell's reads
++  // the layout already started (shared per request). Policies' row also counts a rewritten privacy page that doesn't
++  // say the checkout offers EkCode (default-on precondition c); without the apps the row counts as before.
++  const [read, plan, mods] = await Promise.all([
++    settingsOverview(auth.membership.tenantId, auth.membership.role, setsCosts).catch((err) => { console.error('[settings]', errName(err)); return null }),
+     manages ? planLine(auth.membership).catch(() => undefined) : null,
+-    shopModules(auth.membership.tenantId, new Date().toISOString()).catch((err) => { console.error('[settings modules]', errName(err)); return null }),
+-    policyOverrides(auth.membership.tenantId).catch((err) => { console.error('[settings policies]', errName(err)); return {} as Record<string, string> }),
++    shopModules(auth.membership.tenantId).catch((err) => { console.error('[settings modules]', errName(err)); return null }),
+   ])
++  if (!read) return <Panel title="We couldn’t load this screen">Nothing was changed. Try again in a minute.</Panel>
++  const { shop, pay, overrides, names, seen } = read
+   const f = shopFacts(shop, SHOP_DOMAIN, !!mods && ekcodeOffered(mods.access))
+-  const mainHost = f.slug ? await mainHostFor(auth.membership.tenantId, f.slug).catch(() => shopHost(f.slug)) : ''
++  const mainHost = f.slug ? read.mainHost : ''
+   const online = !pay ? 'Couldn’t load' : !pay.connected ? 'Not connected' : pay.problem ? 'Needs attention' : !pay.webhookSeenAt ? 'Connected · one step left in Razorpay' : pay.mode === 'test' ? 'Test mode' : 'Live · UPI, cards, netbanking'
+   const onlineNeeds = !!pay && (!pay.connected || !!pay.problem || !pay.webhookSeenAt)
+   // D1·8: Razorpay fails live payments from an address not registered on the shop's account — the main one must be
+-  // approved (the merchant's word; checkout offers online payment only on an approved address).
+-  const names = takesLivePayments(pay) ? await liveNamesFor(auth.membership.tenantId).catch(() => []) : []
++  // approved (the merchant's word; checkout offers online payment only on an approved address). Read only when live.
+   const current = names.find((n) => !n.added)
+   const missing: { label: string; section: PageKey }[] = [...missingForLivePayments(f),
+     ...(current && !current.razorpayOk ? [{ label: `Add ${shopHost(current.name)} in Razorpay`, section: 'web-address' as const }] : [])]
+@@ -76,12 +74,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
+     business: missing.some((m) => m.section === 'business') ? missing.filter((m) => m.section === 'business').map((m) => m.label).join(' and ') + ' missing' : parts(f.legalName, f.gstin || 'Not registered for GST'),
+     invoices: parts(`${f.invoiceSeries} series`, f.slipSize === 'label' ? '4×6 slips' : 'A4 slips', f.docSignatory ? `signed ${f.docSignatory}` : 'no signatory yet'),
+   }
+-  // Shipping costs: whoever seesCosts (owners and admins; a partner before handover). Staff never read them.
+-  const seen = (CAN_SET_COSTS as readonly string[]).includes(auth.membership.role) ? await shipCostsSeenBy(auth.membership.tenantId, auth.membership.role).catch(() => undefined) : null
+-  const ship = seen?.visible ? seen.costs : seen === undefined ? undefined : null
+-  const est = ship === undefined ? null : estimateOf(ship)
+-  const shipSummary = ship === undefined ? 'Couldn’t load' : est ? `Delivery ${inr(est.delivery)} · return ${inr(est.ret)} · COD fee ${inr(est.codFee)}` : 'Not confirmed'
+-  const shipNeeds = ship !== undefined && !est
++  const ship = seen?.visible ? seen.costs : null
++  const est = estimateOf(ship)
++  const shipSummary = est ? `Delivery ${inr(est.delivery)} · return ${inr(est.ret)} · COD fee ${inr(est.codFee)}` : 'Not confirmed'
++  const shipNeeds = !est
+   const sectionNeeds = (k: SectionKey) => missing.some((m) => m.section === k) || (k === 'policies' && policyGaps > 0)
+   const role = auth.membership.role
+   // Each page this person may open: its value, and whether it has something to fix (the group counts those).
+@@ -91,7 +87,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
+       // V1 Storefront API: the brand's own website's address, or where it runs today.
+       case 'website': { const o = shop?.settings.siteOrigin; return o ? { summary: o.replace(/^https:\/\//, ''), needs: false, mono: true } : { summary: 'Runs on Frrata', needs: false } }
+       case 'online-payments': return { summary: online, needs: onlineNeeds }
+-      case 'shipping-costs': return seen === null || (seen !== undefined && !seen.visible) ? null : { summary: shipSummary, needs: shipNeeds }
++      case 'shipping-costs': return seen === null || !seen.visible ? null : { summary: shipSummary, needs: shipNeeds }
+       case 'emails': return { summary: 'Order emails in your store’s name', needs: false }
+       case 'notifications': return { summary: 'What Frrata emails you', needs: false }
+       case 'people': return { summary: 'Who works on this store', needs: false }
+diff --git a/src/lib/admin/today.ts b/src/lib/admin/today.ts
+index c086bbd..0fb1c65 100644
+--- a/src/lib/admin/today.ts
++++ b/src/lib/admin/today.ts
+@@ -136,23 +136,26 @@ async function gather(staff: StaffOk): Promise<Gathered> {
+   const now = new Date()
+   const sources = sourcesFor(staff.role)
+   const missed: TodayKind[] = []
+-  // One source at a time, each with its own limit (production, 2026-11-15: nine reads at once on Admin's two pooled
+-  // connections left one stuck mid-transaction and the page loading for ever). A late or failing source is left out
+-  // and named ("Couldn't check"), never waited on: Today always renders. The whole gather stays under ~4 s.
+-  const lists: TodayItem[][] = []
+-  const until = Date.now() + 4_000
+-  for (const s of sources) {
+-    const left = until - Date.now()
+-    if (left <= 0) { missed.push(s.kind); continue }
++  // Every source at once, each with its own limit (speed plan 1·8: one at a time, up to 14 reads in a row held every
++  // Admin page until the last one answered). The hang of 2026-11-15 (nine reads at once on Admin's two connections, the
++  // page loading for ever) was an answer lost behind another on one connection; Admin's pool now sends one query a
++  // connection at a time (onePerConnection, 2026-11-23), so these wait their turn for its two connections instead.
++  // Every reader here is plain reads, never a transaction (one that waited on its own pool with both connections held
++  // would never finish). A late or failing source is left out and named ("Couldn't check"), never waited on past 1.5 s.
++  const lists = await Promise.all(sources.map(async (s): Promise<TodayItem[]> => {
+     let timer: ReturnType<typeof setTimeout> | undefined
+-    const late = new Promise<'late'>((r) => { timer = setTimeout(() => r('late'), Math.min(1_500, left)) })
++    const late = new Promise<'late'>((r) => { timer = setTimeout(() => r('late'), 1_500) })
+     try {
+       const got = await Promise.race([READERS[s.kind](staff, now), late])
+-      if (got === 'late') { console.error('[admin today]', s.kind, 'late'); missed.push(s.kind) } else lists.push(got)
++      if (got !== 'late') return got
++      console.error('[admin today]', s.kind, 'late'); missed.push(s.kind); return []
+     } catch (err) {
+-      console.error('[admin today]', s.kind, errName(err)); missed.push(s.kind)
++      console.error('[admin today]', s.kind, errName(err)); missed.push(s.kind); return []
+     } finally { clearTimeout(timer) }
+-  }
++  }))
++  // Named in the sources' order, as before.
++  const at = new Map(sources.map((s, i) => [s.kind, i]))
++  missed.sort((x, y) => (at.get(x) ?? 0) - (at.get(y) ?? 0))
+   return { items: orderItems(lists.flat()), missed }
+ }
+ 
+diff --git a/src/lib/db/__tests__/pg-arrays.int.test.ts b/src/lib/db/__tests__/pg-arrays.int.test.ts
+new file mode 100644
+index 0000000..ebbc96a
+--- /dev/null
++++ b/src/lib/db/__tests__/pg-arrays.int.test.ts
+@@ -0,0 +1,75 @@
++// Speed plan 1·9 (2026-11-29): the app's pool connects with `fetch_types: false` and registers the built-in array types
++// itself (src/lib/db/pg-arrays.ts). Here, on a real Postgres, every array column of the schema and an array of every
++// built-in type read the same through that pool as through postgres.js's default (which asks the server on each
++// connect), with drizzle on both as the app has it; a JS array sent as a parameter arrives the same; and the app's pool
++// never sends the pg_type query. Skipped unless INT_DB_HOST is set.
++import { describe, expect, it } from 'vitest'
++import { sql } from 'drizzle-orm'
++
++const host = process.env.INT_DB_HOST
++const dbName = process.env.INT_DB_NAME ?? 'frata_proof'
++
++// A value with quotes, a comma, a backslash, an empty string, a NULL and the word NULL, per element type the schema uses.
++const SAMPLE: Record<string, string> = {
++  text: `{"a,b","say \\"hi\\"","back\\\\slash","",NULL,"NULL","कला"}`,
++  int4: '{1,-2,NULL,2147483647}',
++  int8: '{9007199254740993,-1,NULL}',
++  uuid: '{d7342b03-4f9e-45db-b5e0-3760967cb3c7,NULL}',
++}
++
++describe.skipIf(!host)('array types without fetch_types', () => {
++  it('reads and sends arrays exactly as postgres.js does after its fetch', async () => {
++    const postgres = (await import('postgres')).default
++    const { drizzle } = await import('drizzle-orm/postgres-js')
++    const { APP_POOL, POOL } = await import('../index')
++    const { withArrayTypes, BUILTIN_ARRAYS } = await import('../pg-arrays')
++    const url = `postgresql://postgres@${host}/${dbName}`
++    const asked: string[] = []
++    const fetched = postgres(url, { ...POOL, max: 1, onnotice: () => {} })
++    const mine = withArrayTypes(postgres(url, { ...APP_POOL, max: 1, onnotice: () => {}, debug: (_c, q) => { asked.push(q) } }))
++    const [a, b] = [drizzle(fetched), drizzle(mine)]
++    // The outcome, a failure included (postgres.js's parser reads an unquoted NULL inside a json array as the text NULL).
++    const settle = (p: PromiseLike<unknown>) => Promise.resolve(p).then((value) => ({ value }), (e: Error) => ({ error: String(e.cause ?? e.message) }))
++    try {
++      expect(APP_POOL.fetch_types).toBe(false)
++      // Every array column in the schema, by its declared type (and its rows, where the table has any).
++      const cols = await a.execute<{ tbl: string; col: string; type: string; elem: string }>(sql`
++        select c.relname tbl, a.attname col, format_type(a.atttypid, a.atttypmod) type, et.typname elem
++          from pg_attribute a join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace
++          join pg_type t on t.oid = a.atttypid join pg_type et on et.oid = t.typelem
++         where n.nspname = 'public' and c.relkind in ('r', 'p') and t.typcategory = 'A' and a.attnum > 0 and not a.attisdropped order by 1, 2`)
++      expect(cols.length).toBeGreaterThan(20)
++      for (const c of cols) {
++        // A new element type needs a sample here first.
++        expect(SAMPLE[c.elem], `${c.tbl}.${c.col} (${c.type}): add a sample`).toBeDefined()
++        const q = sql`select ${SAMPLE[c.elem]}::${sql.raw(c.type)} as v, (select ${sql.identifier(c.col)} from ${sql.identifier(c.tbl)} where ${sql.identifier(c.col)} is not null limit 1) as r`
++        expect(await settle(b.execute(q)), `${c.tbl}.${c.col}`).toEqual(await settle(a.execute(q)))
++      }
++      // An array of every built-in type, as a raw query builds one (array_agg, functions returning text[]).
++      const types = await a.execute<{ oid: number; arr: number; name: string }>(sql`select t.oid::int, t.typarray::int arr, format_type(t.oid, null) as name from pg_type t where t.oid = any(${`{${BUILTIN_ARRAYS.map(([o]) => o).join(',')}}`}::oid[]) order by 1`)
++      expect(types.map((t) => [t.oid, t.arr])).toEqual([...BUILTIN_ARRAYS].sort((x, y) => x[0] - y[0]).map((p) => [...p]))
++      const LIT: Record<string, string> = { boolean: `array[true,false,null]`, smallint: `array[1,null]::int2[]`, integer: `array[1,2]`, bigint: `array[1::int8,null]`,
++        real: `array[1.5::real]`, 'double precision': `array[2.25::float8]`, numeric: `array[1.10::numeric, null]`, text: `array['a,"b',null]`, 'character varying': `array['x'::varchar]`,
++        uuid: `array['d7342b03-4f9e-45db-b5e0-3760967cb3c7'::uuid]`, json: `array['{"a":[1,"}"]}'::json]`, jsonb: `array['{"a":1}'::jsonb, null]`, date: `array['2026-11-29'::date]`,
++        'timestamp without time zone': `array['2026-11-29 10:00'::timestamp]`, 'timestamp with time zone': `array['2026-11-29 10:00+05:30'::timestamptz]`,
++        'time without time zone': `array['10:00'::time]`, interval: `array['1 day'::interval]`, bytea: `array['\\x0102'::bytea]`, oid: `array[1::oid]` }
++      for (const t of types) {
++        const lit = LIT[t.name] ?? `array[null]::${t.name}[]`
++        const q = sql.raw(`select ${lit} as v`)
++        expect(await settle(b.execute(q)), t.name).toEqual(await settle(a.execute(q)))
++      }
++      // Sent: a JS array as one parameter (postgres.js serialises it by the array type).
++      for (const [v, ty] of [[['a', 'b"c', 'd,e', null], 'text[]'], [[1, 2, null], 'int4[]'], [[true, false], 'bool[]']] as const) {
++        const raw = (s: typeof fetched) => s.unsafe(`select $1::${ty} as v`, [v as never])
++        expect(await settle(raw(mine)), ty).toEqual(await settle(raw(fetched)))
++      }
++      expect(asked.some((q) => /pg_catalog\.pg_type/.test(q))).toBe(false)
++      // Not vacuous: without the registration a raw text[] comes back as its text.
++      const bare = postgres(url, { ...APP_POOL, max: 1, onnotice: () => {} })
++      try {
++        expect((await bare.unsafe(`select '{a,b}'::text[] as v`))[0]?.v).toBe('{a,b}')
++        expect((await mine.unsafe(`select '{a,b}'::text[] as v`))[0]?.v).toEqual(['a', 'b'])
++      } finally { await bare.end({ timeout: 1 }) }
++    } finally { await fetched.end({ timeout: 1 }); await mine.end({ timeout: 1 }) }
++  }, 60_000)
++})
+diff --git a/src/lib/db/__tests__/tenant-pipeline.int.test.ts b/src/lib/db/__tests__/tenant-pipeline.int.test.ts
+new file mode 100644
+index 0000000..936f368
+--- /dev/null
++++ b/src/lib/db/__tests__/tenant-pipeline.int.test.ts
+@@ -0,0 +1,76 @@
++// Speed plan 1·7b (2026-11-29): withTenant sends the shop's setting without waiting for its answer, and the work's
++// first read rides behind it on the same connection. On a real Postgres, through a proxy that records what the client
++// sends before each answer: the first read's Parse leaves before set_config's ReadyForQuery comes back, that read
++// already sees the shop (its setting and the row policy), the setting still ends with the transaction, and an error in
++// the work still rolls everything back. Skipped unless INT_DB_HOST is set (frata_app's password: INT_DB_PASSWORD, 'x').
++import { describe, expect, it } from 'vitest'
++import { createServer, connect, type Socket } from 'node:net'
++import { sql } from 'drizzle-orm'
++
++const host = process.env.INT_DB_HOST
++const dbName = process.env.INT_DB_NAME ?? 'frata_proof'
++const pass = process.env.INT_DB_PASSWORD ?? 'x'
++
++/** A proxy that notes, per connection, every client message type in order, and a 'Z' each time the server says ready. */
++async function proxy(target: string) {
++  const [h, p] = target.split(':')
++  const logs: string[][] = []
++  const server = createServer((client: Socket) => {
++    const up = connect(Number(p), h!)
++    const log: string[] = []; logs.push(log)
++    let started = false, buf = Buffer.alloc(0), down = Buffer.alloc(0)
++    client.on('data', (d) => {
++      up.write(d); buf = Buffer.concat([buf, d])
++      while (true) {
++        if (!started) { if (buf.length < 8) break; const n = buf.readInt32BE(0); if (buf.length < n) break; const code = buf.readInt32BE(4); buf = buf.subarray(n); if (code !== 80877103) started = true; continue }
++        if (buf.length < 5) break
++        const n = buf.readInt32BE(1); if (buf.length < n + 1) break
++        const type = String.fromCharCode(buf[0]!)
++        // A Parse (after its empty name) and a simple Query carry their statement: keep its start.
++        log.push(type === 'P' ? `P:${buf.subarray(6, n + 1).toString('utf8').split('\0')[0]?.slice(0, 60)}` : type === 'Q' ? `Q:${buf.subarray(5, n + 1).toString('utf8').slice(0, 60)}` : type)
++        buf = buf.subarray(n + 1)
++      }
++    })
++    up.on('data', (d) => {
++      client.write(d); down = Buffer.concat([down, d])
++      while (down.length >= 5) { const n = down.readInt32BE(1); if (down.length < n + 1) break; if (down[0] === 0x5a) log.push('Z'); down = down.subarray(n + 1) }
++    })
++    client.on('close', () => up.destroy()); up.on('close', () => client.destroy())
++    client.on('error', () => up.destroy()); up.on('error', () => client.destroy())
++  })
++  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
++  return { port: (server.address() as { port: number }).port, logs, close: () => new Promise<void>((r) => server.close(() => r())) }
++}
++
++describe.skipIf(!host)('withTenant pipelines the shop setting', () => {
++  it('the first read leaves behind set_config, sees the shop, and the setting ends with the transaction', async () => {
++    const px = await proxy(host!)
++    process.env.DATABASE_URL = `postgresql://frata_app:${pass}@127.0.0.1:${px.port}/${dbName}`
++    const { withTenant } = await import('../tenant')
++    const { db } = await import('../index')
++    try {
++      // The proof's shop A (scripts/verify/tenancy.sql): it has orders.
++      const tenantId = '11111111-1111-1111-1111-111111111111'
++      const seen = await withTenant(tenantId, async (tx) => (await tx.execute<{ s: string | null }>(sql`select current_setting('app.tenant_id', true) as s, ${1}::int as one`))[0]?.s)
++      expect(seen).toBe(tenantId)
++      // On the wire: the read's Parse went out before set_config was answered (no 'Z' between them).
++      const log = px.logs.find((l) => l.some((m) => m.includes('set_config')))!
++      const at = log.findIndex((m) => m.includes('set_config'))
++      const next = log.findIndex((m, i) => i > at && m.startsWith('P:'))
++      expect(log[next]).toContain('current_setting')
++      expect(log.slice(at, next)).not.toContain('Z')
++      // The row policy already applies to the first read: the shop's own row, through RLS.
++      const own = await withTenant(tenantId, async (tx) => (await tx.execute<{ n: number }>(sql`select count(*)::int as n from orders`))[0]?.n)
++      const none = (await db().execute<{ n: number }>(sql`select count(*)::int as n from orders`))[0]?.n
++      expect(none).toBe(0)
++      expect(own).toBeGreaterThan(0)
++      // Transaction-local: the next statement on a pooled connection has no shop.
++      const after = await db().execute<{ s: string | null }>(sql`select nullif(current_setting('app.tenant_id', true), '') as s`)
++      expect(after[0]?.s ?? null).toBeNull()
++      // An error inside the work rolls back, and is the error the caller sees.
++      await expect(withTenant(tenantId, async (tx) => { await tx.execute(sql`select 1/0`); return 1 })).rejects.toThrow()
++      // Not a shop id: refused before anything is sent.
++      await expect(withTenant(`x'); select 1; --`, async () => 1)).rejects.toThrow('not a shop id')
++    } finally { await px.close() }
++  }, 30_000)
++})
+diff --git a/src/lib/db/index.ts b/src/lib/db/index.ts
+index f4d8bc2..780cb25 100644
+--- a/src/lib/db/index.ts
++++ b/src/lib/db/index.ts
+@@ -6,6 +6,7 @@ import { DATABASE_URL } from '@/lib/env'
+ import * as schema from './schema'
+ import { parseDatabaseUrl } from './url'
+ import { onePerConnection, slotWatch, type SlotWatch } from './one-per-connection'
++import { withArrayTypes } from './pg-arrays'
+ 
+ // =============================================================================
+ // FILE: src/lib/db/index.ts
+@@ -58,10 +59,17 @@ export const releaseOnQuery = { logQuery: () => poolReleased() }
+ 
+ let raw: ReturnType<typeof postgres> | null = null
+ 
++/**
++ * The app's pool asks the server nothing on connect (speed plan 1·9): postgres.js's `fetch_types` costs one round trip
++ * on every new connection, before its first query; the built-in array types are registered instead (./pg-arrays.ts,
++ * proved by pg-arrays.int.test.ts over every array column).
++ */
++export const APP_POOL = { ...POOL, fetch_types: false } as const
++
+ export function db() {
+   if (!client) {
+     attachPool()
+-    raw = onePerConnection(postgres(parseDatabaseUrl(DATABASE_URL, 'frata_app'), POOL), POOL.max)
++    raw = onePerConnection(withArrayTypes(postgres(parseDatabaseUrl(DATABASE_URL, 'frata_app'), APP_POOL)), POOL.max)
+     client = drizzle(raw, { schema, logger: releaseOnQuery })
+   }
+   return client
+diff --git a/src/lib/db/pg-arrays.ts b/src/lib/db/pg-arrays.ts
+new file mode 100644
+index 0000000..5bdbb8e
+--- /dev/null
++++ b/src/lib/db/pg-arrays.ts
+@@ -0,0 +1,115 @@
++import type postgres from 'postgres'
++
++// =============================================================================
++// FILE: src/lib/db/pg-arrays.ts — ARRAY TYPES WITHOUT ASKING THE SERVER (speed plan 1·9, 2026-11-29).
++//
++// postgres.js asks the server for every array type on each new connection (`fetch_types`: one more round trip before
++// the connection's first query, every connect: idle_timeout drops idle connections after 20 s). Postgres's built-in
++// types have fixed OIDs (pg_type.dat; the same on every server and version), so the app's pool passes
++// `fetch_types: false` and registers them here, exactly as postgres.js's own addArrayType does after its fetch
++// (node_modules/postgres/src/connection.js): the array OID's parser, its serializer and typeArrayMap. The parser and
++// serializer below are postgres.js's (types.js, Unlicense), unchanged.
++//
++// Only built-in element types: the schema has no enum, domain or composite array column, and an array of one would come
++// back as its text. Proof: src/lib/db/__tests__/pg-arrays.int.test.ts reads every array column of the schema, and the
++// array a raw query builds of each built-in type, through both pools and expects the same values.
++// =============================================================================
++
++/** [element OID, array OID] for every built-in base type (pg_type where typcategory = 'A'; PostgreSQL 16). */
++export const BUILTIN_ARRAYS: readonly (readonly [number, number])[] = [
++  [16, 1000], [17, 1001], [18, 1002], [19, 1003], [20, 1016], [21, 1005], [22, 1006], [23, 1007], [24, 1008], [25, 1009],
++  [26, 1028], [27, 1010], [28, 1011], [29, 1012], [30, 1013], [114, 199], [142, 143], [600, 1017], [601, 1018],
++  [602, 1019], [603, 1020], [604, 1027], [628, 629], [650, 651], [700, 1021], [701, 1022], [718, 719], [774, 775],
++  [790, 791], [829, 1040], [869, 1041], [1033, 1034], [1042, 1014], [1043, 1015], [1082, 1182], [1083, 1183],
++  [1114, 1115], [1184, 1185], [1186, 1187], [1266, 1270], [1560, 1561], [1562, 1563], [1700, 1231], [1790, 2201],
++  [2202, 2207], [2203, 2208], [2204, 2209], [2205, 2210], [2206, 2211], [2950, 2951], [2970, 2949], [3220, 3221],
++  [3614, 3643], [3615, 3645], [3642, 3644], [3734, 3735], [3769, 3770], [3802, 3807], [4072, 4073], [4089, 4090],
++  [4096, 4097], [4191, 4192], [5038, 5039], [5069, 271],
++]
++
++type Sql = ReturnType<typeof postgres>
++type Parser = ((x: string) => unknown) & { array?: boolean }
++type Opts = { parsers: Record<number, Parser | undefined>; serializers: Record<number, ((x: unknown) => unknown) | undefined>; shared: { typeArrayMap: Record<number, number> }; transform: { undefined?: unknown } }
++
++/** Registers the built-in array types on a pool made with `fetch_types: false`, as postgres.js's fetch would. Call it
++ *  before drizzle() wraps the pool (drizzle then sets its own date and numeric handlers, as it does after a fetch). */
++export function withArrayTypes<T extends Sql>(sql: T): T {
++  const options = (sql as unknown as { options: Opts }).options
++  for (const [oid, typarray] of BUILTIN_ARRAYS) {
++    if (options.parsers[typarray] && options.serializers[typarray]) continue
++    const parser = options.parsers[oid]
++    options.shared.typeArrayMap[oid] = typarray
++    const parse: Parser = (xs: string) => arrayParser(xs, parser, typarray)
++    parse.array = true
++    options.parsers[typarray] = parse
++    options.serializers[typarray] = (xs: unknown) => arraySerializer(xs, options.serializers[oid], options, typarray)
++  }
++  return sql
++}
++
++// ── postgres.js src/types.js (Unlicense), unchanged but for types ──
++
++function arrayEscape(x: string) {
++  return x.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
++}
++
++function arraySerializer(xs: unknown, serializer: ((x: unknown) => unknown) | undefined, options: Opts, typarray: number): unknown {
++  if (Array.isArray(xs) === false) return xs
++  const list = xs as unknown[]
++  if (!list.length) return '{}'
++  const first = list[0] as { type?: unknown }
++  // Only _box (1020) has the ';' delimiter for arrays, all other types use the ',' delimiter
++  const delimiter = typarray === 1020 ? ';' : ','
++  if (Array.isArray(first) && !first.type) return '{' + list.map((x) => arraySerializer(x, serializer, options, typarray)).join(delimiter) + '}'
++  return '{' + list.map((x) => {
++    if (x === undefined) {
++      x = options.transform.undefined
++      if (x === undefined) throw new Error('UNDEFINED_VALUE: Undefined values are not allowed')
++    }
++    const v = x as { type?: unknown; value?: unknown }
++    return x === null ? 'null' : '"' + arrayEscape(serializer ? String(serializer(v.type ? v.value : x)) : '' + x) + '"'
++  }).join(delimiter) + '}'
++}
++
++type State = { i: number; char: string | null; str: string; quoted: boolean; last: number; p?: string | null }
++
++function arrayParser(x: string, parser: Parser | undefined, typarray: number) {
++  const s: State = { i: 0, char: null, str: '', quoted: false, last: 0 }
++  return arrayParserLoop(s, x, parser, typarray)
++}
++
++function arrayParserLoop(s: State, x: string, parser: Parser | undefined, typarray: number): unknown[] {
++  const xs: unknown[] = []
++  const delimiter = typarray === 1020 ? ';' : ','
++  for (; s.i < x.length; s.i++) {
++    s.char = x[s.i]!
++    if (s.quoted) {
++      if (s.char === '\\') {
++        s.str += x[++s.i]
++      } else if (s.char === '"') {
++        xs.push(parser ? parser(s.str) : s.str)
++        s.str = ''
++        s.quoted = x[s.i + 1] === '"'
++        s.last = s.i + 2
++      } else {
++        s.str += s.char
++      }
++    } else if (s.char === '"') {
++      s.quoted = true
++    } else if (s.char === '{') {
++      s.last = ++s.i
++      xs.push(arrayParserLoop(s, x, parser, typarray))
++    } else if (s.char === '}') {
++      s.quoted = false
++      if (s.last < s.i) xs.push(parser ? parser(x.slice(s.last, s.i)) : x.slice(s.last, s.i))
++      s.last = s.i + 1
++      break
++    } else if (s.char === delimiter && s.p !== '}' && s.p !== '"') {
++      xs.push(parser ? parser(x.slice(s.last, s.i)) : x.slice(s.last, s.i))
++      s.last = s.i + 1
++    }
++    s.p = s.char
++  }
++  if (s.last < s.i) xs.push(parser ? parser(x.slice(s.last, s.i + 1)) : x.slice(s.last, s.i + 1))
++  return xs
++}
+diff --git a/src/lib/db/tenant.ts b/src/lib/db/tenant.ts
+index 2a6ed99..c5b0b11 100644
+--- a/src/lib/db/tenant.ts
++++ b/src/lib/db/tenant.ts
+@@ -31,10 +31,23 @@ export async function withTenant<T>(tenantId: string, work: (tx: Tx) => Promise<
+   }
+ }
+ 
++/**
++ * ⚠️ THE SETTING RIDES IN FRONT OF THE FIRST READ, NOT BEFORE IT (speed plan 1·7b, 2026-11-29). With `prepare: false`
++ * postgres.js describes every statement that has a parameter first (Parse + Describe, a round trip, then Bind +
++ * Execute, another) and sends nothing behind it meanwhile; a statement with none goes in one message and the next can
++ * follow it on the wire. So the shop's id goes in as a literal (it matched UUID above: hex and dashes, nothing to
++ * escape), the statement is started before `work` runs, and the first read is sent behind it on the same connection.
++ * Postgres runs a connection's statements in order, so that read already sees the setting. Measured through a proxy
++ * adding 5 ms each way: set_config + one read went from 6.5 round trips (64.8 ms) to 4.3 (43.2 ms). If the setting
++ * failed, every later statement fails with it and postgres.js rethrows the first error: work never runs unscoped.
++ * Proof: src/lib/db/__tests__/tenant-pipeline.int.test.ts.
++ */
+ function withTenantTx<T>(tenantId: string, work: (tx: Tx) => Promise<T>, opts?: { snapshot?: boolean }): Promise<T> {
+   return db().transaction(async (tx) => {
+-    await tx.execute(sql`select set_config('app.tenant_id', ${tenantId}, true)`)
+-    return work(tx)
++    // `.then` is what sends a drizzle statement: called here, synchronously, so it is queued before work's first read.
++    const scoped = new Promise<unknown>((ok, no) => { tx.execute(sql.raw(`select set_config('app.tenant_id', '${tenantId}', true)`)).then(ok, no) })
++    const [out] = await Promise.all([work(tx), scoped])
++    return out
+     // snapshot: one read-only view for every statement (repeatable read), for a page whose numbers must agree (Home, U·4).
+   }, opts?.snapshot ? { isolationLevel: 'repeatable read', accessMode: 'read only' } : undefined)
+ }
+diff --git a/src/lib/queries/addresses.ts b/src/lib/queries/addresses.ts
+index 74b366c..19539a3 100644
+--- a/src/lib/queries/addresses.ts
++++ b/src/lib/queries/addresses.ts
+@@ -5,10 +5,10 @@ import { shopDomains, shopNames } from '@/lib/db/schema-addresses'
+ import { withTenant } from '@/lib/db/tenant'
+ import type { Tx } from '@/lib/db'
+ import { mainAddress } from '@/domains/addresses/names'
+-import { bannerDue } from '@/domains/addresses/domain-state'
+ import { shopSlugFromHost } from '@/domains/tenancy/host'
+ import { SHOP_DOMAIN, shopHost } from '@/lib/public-env'
+ import type { NameRow } from '@/domains/addresses/names'
++import { consoleShell } from './shell'
+ 
+ // =============================================================================
+ // FILE: src/lib/queries/addresses.ts
+@@ -68,12 +68,10 @@ export async function domainClaimFor(tenantId: string, id: string): Promise<{ ho
+   return r ?? null
+ }
+ 
+-/** The console's red banner (design rule 76): the shop's main domain, failing for 24 h or more; null otherwise. */
++/** The console's red banner (design rule 76): the shop's main domain, failing for 24 h or more; null otherwise. Shown to
++ *  owners and admins only (the layout), from the console's one shell read per request (./shell.ts, speed plan 1·7b). */
+ export async function failingMainFor(tenantId: string, now: Date): Promise<{ host: string; since: Date; nameHost: string } | null> {
+-  const [r] = await withTenant(tenantId, (tx) => tx.select({ host: shopDomains.host, since: shopDomains.failingSince, slug: tenants.slug }).from(shopDomains)
+-    .innerJoin(tenants, eq(tenants.id, shopDomains.tenantId)).where(and(eq(shopDomains.tenantId, tenantId), isNotNull(shopDomains.mainAt), isNull(shopDomains.removedAt), isNotNull(shopDomains.failingSince))).limit(1))
+-  if (!r?.since || !bannerDue(r.since, now)) return null
+-  return { host: r.host, since: r.since, nameHost: shopHost(r.slug) }
++  return (await consoleShell(tenantId, true)).failing(now)
+ }
+ 
+ /**
+@@ -97,8 +95,13 @@ export async function hostApprovedIn(tx: Tx, tenantId: string, host: string): Pr
+ 
+ /** D1·8/D1·9: the shop's live names (current, and one added beside it) with Razorpay's approval. */
+ export async function liveNamesFor(tenantId: string): Promise<{ name: string; added: boolean; razorpayOk: boolean }[]> {
+-  const rows = await withTenant(tenantId, (tx) => tx.select({ name: shopNames.name, addedAt: shopNames.addedAt, ok: shopNames.razorpayOkAt }).from(shopNames)
++  return withTenant(tenantId, (tx) => liveNamesIn(tx, tenantId))
++}
++
++/** liveNamesFor inside the caller's transaction (Settings' one read, speed plan 1·7). */
++export async function liveNamesIn(tx: Tx, tenantId: string): Promise<{ name: string; added: boolean; razorpayOk: boolean }[]> {
++  const rows = await tx.select({ name: shopNames.name, addedAt: shopNames.addedAt, ok: shopNames.razorpayOkAt }).from(shopNames)
+     .where(and(eq(shopNames.tenantId, tenantId), isNull(shopNames.retiredAt), sql`not (${shopNames.addedAt} is not null and ${shopNames.addedAt} < now() - interval '14 days')`))
+-    .orderBy(asc(shopNames.createdAt)).limit(2))
++    .orderBy(asc(shopNames.createdAt)).limit(2)
+   return rows.map((r) => ({ name: r.name, added: r.addedAt !== null, razorpayOk: r.ok !== null }))
+ }
+diff --git a/src/lib/queries/billing.ts b/src/lib/queries/billing.ts
+index fe336c6..9c086bb 100644
+--- a/src/lib/queries/billing.ts
++++ b/src/lib/queries/billing.ts
+@@ -4,7 +4,7 @@ import { GST_BPS, type Bill, type PlanRow } from '@/domains/billing/bill'
+ import { daysUntil, lastDay, mayExtend, pausesAt, trialEndsAt, trialState, type TrialState } from '@/domains/plans/trial'
+ import { cache } from 'react'
+ import { orders } from '@/lib/db/schema-orders'
+-import { trialFactsIn } from './trial-pause'
++import { consoleShell } from './shell'
+ import { applyBps, paise, type Paise } from '@/domains/money/paise'
+ import { currentPlan, monthlyPrice } from '@/domains/plans/entitlements'
+ import { gstinState } from '@/domains/tax/gst'
+@@ -208,44 +208,57 @@ export async function payingFor(m: Pick<Membership, 'tenantId' | 'role'>, now =
+  */
+ export async function billingBanner(m: Pick<Membership, 'tenantId' | 'role'>): Promise<{ kind: 'failed' | 'acknowledge'; amount: number; number: string } | null> {
+   if (!(CAN_MANAGE as readonly string[]).includes(m.role)) return null
+-  return withTenant(m.tenantId, async (tx) => {
+-    const rows = await tx.select({ kind: billingNotices.kind, amount: billingNotices.amount, invoiceId: billingNotices.invoiceId, number: frrataInvoices.number, total: frrataInvoices.total, testMode: frrataInvoices.testMode })
+-      .from(billingNotices).innerJoin(frrataInvoices, and(eq(frrataInvoices.tenantId, billingNotices.tenantId), eq(frrataInvoices.id, billingNotices.invoiceId)))
+-      .where(and(eq(billingNotices.tenantId, m.tenantId), inArray(billingNotices.kind, ['failed', 'acknowledge']))).orderBy(desc(billingNotices.createdAt)).limit(1)
+-    const r = rows[0]
+-    if (!r || !r.number) return null
+-    // Shown only while the invoice is still due.
+-    const [paid] = await tx.select({ n: sql<string>`coalesce(sum(${frrataPayments.amount}), 0)` }).from(frrataPayments).where(and(eq(frrataPayments.tenantId, m.tenantId), eq(frrataPayments.invoiceId, r.invoiceId), isNotNull(frrataPayments.capturedAt)))
+-    const [cred] = await tx.select({ n: sql<string>`coalesce(sum(${frrataCreditNotes.total}), 0)` }).from(frrataCreditNotes).where(and(eq(frrataCreditNotes.tenantId, m.tenantId), eq(frrataCreditNotes.invoiceId, r.invoiceId)))
+-    const due = r.total - Number(paid?.n ?? 0) - Number(cred?.n ?? 0)
+-    return due > 0 ? { kind: r.kind as 'failed' | 'acknowledge', amount: due, number: r.number } : null
+-  })
++  return (await ownerBills(m.tenantId)).banner
+ }
+ 
++async function bannerIn(tx: Tx, tenantId: string) {
++  const rows = await tx.select({ kind: billingNotices.kind, amount: billingNotices.amount, invoiceId: billingNotices.invoiceId, number: frrataInvoices.number, total: frrataInvoices.total, testMode: frrataInvoices.testMode })
++    .from(billingNotices).innerJoin(frrataInvoices, and(eq(frrataInvoices.tenantId, billingNotices.tenantId), eq(frrataInvoices.id, billingNotices.invoiceId)))
++    .where(and(eq(billingNotices.tenantId, tenantId), inArray(billingNotices.kind, ['failed', 'acknowledge']))).orderBy(desc(billingNotices.createdAt)).limit(1)
++  const r = rows[0]
++  if (!r || !r.number) return null
++  // Shown only while the invoice is still due.
++  const [paid] = await tx.select({ n: sql<string>`coalesce(sum(${frrataPayments.amount}), 0)` }).from(frrataPayments).where(and(eq(frrataPayments.tenantId, tenantId), eq(frrataPayments.invoiceId, r.invoiceId), isNotNull(frrataPayments.capturedAt)))
++  const [cred] = await tx.select({ n: sql<string>`coalesce(sum(${frrataCreditNotes.total}), 0)` }).from(frrataCreditNotes).where(and(eq(frrataCreditNotes.tenantId, tenantId), eq(frrataCreditNotes.invoiceId, r.invoiceId)))
++  const due = r.total - Number(paid?.n ?? 0) - Number(cred?.n ?? 0)
++  return due > 0 ? { kind: r.kind as 'failed' | 'acknowledge', amount: due, number: r.number } : null
++}
++
++/**
++ * The money the console's shell shows owners and admins, in ONE transaction a request (speed plan 1·7b; the billing
++ * banner, the trial line and Settings' plan row took one each): the banner's due invoice, the plan in force, and when
++ * the shop is on a trial (the shell's one read of shop_trials, ./shell.ts) the delivered count the trial line needs.
++ * Callers check CAN_MANAGE first.
++ */
++const ownerBills = cache(async (tenantId: string) => {
++  const { trial } = await consoleShell(tenantId, true)
++  return withTenant(tenantId, async (tx) => {
++    const [banner, plan] = await Promise.all([bannerIn(tx, tenantId), planNowIn(tx, tenantId)])
++    if (!trial) return { banner, plan, delivered: 0 }
++    const [d] = await tx.select({ n: sql<number>`count(*)::int` }).from(orders).where(and(eq(orders.tenantId, tenantId), isNotNull(orders.deliveredAt), sql`${orders.rtoInitiatedAt} is null and ${orders.rtoDeliveredAt} is null`))
++    return { banner, plan, delivered: d?.n ?? 0 }
++  })
++})
++
+ // ── Trials TR1·6–7: the shop's trial, as the console shows it (one read per request, shared by the banner and Plan and
+ // billing). Derived from the facts (src/domains/plans/trial.ts); nothing stored. Owners and admins only. ──
+ export type ShopTrial = { state: TrialState; lastDay: Date; pausesAt: Date; daysLeft: number; plan: string; priceWithGst: number; mayExtend: boolean; extended: boolean }
+ 
+-export const shopTrial = cache(async (m: Pick<Membership, 'tenantId' | 'role'>, now: Date = new Date()): Promise<ShopTrial | null> => {
++export async function shopTrial(m: Pick<Membership, 'tenantId' | 'role'>, now: Date = new Date()): Promise<ShopTrial | null> {
+   if (!(CAN_MANAGE as readonly string[]).includes(m.role)) return null
+-  return withTenant(m.tenantId, async (tx) => {
+-    const f = await trialFactsIn(tx, m.tenantId)
+-    if (!f) return null
+-    const t = f.facts
+-    const [plan, [delivered]] = await Promise.all([
+-      planNowIn(tx, m.tenantId),
+-      tx.select({ n: sql<number>`count(*)::int` }).from(orders).where(and(eq(orders.tenantId, m.tenantId), isNotNull(orders.deliveredAt), sql`${orders.rtoInitiatedAt} is null and ${orders.rtoDeliveredAt} is null`)),
+-    ])
+-    const money = { mandateActive: !!f.mandateAt && !f.revokedAt, exposedAt: f.exposedAt }
+-    const endsAt = trialEndsAt(t)
+-    const price = Number(plan?.custom ?? plan?.price ?? 0)
+-    return {
+-      state: trialState(now, t, money), lastDay: lastDay(endsAt), pausesAt: pausesAt(endsAt, money), daysLeft: daysUntil(now, endsAt),
+-      plan: plan?.name ?? '', priceWithGst: price + applyBps(paise(price), GST_BPS),
+-      mayExtend: mayExtend(now, t, delivered?.n ?? 0, money), extended: !!t.extendedAt,
+-    }
+-  })
+-})
++  const { trial: f } = await consoleShell(m.tenantId, true)
++  if (!f) return null
++  const { plan, delivered } = await ownerBills(m.tenantId)
++  const t = f.facts
++  const money = { mandateActive: !!f.mandateAt && !f.revokedAt, exposedAt: f.exposedAt }
++  const endsAt = trialEndsAt(t)
++  const price = Number(plan?.custom ?? plan?.price ?? 0)
++  return {
++    state: trialState(now, t, money), lastDay: lastDay(endsAt), pausesAt: pausesAt(endsAt, money), daysLeft: daysUntil(now, endsAt),
++    plan: plan?.name ?? '', priceWithGst: price + applyBps(paise(price), GST_BPS),
++    mayExtend: mayExtend(now, t, delivered, money), extended: !!t.extendedAt,
++  }
++}
+ 
+ /** The plan in force now: its name and monthly price (a custom price wins). Shared by the trial and Settings' row. */
+ async function planNowIn(tx: Tx, tenantId: string) {
+@@ -260,7 +273,7 @@ async function planNowIn(tx: Tx, tenantId: string) {
+ export async function planLine(m: Pick<Membership, 'tenantId' | 'role' | 'supportSessionId'>): Promise<{ name: string; monthlyPrice: Paise } | null | 'not_allowed'> {
+   // 'not_allowed' is never "no plan": the row must not say "No plan yet" to someone who may not see it.
+   if (!(CAN_MANAGE as readonly string[]).includes(m.role) || m.supportSessionId) return 'not_allowed'
+-  const plan = await withTenant(m.tenantId, (tx) => planNowIn(tx, m.tenantId))
++  const { plan } = await ownerBills(m.tenantId)
+   return plan ? { name: plan.name, monthlyPrice: paise(Number(plan.custom ?? plan.price)) } : null
+ }
+ 
+diff --git a/src/lib/queries/catalogue.ts b/src/lib/queries/catalogue.ts
+index 9a8fe5e..541f941 100644
+--- a/src/lib/queries/catalogue.ts
++++ b/src/lib/queries/catalogue.ts
+@@ -16,6 +16,9 @@ import { shopSettings, tenants } from '@/lib/db/schema'
+ import { productPairs } from '@/lib/db/schema-catalogue'
+ import { extrasOffered } from './look'
+ import { manifestsFor } from '@/lib/themes/manifests'
++import { mainDomainIn } from './addresses'
++import { productVideoFor } from './videos'
++import { errName } from '@/lib/log'
+ 
+ // The console's catalogue reads (1A). Every one inside withTenant with an
+ // explicit tenant where. These include the merchant's own unit cost: they are
+@@ -135,13 +138,34 @@ export async function productCount(tenantId: string): Promise<number> {
+ /** A product's id from its handle (or an old handle, which the console then redirects). */
+ /** Cached for one request: the page and its tab title both ask (impact review U·2a). */
+ export const productIdByHandle = cache(async (tenantId: string, handle: string): Promise<{ id: string; handle: string; title: string } | null> => {
++  return withTenant(tenantId, (tx) => productByHandleIn(tx, tenantId, handle))
++})
++
++/** productIdByHandle inside the caller's transaction. */
++async function productByHandleIn(tx: Tx, tenantId: string, handle: string): Promise<{ id: string; handle: string; title: string } | null> {
++  const [p] = await tx.select({ id: products.id, handle: products.handle, title: products.title }).from(products).where(and(eq(products.tenantId, tenantId), eq(products.handle, handle))).limit(1)
++  if (p) return p
++  const [old] = await tx.select({ id: products.id, handle: products.handle, title: products.title }).from(productHandleHistory)
++    .innerJoin(products, and(eq(products.id, productHandleHistory.productId), eq(products.tenantId, tenantId)))
++    .where(and(eq(productHandleHistory.tenantId, tenantId), eq(productHandleHistory.handle, handle))).limit(1)
++  return old ?? null
++}
++
++/**
++ * The product editor's page in ONE transaction (speed plan 1·7, F11: 3 stages and 5 of its own transactions): the
++ * product found by its handle (or an old one: `data` is then null and the page redirects), everything the editor reads
++ * (productForEditIn), the main own domain, and its video last in a savepoint (a failed video read is its own state,
++ * undefined, never the page's). Per request, keyed by plain values: the tab title (generateMetadata) shares it.
++ */
++export const productEditorFor = cache(async (tenantId: string, handle: string, role: MemberRole) => {
++  // The manifest source is read before the transaction (P4), for the stories/pairs offer check.
++  const src = await manifestsFor(tenantId)
+   return withTenant(tenantId, async (tx) => {
+-    const [p] = await tx.select({ id: products.id, handle: products.handle, title: products.title }).from(products).where(and(eq(products.tenantId, tenantId), eq(products.handle, handle))).limit(1)
+-    if (p) return p
+-    const [old] = await tx.select({ id: products.id, handle: products.handle, title: products.title }).from(productHandleHistory)
+-      .innerJoin(products, and(eq(products.id, productHandleHistory.productId), eq(products.tenantId, tenantId)))
+-      .where(and(eq(productHandleHistory.tenantId, tenantId), eq(productHandleHistory.handle, handle))).limit(1)
+-    return old ?? null
++    const found = await productByHandleIn(tx, tenantId, handle)
++    if (!found || found.handle !== handle) return { found, data: null, mainDomain: null, video: undefined }
++    const [data, mainDomain] = await Promise.all([productForEditIn(tx, tenantId, found.id, role, src), mainDomainIn(tx, tenantId)])
++    const video = data ? await tx.transaction((sp) => productVideoFor(sp, tenantId, found.id)).catch((err) => { console.error('[product] video', errName(err)); return undefined }) : undefined
++    return { found, data, mainDomain, video }
+   })
+ })
+ 
+@@ -156,11 +180,16 @@ export async function productHandleById(tenantId: string, id: string): Promise<s
+ export async function productForEdit(tenantId: string, productId: string, role: MemberRole) {
+   // The manifest source is read before the transaction (P4), for the stories/pairs offer check.
+   const src = await manifestsFor(tenantId)
+-  return withTenant(tenantId, async (tx) => {
++  return withTenant(tenantId, (tx) => productForEditIn(tx, tenantId, productId, role, src))
++}
++
++/** productForEdit inside the caller's transaction; `src`: the manifests, read before it. */
++async function productForEditIn(tx: Tx, tenantId: string, productId: string, role: MemberRole, src: Awaited<ReturnType<typeof manifestsFor>>) {
++  {
+     const [product] = await tx.select().from(products).where(and(eq(products.tenantId, tenantId), eq(products.id, productId))).limit(1)
+     if (!product) return null
+     const mine = <T extends { tenantId: unknown; productId: unknown }>(t: T) => and(eq(t.tenantId as never, tenantId), eq(t.productId as never, productId))
+-    const [vs0, imgs, types, colours, attrs, cols, member, costs, pairRows, offers] = await Promise.all([
++    const [vs0, imgs, types, colours, attrs, cols, member, costs, pairRows, offers, shopRows] = await Promise.all([
+       tx.select().from(variants).where(and(mine(variants), isNull(variants.archivedAt))).orderBy(asc(variants.position)),
+       tx.select().from(productImages).where(mine(productImages)).orderBy(asc(productImages.position)),
+       tx.select({
+@@ -179,14 +208,15 @@ export async function productForEdit(tenantId: string, productId: string, role:
+         .leftJoin(productImages, and(eq(productImages.tenantId, products.tenantId), eq(productImages.productId, products.id), eq(productImages.position, 0)))
+         .where(mine(productPairs)).orderBy(asc(productPairs.position)),
+       extrasOffered(tx, tenantId, src),
++      tx.select({ name: tenants.name, slug: tenants.slug, orderPrefix: shopSettings.orderPrefix, codOn: shopSettings.codOn, returnDays: shopSettings.returnDays, returnKind: shopSettings.returnKind, pickup: shopSettings.pickupPincode,
++        gstin: shopSettings.gstin, gstScheme: shopSettings.gstScheme, turnoverBand: shopSettings.turnoverBand, pricesIncludeGst: shopSettings.pricesIncludeGst, sells: shopSettings.sells, legalName: shopSettings.legalName, legalAddress: shopSettings.address })
++        .from(tenants).innerJoin(shopSettings, eq(shopSettings.tenantId, tenants.id)).where(eq(tenants.id, tenantId)),
+     ])
+     const vs = costs ? vs0 : vs0.map((v) => ({ ...v, unitCost: null }))
+-    const [shop] = await tx.select({ name: tenants.name, slug: tenants.slug, orderPrefix: shopSettings.orderPrefix, codOn: shopSettings.codOn, returnDays: shopSettings.returnDays, returnKind: shopSettings.returnKind, pickup: shopSettings.pickupPincode,
+-      gstin: shopSettings.gstin, gstScheme: shopSettings.gstScheme, turnoverBand: shopSettings.turnoverBand, pricesIncludeGst: shopSettings.pricesIncludeGst, sells: shopSettings.sells, legalName: shopSettings.legalName, legalAddress: shopSettings.address })
+-      .from(tenants).innerJoin(shopSettings, eq(shopSettings.tenantId, tenants.id)).where(eq(tenants.id, tenantId))
++    const shop = shopRows[0]
+     return { product, variants: vs, images: imgs, types, colours, attributes: attrs, collections: cols, memberOf: member.map((m) => m.collectionId), shop: shop ?? null, costs,
+       pairs: pairRows.map(toPiece), offers: { stories: offers.stories || product.stories.length > 0, pairs: offers.pairs || pairRows.length > 0 } }
+-  })
++  }
+ }
+ 
+ export async function typesFor(tenantId: string) {
+diff --git a/src/lib/queries/module-facts.ts b/src/lib/queries/module-facts.ts
+new file mode 100644
+index 0000000..399b33c
+--- /dev/null
++++ b/src/lib/queries/module-facts.ts
+@@ -0,0 +1,54 @@
++import 'server-only'
++import { cache } from 'react'
++import { eq, isNull, sql } from 'drizzle-orm'
++import type { Tx } from '@/lib/db'
++import { currentPlan } from '@/domains/plans/entitlements'
++import { modulePauses, tenantAddons, tenantModules } from '@/lib/db/schema-modules'
++import { plans as planRows, planVersions, tenantPlans } from '@/lib/db/schema'
++import { switchFacts, type ModuleAccess, type ModuleFacts } from '@/domains/modules/access'
++import { isModuleKey, type ModuleKey } from '@/domains/modules/registry'
++
++// =============================================================================
++// FILE: src/lib/queries/module-facts.ts — a shop's module facts inside a caller's transaction, and the one entry per
++// shop per request that every reader shares (moved out of modules.ts, speed plan 1·7b, so the console's shell read
++// (./shell.ts) can fill it without importing modules.ts, which imports billing).
++// =============================================================================
++
++export type ShopModules = { facts: ModuleFacts; access: Record<ModuleKey, ModuleAccess> }
++
++/** The facts, read in a transaction already set to this shop (an action's own, or withTenant's). */
++export async function readFactsIn(tx: Tx, tenantId: string, now: Date): Promise<ModuleFacts> {
++  // Four reads in the one transaction (speed review DZ7 M2: this now runs on the checkout path).
++  const [plans, addons, switches, pauses] = await Promise.all([
++    tx.select({ features: planVersions.features, code: planRows.code, startsAt: tenantPlans.startsAt }).from(tenantPlans)
++      .innerJoin(planVersions, eq(planVersions.id, tenantPlans.planVersionId)).innerJoin(planRows, eq(planRows.id, planVersions.planId))
++      .where(eq(tenantPlans.tenantId, tenantId)),
++    tx.select({ module: tenantAddons.module, startsAt: tenantAddons.startsAt, endsAt: tenantAddons.endsAt, trialEndsAt: tenantAddons.trialEndsAt, byShop: tenantAddons.byShop })
++      .from(tenantAddons).where(eq(tenantAddons.tenantId, tenantId)),
++    // One row per module the store ever switched: open, or touched and closed (spec 2026-11-16, review M2).
++    tx.select({ module: tenantModules.module, open: sql<boolean>`bool_or(${tenantModules.disabledAt} is null)` }).from(tenantModules)
++      .where(eq(tenantModules.tenantId, tenantId)).groupBy(tenantModules.module),
++    tx.select({ module: modulePauses.module }).from(modulePauses).where(isNull(modulePauses.resumedAt)),
++  ])
++  const plan = currentPlan(plans, now)
++  return {
++    planCode: plan?.code ?? null,
++    planFeatures: plan?.features ?? [],
++    addons: addons.filter((a) => isModuleKey(a.module)).map((a) => ({ ...a, module: a.module as ModuleKey })),
++    ...switchFacts(switches),
++    paused: pauses.map((p) => p.module).filter(isModuleKey),
++  }
++}
++
++/**
++ * ONE ENTRY PER SHOP PER REQUEST (speed review F10). React `cache` keys on every argument, and each caller passed its own
++ * `new Date().toISOString()`, so the layout and the page never shared a read. The entry is keyed by the shop alone; the
++ * first reader's clock is the request's. Outside a render (an action, a route, the outbox) `cache` keeps nothing, and
++ * each call reads afresh, as before.
++ */
++const perRequest = cache(() => new Map<string, Promise<ShopModules>>())
++export const heldModules = (tenantId: string): Promise<ShopModules> | undefined => perRequest().get(tenantId)
++export function holdModules(tenantId: string, p: Promise<ShopModules>): Promise<ShopModules> {
++  perRequest().set(tenantId, p)
++  return p
++}
+diff --git a/src/lib/queries/modules.ts b/src/lib/queries/modules.ts
+index d90c567..6b35c44 100644
+--- a/src/lib/queries/modules.ts
++++ b/src/lib/queries/modules.ts
+@@ -1,15 +1,13 @@
+ import 'server-only'
+-import { cache } from 'react'
+-import { and, eq, isNull, sql } from 'drizzle-orm'
++import { and, eq, sql } from 'drizzle-orm'
+ import type { Tx } from '@/lib/db'
+ import type { Membership } from '@/lib/db/platform'
+ import { featuredBillWith } from '@/lib/queries/billing'
+-import { currentPlan } from '@/domains/plans/entitlements'
+-import { addonPrices, appInterest, modulePauses, tenantAddons, tenantModules } from '@/lib/db/schema-modules'
+-import { plans as planRows, planVersions, tenantPlans } from '@/lib/db/schema'
++import { addonPrices, appInterest } from '@/lib/db/schema-modules'
+ import { withTenant } from '@/lib/db/tenant'
+-import { moduleAccess, switchFacts, type ModuleAccess, type ModuleFacts } from '@/domains/modules/access'
++import { moduleAccess } from '@/domains/modules/access'
+ import { ADD_ONS, isModuleKey, type ModuleKey } from '@/domains/modules/registry'
++import { heldModules, holdModules, readFactsIn, type ShopModules } from './module-facts'
+ 
+ // =============================================================================
+ // FILE: src/lib/queries/modules.ts — a shop's module facts, read once per request.
+@@ -18,33 +16,8 @@ import { ADD_ONS, isModuleKey, type ModuleKey } from '@/domains/modules/registry
+ // switches; pauses are platform rows every shop may read (catalogue_read).
+ // =============================================================================
+ 
+-export type ShopModules = { facts: ModuleFacts; access: Record<ModuleKey, ModuleAccess> }
+-
+-/** The facts, read in a transaction already set to this shop (an action's own, or withTenant's). */
+-export async function readFactsIn(tx: Tx, tenantId: string, now: Date): Promise<ModuleFacts> {
+-  {
+-    // Four reads sent together (speed review DZ7 M2: this now runs on the checkout path).
+-    const [plans, addons, switches, pauses] = await Promise.all([
+-      tx.select({ features: planVersions.features, code: planRows.code, startsAt: tenantPlans.startsAt }).from(tenantPlans)
+-        .innerJoin(planVersions, eq(planVersions.id, tenantPlans.planVersionId)).innerJoin(planRows, eq(planRows.id, planVersions.planId))
+-        .where(eq(tenantPlans.tenantId, tenantId)),
+-      tx.select({ module: tenantAddons.module, startsAt: tenantAddons.startsAt, endsAt: tenantAddons.endsAt, trialEndsAt: tenantAddons.trialEndsAt, byShop: tenantAddons.byShop })
+-        .from(tenantAddons).where(eq(tenantAddons.tenantId, tenantId)),
+-      // One row per module the store ever switched: open, or touched and closed (spec 2026-11-16, review M2).
+-      tx.select({ module: tenantModules.module, open: sql<boolean>`bool_or(${tenantModules.disabledAt} is null)` }).from(tenantModules)
+-        .where(eq(tenantModules.tenantId, tenantId)).groupBy(tenantModules.module),
+-      tx.select({ module: modulePauses.module }).from(modulePauses).where(isNull(modulePauses.resumedAt)),
+-    ])
+-    const plan = currentPlan(plans, now)
+-    return {
+-      planCode: plan?.code ?? null,
+-      planFeatures: plan?.features ?? [],
+-      addons: addons.filter((a) => isModuleKey(a.module)).map((a) => ({ ...a, module: a.module as ModuleKey })),
+-      ...switchFacts(switches),
+-      paused: pauses.map((p) => p.module).filter(isModuleKey),
+-    }
+-  }
+-}
++export type { ShopModules } from './module-facts'
++export { readFactsIn } from './module-facts'
+ 
+ const readFacts = (tenantId: string, now: Date) => withTenant(tenantId, (tx) => readFactsIn(tx, tenantId, now))
+ 
+@@ -53,12 +26,18 @@ export async function moduleAccessIn(tx: Tx, tenantId: string, now: Date) {
+   return moduleAccess(await readFactsIn(tx, tenantId, now), now)
+ }
+ 
+-/** Facts and access for one shop. Cached per request for the same (tenant, at): pass one `at` down a render to share the read. */
+-export const shopModules = cache(async (tenantId: string, at: string): Promise<ShopModules> => {
+-  const now = new Date(at)
+-  const facts = await readFacts(tenantId, now)
+-  return { facts, access: moduleAccess(facts, now) }
+-})
++/**
++ * Facts and access for one shop, read once a request whoever asks (speed review F10: keyed by the shop alone, not by
++ * the caller's clock; ./module-facts.ts). `at`: the clock the first reader of the request decides with (a storefront
++ * render's, the outbox's); later readers in the same request share that read. The console's shell read
++ * (./shell.ts) fills the same entry from its own transaction.
++ */
++export function shopModules(tenantId: string, at?: string): Promise<ShopModules> {
++  const held = heldModules(tenantId)
++  if (held) return held
++  const now = at ? new Date(at) : new Date()
++  return holdModules(tenantId, readFacts(tenantId, now).then((facts) => ({ facts, access: moduleAccess(facts, now) })))
++}
+ 
+ type PriceList = Partial<Record<ModuleKey, { id: string; monthlyPrice: number; version: number }>>
+ 
+diff --git a/src/lib/queries/order-detail.ts b/src/lib/queries/order-detail.ts
+index 1b063ce..97ef08d 100644
+--- a/src/lib/queries/order-detail.ts
++++ b/src/lib/queries/order-detail.ts
+@@ -17,7 +17,10 @@ import { orderEditLines, orderEdits, orderRefunds } from '@/lib/db/schema-edits'
+ import { products, variants } from '@/lib/db/schema-catalogue'
+ import { withTenant } from '@/lib/db/tenant'
+ import type { Tx } from '@/lib/db'
+-import { riskFactsFor } from './order-risk'
++import { riskFactsWith, riskMedianFor } from './order-risk'
++import { errName } from '@/lib/log'
++import { orderPrefix } from '@/domains/signup/slug'
++import { shopSettings, tenants } from '@/lib/db/schema'
+ import { backIn, outcomeIn, pinIn, since } from './pin-returns'
+ import type { RecordLine } from '@/domains/orders/edit'
+ 
+@@ -51,7 +54,9 @@ export async function orderSourceIn(tx: Tx, tenantId: string, orderId: string, n
+ 
+ export async function orderDetail(tenantId: string, number: number, now = new Date(), role: MemberRole | null = null) {
+   if (!Number.isSafeInteger(number) || number < 1) return null
+-  const data = await withTenant(tenantId, async (tx) => {
++  // The shop's median, cached an hour (speed plan 3·5): read before the transaction, never inside it (speed rule P4).
++  const median = await riskMedianFor(tenantId, now)
++  return withTenant(tenantId, async (tx) => {
+     const [o] = await tx.select({
+       ...momentColumns, id: orders.id, number: orders.number,
+       onlineTotal: onlineTotalCol, subtotal: orders.subtotal, discount: orders.discount, shipping: orders.shipping, codCharge: orders.codCharge, gstTotal: orders.gstTotal, total: orders.total, pricesIncludeGst: orders.pricesIncludeGst,
+@@ -61,7 +66,7 @@ export async function orderDetail(tenantId: string, number: number, now = new Da
+     }).from(orders).where(and(eq(orders.tenantId, tenantId), eq(orders.number, number))).limit(1)
+     if (!o) return null
+     // Seven reads at once in the one transaction (speed review P8: postgres-js pipelines them; they ran in turn).
+-    const [lines, events, notes, offerRows, [shipment], creditRows, source, emails, editRows, refunds, ledger, [waiting], keep, couriers, pin] = await Promise.all([tx.select({
++    const [lines, events, notes, offerRows, [shipment], creditRows, source, emails, editRows, refunds, ledger, [waiting], keep, couriers, pin, [shop]] = await Promise.all([tx.select({
+       id: orderLines.id, title: orderLines.title, optionValues: orderLines.optionValues, sku: orderLines.sku, qty: orderLines.qty, unitPrice: orderLines.unitPrice,
+       imageBase: orderLines.imageBase, imageWidths: orderLines.imageWidths, kind: orderLines.kind, shipsBy: orderLines.shipsBy,
+       leadMinDays: orderLines.leadMinDays, leadMaxDays: orderLines.leadMaxDays, stockTakenAt: orderLines.stockTakenAt, variantId: orderLines.variantId,
+@@ -117,7 +122,15 @@ export async function orderDetail(tenantId: string, number: number, now = new Da
+     // Courier cards show only on a packed order still to ship (ShipPanel's to_ship): no window aggregate for any other.
+     o.packedAt && !o.shippedAt && !o.ndrAt && !o.deliveredAt && !o.lostAt && !o.cancelledAt && !o.rtoInitiatedAt && !o.rtoDeliveredAt ? couriersIn(tx, tenantId, now) : Promise.resolve([]),
+     pinIn(tx, tenantId, o.pincode ?? '', now),
++    // The order number's letters (KS-1001), from Settings or the shop's name: the page read them in a transaction of its own.
++    tx.select({ prefix: shopSettings.orderPrefix, name: tenants.name }).from(tenants).innerJoin(shopSettings, eq(shopSettings.tenantId, tenants.id)).where(eq(tenants.id, tenantId)),
+     ])
++    // Risk in the same transaction, last, in a savepoint (speed plan 1·7, F13: it was a second transaction after this
++    // one): unreadable → null, and the page says "Risk unavailable" (fails closed); the rest of the page still draws.
++    const facts = await tx.transaction((sp) => riskFactsWith(sp, tenantId, { ids: [o.id] }, now, median)).then((m) => m.get(o.id) ?? null).catch((err) => {
++      console.error('[order] risk', errName(err)); return null
++    })
++    const prefix = orderPrefix(shop?.prefix ?? '', shop?.name ?? '')
+     const offers = offerRows.map((d) => ({ ...d, amount: Number(d.amount) }))
+     const credits = creditRows.map((c) => ({ number: c.number, issuedAt: c.issuedAt, kind: c.kind, total: Number(c.total), lines: c.lines }))
+     // The whole invoice credited: a reversal with no lines (before 0071), or nothing left on any line (GST phase 2).
+@@ -129,14 +142,10 @@ export async function orderDetail(tenantId: string, number: number, now = new Da
+       e[r.side === 'before' ? 'before' : 'after'].push({ lineId: r.lineId, title: r.title, values: r.values, qty: r.qty, replaces: r.replaces })
+       edits.set(r.eventId, e)
+     }
+-    return { o, lines, events, notes, offers, shipment: shipment ?? null, credit, credits, source, emails, edits, ledger, keep, couriers, pin,
++    return { o, lines, events, notes, offers, shipment: shipment ?? null, credit, credits, source, emails, edits, ledger, keep, couriers, pin, facts, prefix,
+       refunds: refunds.map((r) => ({ ...r, amount: Number(r.amount), gatewayFee: r.gatewayFee === null ? null : Number(r.gatewayFee) })),
+       waiting: waiting ? { eventId: waiting.eventId, asked: Number(waiting.asked), totalAfter: Number(waiting.totalAfter) } : null }
+   })
+-  if (!data) return null
+-  // Risk: null when its facts cannot be read (the page then says "Risk unavailable" and fails closed).
+-  const facts = await riskFactsFor(tenantId, [data.o.id], now).then((m) => m.get(data.o.id) ?? null).catch(() => null)
+-  return { ...data, facts }
+ }
+ 
+ // =============================================================================
+diff --git a/src/lib/queries/order-risk.ts b/src/lib/queries/order-risk.ts
+index 7b2d036..41dcd68 100644
+--- a/src/lib/queries/order-risk.ts
++++ b/src/lib/queries/order-risk.ts
+@@ -7,6 +7,8 @@ import { pincodes } from '@/lib/db/schema'
+ import { orders } from '@/lib/db/schema-orders'
+ import type { Tx } from '@/lib/db'
+ import { withTenant } from '@/lib/db/tenant'
++import { unstable_cache } from 'next/cache'
++import { errName } from '@/lib/log'
+ 
+ // =============================================================================
+ // FILE: src/lib/queries/order-risk.ts
+@@ -20,19 +22,50 @@ import { withTenant } from '@/lib/db/tenant'
+ 
+ export async function riskFactsFor(tenantId: string, orderIds: string[], now = new Date()): Promise<Map<string, RiskFacts>> {
+   if (!orderIds.length) return new Map()
+-  return withTenant(tenantId, (tx) => riskFactsWith(tx, tenantId, { ids: orderIds }, now))
++  const median = await riskMedianFor(tenantId, now)
++  return withTenant(tenantId, (tx) => riskFactsWith(tx, tenantId, { ids: orderIds }, now, median))
++}
++
++const HOUR = 3_600_000
++
++/** The shop's median COD order total (paise) over the 90 days before `now`, or null below MIN_FOR_MEDIAN orders. */
++async function medianIn(tx: Tx, tenantId: string, now: Date): Promise<number | null> {
++  const since = new Date(now.getTime() - 90 * 86_400_000).toISOString()
++  const [m] = await tx.execute<{ median: string | null; n: number }>(sql`select percentile_cont(0.5) within group (order by total) as median, count(*)::int as n
++    from orders where tenant_id = ${tenantId} and payment_method = 'cod' and cancelled_at is null and placed_at >= ${since}::timestamptz`)
++  return m && m.n >= MIN_FOR_MEDIAN && m.median !== null ? Number(m.median) : null
++}
++
++/**
++ * The median, one figure a shop an hour (speed plan 3·5, database review M3: it sorted 72,656 COD orders, 57–83 ms
++ * at the 10× seed, on every Orders, order and Home view). Cached in Next's data cache under the shop's id and the hour
++ * (so a shop only ever reads its own figure; tagged `shop:<id>`, purged with the shop), over the 90 days before the
++ * hour began. A number, never a row; read on the server only (the risk rules), never sent to a shopper.
++ *
++ * ⚠️ A CACHED LOADER: NEVER CALL IT INSIDE A TRANSACTION (speed rule P4). On a miss it opens its own withTenant; inside
++ * another transaction's callback that is a second connection waited on while the first is held. Read it first and pass
++ * the figure in (`riskFactsWith(…, median)`). Undefined when the cache is unavailable (a test, a script): the caller's
++ * transaction then reads the median itself, as before.
++ */
++export async function riskMedianFor(tenantId: string, now = new Date()): Promise<number | null | undefined> {
++  const hour = Math.floor(now.getTime() / HOUR) * HOUR
++  try {
++    return await unstable_cache(() => withTenant(tenantId, (tx) => medianIn(tx, tenantId, new Date(hour))), ['risk-median-v1', tenantId, String(hour)],
++      { revalidate: 3600, tags: [`shop:${tenantId}`] })()
++  } catch (err) {
++    console.error('[risk median]', errName(err))
++    return undefined
++  }
+ }
+ 
+ /**
+  * The same facts inside a caller's transaction, for a list of ids or for a whole queue tab (Home's "N high risk",
+  * U·4: one statement over every waiting order, no id list). Ids from another shop drop out (the where and the policy).
+  */
+-export async function riskFactsWith(tx: Tx, tenantId: string, scope: { ids: string[] } | { tab: QueueTab }, now = new Date()): Promise<Map<string, RiskFacts>> {
++export async function riskFactsWith(tx: Tx, tenantId: string, scope: { ids: string[] } | { tab: QueueTab }, now = new Date(), median?: number | null): Promise<Map<string, RiskFacts>> {
+   if ('ids' in scope && !scope.ids.length) return new Map()
+-  const since = new Date(now.getTime() - 90 * 86_400_000).toISOString()
+-  const [m] = await tx.execute<{ median: string | null; n: number }>(sql`select percentile_cont(0.5) within group (order by total) as median, count(*)::int as n
+-    from orders where tenant_id = ${tenantId} and payment_method = 'cod' and cancelled_at is null and placed_at >= ${since}::timestamptz`)
+-  const medianCod = m && m.n >= MIN_FOR_MEDIAN && m.median !== null ? Number(m.median) : null
++  // `median`: the cached figure (riskMedianFor, read before the transaction); undefined reads it here.
++  const medianCod = median === undefined ? await medianIn(tx, tenantId, now) : median
+   const same = (a: string) => sql.raw(`(select array_agg(l.variant_id order by l.variant_id) from order_lines l where l.tenant_id = ${a}.tenant_id and l.order_id = ${a}.id and l.removed_at is null)`)
+   // An erased order (phone '') has no history; without this its subqueries would scan every other erased order.
+   const hasPhone = sql`"orders"."phone" <> ''`
+diff --git a/src/lib/queries/orders.ts b/src/lib/queries/orders.ts
+index 3725243..0834316 100644
+--- a/src/lib/queries/orders.ts
++++ b/src/lib/queries/orders.ts
+@@ -13,7 +13,7 @@ import { parseOrderSearch, type OrderSearch } from '@/domains/orders/search'
+ import type { OrderFilters } from '@/domains/orders/filters'
+ import { STATE_CODE } from '@/domains/checkout/states'
+ import { mainDomainIn } from './addresses'
+-import { riskFactsWith } from './order-risk'
++import { riskFactsWith, riskMedianFor } from './order-risk'
+ import { errName } from '@/lib/log'
+ import { mainAddress } from '@/domains/addresses/names'
+ import { shopHost } from '@/lib/public-env'
+@@ -109,10 +109,12 @@ export async function orderPrefixFor(tenantId: string): Promise<string> {
+  * null (rows say "Risk unavailable", never fail open). The counts are not here: a search asks for none.
+  */
+ export async function ordersPage(tenantId: string, ask: ListAsk) {
++  // The shop's median, cached an hour (speed plan 3·5): read BEFORE the transaction, never inside it (speed rule P4).
++  const median = await riskMedianFor(tenantId, ask.now)
+   return withTenant(tenantId, async (tx) => {
+     const [list, shop] = await Promise.all([listOrdersWith(tx, tenantId, ask), queueShopWith(tx, tenantId)])
+     const page = list.slice(0, ORDERS_PAGE)
+-    const facts = await tx.transaction((sp) => riskFactsWith(sp, tenantId, { ids: page.map((o) => o.id) }, ask.now)).catch((err) => {
++    const facts = await tx.transaction((sp) => riskFactsWith(sp, tenantId, { ids: page.map((o) => o.id) }, ask.now, median)).catch((err) => {
+       console.error('[orders] risk', errName(err)); return null
+     })
+     return { list: page, more: list.length > ORDERS_PAGE, facts, ...shop }
+diff --git a/src/lib/queries/settings.ts b/src/lib/queries/settings.ts
+index 2613f24..92fa3c3 100644
+--- a/src/lib/queries/settings.ts
++++ b/src/lib/queries/settings.ts
+@@ -1,6 +1,9 @@
+ import 'server-only'
+-import { mainHostFor } from './addresses'
+-import { and, eq, getTableColumns, gte, sql } from 'drizzle-orm'
++import { liveNamesIn, mainDomainIn } from './addresses'
++import { mainAddress } from '@/domains/addresses/names'
++import { shopHost } from '@/lib/public-env'
++import { paymentStatus, takesLivePayments } from '@/lib/payments/keys'
++import { and, count, eq, getTableColumns, gte, sql } from 'drizzle-orm'
+ import { members, pincodes, planVersions, shopPolicies, shopSettings, tenantPlans, tenants } from '@/lib/db/schema'
+ import { notices } from '@/lib/db/schema-email'
+ import { products, productTypes } from '@/lib/db/schema-catalogue'
+@@ -15,7 +18,6 @@ import type { ShipCosts } from '@/domains/settings/ship-costs'
+ import { seesCosts, type MemberRole } from '@/domains/tenancy/roles'
+ import { hsnDigitsFor, type TurnoverBand } from '@/domains/tax/rates'
+ import { readyToOpen, setupSteps, type SetupStep } from '@/domains/setup/checklist'
+-import { activeProductCount, paymentStatusFor } from './payments'
+ 
+ // The settings row WITHOUT the shop's shipping-cost estimates: a merchant's cost, read only through shipCostsIn by
+ // owners and admins (ADR-0003; tenancy audit 2026-11-08: partners reach pages that read this row).
+@@ -23,12 +25,7 @@ const { shipCostDelivery: _d, shipCostReturn: _r, shipCostCod: _c, shipCostsConf
+ 
+ /** A shop's name, address slug and settings row (costs left out), in one round trip. Null only if the row is missing. */
+ export async function shopWithSettings(tenantId: string) {
+-  return withTenant(tenantId, async (tx) => {
+-    const [row] = await tx.select({ name: tenants.name, slug: tenants.slug, settings: settingsColumns })
+-      .from(tenants).innerJoin(shopSettings, eq(shopSettings.tenantId, tenants.id))
+-      .where(eq(tenants.id, tenantId)).limit(1)
+-    return row ?? null
+-  })
++  return withTenant(tenantId, (tx) => shopWithSettingsIn(tx, tenantId))
+ }
+ 
+ /**
+@@ -51,12 +48,45 @@ export async function storeDetailsFacts(tenantId: string): Promise<{ place: { ci
+ 
+ /** Policy pages the merchant rewrote by hand, by kind. */
+ export async function policyOverrides(tenantId: string): Promise<Record<string, string>> {
+-  const rows = await withTenant(tenantId, (tx) =>
+-    tx.select({ kind: shopPolicies.kind, body: shopPolicies.body }).from(shopPolicies).where(eq(shopPolicies.tenantId, tenantId)),
+-  )
++  return withTenant(tenantId, (tx) => policyOverridesIn(tx, tenantId))
++}
++
++/** policyOverrides inside the caller's transaction. */
++export async function policyOverridesIn(tx: Tx, tenantId: string): Promise<Record<string, string>> {
++  const rows = await tx.select({ kind: shopPolicies.kind, body: shopPolicies.body }).from(shopPolicies).where(eq(shopPolicies.tenantId, tenantId))
+   return Object.fromEntries(rows.map((r) => [r.kind, r.body]))
+ }
+ 
++/** The shop's name, slug and settings row (costs left out), inside the caller's transaction. */
++export async function shopWithSettingsIn(tx: Tx, tenantId: string) {
++  const [row] = await tx.select({ name: tenants.name, slug: tenants.slug, settings: settingsColumns })
++    .from(tenants).innerJoin(shopSettings, eq(shopSettings.tenantId, tenants.id))
++    .where(eq(tenants.id, tenantId)).limit(1)
++  return row ?? null
++}
++
++/**
++ * Everything Settings' list reads, in ONE transaction (speed plan 1·7, F7: it was 5 stages and 8 transactions): the
++ * shop and its settings row, the Razorpay connection, the rewritten policy pages, the main own domain and, for whoever
++ * may set costs, the shipping costs with whether this member sees them; then the live names, only when the shop takes
++ * live payments (D1·8). The plan's row (planLine) and the modules come from the shell's reads (./shell.ts). Null when
++ * the shop's row is missing.
++ */
++export async function settingsOverview(tenantId: string, role: MemberRole, setsCosts: boolean) {
++  return withTenant(tenantId, async (tx) => {
++    const [shop, pay, overrides, mainDomain, seen] = await Promise.all([
++      shopWithSettingsIn(tx, tenantId),
++      paymentStatus(tx, tenantId),
++      policyOverridesIn(tx, tenantId),
++      mainDomainIn(tx, tenantId),
++      setsCosts ? Promise.all([costsVisibleIn(tx, tenantId, role), shipCostsIn(tx, tenantId)]).then(([visible, costs]) => ({ visible, costs: visible ? costs : null })) : Promise.resolve(null),
++    ])
++    if (!shop) return null
++    const names = takesLivePayments(pay) ? await liveNamesIn(tx, tenantId) : []
++    return { shop, pay, overrides, mainHost: mainAddress(shopHost(shop.slug), mainDomain), names, seen }
++  })
++}
++
+ 
+ /** `sell`: the first thing the store sells, which paints the setup card's store sketch (store-card.tsx). */
+ export type Setup = { name: string; address: string; sell: string | null; open: boolean; steps: SetupStep[]; done: number; ready: boolean; left: SetupStep[] }
+@@ -66,11 +96,22 @@ export type Setup = { name: string; address: string; sell: string | null; open:
+  * two copies of its inputs). Null when the shop's row is missing; throws when the read fails.
+  */
+ export async function setupFor(tenantId: string): Promise<Setup | null> {
+-  const [shop, products, pay] = await Promise.all([shopWithSettings(tenantId), activeProductCount(tenantId), paymentStatusFor(tenantId)])
++  return withTenant(tenantId, (tx) => setupIn(tx, tenantId))
++}
++
++/** setupFor inside the caller's transaction (Home's one snapshot, speed plan 1·7: it was three transactions, then a
++ *  fourth for the address). */
++export async function setupIn(tx: Tx, tenantId: string): Promise<Setup | null> {
++  const [shop, [active], pay, domain] = await Promise.all([
++    shopWithSettingsIn(tx, tenantId),
++    tx.select({ n: count() }).from(products).where(and(eq(products.tenantId, tenantId), eq(products.status, 'active'))),
++    paymentStatus(tx, tenantId),
++    mainDomainIn(tx, tenantId),
++  ])
+   if (!shop) return null
+-  const address = await mainHostFor(tenantId, shop.slug)
++  const address = mainAddress(shopHost(shop.slug), domain)
+   const steps = setupSteps({
+-    productCount: products,
++    productCount: active?.n ?? 0,
+     legalName: shop.settings.legalName, grievanceName: shop.settings.grievanceName, grievanceEmail: shop.settings.grievanceEmail, grievancePhone: shop.settings.grievancePhone,
+     codOn: shop.settings.codOn, paymentsConnected: !!pay?.connected && pay.mode === 'live' && !!pay.webhookSeenAt, publishedAt: shop.settings.publishedAt,
+   })
+diff --git a/src/lib/queries/shell.ts b/src/lib/queries/shell.ts
+new file mode 100644
+index 0000000..4fe3ffe
+--- /dev/null
++++ b/src/lib/queries/shell.ts
+@@ -0,0 +1,69 @@
++import 'server-only'
++import { cache } from 'react'
++import { and, eq, isNotNull, isNull } from 'drizzle-orm'
++import { moduleAccess } from '@/domains/modules/access'
++import { bannerDue } from '@/domains/addresses/domain-state'
++import { CAN_MANAGE } from '@/domains/tenancy/roles'
++import { tenants } from '@/lib/db/schema'
++import { shopDomains } from '@/lib/db/schema-addresses'
++import { withTenant } from '@/lib/db/tenant'
++import { shopHost } from '@/lib/public-env'
++import { heldModules, holdModules, readFactsIn, type ShopModules } from './module-facts'
++import { shopPauseIn, trialFactsIn, type TrialRead } from './trial-facts'
++
++// =============================================================================
++// FILE: src/lib/queries/shell.ts — WHAT THE CONSOLE'S SHELL READS ON EVERY PAGE, IN ONE TRANSACTION (speed plan 1·7b).
++//
++// The layout opened six tenant transactions on every page: the shop's modules (the nav's Apps), the billing banner,
++// the trial, the pause (shop_trials again) and the failing main domain, beside the nav counts. The shop's modules and,
++// for owners and admins, the trial facts, the pause and a failing main domain are now one read, once a request
++// (keyed by the shop and whether the member manages it: plain values, never an object, speed rule P7). Each banner's
++// reader (shopPauseFor, shopTrial, failingMainFor) takes its part; the billing banner's money reads stay in billing.ts.
++//
++// The shop's modules go into the request's one entry (./module-facts.ts): a page that asks shopModules after the shell
++// shares this read, and a shell read after a page's shopModules skips the four module reads and hands back the page's
++// entry, never awaited inside its own transaction (no second connection waited on in a transaction, speed rule P4).
++// =============================================================================
++
++export type FailingMain = { host: string; since: Date; nameHost: string }
++export type ShellFacts = {
++  /** The request's one module read (a failure there fails only this, never the banners). */
++  modules: Promise<ShopModules>
++  /** Owners and admins only (null for every other role, and when the shop has no trial). */
++  trial: TrialRead | null
++  pause: { from: Date; to: Date | null } | null
++  /** The main own domain failing its checks for 24 h (design rule 76); owners and admins only. */
++  failing: (now: Date) => FailingMain | null
++}
++
++/** The member's role decides the key: `consoleShell(tenantId, managesShop(role))`. */
++export const managesShop = (role: string) => (CAN_MANAGE as readonly string[]).includes(role)
++
++export const consoleShell = cache(async (tenantId: string, manages: boolean): Promise<ShellFacts> => {
++  const now = new Date()
++  const held = heldModules(tenantId)
++  // The nav needs the modules first: handed over as soon as they are read, before the trial's reads run.
++  let factsRead!: (f: ShopModules) => void
++  const mine = new Promise<ShopModules>((ok) => { factsRead = ok })
++  const read = withTenant(tenantId, async (tx) => {
++    if (!held) { const f = await readFactsIn(tx, tenantId, now); factsRead({ facts: f, access: moduleAccess(f, now) }) }
++    if (!manages) return { trial: null, pause: null, failing: null }
++    const trial = await trialFactsIn(tx, tenantId)
++    const [pause, [failing]] = await Promise.all([
++      shopPauseIn(tx, tenantId, trial),
++      tx.select({ host: shopDomains.host, since: shopDomains.failingSince, slug: tenants.slug }).from(shopDomains)
++        .innerJoin(tenants, eq(tenants.id, shopDomains.tenantId))
++        .where(and(eq(shopDomains.tenantId, tenantId), isNotNull(shopDomains.mainAt), isNull(shopDomains.removedAt), isNotNull(shopDomains.failingSince))).limit(1),
++    ])
++    return { trial, pause, failing: failing ?? null }
++  })
++  // A failed read before the facts fails the modules too.
++  const modules = held ?? holdModules(tenantId, Promise.race([mine, read.then(() => mine)]))
++  modules.catch(() => undefined) // awaited by whoever needs it; never an unhandled rejection here
++  const r = await read
++  const f = r.failing
++  return {
++    modules, trial: r.trial, pause: r.pause,
++    failing: (at) => f?.since && bannerDue(f.since, at) ? { host: f.host, since: f.since, nameHost: shopHost(f.slug) } : null,
++  }
++})
+diff --git a/src/lib/queries/today.ts b/src/lib/queries/today.ts
+index cb687c5..dc31019 100644
+--- a/src/lib/queries/today.ts
++++ b/src/lib/queries/today.ts
+@@ -8,8 +8,10 @@ import { enteredAtSql, inTabSql, momentColumns, standingSql, openSql, orderItems
+ import { shopSettings, tenants } from '@/lib/db/schema'
+ import { orders } from '@/lib/db/schema-orders'
+ import { withTenant } from '@/lib/db/tenant'
++import type { Tx } from '@/lib/db'
++import { setupIn, type Setup } from './settings'
+ import { queueCountsWith } from './orders'
+-import { riskFactsWith } from './order-risk'
++import { riskFactsWith, riskMedianFor } from './order-risk'
+ 
+ // =============================================================================
+ // FILE: src/lib/queries/today.ts
+@@ -48,7 +50,34 @@ export type TodaySummary = {
+ const asDate = (v: unknown) => (v == null ? null : v instanceof Date ? v : new Date(String(v)))
+ 
+ export async function todaySummary(tenantId: string, now: Date): Promise<TodaySummary> {
++  const median = await riskMedianFor(tenantId, now)
++  return withTenant(tenantId, (tx) => todaySummaryIn(tx, tenantId, now, median), { snapshot: true })
++}
++
++/**
++ * Home in ONE snapshot transaction (speed plan 1·7, F8: it was 3 stages and 5 of its own transactions): the setup card's
++ * facts and, once the store is open, Today's summary, in the same read-only view. The risk median is cached and read
++ * first (never inside the transaction). Null setup: the shop's row is missing. A failed summary is null, never zeros:
++ * its own savepoint, so the setup card still draws.
++ */
++export async function homeFor(tenantId: string, now: Date): Promise<{ setup: Setup | null; today: TodaySummary | null }> {
++  const median = await riskMedianFor(tenantId, now)
+   return withTenant(tenantId, async (tx) => {
++    const setup = await setupIn(tx, tenantId)
++    if (!setup?.open) return { setup, today: null }
++    const today = await tx.transaction((sp) => todaySummaryIn(sp, tenantId, now, median)).catch((err) => {
++      console.error('[today]', err instanceof Error ? err.name : 'error'); return null
++    })
++    return { setup, today }
++  }, { snapshot: true })
++}
++
++/**
++ * The summary inside the caller's transaction (Home reads it in the same snapshot as its setup card, speed plan 1·7).
++ * `median`: the shop's cached median (riskMedianFor, read before the transaction; undefined reads it here).
++ */
++export async function todaySummaryIn(tx: Tx, tenantId: string, now: Date, median?: number | null): Promise<TodaySummary> {
++  {
+     const day = sql<string>`((${orders.placedAt} at time zone 'Asia/Kolkata')::date)::text`
+     // Five reads at once in the one transaction (speed review P8: postgres-js pipelines them; they ran in turn).
+     const [counts, [w], five, [p], week] = await Promise.all([queueCountsWith(tx, tenantId, now), tx.select({
+@@ -71,7 +100,7 @@ export async function todaySummary(tenantId: string, now: Date): Promise<TodaySu
+     // the limit is put back by hand. Each of its two statements gets the 2 s, so the worst case is about 4 s.
+     const facts = await tx.transaction(async (sp) => {
+       await sp.execute(sql.raw(`set local statement_timeout = ${RISK_TIMEOUT_MS}`))
+-      const f = await riskFactsWith(sp, tenantId, { tab: 'to_confirm' }, now)
++      const f = await riskFactsWith(sp, tenantId, { tab: 'to_confirm' }, now, median)
+       // SET LOCAL outlives RELEASE: put the limit back, so nothing after this inherits it (impact review U·4).
+       await sp.execute(sql.raw('set local statement_timeout to default'))
+       return f
+@@ -96,5 +125,5 @@ export async function todaySummary(tenantId: string, now: Date): Promise<TodaySu
+       high: levels ? [...levels.values()].filter((l) => l === 'high').length : null,
+       week: week.map((r) => ({ day: r.day, orders: Number(r.orders), value: Number(r.value) })),
+     }
+-  }, { snapshot: true })
++  }
+ }
+diff --git a/src/lib/queries/trial-facts.ts b/src/lib/queries/trial-facts.ts
+new file mode 100644
+index 0000000..66d7751
+--- /dev/null
++++ b/src/lib/queries/trial-facts.ts
+@@ -0,0 +1,46 @@
++import 'server-only'
++import { and, asc, eq, gte, isNotNull, sql } from 'drizzle-orm'
++import { autopayStoppedPause, FEE_EXPOSURE_PAISE, pauseWindow } from '@/domains/plans/trial'
++import type { Tx } from '@/lib/db'
++import { billingAccounts, frrataInvoices } from '@/lib/db/schema-billing'
++import { shopTrials } from '@/lib/db/schema-trials'
++
++// The trial's facts and its pause window, read inside a caller's transaction. Moved from trial-pause.ts (speed plan
++// 1·7b) so the console's shell read (./shell.ts) takes them without an import cycle; trial-pause.ts re-exports them.
++
++/**
++ * Trials TR1·9: when a shop is paused for no autopay after its trial, or 7 days after autopay stopped (any shop) (no NEW orders; orders already placed carry on).
++ * The one read of the rule (pauseWindow, src/domains/plans/trial.ts): the cached shop read carries only this window
++ * (no amounts, ADR-0003) and checkout checks it again inside the order transaction. Null: never paused.
++ * `read`: the trial facts when the caller already has them (the shell read takes shop_trials once).
++ */
++export async function shopPauseIn(tx: Tx, tenantId: string, read?: TrialRead | null): Promise<{ from: Date; to: Date | null } | null> {
++  const f = read === undefined ? await trialFactsIn(tx, tenantId) : read
++  if (f) return pauseWindow(f.facts, f.mandateAt, f.revokedAt, f.exposedAt)
++  // No trial: paused only when autopay stopped, 7 days on (owner, 2026-11-08: as a trial shop).
++  const [a] = await tx.select({ revokedAt: billingAccounts.mandateRevokedAt }).from(billingAccounts).where(eq(billingAccounts.tenantId, tenantId))
++  return autopayStoppedPause(a?.revokedAt ?? null)
++}
++
++export type TrialRead = NonNullable<Awaited<ReturnType<typeof trialFactsIn>>>
++
++/**
++ * A shop's trial facts, its autopay, and when its trial fees passed ₹2,000 before GST without autopay (owner,
++ * 2026-11-08: the grace then starts early). Exposure: the unpaid, issued (non-test) invoices since sign-up, summed in
++ * issue order; the moment is the issue of the one that crossed the line. Null: no trial.
++ */
++export async function trialFactsIn(tx: Tx, tenantId: string) {
++  const [t] = await tx.select({ days: shopTrials.days, openWindowDays: shopTrials.openWindowDays, signedUpAt: shopTrials.signedUpAt, startedAt: shopTrials.startedAt, extendedAt: shopTrials.extendedAt, endedAt: shopTrials.endedAt })
++    .from(shopTrials).where(eq(shopTrials.tenantId, tenantId))
++  if (!t) return null
++  const [[a], unpaid] = await Promise.all([
++    tx.select({ mandateAt: billingAccounts.mandateAt, revokedAt: billingAccounts.mandateRevokedAt }).from(billingAccounts).where(eq(billingAccounts.tenantId, tenantId)),
++    tx.select({ issuedAt: frrataInvoices.issuedAt, taxable: frrataInvoices.taxable }).from(frrataInvoices)
++      .where(and(eq(frrataInvoices.tenantId, tenantId), isNotNull(frrataInvoices.number), eq(frrataInvoices.testMode, false), gte(frrataInvoices.issuedAt, t.signedUpAt),
++        sql`${frrataInvoices.total} > coalesce((select sum(p.amount) from frrata_payments p where p.invoice_id = "frrata_invoices"."id" and p.captured_at is not null), 0)`))
++      .orderBy(asc(frrataInvoices.issuedAt)),
++  ])
++  let sum = 0, exposedAt: Date | null = null
++  for (const i of unpaid) { sum += Number(i.taxable); if (sum > FEE_EXPOSURE_PAISE && i.issuedAt) { exposedAt = i.issuedAt; break } }
++  return { facts: t, mandateAt: a?.mandateAt ?? null, revokedAt: a?.revokedAt ?? null, exposedAt }
++}
+diff --git a/src/lib/queries/trial-pause.ts b/src/lib/queries/trial-pause.ts
+index 447a068..fa748b7 100644
+--- a/src/lib/queries/trial-pause.ts
++++ b/src/lib/queries/trial-pause.ts
+@@ -1,50 +1,15 @@
+ import 'server-only'
+-import { and, asc, eq, gte, isNotNull, sql } from 'drizzle-orm'
+-import { cache } from 'react'
+-import { autopayStoppedPause, FEE_EXPOSURE_PAISE, pauseWindow } from '@/domains/plans/trial'
+-import { CAN_MANAGE } from '@/lib/auth/require-member'
+ import type { Membership } from '@/lib/db/platform'
+-import type { Tx } from '@/lib/db'
+-import { billingAccounts, frrataInvoices } from '@/lib/db/schema-billing'
+-import { shopTrials } from '@/lib/db/schema-trials'
+-import { withTenant } from '@/lib/db/tenant'
++import { consoleShell, managesShop } from './shell'
+ 
+-/**
+- * Trials TR1·9: when a shop is paused for no autopay after its trial, or 7 days after autopay stopped (any shop) (no NEW orders; orders already placed carry on).
+- * The one read of the rule (pauseWindow, src/domains/plans/trial.ts): the cached shop read carries only this window
+- * (no amounts, ADR-0003) and checkout checks it again inside the order transaction. Null: never paused.
+- */
+-export async function shopPauseIn(tx: Tx, tenantId: string): Promise<{ from: Date; to: Date | null } | null> {
+-  const f = await trialFactsIn(tx, tenantId)
+-  if (f) return pauseWindow(f.facts, f.mandateAt, f.revokedAt, f.exposedAt)
+-  // No trial: paused only when autopay stopped, 7 days on (owner, 2026-11-08: as a trial shop).
+-  const [a] = await tx.select({ revokedAt: billingAccounts.mandateRevokedAt }).from(billingAccounts).where(eq(billingAccounts.tenantId, tenantId))
+-  return autopayStoppedPause(a?.revokedAt ?? null)
+-}
+-
+-/**
+- * A shop's trial facts, its autopay, and when its trial fees passed ₹2,000 before GST without autopay (owner,
+- * 2026-11-08: the grace then starts early). Exposure: the unpaid, issued (non-test) invoices since sign-up, summed in
+- * issue order; the moment is the issue of the one that crossed the line. Null: no trial.
+- */
+-export async function trialFactsIn(tx: Tx, tenantId: string) {
+-  const [t] = await tx.select({ days: shopTrials.days, openWindowDays: shopTrials.openWindowDays, signedUpAt: shopTrials.signedUpAt, startedAt: shopTrials.startedAt, extendedAt: shopTrials.extendedAt, endedAt: shopTrials.endedAt })
+-    .from(shopTrials).where(eq(shopTrials.tenantId, tenantId))
+-  if (!t) return null
+-  const [[a], unpaid] = await Promise.all([
+-    tx.select({ mandateAt: billingAccounts.mandateAt, revokedAt: billingAccounts.mandateRevokedAt }).from(billingAccounts).where(eq(billingAccounts.tenantId, tenantId)),
+-    tx.select({ issuedAt: frrataInvoices.issuedAt, taxable: frrataInvoices.taxable }).from(frrataInvoices)
+-      .where(and(eq(frrataInvoices.tenantId, tenantId), isNotNull(frrataInvoices.number), eq(frrataInvoices.testMode, false), gte(frrataInvoices.issuedAt, t.signedUpAt),
+-        sql`${frrataInvoices.total} > coalesce((select sum(p.amount) from frrata_payments p where p.invoice_id = "frrata_invoices"."id" and p.captured_at is not null), 0)`))
+-      .orderBy(asc(frrataInvoices.issuedAt)),
+-  ])
+-  let sum = 0, exposedAt: Date | null = null
+-  for (const i of unpaid) { sum += Number(i.taxable); if (sum > FEE_EXPOSURE_PAISE && i.issuedAt) { exposedAt = i.issuedAt; break } }
+-  return { facts: t, mandateAt: a?.mandateAt ?? null, revokedAt: a?.revokedAt ?? null, exposedAt }
+-}
++// Trials TR1·9. The pause window's reads live in ./trial-facts.ts (inside a caller's transaction), re-exported here for
++// the storefront, checkout and billing callers that import them from this file.
++export { shopPauseIn, trialFactsIn, type TrialRead } from './trial-facts'
+ export { pausedAt } from '@/domains/plans/pause'
+ 
+-
+-/** The pause window for the console's banner: owners and admins only, once per request. */
+-export const shopPauseFor = cache(async (m: Pick<Membership, 'tenantId' | 'role'>) =>
+-  (CAN_MANAGE as readonly string[]).includes(m.role) ? withTenant(m.tenantId, (tx) => shopPauseIn(tx, m.tenantId)) : null)
++/** The pause window for the console's banner: owners and admins only, from the console's one shell read per request
++ *  (./shell.ts: shop_trials is read once a request, not once for the trial and again for the pause; speed plan 1·7b). */
++export async function shopPauseFor(m: Pick<Membership, 'tenantId' | 'role'>) {
++  if (!managesShop(m.role)) return null
++  return (await consoleShell(m.tenantId, true)).pause
++}

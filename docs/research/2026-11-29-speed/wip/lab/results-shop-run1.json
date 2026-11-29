@@ -1,0 +1,1135 @@
+{
+ "profiles": {
+  "desktop 1280, no throttle": {
+   "loads": {
+    "Home": [
+     {
+      "status": 200,
+      "ttfb": 228.5,
+      "dcl": 327.5,
+      "load": 405.29999999993015,
+      "htmlEnc": 9462,
+      "htmlDec": 67833,
+      "fcp": 356,
+      "lcp": 356,
+      "reqs": 34,
+      "jsEnc": 128752,
+      "jsDec": 408935,
+      "totalEnc": 361907,
+      "db": {
+       "total": 117,
+       "data": 80,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 8.5,
+      "dcl": 32,
+      "load": 47.59999999997672,
+      "htmlEnc": 9462,
+      "htmlDec": 67833,
+      "fcp": 64,
+      "lcp": 64,
+      "reqs": 32,
+      "jsEnc": 127625,
+      "jsDec": 407808,
+      "totalEnc": 360780,
+      "db": {
+       "total": 0,
+       "data": 0,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 7.400000000023283,
+      "dcl": 32.90000000002328,
+      "load": 45.09999999997672,
+      "htmlEnc": 9462,
+      "htmlDec": 67833,
+      "fcp": 52,
+      "lcp": 52,
+      "reqs": 34,
+      "jsEnc": 128752,
+      "jsDec": 408935,
+      "totalEnc": 361907,
+      "db": {
+       "total": 0,
+       "data": 0,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 5.699999999953434,
+      "dcl": 29,
+      "load": 44,
+      "htmlEnc": 9462,
+      "htmlDec": 67833,
+      "fcp": 52,
+      "lcp": 52,
+      "reqs": 33,
+      "jsEnc": 128497,
+      "jsDec": 408680,
+      "totalEnc": 361652,
+      "db": {
+       "total": 0,
+       "data": 0,
+       "auth": 0
+      }
+     }
+    ],
+    "Collection": [
+     {
+      "status": 200,
+      "ttfb": 6.199999999953434,
+      "dcl": 30,
+      "load": 65.19999999995343,
+      "htmlEnc": 6474,
+      "htmlDec": 30290,
+      "fcp": 36,
+      "lcp": 36,
+      "reqs": 37,
+      "jsEnc": 130274,
+      "jsDec": 412751,
+      "totalEnc": 365649,
+      "db": {
+       "total": 45,
+       "data": 30,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 6.199999999953434,
+      "dcl": 25.099999999976717,
+      "load": 68.59999999997672,
+      "htmlEnc": 6474,
+      "htmlDec": 30290,
+      "fcp": 44,
+      "lcp": 44,
+      "reqs": 36,
+      "jsEnc": 129402,
+      "jsDec": 411879,
+      "totalEnc": 364777,
+      "db": {
+       "total": 0,
+       "data": 0,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 5.699999999953434,
+      "dcl": 27.199999999953434,
+      "load": 70.19999999995343,
+      "htmlEnc": 6474,
+      "htmlDec": 30290,
+      "fcp": 44,
+      "lcp": 44,
+      "reqs": 36,
+      "jsEnc": 129402,
+      "jsDec": 411879,
+      "totalEnc": 364777,
+      "db": {
+       "total": 0,
+       "data": 0,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 5.300000000046566,
+      "dcl": 23,
+      "load": 68.5,
+      "htmlEnc": 6474,
+      "htmlDec": 30290,
+      "fcp": 40,
+      "lcp": 40,
+      "reqs": 36,
+      "jsEnc": 129402,
+      "jsDec": 411879,
+      "totalEnc": 364777,
+      "db": {
+       "total": 0,
+       "data": 0,
+       "auth": 0
+      }
+     }
+    ],
+    "Product": [
+     {
+      "status": 200,
+      "ttfb": 6.400000000023283,
+      "dcl": 27.099999999976717,
+      "load": 74,
+      "htmlEnc": 10431,
+      "htmlDec": 46036,
+      "fcp": 96,
+      "lcp": 96,
+      "reqs": 32,
+      "jsEnc": 130067,
+      "jsDec": 412624,
+      "totalEnc": 388536,
+      "db": {
+       "total": 0,
+       "data": 0,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 4.800000000046566,
+      "dcl": 16.599999999976717,
+      "load": 59.90000000002328,
+      "htmlEnc": 10431,
+      "htmlDec": 46036,
+      "fcp": 36,
+      "lcp": 36,
+      "reqs": 32,
+      "jsEnc": 130067,
+      "jsDec": 412624,
+      "totalEnc": 388536,
+      "db": {
+       "total": 0,
+       "data": 0,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 6.599999999976717,
+      "dcl": 28.900000000023283,
+      "load": 278.4000000000233,
+      "htmlEnc": 10431,
+      "htmlDec": 46036,
+      "fcp": 52,
+      "lcp": 52,
+      "reqs": 32,
+      "jsEnc": 130067,
+      "jsDec": 412624,
+      "totalEnc": 388536,
+      "db": {
+       "total": 0,
+       "data": 0,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 6.5,
+      "dcl": 24.5,
+      "load": 74.59999999997672,
+      "htmlEnc": 10431,
+      "htmlDec": 46036,
+      "fcp": 44,
+      "lcp": 44,
+      "reqs": 32,
+      "jsEnc": 130067,
+      "jsDec": 412624,
+      "totalEnc": 388536,
+      "db": {
+       "total": 0,
+       "data": 0,
+       "auth": 0
+      }
+     }
+    ],
+    "Bag": [
+     {
+      "status": 200,
+      "ttfb": 21.599999999976717,
+      "dcl": 49.29999999993015,
+      "load": 50.39999999990687,
+      "htmlEnc": 4988,
+      "htmlDec": 20961,
+      "fcp": 56,
+      "lcp": 56,
+      "reqs": 36,
+      "jsEnc": 121229,
+      "jsDec": 390497,
+      "totalEnc": 394518,
+      "db": {
+       "total": 13,
+       "data": 10,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 11.599999999976717,
+      "dcl": 30.70000000006985,
+      "load": 46.300000000046566,
+      "htmlEnc": 4988,
+      "htmlDec": 20961,
+      "fcp": 44,
+      "lcp": 44,
+      "reqs": 37,
+      "jsEnc": 121484,
+      "jsDec": 390752,
+      "totalEnc": 394773,
+      "db": {
+       "total": 13,
+       "data": 10,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 6.300000000046566,
+      "dcl": 23.900000000023283,
+      "load": 36.300000000046566,
+      "htmlEnc": 4988,
+      "htmlDec": 20961,
+      "fcp": 36,
+      "lcp": 36,
+      "reqs": 36,
+      "jsEnc": 121229,
+      "jsDec": 390497,
+      "totalEnc": 394518,
+      "db": {
+       "total": 13,
+       "data": 10,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 5.699999999953434,
+      "dcl": 17.900000000023283,
+      "load": 27.5,
+      "htmlEnc": 4988,
+      "htmlDec": 20961,
+      "fcp": 36,
+      "lcp": 36,
+      "reqs": 36,
+      "jsEnc": 121229,
+      "jsDec": 390497,
+      "totalEnc": 394518,
+      "db": {
+       "total": 13,
+       "data": 10,
+       "auth": 0
+      }
+     }
+    ],
+    "Checkout": [
+     {
+      "status": 200,
+      "ttfb": 5,
+      "dcl": 21.5,
+      "load": 33.5,
+      "htmlEnc": 10011,
+      "htmlDec": 43342,
+      "fcp": 48,
+      "lcp": 48,
+      "reqs": 36,
+      "jsEnc": 133047,
+      "jsDec": 421869,
+      "totalEnc": 392894,
+      "db": {
+       "total": 15,
+       "data": 12,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 5.099999999976717,
+      "dcl": 41.40000000002328,
+      "load": 58.5,
+      "htmlEnc": 10011,
+      "htmlDec": 43342,
+      "fcp": 72,
+      "lcp": 72,
+      "reqs": 35,
+      "jsEnc": 133047,
+      "jsDec": 421869,
+      "totalEnc": 392894,
+      "db": {
+       "total": 13,
+       "data": 10,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 6.300000000046566,
+      "dcl": 32.300000000046566,
+      "load": 47.20000000006985,
+      "htmlEnc": 10011,
+      "htmlDec": 43342,
+      "fcp": 68,
+      "lcp": 68,
+      "reqs": 35,
+      "jsEnc": 133047,
+      "jsDec": 421869,
+      "totalEnc": 392894,
+      "db": {
+       "total": 13,
+       "data": 10,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 7.200000000069849,
+      "dcl": 30.5,
+      "load": 48.300000000046566,
+      "htmlEnc": 10011,
+      "htmlDec": 43342,
+      "fcp": 56,
+      "lcp": 56,
+      "reqs": 35,
+      "jsEnc": 133047,
+      "jsDec": 421869,
+      "totalEnc": 392894,
+      "db": {
+       "total": 13,
+       "data": 10,
+       "auth": 0
+      }
+     }
+    ]
+   },
+   "taps": {
+    "add to bag -> bag drawer open": {
+     "ms": null,
+     "wallMs": 30385,
+     "db": {
+      "total": 13,
+      "data": 10,
+      "auth": 0
+     }
+    },
+    "error": "Cannot read properties of undefined (reading 'hit')"
+   },
+   "one": {
+    "Home": [
+     {
+      "status": 200,
+      "ms": 24.73466399999961,
+      "bytes": 67833,
+      "db": {
+       "total": 0,
+       "data": 0,
+       "ctrl": 0,
+       "distinct": 0,
+       "dupExtra": 0,
+       "dups": [],
+       "auth": 0,
+       "authUrls": []
+      }
+     },
+     {
+      "status": 200,
+      "ms": 12.982796000000235,
+      "bytes": 67833,
+      "db": {
+       "total": 0,
+       "data": 0,
+       "ctrl": 0,
+       "distinct": 0,
+       "dupExtra": 0,
+       "dups": [],
+       "auth": 0,
+       "authUrls": []
+      }
+     }
+    ],
+    "Collection": [
+     {
+      "status": 200,
+      "ms": 9.343065999999453,
+      "bytes": 30290,
+      "db": {
+       "total": 0,
+       "data": 0,
+       "ctrl": 0,
+       "distinct": 0,
+       "dupExtra": 0,
+       "dups": [],
+       "auth": 0,
+       "authUrls": []
+      }
+     },
+     {
+      "status": 200,
+      "ms": 10.830619000000297,
+      "bytes": 30290,
+      "db": {
+       "total": 0,
+       "data": 0,
+       "ctrl": 0,
+       "distinct": 0,
+       "dupExtra": 0,
+       "dups": [],
+       "auth": 0,
+       "authUrls": []
+      }
+     }
+    ],
+    "Product": [
+     {
+      "status": 200,
+      "ms": 9.898855999999796,
+      "bytes": 46036,
+      "db": {
+       "total": 0,
+       "data": 0,
+       "ctrl": 0,
+       "distinct": 0,
+       "dupExtra": 0,
+       "dups": [],
+       "auth": 0,
+       "authUrls": []
+      }
+     },
+     {
+      "status": 200,
+      "ms": 10.641568999999436,
+      "bytes": 46036,
+      "db": {
+       "total": 0,
+       "data": 0,
+       "ctrl": 0,
+       "distinct": 0,
+       "dupExtra": 0,
+       "dups": [],
+       "auth": 0,
+       "authUrls": []
+      }
+     }
+    ]
+   },
+   "pageErrors": []
+  },
+  "phone 390, 4x CPU, Slow 4G (150ms RTT, 1.6/0.75 Mbps)": {
+   "loads": {
+    "Home": [
+     {
+      "status": 200,
+      "ttfb": 151.59999999997672,
+      "dcl": 716.5999999999767,
+      "load": 2523.29999999993,
+      "htmlEnc": 9462,
+      "htmlDec": 67833,
+      "fcp": 920,
+      "lcp": 920,
+      "reqs": 32,
+      "jsEnc": 128752,
+      "jsDec": 408935,
+      "totalEnc": 350706,
+      "db": {
+       "total": 145,
+       "data": 94,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 151.19999999995343,
+      "dcl": 357.19999999995343,
+      "load": 413.79999999993015,
+      "htmlEnc": 9462,
+      "htmlDec": 67833,
+      "fcp": 308,
+      "lcp": 308,
+      "reqs": 31,
+      "jsEnc": 127880,
+      "jsDec": 408063,
+      "totalEnc": 349834,
+      "db": {
+       "total": 36,
+       "data": 24,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 151,
+      "dcl": 358.0999999999767,
+      "load": 358.30000000004657,
+      "htmlEnc": 10025,
+      "htmlDec": 67790,
+      "fcp": 356,
+      "lcp": 356,
+      "reqs": 31,
+      "jsEnc": 127880,
+      "jsDec": 408063,
+      "totalEnc": 350127,
+      "db": {
+       "total": 0,
+       "data": 0,
+       "auth": 0
+      }
+     }
+    ],
+    "Collection": [
+     {
+      "status": 200,
+      "ttfb": 156.80000000004657,
+      "dcl": 271.5,
+      "load": 363.70000000006985,
+      "htmlEnc": 6464,
+      "htmlDec": 30247,
+      "fcp": 248,
+      "lcp": 248,
+      "reqs": 37,
+      "jsEnc": 130274,
+      "jsDec": 412751,
+      "totalEnc": 365458,
+      "db": {
+       "total": 21,
+       "data": 15,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 153.90000000002328,
+      "dcl": 207.40000000002328,
+      "load": 390.5999999999767,
+      "htmlEnc": 6464,
+      "htmlDec": 30247,
+      "fcp": 240,
+      "lcp": 240,
+      "reqs": 36,
+      "jsEnc": 129402,
+      "jsDec": 411879,
+      "totalEnc": 364586,
+      "db": {
+       "total": 0,
+       "data": 0,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 152.40000000002328,
+      "dcl": 209.10000000009313,
+      "load": 422.9000000000233,
+      "htmlEnc": 6464,
+      "htmlDec": 30247,
+      "fcp": 244,
+      "lcp": 244,
+      "reqs": 36,
+      "jsEnc": 129402,
+      "jsDec": 411879,
+      "totalEnc": 364575,
+      "db": {
+       "total": 0,
+       "data": 0,
+       "auth": 0
+      }
+     }
+    ],
+    "Product": [
+     {
+      "status": 200,
+      "ttfb": 151.70000000006985,
+      "dcl": 291.60000000009313,
+      "load": 711.8000000000466,
+      "htmlEnc": 10432,
+      "htmlDec": 46036,
+      "fcp": 272,
+      "lcp": 272,
+      "reqs": 32,
+      "jsEnc": 130067,
+      "jsDec": 412624,
+      "totalEnc": 388342,
+      "db": {
+       "total": 0,
+       "data": 0,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 151.10000000009313,
+      "dcl": 240.80000000004657,
+      "load": 392.70000000006985,
+      "htmlEnc": 10432,
+      "htmlDec": 46036,
+      "fcp": 296,
+      "lcp": 296,
+      "reqs": 32,
+      "jsEnc": 130067,
+      "jsDec": 412624,
+      "totalEnc": 388342,
+      "db": {
+       "total": 0,
+       "data": 0,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 151.5,
+      "dcl": 329.4000000000233,
+      "load": 394.69999999995343,
+      "htmlEnc": 10432,
+      "htmlDec": 46036,
+      "fcp": 316,
+      "lcp": 316,
+      "reqs": 32,
+      "jsEnc": 130067,
+      "jsDec": 412624,
+      "totalEnc": 388342,
+      "db": {
+       "total": 0,
+       "data": 0,
+       "auth": 0
+      }
+     }
+    ],
+    "Bag": [
+     {
+      "status": 200,
+      "ttfb": 151.09999999997672,
+      "dcl": 283.5999999999767,
+      "load": 386.19999999995343,
+      "htmlEnc": 4988,
+      "htmlDec": 20961,
+      "fcp": 268,
+      "lcp": 268,
+      "reqs": 36,
+      "jsEnc": 121229,
+      "jsDec": 390497,
+      "totalEnc": 394312,
+      "db": {
+       "total": 13,
+       "data": 10,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 152.10000000009313,
+      "dcl": 208.5,
+      "load": 279.80000000004657,
+      "htmlEnc": 4988,
+      "htmlDec": 20961,
+      "fcp": 260,
+      "lcp": 260,
+      "reqs": 37,
+      "jsEnc": 121484,
+      "jsDec": 390752,
+      "totalEnc": 394567,
+      "db": {
+       "total": 13,
+       "data": 10,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 151.09999999997672,
+      "dcl": 240.30000000004657,
+      "load": 289.5,
+      "htmlEnc": 4988,
+      "htmlDec": 20961,
+      "fcp": 272,
+      "lcp": 272,
+      "reqs": 37,
+      "jsEnc": 121484,
+      "jsDec": 390752,
+      "totalEnc": 394567,
+      "db": {
+       "total": 13,
+       "data": 10,
+       "auth": 0
+      }
+     }
+    ],
+    "Checkout": [
+     {
+      "status": 200,
+      "ttfb": 150.90000000002328,
+      "dcl": 269.4000000000233,
+      "load": 347.4000000000233,
+      "htmlEnc": 10011,
+      "htmlDec": 43342,
+      "fcp": 320,
+      "lcp": 320,
+      "reqs": 35,
+      "jsEnc": 132792,
+      "jsDec": 421614,
+      "totalEnc": 392444,
+      "db": {
+       "total": 22,
+       "data": 16,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 151.09999999997672,
+      "dcl": 218.19999999995343,
+      "load": 269.5,
+      "htmlEnc": 10011,
+      "htmlDec": 43342,
+      "fcp": 264,
+      "lcp": 264,
+      "reqs": 35,
+      "jsEnc": 133047,
+      "jsDec": 421869,
+      "totalEnc": 392699,
+      "db": {
+       "total": 13,
+       "data": 10,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 151.09999999997672,
+      "dcl": 289.19999999995343,
+      "load": 290.4000000000233,
+      "htmlEnc": 10011,
+      "htmlDec": 43342,
+      "fcp": 292,
+      "lcp": 292,
+      "reqs": 35,
+      "jsEnc": 133047,
+      "jsDec": 421869,
+      "totalEnc": 392699,
+      "db": {
+       "total": 13,
+       "data": 10,
+       "auth": 0
+      }
+     }
+    ]
+   },
+   "taps": {
+    "add to bag -> bag drawer open": {
+     "ms": null,
+     "wallMs": 30423,
+     "db": {
+      "total": 13,
+      "data": 10,
+      "auth": 0
+     }
+    },
+    "error": "Cannot read properties of undefined (reading 'hit')"
+   },
+   "one": {},
+   "pageErrors": []
+  },
+  "phone 390, 4x CPU, Fast 3G (562ms RTT, 1.6/0.75 Mbps)": {
+   "loads": {
+    "Home": [
+     {
+      "status": 200,
+      "ttfb": 563.7000000000698,
+      "dcl": 1663.5,
+      "load": 4873.600000000093,
+      "htmlEnc": 10025,
+      "htmlDec": 67790,
+      "fcp": 1668,
+      "lcp": 1668,
+      "reqs": 32,
+      "jsEnc": 128752,
+      "jsDec": 408935,
+      "totalEnc": 350999,
+      "db": {
+       "total": 126,
+       "data": 87,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 563.5999999999767,
+      "dcl": 628.2999999999302,
+      "load": 743.7999999999302,
+      "htmlEnc": 10025,
+      "htmlDec": 67790,
+      "fcp": 688,
+      "lcp": 688,
+      "reqs": 31,
+      "jsEnc": 127880,
+      "jsDec": 408063,
+      "totalEnc": 350127,
+      "db": {
+       "total": 36,
+       "data": 24,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 563.6999999999534,
+      "dcl": 725.0999999999767,
+      "load": 750.0999999999767,
+      "htmlEnc": 10025,
+      "htmlDec": 67790,
+      "fcp": 792,
+      "lcp": 792,
+      "reqs": 31,
+      "jsEnc": 127880,
+      "jsDec": 408063,
+      "totalEnc": 350127,
+      "db": {
+       "total": 0,
+       "data": 0,
+       "auth": 0
+      }
+     }
+    ],
+    "Collection": [
+     {
+      "status": 200,
+      "ttfb": 563.5,
+      "dcl": 748,
+      "load": 1203.6000000000931,
+      "htmlEnc": 6464,
+      "htmlDec": 30247,
+      "fcp": 732,
+      "lcp": 732,
+      "reqs": 31,
+      "jsEnc": 128497,
+      "jsDec": 408680,
+      "totalEnc": 347856,
+      "db": {
+       "total": 21,
+       "data": 15,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 563.3999999999069,
+      "dcl": 618.5,
+      "load": 1191.8999999999069,
+      "htmlEnc": 6464,
+      "htmlDec": 30247,
+      "fcp": 676,
+      "lcp": 676,
+      "reqs": 36,
+      "jsEnc": 129402,
+      "jsDec": 411879,
+      "totalEnc": 364575,
+      "db": {
+       "total": 0,
+       "data": 0,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 563.5,
+      "dcl": 624.1999999999534,
+      "load": 1210.5,
+      "htmlEnc": 6464,
+      "htmlDec": 30247,
+      "fcp": 672,
+      "lcp": 672,
+      "reqs": 36,
+      "jsEnc": 129402,
+      "jsDec": 411879,
+      "totalEnc": 364575,
+      "db": {
+       "total": 0,
+       "data": 0,
+       "auth": 0
+      }
+     }
+    ],
+    "Product": [
+     {
+      "status": 200,
+      "ttfb": 563.4000000000233,
+      "dcl": 718.7999999999302,
+      "load": 1633.5,
+      "htmlEnc": 10432,
+      "htmlDec": 46036,
+      "fcp": 712,
+      "lcp": 712,
+      "reqs": 31,
+      "jsEnc": 129812,
+      "jsDec": 412369,
+      "totalEnc": 388087,
+      "db": {
+       "total": 0,
+       "data": 0,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 563.4000000000233,
+      "dcl": 689.4000000000233,
+      "load": 1203.5,
+      "htmlEnc": 10432,
+      "htmlDec": 46036,
+      "fcp": 692,
+      "lcp": 692,
+      "reqs": 32,
+      "jsEnc": 130067,
+      "jsDec": 412624,
+      "totalEnc": 388342,
+      "db": {
+       "total": 0,
+       "data": 0,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 563.5999999999767,
+      "dcl": 669.7999999999302,
+      "load": 1380.5,
+      "htmlEnc": 10432,
+      "htmlDec": 46036,
+      "fcp": 732,
+      "lcp": 732,
+      "reqs": 32,
+      "jsEnc": 130067,
+      "jsDec": 412624,
+      "totalEnc": 388342,
+      "db": {
+       "total": 0,
+       "data": 0,
+       "auth": 0
+      }
+     }
+    ],
+    "Bag": [
+     {
+      "status": 200,
+      "ttfb": 563.7999999999302,
+      "dcl": 652.1999999999534,
+      "load": 1190.7999999999302,
+      "htmlEnc": 4988,
+      "htmlDec": 20961,
+      "fcp": 668,
+      "lcp": 668,
+      "reqs": 27,
+      "jsEnc": 121484,
+      "jsDec": 390752,
+      "totalEnc": 354282,
+      "db": {
+       "total": 90,
+       "data": 62,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 564,
+      "dcl": 650,
+      "load": 651.5999999999767,
+      "htmlEnc": 4978,
+      "htmlDec": 20918,
+      "fcp": 640,
+      "lcp": 640,
+      "reqs": 36,
+      "jsEnc": 121484,
+      "jsDec": 390752,
+      "totalEnc": 394557,
+      "db": {
+       "total": 13,
+       "data": 10,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 568.0999999999767,
+      "dcl": 623.3000000000466,
+      "load": 660.5,
+      "htmlEnc": 4978,
+      "htmlDec": 20918,
+      "fcp": 672,
+      "lcp": 672,
+      "reqs": 36,
+      "jsEnc": 121484,
+      "jsDec": 390752,
+      "totalEnc": 394562,
+      "db": {
+       "total": 13,
+       "data": 10,
+       "auth": 0
+      }
+     }
+    ],
+    "Checkout": [
+     {
+      "status": 200,
+      "ttfb": 563.3000000000466,
+      "dcl": 618.0999999999767,
+      "load": 676,
+      "htmlEnc": 10011,
+      "htmlDec": 43342,
+      "fcp": 656,
+      "lcp": 656,
+      "reqs": 29,
+      "jsEnc": 131813,
+      "jsDec": 419992,
+      "totalEnc": 376133,
+      "db": {
+       "total": 13,
+       "data": 10,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 564.2999999999302,
+      "dcl": 725,
+      "load": 725.1999999999534,
+      "htmlEnc": 10011,
+      "htmlDec": 43342,
+      "fcp": 728,
+      "lcp": 728,
+      "reqs": 34,
+      "jsEnc": 133047,
+      "jsDec": 421869,
+      "totalEnc": 392713,
+      "db": {
+       "total": 15,
+       "data": 12,
+       "auth": 0
+      }
+     },
+     {
+      "status": 200,
+      "ttfb": 563.5,
+      "dcl": 646.5999999999767,
+      "load": 738.6999999999534,
+      "htmlEnc": 10011,
+      "htmlDec": 43342,
+      "fcp": 708,
+      "lcp": 708,
+      "reqs": 34,
+      "jsEnc": 133047,
+      "jsDec": 421869,
+      "totalEnc": 392713,
+      "db": {
+       "total": 13,
+       "data": 10,
+       "auth": 0
+      }
+     }
+    ]
+   },
+   "taps": {
+    "add to bag -> bag drawer open": {
+     "ms": null,
+     "wallMs": 30418,
+     "db": {
+      "total": 13,
+      "data": 10,
+      "auth": 0
+     }
+    },
+    "error": "Cannot read properties of undefined (reading 'hit')"
+   },
+   "one": {},
+   "pageErrors": []
+  }
+ }
+}
