@@ -55,7 +55,9 @@ proof has 19 checks: RLS everywhere; exact grants; definers (frata_admin runs ex
 fold across midnight; retention. The main proof:
 no tenant → no rows; A sees only A; (13 checks, incl. support visits, invites, both roles' reach, no API-role EXECUTE on any app_* function; the setting ends with the transaction; A
 cannot write into B (orders, outbox); host and membership lookups; API roles
-denied; `frata_app` has no BYPASSRLS. Changed a policy? Also break it on purpose
+denied; `frata_app` has no BYPASSRLS; § S0, Admin › Speed's one health definer and its snapshots table (staff only). Load
+`pg_stat_statements` (`shared_preload_libraries`, then `create extension … with schema extensions`) to exercise the
+statements part of `admin_db_health()` as production has it. Changed a policy? Also break it on purpose
 (e.g. disable RLS on a table) and confirm the proof fails.
 
 ## Studio's agent — never the live API (V3a, 2026-11-23)

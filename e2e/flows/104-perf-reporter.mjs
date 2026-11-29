@@ -52,7 +52,8 @@ export default {
       await p.waitForTimeout(500)
       const all = await rows()
       const nav = all.filter((r) => r.metric === 'nav')
-      assert.deepEqual(nav.map((r) => r.route), ['/console/orders', '/console/products', '/console/customers'])
+      // One report, one insert: the rows share a time, so they are compared as a set.
+      assert.deepEqual(nav.map((r) => r.route).sort(), ['/console/customers', '/console/orders', '/console/products'])
       assert.ok(nav.every((r) => r.value > 0 && r.value < 60_000), `nav values ${nav.map((r) => r.value)}`)
       assert.ok(all.every((r) => r.tenant_id === KESAR && r.surface === 'console'), `rows under ${[...new Set(all.map((r) => r.tenant_id))]}`)
       assert.ok(all.some((r) => r.metric === 'ttfb' && r.route === '/console'), 'the landing\'s TTFB')
