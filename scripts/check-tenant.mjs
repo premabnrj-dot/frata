@@ -34,6 +34,7 @@
 import { SENTINELS } from './cost-sentinels.mjs'
 import { adminBrandGrantProblems } from './lib/admin-brand-grants.mjs'
 import { cacheRuleFailures } from './lib/cache-rule.mjs'
+import { adminFenceFailures } from './lib/admin-fence.mjs'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 
@@ -53,8 +54,6 @@ const code = f => readFileSync(f, 'utf8').split(/\r?\n/)
 
 const failures = []
 const RAW_DB = /from\s+['"]@\/lib\/db['"]/
-const ADMIN_DB = /from\s+['"]@\/lib\/db\/admin['"]/
-const ADMIN_LIB = /from\s+['"]@\/lib\/admin(\/[^'"]*)?['"]/
 const TENANT_HELPER = /from\s+['"]@\/lib\/db\/tenant['"]/
 const ANALYTICS_DB = /(?:from\s+|import\(\s*)['"]@\/lib\/db\/analytics['"]/
 /** Files outside src/lib/queries that may use the analytics connection, with why. */
@@ -110,12 +109,7 @@ for (const file of walk('src')) {
   }
   if (new RegExp(`export\\s*(\\*|\\{[^}]*\\})\\s*from\\s*${CREDITS_DB}`).test(text)) failures.push(`${file}  re-exports src/lib/db/partner-credits — import what you need where you need it (C1)`)
   if (/\bapp_pc_\w+/.test(text) && file !== 'src/lib/db/partner-credits.ts') failures.push(`${file}  names a Studio credits definer (app_pc_*) — only src/lib/db/partner-credits.ts calls them (C1)`)
-  if (ADMIN_DB.test(text) && !file.startsWith('src/lib/admin/') && file !== 'src/lib/db/admin.ts') {
-    failures.push(`${file}  imports the admin connection — only src/lib/admin/** may (ADR-0007)`)
-  }
-  if (ADMIN_LIB.test(text) && !file.startsWith('src/app/(admin)/') && !file.startsWith('src/lib/admin/') && !ADMIN_LIB_IN_APP[file]) {
-    failures.push(`${file}  imports src/lib/admin — only Admin pages and actions may (ADR-0007)`)
-  }
+  failures.push(...adminFenceFailures(file, text, ADMIN_LIB_IN_APP)) // ADR-0007; from-clauses and import() alike (scripts/lib/admin-fence.mjs)
   if (file.startsWith('src/lib/admin/')) {
     if (!/import\s+['"]server-only['"]/.test(text)) failures.push(`${file}  admin module without import 'server-only'`)
     if (/^\s*['"]use server['"]/m.test(text)) failures.push(`${file}  'use server' in src/lib/admin turns it into a public endpoint — put actions under src/app/(admin)`)

@@ -72,7 +72,6 @@ export const ALLOW = [
   ['src/components/storefront/card.tsx', 'S7a·12 Href'],
   ['src/components/storefront/product-stories.tsx', 'S7a·12 Href'],
   ['src/components/storefront/pages.tsx', 'S7a·12 HomeView, CollectionTop, Href'],
-  ['src/lib/admin/today.ts', 'S7a·17 theme-today'],
   ['src/components/storefront/__tests__/sections-guard.test.ts', 'S7a·18 moves into sections/__tests__/'],
   ['src/domains/__tests__/browser-halves.test.ts', 'S7a·18 theme pairs to themes/__tests__/'],
   ['src/domains/catalogue/__tests__/sells-today.test.ts', 'S7a·18 sampleSetFor (C1b agrees first)'],
