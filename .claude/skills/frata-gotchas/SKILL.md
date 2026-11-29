@@ -2,7 +2,7 @@
 name: frata-gotchas
 description: Use when something in Frata fails in a way that makes no sense - a PDF download that saves as pdf.txt, MODULE_NOT_FOUND in production only, a page that runs behind a layout that refused, npm "Cannot read properties of null (reading 'edgesOut')", "invariant expected layout router to be mounted", a forged session accepted, rows missing or visible across tenants, a migration that drizzle skips, Meta CAPI rejecting a whole batch, a Razorpay signature that never matches, a Tailwind duration class that does nothing, a test that cannot import server-only.
 metadata:
-  version: 1.26.1
+  version: 1.29.0
   owner: owner
   verified: 2026-11-22
 ---
@@ -26,6 +26,7 @@ metadata:
 | `[db] DATABASE_URL must log in as frata_app` | User part is `postgres.<ref>` or `postgres.frata_app.<ref>` | Exactly `frata_app.<ref>` |
 | Every Admin page: "We could not load this screen"; log `(EAUTHQUERY) unsupported or invalid secret format` | `frata_admin` has no password (only frata_app was set), so Supabase's pooler refuses it | `alter role frata_admin with password '<hex>'`; same value in `ADMIN_DATABASE_URL`; Admin now shows this as a panel (`src/lib/admin/health.ts`) |
 | `prepared statement "…" already exists` | Supabase pooler in transaction mode | `postgres(url, { prepare: false })` (already in `src/lib/db/index.ts`) |
+| An Admin page that sends many reads at once hangs to Vercel's 60 s; Supavisor's log shows its connections idle until the client closed them | postgres.js pipelines parameterless queries on one connection, and Supavisor's transaction mode can lose a pipelined answer | Every pool is wrapped in `onePerConnection` (`src/lib/db/one-per-connection.ts`; `src/lib/db/__tests__/pipeline.int.test.ts`). Not `max_pipeline: 0`: it stops `begin` claiming its connection (UNSAFE_TRANSACTION) |
 | drizzle-kit silently skips a migration | Journal `when` not increasing | Fix `drizzle/meta/_journal.json` order |
 | Meta CAPI: every event in a batch rejected | One `event_time` older than 7 days, or in ms | Drop > 7 days before batching; seconds |
 | Razorpay signature never matches | Verified a re-serialised body | Verify `await request.text()` exactly as received |
@@ -66,7 +67,7 @@ metadata:
 | An opacity or transform read in e2e is "wrong" now and then | It read the first frame of a 120–320 ms transition | `waitForFunction` on the value, or open the context with `reducedMotion: 'reduce'` |
 | Every stored Razorpay key stops opening ("not connected") | The key-derivation salt in `src/lib/crypto/secret-box.ts` ('frata') was changed, e.g. by the rename to Frrata | Never rename it; a known-token test pins it, and `check:name` allows it by name |
 | Shoppers' bags, saved checkout forms or shortcut settings vanish | A localStorage key (`frata.bag.v1` and the like) was renamed | Keys are internal: they keep the old spelling (`scripts/check-name.allow.json`) |
-| After a server action the button stays on "Adding…" / "Checking with Razorpay…" for good and the page never shows the change (now and then; the action's POST returned 200 with the new tree; seen on Settings › Web address and Online payments) | Not found (Next 15.5, 2026-11-09). A `router.refresh()` started while the action's response still streams aborts it; without the refresh the action's own update still failed to commit now and then; a `useTransition` around it then never settles | On Settings › Web address: plain `pending` state (no `useTransition`), and after the action has resolved `settle(router)` refreshes now and again 700 ms later, outside any transition (`src/lib/settle.ts`, also Apps' buttons and Messages' Disconnect; 2026-11-11: a heavier console shell lost the race 2 runs in 3, the second refresh brought flow 52 to 6 green in 6 on a clean machine). e2e still meets it ~1 step a run there and elsewhere: an open problem, not solved |
+| After a server action the button stays on "Adding…" / "Checking with Razorpay…" for good and the page never shows the change (now and then; the action's POST returned 200 with the new tree; seen on Settings › Web address and Online payments) | Not found (Next 15.5, 2026-11-09). A `router.refresh()` started while the action's response still streams aborts it; without the refresh the action's own update still failed to commit now and then; a `useTransition` around it then never settles | On Settings › Web address: plain `pending` state (no `useTransition`), and after the action has resolved `settle(router)` refreshes now and again 700 ms later, outside any transition (`src/lib/settle.ts`, also Apps' buttons and Messages' Disconnect, and the shell's own refreshes, TenantCheck and ExpiryRefresh, since 2026-11-23, when lighter pages left the support banner up in 4 of 8 ux runs; 2026-11-11: a heavier console shell lost the race 2 runs in 3, the second refresh brought flow 52 to 6 green in 6 on a clean machine). e2e still meets it ~1 step a run there and elsewhere: an open problem, not solved |
 | An Admin page still times out after a fix is in production | The tab was opened on the earlier deploy and keeps calling the code it loaded with (runtime logs: the timeouts carry the OLD `dpl_` id, 2026-11-11) | Check the log line's deployment id before reopening a fixed bug; a hard reload moves the tab |
 | A `<Submit>` button stays dimmed with the top bar running | Its action's transition never settled (the Next 15.5 problem above) | `Submit` gives the button back after 15 s and stops the bar when `pending` ends, even on a redirect to the URL already showing |
 | After an action the page shows the OLD state for a while (e.g. "Closed." beside a checklist that still says open) | The action calls `revalidatePath` (which already re-renders the current page in its response) AND the component then calls `router.refresh()`: the two renders race and the stale one can land last | Rely on the action's `revalidatePath`; drop the extra `router.refresh()` (OpenShop, 2026-11-07: an e2e probe showed the DB closed and the UI open). 24 other call sites still do both — fix each when touched |
@@ -93,7 +94,8 @@ open action-commit flake above.
 `next/font/google` fetched Google's stylesheet and files during every build; an answer it could not parse failed the
 build at random (the same commit `964fdc0` built READY once and ERROR once on Vercel; local builds failed the same way).
 Every face is now self-hosted in `src/components/fonts/<face>/` (OFL 1.1, from Fontsource 5.3.0) and loaded with
-`next/font/local`; `check:fonts` refuses the Google loader. A face outside latin (₹ is U+20B9, latin-ext) needs its own
+`next/font/local`, except a shop's eight theme faces, which are `store-fonts.css` written by `npm run build:store-fonts`
+(next/font's own loader; no JS object on shop pages; page weight 2026-11-23): change a face in that script and regenerate; `check:fonts` refuses the Google loader. A face outside latin (₹ is U+20B9, latin-ext) needs its own
 latin-ext file with a `unicode-range` declaration: Inter's two faces meet in `--font-inter` (`src/app/base.css`).
 
 ## e2e: a beacon sent while the page unloads never arrives (2026-11-11)

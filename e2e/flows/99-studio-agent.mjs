@@ -9,13 +9,15 @@
 // limit (state 4) and Continue request; a Send refused at today's limit (state 6); a request that failed on Frrata's
 // side (state 5). axe finds nothing serious at 1280 and 390. Screenshots e2e/.out/99-studio-agent-*.png are what
 // mockup-parity-reviewer compares with the states mockup.
+// V3b K1/K3 (docs/plans/2026-11-24-v3b-first.md): each request holds 9 credits and settles; not enough credits refuses the
+// Send; on an open store with an owner, Apply sends the change to the owner ("Sent to the owner", then "Declined by the owner").
 // Guards: a person who is not staff in Studio; an Apply that skips the console's save or its version; a key or a cost
 // on screen.
 // =============================================================================
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
-import { CONSOLE, PORTS, USERS, partnerOn, signedIn, until } from '../lib.mjs'
+import { CONSOLE, PORTS, USERS, partnerOn, seedStaffStepup, signedIn, until } from '../lib.mjs'
 
 const KESAR = 'd7342b03-4f9e-45db-b5e0-3760967cb3c7'
 const URL = CONSOLE + '/partner/studio'
@@ -43,6 +45,11 @@ export default {
     const day = (await db`select to_char(now() at time zone 'Asia/Kolkata', 'YYYY-MM-DD') as d`)[0].d
     await db`update studio_spend_days set measured_micro = 0, reserved_micro = 0 where day = ${day}`
     await db`delete from studio_spend_people where day = ${day} and user_id = ${P.id}`
+    // Turns are paid in credits (V3b K3, docs/plans/2026-11-24-v3b-first.md): the partner's free lot, and today's rate.
+    const [{ id: PID }] = await db`select id from partners where user_id = ${P.id}`
+    await db`insert into partner_credit_entries (partner_id, kind, credits, expires_at) values (${PID}, 'grant', 500, now() + interval '90 days')
+      on conflict (partner_id) where kind = 'grant' do update set credits = 500, expires_at = now() + interval '90 days'`
+    await db`insert into fx_rates (day, rate_e4, source) values ((now() at time zone 'Asia/Kolkata')::date, 941997, 'manual') on conflict (day) do nothing`
 
     const open = async (viewport) => {
       const ctx = await signedIn(t.browser, 'partner', { viewport, reducedMotion: 'reduce' })
@@ -63,6 +70,87 @@ export default {
     })
 
     await db`insert into platform_staff (user_id, email, role) values (${P.id}, ${P.email}, 'support') on conflict (user_id) do nothing`
+
+    // The entry states (owner 2026-11-23, docs/mockups/2026-11-23-studio-door.html): staff who are the store's partner
+    // learn the one step they miss.
+    const entry = async (opts, tenant = S) => {
+      const c = await signedIn(t.browser, 'partner', { viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce', ...opts })
+      await c.addCookies([{ name: 'frata_tenant', value: tenant, domain: 'localhost', path: '/' }])
+      const q = await c.newPage(); q.setDefaultTimeout(15_000); q.on('pageerror', (e) => t.errors.push(e.message))
+      await q.goto(URL)
+      return { c, q }
+    }
+    await t.step('1c: no staff passkey yet', async () => {
+      await db`delete from staff_stepups where user_id = ${P.id}`; await db`delete from staff_passkeys where user_id = ${P.id}`
+      const { c, q } = await entry({ passkey: false })
+      await q.getByRole('heading', { name: 'Add a staff passkey' }).waitFor()
+      assert.equal(await q.getByRole('link', { name: 'Add staff passkey' }).getAttribute('href'), '/admin')
+      assert.deepEqual(await audit(q), [])
+      await q.screenshot({ path: 'e2e/.out/99-studio-agent-1c-staff-passkey.png' })
+      await c.close()
+    })
+    await t.step('1b: the checks this sign-in still needs, staff first', async () => {
+      await db`insert into staff_passkeys (user_id, credential_id, public_key, name) values (${P.id}, ${'e2e-seed-' + P.id}, 'e2e', 'e2e seed') on conflict (credential_id) do nothing`
+      const { c, q } = await entry({ passkey: false })
+      await q.getByRole('heading', { name: 'Confirm your passkeys' }).waitFor()
+      assert.deepEqual(await q.getByRole('listitem').allTextContents(), ['Staff passkey', 'Partner passkey'])
+      await q.getByRole('button', { name: 'Confirm staff passkey' }).waitFor()
+      await seedStaffStepup(c, 'partner'); await q.reload()
+      await q.getByRole('listitem').filter({ hasText: 'Staff passkey: Done' }).waitFor()
+      await q.getByRole('button', { name: 'Confirm partner passkey' }).waitFor()
+      assert.deepEqual(await audit(q), [])
+      await q.screenshot({ path: 'e2e/.out/99-studio-agent-1b-check.png' })
+      await q.setViewportSize({ width: 390, height: 844 })
+      assert.equal(await q.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scroll at 390')
+      await q.getByRole('button', { name: 'Confirm partner passkey' }).waitFor()
+      await q.screenshot({ path: 'e2e/.out/99-studio-agent-1b-check-390.png' })
+      await c.close()
+    })
+    await t.step('1a: both checks made, on another store: Open the test store, then Studio', async () => {
+      const [{ id: other }] = await db`insert into tenants (slug, name) values (${'e2e-studio-other-' + Date.now().toString(36)}, 'Other shop') returning id`
+      await db`insert into members (tenant_id, user_id, role) values (${other}, ${P.id}, 'staff')`
+      // One partner store, as drawn: earlier flows link this partner to their stores too (several read state 1).
+      const paused = await db`update partner_links l set removed_at = now() from partners p
+        where p.id = l.partner_id and p.user_id = ${P.id} and l.tenant_id <> ${S} and l.removed_at is null returning l.tenant_id`
+      try {
+        const { c, q } = await entry({}, other)
+        await q.getByRole('heading', { name: 'Studio runs on Kesar test' }).waitFor()
+        assert.deepEqual(await audit(q), [])
+        await q.screenshot({ path: 'e2e/.out/99-studio-agent-1a-store.png' })
+        await q.getByRole('button', { name: 'Open Kesar test' }).click()
+        await q.waitForURL(/\/partner\/studio$/)
+        await q.getByText('No requests yet').waitFor()
+        await c.close()
+      } finally {
+        if (paused.length) await db`update partner_links set removed_at = null where tenant_id in ${db(paused.map((r) => r.tenant_id))} and removed_at > now() - interval '10 minutes'`
+        await db`delete from members where tenant_id = ${other}`.catch(() => {}); await db`delete from tenants where id = ${other}`.catch(() => {})
+      }
+    })
+    await t.step('Open Studio on Partner workspace › Clients: one click to Studio on that store; hidden for a person Studio refuses', async () => {
+      // Owner 2026-11-24, docs/mockups/2026-11-24-open-studio-button.html. The store comes from the person's own list.
+      const c = await signedIn(t.browser, 'partner', { viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' })
+      const q = await c.newPage(); q.setDefaultTimeout(15_000); q.on('pageerror', (e) => t.errors.push(e.message))
+      await q.goto(CONSOLE + '/partner')
+      const row = q.getByRole('row').filter({ hasText: 'Kesar test' })
+      await row.waitFor()
+      await row.getByRole('button', { name: 'Open Studio' }).click()
+      await q.waitForURL(/\/partner\/studio$/)
+      await q.getByText('No requests yet').waitFor()
+      // The client's own page carries it beside Open store.
+      await q.goto(CONSOLE + '/partner')
+      await row.getByRole('link', { name: 'Kesar test' }).click()
+      await q.getByRole('button', { name: 'Open store' }).waitFor()
+      await q.getByRole('button', { name: 'Open Studio' }).waitFor()
+      // Not Frrata staff: no button, on either screen, and nothing to tell why.
+      await db`delete from platform_staff where user_id = ${P.id}`
+      await q.reload()
+      assert.equal(await q.getByRole('button', { name: 'Open Studio' }).count(), 0, 'a person Studio refuses sees no button on the client page')
+      await q.goto(CONSOLE + '/partner')
+      await q.getByRole('row').filter({ hasText: 'Kesar test' }).waitFor()
+      assert.equal(await q.getByRole('button', { name: 'Open Studio' }).count(), 0, 'nor on the Clients list')
+      await db`insert into platform_staff (user_id, email, role) values (${P.id}, ${P.email}, 'support') on conflict (user_id) do nothing`
+      await c.close()
+    })
     const { ctx, p } = await open({ width: 1280, height: 860 })
     const chat = p.getByRole('complementary', { name: 'Chat' }), insp = p.getByRole('complementary', { name: 'Inspector' })
     const ask = chat.getByRole('textbox', { name: 'Ask for a change' })
@@ -110,10 +198,38 @@ export default {
     await t.step('states 7 and 8: the store’s own preview; Code and Checks empty', async () => {
       await p.getByText('Store preview').first().waitFor()
       await p.getByText('Drafts included').waitFor()
-      assert.equal(await p.locator('iframe[title="Store preview"]').getAttribute('src'), '/console/preview')
-      // Framed by the console, same origin only: the store's own page is drawn in the pane (not refused).
+      // The store alone (owner 2026-11-23): its own bare document, sandboxed with nothing but same-origin.
+      const pane = p.locator('iframe[title="Store preview"]')
+      assert.equal(await pane.getAttribute('src'), '/console/studio-preview')
+      assert.equal(await pane.getAttribute('sandbox'), 'allow-same-origin')
       const frame = p.frameLocator('iframe[title="Store preview"]')
-      await until(async () => ((await frame.locator('body').innerText().catch(() => '')) ?? '').trim().length > 0, 15_000)
+      await frame.getByText('Kesar test').first().waitFor()
+      // No console in the frame: no console or Admin link, no Building-for bar, no Hand over, no Back to products.
+      const out = await frame.locator('a[href]').evaluateAll((as) => as.map((a) => a.getAttribute('href')).filter((h) => /^\/(console|admin|partner)(\/|$)/.test(h) && !/^\/console\/studio-preview(\/|$)/.test(h)))
+      assert.deepEqual(out, [], 'a link out of the store preview')
+      for (const words of ['Hand over', 'Back to products', 'Building for', 'No owner yet']) assert.equal(await frame.getByText(words).count(), 0, `"${words}" in the store preview`)
+      // A link inside the store moves the frame within the preview, never Studio's window.
+      const inner = frame.locator('a[href^="/console/studio-preview/"]').first()
+      if (await inner.count()) {
+        await inner.click()
+        await until(async () => p.frames().some((f) => f.url().includes('/console/studio-preview/')), 10_000)
+        assert.ok(p.url().endsWith('/partner/studio'), 'Studio itself never navigated')
+      }
+      // Framing: the store-only preview by the console itself only; the console's own preview and every console page never.
+      const head = async (path, c = ctx) => (await c.request.get(CONSOLE + path, { maxRedirects: 0 })).headers()
+      const sp = await head('/console/studio-preview')
+      assert.equal(sp['x-frame-options'], 'SAMEORIGIN')
+      assert.match(sp['content-security-policy'] ?? '', /frame-ancestors 'self'/)
+      for (const path of ['/console/preview', '/console/products', '/admin']) assert.equal((await head(path))['x-frame-options'], 'DENY', `${path} may be framed`)
+      // Not for anyone else: the store's own owner (no Studio) gets nothing; the store is never taken from the URL.
+      const other = await signedIn(t.browser, 'owner', { viewport: { width: 800, height: 600 } })
+      await other.addCookies([{ name: 'frata_tenant', value: S, domain: 'localhost', path: '/' }])
+      assert.equal((await other.request.get(CONSOLE + '/console/studio-preview', { maxRedirects: 0 })).status(), 404)
+      const asked = await ctx.request.get(CONSOLE + `/console/studio-preview?tenant=${KESAR}`, { maxRedirects: 0 })
+      assert.equal(asked.status(), 200)
+      assert.ok((await asked.text()).includes('Kesar test'), 'a URL parameter chose another store')
+      await other.close()
+      await p.goto(URL); await p.getByText('Store preview').first().waitFor()
       await insp.getByRole('tab', { name: 'Code' }).click()
       await insp.getByText('No code yet').waitFor()
       await insp.getByRole('tab', { name: 'Checks' }).click()
@@ -149,6 +265,46 @@ export default {
       await p.screenshot({ path: 'e2e/.out/99-studio-agent-5-failed.png' })
       assert.deepEqual(await audit(p), [], 'axe at 1280')
     })
+    await t.step('K3: each request holds and settles credits; not enough credits refuses the Send in Credits and billing’s words', async () => {
+      const [u] = await db`select reserved, closed_at is not null as closed from partner_credit_uses where partner_id = ${PID} and kind = 'turn' order by created_at limit 1`
+      assert.equal(u.reserved, 9, 'a request holds its ceiling in credits')
+      assert.equal(u.closed, true, 'and is settled once it ends')
+      const [{ n: left }] = await db`select coalesce(sum(credits), 0)::int as n from partner_credit_entries where partner_id = ${PID}`
+      await db`update partner_credit_entries set credits = credits - ${left - 3} where partner_id = ${PID} and kind = 'grant'`
+      try {
+        await say('Add a size chart to Product')
+        await chat.getByText('Not enough credits. Buy credits to continue.').waitFor()
+        assert.equal(await ask.inputValue(), 'Add a size chart to Product', 'what was typed stays')
+        await p.screenshot({ path: 'e2e/.out/99-studio-agent-k3-balance.png' })
+      } finally { await db`update partner_credit_entries set credits = credits + ${left - 3} where partner_id = ${PID} and kind = 'grant'` }
+    })
+
+    await t.step('K1: on an open store with an owner, Apply sends the change to the owner; Declined follows the owner', async () => {
+      await db`insert into members (tenant_id, user_id, role) values (${S}, ${USERS.owner.id}, 'owner') on conflict do nothing`
+      await db`update shop_settings set published_at = now() where tenant_id = ${S}`
+      // The fake proposes #7A2A1E, live since the first Apply: an accent the store already has makes no card.
+      await db`update brand_tokens set color_accent = '#1F3A5F' where tenant_id = ${S}`
+      try {
+        await p.reload()
+        await say('Make the accent warmer')
+        const card = chat.getByRole('region', { name: 'Colours for Brand' }).last()
+        await until(async () => { if (!(await card.getByRole('button', { name: 'Apply' }).isVisible())) { await cron(); return false } return true }, 30_000)
+        const before = (await db`select version from brand_tokens where tenant_id = ${S}`)[0].version
+        await card.getByRole('button', { name: 'Apply' }).click()
+        await card.getByText('Sent to the owner').waitFor()
+        assert.equal((await db`select version from brand_tokens where tenant_id = ${S}`)[0].version, before, 'nothing live before the owner says so')
+        const [w] = await db`select id from brand_proposals where tenant_id = ${S} and decided_at is null`
+        assert.ok(w, 'the store’s one waiting change, as a partner’s own Brand save makes')
+        await p.screenshot({ path: 'e2e/.out/99-studio-agent-k1-sent.png' })
+        await db`update brand_proposals set decided_at = now(), decision = 'declined', decided_by = ${USERS.owner.id} where id = ${w.id}`
+        await p.reload()
+        await chat.getByRole('region', { name: 'Colours for Brand' }).last().getByText('Declined by the owner').waitFor()
+      } finally {
+        await db`update shop_settings set published_at = null where tenant_id = ${S}`.catch(() => {})
+        await db`delete from members where tenant_id = ${S} and user_id = ${USERS.owner.id}`.catch(() => {})
+      }
+    })
+
     await t.step('state 3: a slow step: what was done, what is running, Stop', async () => {
       // A turn caught mid-run, written as the advance would leave it (the fake answers too fast to see one).
       await db`update studio_sessions set ended_at = now(), end_reason = 'stopped' where tenant_id = ${S} and ended_at is null`

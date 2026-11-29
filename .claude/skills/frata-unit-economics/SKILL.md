@@ -2,9 +2,9 @@
 name: frata-unit-economics
 description: Use when setting or changing Frata's pricing tiers, per-order fee, what a tier includes, or when computing profit per order, contribution per ₹100, RTO impact, ad savings, break-even tenants or funding need - to keep every number a dated hypothesis with its test, and to compare against the right baseline.
 metadata:
-  version: 2.19.1
+  version: 2.23.0
   owner: owner
-  verified: 2026-11-16
+  verified: 2026-11-24
   covers: ["src/domains/orders/profit.ts", "src/domains/money/**"]
 ---
 
@@ -227,6 +227,18 @@ higher caps, review of big sends, export/API.
 | An upgrade from the card is not undone within 60 days | pricing-ladder spec · 2026-11-11 | downgrades within 60 days of a `source: featured` change |
 | Frrata gives up ₹500–₹26,500 a month per shop that moves up from the card | review · 2026-11-11 | invoices before and after, per moved shop |
 
+## The dollar rate: one rule (owner, 2026-11-24; fixes three rates in the records)
+The rate is the one **staff type in Admin** (the owner, often: "exchange rate, I'll enter quite often, i'll type",
+2026-11-24), kept as a dated row by `src/lib/admin/fx-rate.ts` (`app_fx_rate_set`, audited). It is the **only** rate
+the running product uses: a rupee figure a turn charges is that day's typed rate × 1.10; with no rate typed in the last
+4 days (`RATE_MAX_AGE_DAYS`) every Studio turn is refused.
+- **Plans, ADRs and reviews** (anything not charged to a person) use **₹94 a dollar** (₹93.93, x-rates.com, 2026-11-16)
+  as the *base*, and **₹103.40** (₹94 × 1.10) as the *loaded* figure for a vendor's list price. ₹103.40 is the base with
+  the loading, not a third rate.
+- **₹88** (the 2026-11-15 assumption in ADR-0017's tables, the V1 plan and older research) is retired; a figure
+  reused from there is restated at ₹94 base with the date it was restated. When the typed rate moves more than 3% from
+  ₹94, this line is updated in the same commit with its date.
+
 ## Studio credits and code-site hosting (owner-approved 2026-11-16; `docs/specs/2026-11-16-studio-agent.md` § 8; hypotheses)
 
 - **The credit** = ₹6.33 of **loaded** cost. Loaded cost = the vendors' list cost (Managed Agents' `usage.list_cost`, the
@@ -239,6 +251,11 @@ higher caps, review of big sends, export/API.
   the free 20 end after 90 days, once per PAN or GSTIN; every bought credit (seat, pack, typed) lasts 12 months; Any amount
   20–4,000; ₹1,999 kept at 2.99× after a 2% fee with Amex, Diners and international cards off. Seats and credits
   stay outside the partner share.
+- **Studio → Studio Plus starts at once** (owner 2026-11-23, option B): Plus's first month is paid that day, 500 credits
+  now, a new cycle from that day; Studio credits left keep their own use-by dates; the Studio fee already paid is never
+  refunded or split by days (a split would refund up to ₹2,899.03 before GST on day 1 while the partner keeps all 150
+  credits). Every credit still sells at ₹19.99–20.00; Studio Plus → Studio waits for the renewal. Hypotheses: carried-over
+  seat lots spent by day 90; a move not undone within 60 days (review, 2026-11-23).
 - **Costs are net of GST.** Frrata claims the GST input credit on every bill it pays (Anthropic, Vercel, GitHub and
   the rest; owner, 2026-11-16), so list cost is the cost.
 - **Inputs:** Opus 5.5 $4 in, $20 out, cache read $0.20, 5-minute write $5, 1-hour write $8 per million; Managed Agents
@@ -249,7 +266,8 @@ higher caps, review of big sends, export/API.
 - **A typical 8-page site:** $14.97 list → ₹1,548 loaded → **251 credits** → ₹5,017 + GST (₹5,921); Frrata keeps ₹3,469
   before overheads. Without a logo ≈ 249; on Sonnet 5.5 ≈ 137. Sensitivity: 40k output a page 307; every pause re-writes
   80k 331; both 387; 1-hour writes 279. So the target median is ≤ 280, and the proof includes real pauses.
-- **Budgets:** 40 credits a turn (120 at most), 300 a person a day, a monthly cap per person set by the partner owner, the
+- **Budgets:** a Studio turn reserves its USD ceiling at the day's rate × 1.10 (V3b K3: $0.50 → 9 credits at ₹94.20;
+  the definer's default 40, 120 at most, when no estimate is given), 300 a person a day, a monthly cap per person set by the partner owner, the
   partner's client budget (warn 80%, pause 100%), ₹25,000 list cost a day platform-wide for the first three months.
 - **Hosting is not priced:** at ADR-0017's guess (0.3 MB and 5 requests a view, bom1 $0.20 a GB, $2.20 a million) Launch
   ₹294, Growth ₹2,937, Scale ₹9,764 a month, 7.6–19.1% of Frrata's revenue on the illustrative shapes: all three cross

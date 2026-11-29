@@ -75,8 +75,8 @@ export default {
       await pia.getByText('Make your first client store').waitFor()
       await pia.getByRole('link', { name: 'New client store' }).first().click()
       await pia.getByLabel('Brand’s store name').fill('Mitti Handloom')
-      await pia.getByText('Free', { exact: true }).waitFor()
-      await pia.getByLabel('Pickup PIN code', { exact: true }).fill('302001')
+      await pia.getByText('Available', { exact: true }).waitFor()
+      assert.equal(await pia.getByLabel('Pickup PIN code', { exact: true }).count(), 0, 'O1: no PIN code on New client store')
       await pia.getByRole('button', { name: 'Create Mitti Handloom' }).click()
       await pia.getByText('Building for Mitti Handloom').waitFor()
       ;[{ id: T }] = await db`select id from tenants where slug = 'mitti-handloom'`
@@ -84,6 +84,7 @@ export default {
       assert.deepEqual(m.map((r) => r.role), ['partner'])
       const [l] = await db`select share_bps, share_months, notice_days, share_starts_at from partner_links where tenant_id = ${T}`
       assert.deepEqual([l.share_bps, l.share_months, l.notice_days, l.share_starts_at], [2000, 24, 90, null])
+      assert.equal((await db`select pickup_pincode from shop_settings where tenant_id = ${T}`)[0].pickup_pincode, null)
       await pia.screenshot({ path: t.out('building') })
     })
 
@@ -91,7 +92,7 @@ export default {
       await pia.goto(CONSOLE + '/console/settings/online-payments')
       await pia.getByText('Only the store’s owner can connect online payments').waitFor()
       await pia.goto(CONSOLE + '/console/settings/people')
-      await pia.getByText('Only the owner or a manager can see people').waitFor()
+      await pia.getByText('Only the owner or a Manager can see people').waitFor()
       await pia.goto(CONSOLE + '/console/settings/store')
       await pia.getByRole('heading', { name: 'Store details', level: 1 }).waitFor() // the store's name and logo are the partner's to build
     })
@@ -141,7 +142,7 @@ export default {
 
     await t.step('the owner removes the partner; access ends', async () => {
       await neha.goto(CONSOLE + '/console/settings/people')
-      await neha.getByText('Built this store', { exact: false }).waitFor()
+      await neha.getByRole('region', { name: 'Partner' }).getByText('Pia Studio').first().waitFor()
       // The row's button is a bin named for the partner (2026-11-22); the dialog's destructive button carries the same name.
       await neha.getByRole('button', { name: 'Remove Pia Studio', exact: true }).first().click()
       await neha.getByRole('dialog').getByRole('button', { name: 'Remove Pia Studio', exact: true }).click()

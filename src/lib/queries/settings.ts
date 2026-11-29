@@ -1,18 +1,19 @@
 import 'server-only'
 import { mainHostFor } from './addresses'
 import { and, eq, getTableColumns, gte } from 'drizzle-orm'
-import { members, planVersions, shopPolicies, shopSettings, tenantPlans, tenants } from '@/lib/db/schema'
+import { members, pincodes, planVersions, shopPolicies, shopSettings, tenantPlans, tenants } from '@/lib/db/schema'
 import { notices } from '@/lib/db/schema-email'
 import { istDayStart } from '@/domains/time/day'
-import type { AskPage } from '@/domains/settings/owner-only'
+import { lockedFor, lockOf, type AskPage } from '@/domains/settings/owner-only'
+import { formValues, sectionFor, type SectionKey, type Values } from '@/domains/settings/sections'
+import { SETUP_FIELDS, type SetupPopup } from '@/domains/settings/fields'
+import { moduleAccessIn } from './modules'
 import { withTenant } from '@/lib/db/tenant'
 import type { Tx } from '@/lib/db'
 import type { ShipCosts } from '@/domains/settings/ship-costs'
 import { seesCosts, type MemberRole } from '@/domains/tenancy/roles'
-import { paise } from '@/domains/money/paise'
 import { hsnDigitsFor, type TurnoverBand } from '@/domains/tax/rates'
-import { BUILT_PAGES, readyToOpen, setupSteps, type SetupStep } from '@/domains/setup/checklist'
-import { formatInr } from '@/lib/format'
+import { readyToOpen, setupSteps, type SetupStep } from '@/domains/setup/checklist'
 import { activeProductCount, paymentStatusFor } from './payments'
 
 // The settings row WITHOUT the shop's shipping-cost estimates: a merchant's cost, read only through shipCostsIn by
@@ -29,6 +30,15 @@ export async function shopWithSettings(tenantId: string) {
   })
 }
 
+/** Settings › Store: where the saved pickup PIN code is (India Post's directory), or null when unset or unknown. One
+ *  statement, read beside the page's other reads (O1·5). */
+export async function pickupPlace(tenantId: string): Promise<{ city: string; state: string } | null> {
+  const [row] = await withTenant(tenantId, (tx) => tx.select({ city: pincodes.city, state: pincodes.state })
+    .from(shopSettings).innerJoin(pincodes, eq(pincodes.pincode, shopSettings.pickupPincode))
+    .where(eq(shopSettings.tenantId, tenantId)).limit(1))
+  return row ?? null
+}
+
 /** Policy pages the merchant rewrote by hand, by kind. */
 export async function policyOverrides(tenantId: string): Promise<Record<string, string>> {
   const rows = await withTenant(tenantId, (tx) =>
@@ -38,7 +48,8 @@ export async function policyOverrides(tenantId: string): Promise<Record<string, 
 }
 
 
-export type Setup = { name: string; address: string; open: boolean; steps: SetupStep[]; done: number; ready: boolean; left: SetupStep[] }
+/** `sell`: the first thing the store sells, which paints the setup card's store sketch (store-card.tsx). */
+export type Setup = { name: string; address: string; sell: string | null; open: boolean; steps: SetupStep[]; done: number; ready: boolean; left: SetupStep[] }
 
 /**
  * The setup checklist as Home (before the shop opens) and /console/setup read it, once (U·4 review: one read, not
@@ -49,12 +60,12 @@ export async function setupFor(tenantId: string): Promise<Setup | null> {
   if (!shop) return null
   const address = await mainHostFor(tenantId, shop.slug)
   const steps = setupSteps({
-    shopName: shop.name, address, productCount: products,
+    productCount: products,
     legalName: shop.settings.legalName, grievanceName: shop.settings.grievanceName, grievanceEmail: shop.settings.grievanceEmail, grievancePhone: shop.settings.grievancePhone,
-    codOn: shop.settings.codOn, codMaxPaise: shop.settings.codMax, paymentsConnected: !!pay?.connected && pay.mode === 'live' && !!pay.webhookSeenAt, publishedAt: shop.settings.publishedAt,
-  }, BUILT_PAGES, (p) => formatInr(paise(p)))
+    codOn: shop.settings.codOn, paymentsConnected: !!pay?.connected && pay.mode === 'live' && !!pay.webhookSeenAt, publishedAt: shop.settings.publishedAt,
+  })
   return {
-    name: shop.name, address, open: !!shop.settings.publishedAt, steps, done: steps.filter((s) => s.done).length, ready: readyToOpen(steps),
+    name: shop.name, address, sell: shop.settings.sells[0] ?? null, open: !!shop.settings.publishedAt, steps, done: steps.filter((s) => s.done).length, ready: readyToOpen(steps),
     left: steps.filter((s) => !s.done && s.key !== 'publish'),
   }
 }
@@ -152,4 +163,37 @@ export async function shopSells(tenantId: string): Promise<string[]> {
 /** A new shop's starting HSN, from what it sells (sign-up, plan 2026-11-09-gst-core-and-categories): a prefill for new products. */
 export async function setStartingHsn(tenantId: string, hsn: string) {
   await withTenant(tenantId, (tx) => tx.update(shopSettings).set({ defaultHsn: hsn }).where(eq(shopSettings.tenantId, tenantId)))
+}
+
+export type SetupPopupRead = {
+  /** The popup's fields as its form draws them (rupees as text; the Registration choice). */
+  values: Values
+  version: number
+  /** Business details are the owner's page once the store has an owner (PP1): the popup shows them as facts. */
+  locked: boolean
+  /** Pay on delivery's limit is Delivery Zones' while it is usable: the popup shows it as text. */
+  held: boolean
+}
+
+/**
+ * What a setup popup reads when it opens (plan 2026-11-23-o2a-setup-card O2a·5), in one transaction: its own columns
+ * (SETUP_FIELDS), the row's version, customer care's email (the grievance email's prefill), whether the details are
+ * locked for this caller, and for payments whether Delivery Zones holds the limit. No cost column.
+ */
+export async function setupPopupFor(tenantId: string, role: MemberRole, support: boolean, popup: SetupPopup): Promise<SetupPopupRead | null> {
+  return withTenant(tenantId, async (tx) => {
+    const [row] = await tx.select({ name: tenants.name, settings: settingsColumns }).from(tenants)
+      .innerJoin(shopSettings, eq(shopSettings.tenantId, tenants.id)).where(eq(tenants.id, tenantId)).limit(1)
+    if (!row) return null
+    const stored: Record<string, unknown> = { ...row.settings, name: row.name }
+    const values: Values = {}
+    for (const [key, keys] of Object.entries(SETUP_FIELDS[popup]) as [SectionKey, readonly string[]][]) {
+      const form = formValues(sectionFor(key)!, stored)
+      for (const k of keys) values[k] = form[k]!
+    }
+    if (popup === 'details' && !String(values.grievanceEmail ?? '').trim()) values.grievanceEmail = row.settings.supportEmail
+    const locked = popup === 'details' && lockOf(lockedFor(role, await hasOwnerIn(tx, tenantId), support), 'business')?.whole === true
+    const held = popup === 'payments' && (await moduleAccessIn(tx, tenantId, new Date())).delivery_zones.usable
+    return { values, version: row.settings.version, locked, held }
+  })
 }

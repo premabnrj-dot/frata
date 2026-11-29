@@ -240,10 +240,10 @@
     "why": "Owner, 2026-11-15 (P2 Clients mockup v2): \"Website keys\" opens Console › Settings › Website, the brand's own site built as code on the Storefront API"
   },
   {
-    "file": "src/app/(console)/console/_components/open-shop.tsx",
+    "file": "src/app/(console)/console/_components/setup/open-store.tsx",
     "rule": "W4",
     "text": "website",
-    "why": "Drawn verbatim in the approved Studio workbench mockup screen 2 (owner, 2026-11-22): Website names the brand's own site built as code on the Storefront API, never the store itself (glossary § Surfaces)"
+    "why": "D0·3's refusal, moved with \"Open your store?\" from open-shop.tsx (O2a·8): drawn verbatim in the approved Studio workbench mockup screen 2 (owner, 2026-11-22): Website names the brand's own site built as code on the Storefront API, never the store itself (glossary § Surfaces)"
   },
   {
     "file": "src/app/(console)/console/shop-actions.ts",
@@ -292,5 +292,17 @@
     "rule": "W4",
     "text": "websites",
     "why": "Approved C1 mockup (2026-11-22, Client budgets: \"New websites · Start at 300 credits\"); Website is the glossary's exception for a brand's own site built as code"
+  },
+  {
+    "file": "src/domains/catalogue/packs/shared.ts",
+    "rule": "W1",
+    "text": "Beauty, personal care and wellness products can be returned only unopened",
+    "why": "The returns page's legal sentence, moved unchanged from src/domains/policies/render.ts (shopper-facing and legal, outside N3's scope) into its category pack (plan 2026-11-23-c1-category-packs); the policies keep their wording"
+  },
+  {
+    "file": "src/domains/catalogue/packs/shared.ts",
+    "rule": "W2",
+    "text": "Beauty, personal care and wellness products can be returned only unopened",
+    "why": "The returns page's legal sentence, moved unchanged from src/domains/policies/render.ts (shopper-facing and legal, outside N3's scope) into its category pack (plan 2026-11-23-c1-category-packs); the policies keep their wording"
   }
 ]

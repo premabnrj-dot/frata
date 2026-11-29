@@ -2,7 +2,7 @@
 name: frata-architecture
 description: Use when adding a page, route, server action, query, database table, migration, webhook, cron or connector to Frata, or when deciding where code belongs, how tenant isolation and auth are enforced, how money is stored, or how data reaches a component.
 metadata:
-  version: 3.11.0
+  version: 3.20.1
   owner: owner
   verified: 2026-11-23
   decisions: [ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0006, ADR-0007, ADR-0008, ADR-0012, ADR-0013, ADR-0015, ADR-0018, ADR-0020]
@@ -62,6 +62,8 @@ src/components/  rendering primitives: data/, layout/, ui/, nav/
   React cache keyed by user id), shared by the layout and the page, as plain parallel reads, never a transaction
   holding one of Admin's two connections. A source that fails is logged and left out ("uncounted", never 0); the nav
   waits at most 1.5 s, then shows no counts. EkCode, Email and Infrastructure have no source (their reads take seconds).
+- **Admin › Costs** (2026-11-23, drizzle/0172, proof § 102, `check:tenant` § 10): platform tables only `frata_admin`
+  touches; every export re-checks `ADMIN_ONLY` — [reference/money-and-gst.md](reference/money-and-gst.md) § Admin › Costs.
 - **Money in Admin needs a fresh passkey** (`confirmedRecently`): Issue, Record payment, Credit note, Record refund.
   `frata_admin` only reads `frrata_payments`; the refund is written by `app_record_frrata_refund` (0138), once.
 - **Activity** reads named columns only (never `detail`), 50 a page on the `(at, id)` keyset with the row comparison,
@@ -105,29 +107,10 @@ src/components/  rendering primitives: data/, layout/, ui/, nav/
   that holds shopper data. A platform sweep uses a definer that returns ids only (S4).
 - Admin takes tenant ids from forms (it is cross-tenant by role); every Admin
   write still matches `tenant_id` **and** the row id together.
-
-### The analytics database (A·2, ADR-0013, 2026-11-11; plan docs/plans/2026-11-11-guardrails-infra-a2.md § A2·1 as built)
-
-- Visits live in a **second Postgres** (`frata-analytics`), migrated from `drizzle-analytics/`
-  (`drizzle.analytics.config.ts`, `npm run db:generate:analytics`), schema in `src/lib/db/analytics-schema.ts`.
-  The same locks: `frata_app` with RLS, `withAnalyticsTenant` (`src/lib/db/analytics.ts`), the
-  tenant from `requireMember` or the host. `check:tenant` § 8 and `scripts/verify/analytics-tenancy.sql` hold it.
-- Never open it inside a main-database transaction or await it from one; it may be down, and Console › Analytics then says "Visits unavailable". A rate of orders per visit divides
-  only over a window visits fully cover (`coverage` in `src/domains/analytics/traffic.ts`).
-- Raw events are written only through `ingest_events()` and read only by the fold. Partitions live in `ev`, which
-  has no grant; a new grant there is a bug. Rollups keep raw source inputs, classified on read (§ Attribution).
-- Role settings there use `alter role … in database` (a throwaway server shares its roles with the main database).
-- **The visit beacon** is `src/beacon/fe.ts`, built into `public/fe.js` (`npm run build:beacon`; `check:beacon` fails a
-  stale file, the 1.7 kB ceiling, a cost field, `href`/`hash`/cookies or a DOM write). It is not a React island: no shop
-  page's script grows. Its rules shared with the server are in `src/domains/analytics/beacon-rules.ts`, never copied.
-  Its ingest `/api/shop/e` (`src/lib/analytics/ingest.ts`) is off until `ANALYTICS_INGEST_ON`. It runs the header
-  checks before the cached shop lookup, stores paths only as the shop's own shapes, and drops personal-looking tags. A
-  page tells the beacon what happened with a server-drawn `<i hidden data-fe=…>` marker, never with component code.
-- Its migrations never go to the main project. Both databases are named `postgres`, and 0000 refuses to run there.
-  They reach the analytics project only as the paste from `scripts/ops/analytics-paste.mjs` (docs/setup.md
-  § Analytics database), never through the main account's Supabase tools.
-- Grant each object by name, with the exact privilege. TRUNCATE ignores RLS. No default-privilege grants, no
-  `alter policy` (drop and create), and nothing ever disables RLS. `check:tenant` § 8 fails each.
+- **A definer's new version is expand-then-contract** (O1, 2026-11-23): add vN+1 in a migration applied before the push
+  and move the app to it; drop the old in a migration whose first line is `-- apply: after-live`, applied only once the
+  new build serves and the old functions have run out. A rollback past the drop re-creates the old functions WITH their
+  revoke/grant (`docs/setup.md` § Sign-up definers); previews share the database, so open branches move first.
 
 ## Auth
 
@@ -151,6 +134,10 @@ src/components/  rendering primitives: data/, layout/, ui/, nav/
   page. Adding or removing staff, approving a request and removing a passkey need `confirmedRecently` (5 minutes).
   The `staff_*` tables have no grant to any role (definers only, `check:tenant`); the session id comes from
   `getClaims()` with `sub` matched; the cookie is `__Host-frrata_staff` (plain `frrata_staff` on the local e2e stack).
+- **Passkeys off** (owner 2026-11-23, drizzle/0171): a master admin turns passkeys off for everyone on Admin › Staff
+  (`app_admin_passkeys_set`, their own passkey in the last 5 minutes; on needs none). While `app_passkeys_off()`, every
+  definer that follows `app_partner_need` or a staff step-up counts this sign-in as checked; passkey lists, adds and
+  removals keep the real check, so their screens say "Passkeys are off". Read the state through `passkeys()` (`session.ts`).
 - **Partner passkeys** (T1b, 2026-11-15; `docs/specs/2026-11-15-partner-login.md`, drizzle/0128–0129): the same design
   for partner people. `app_access_for(user, session, staff hash, partner hash)` counts a `members` row with a
   `partner_member_id` only with a live partner step-up (answers `partnerConfirmedAt` and `partnerHeld`). `requirePartner`
@@ -235,10 +222,11 @@ src/components/  rendering primitives: data/, layout/, ui/, nav/
   new owner's verified email for the shop's trial or ends it (one trial per business). A partner shop's trial starts at
   creation and it cannot be published until it has an owner (trigger in 0066). A partner's cap counts its
   shops not yet handed over, and a shop with no owner is never billed (`app_shops_to_bill`).
-- **Studio credits** (C1, 2026-11-22; plan `docs/plans/2026-11-22-c1-credits.md`, drizzle/0163–0164, proof § 89): ten
-  platform-scope tables (`partner_billing`, `partner_seats`, `partner_credit_purchases`, `partner_invoices`,
+- **Studio credits** (C1, 2026-11-22; plan `docs/plans/2026-11-22-c1-credits.md`, drizzle/0163–0165 and 0168–0169, proof
+  § 89): eleven platform-scope tables (`partner_billing`, `partner_seats`, `partner_credit_purchases`, `partner_invoices`,
   `partner_credit_uses`, `partner_credit_entries`, `partner_client_budgets`, `partner_credit_notices`, `partner_credit_tries`,
-  `fx_rates`) that NO Frrata role reads (P2's pattern; `check:tenant` names them). The ledger is `partner_credit_entries`,
+  `fx_rates`, `partner_mandate_cancels`) that NO Frrata role reads (P2's pattern; `check:tenant` names them; the one carve-out is
+  `admin_fx_rate_latest()`, a definer that gives `frata_admin` the latest rate row for Admin › Costs, drizzle/0172). The ledger is `partner_credit_entries`,
   append-only lots and draws; a balance is a sum, never stored. Rows that point at each other carry the partner in a
   composite foreign key on `(partner_id, id)` (`partner_links` and `partner_members` gained that key), and those keys are
   RESTRICT: a tenant or partner person with Studio uses can't be deleted until an erase flow decides what happens to them.
@@ -250,7 +238,10 @@ src/components/  rendering primitives: data/, layout/, ui/, nav/
   free 20 are granted by a trigger on `partners` (approval is a plain update). The SQL restates the pure rules in
   `src/domains/studio/credits.ts`; `sql-drift.test.ts` pins the numbers. Their background work runs hourly in `/api/cron/credits`
   (`src/lib/studio/run.ts`): stragglers, seat renewals and their notices, renewal orders, refunds, mandate cancels and the
-  partner's emails, never in the daily outbox job. ONE billing inbox serves both families (drizzle/0165):
+  partner's emails, never in the daily outbox job. A mandate no longer used goes on `partner_mandate_cancels` (a queue,
+  never one overwritten slot) and the run cancels it with retries. Studio → Studio Plus starts at once (C1·B, 0169):
+  a start buys only with a token, and never on a day the old seat's renewal is also taken (the claim waits for an open
+  start; a start captured after a renewal was claimed is refunded). ONE billing inbox serves both families (drizzle/0165):
   `/api/webhooks/billing` and `app_apply_billing_event` route a partner's payment by OUR stored order id, a token event to
   both merchant and partner mandates, and a refund Frrata didn't make or a dispute to a clawback (what was spent becomes a
   debt, `app_pc_debt`, paid from bought credits). A change to the merchant billing webhook is a change to partner credits:
@@ -300,7 +291,7 @@ src/components/  rendering primitives: data/, layout/, ui/, nav/
   carry a per-request script nonce (`signedInCsp`, set by the middleware, which REPLACES next.config's
   header of the same name, so it carries the whole policy and X-Frame-Options; e2e 12-security). Framed only by the
   console itself (SAMEORIGIN, `frame-ancestors 'self'`, on the console host; DENY elsewhere): `/console/theme-preview/*`
-  and, for Studio's preview pane, `/console/preview[/*]` (`src/lib/__tests__/framing.test.ts`).
+  and, for Studio's preview pane, `/console/studio-preview[/*]`: the store alone, `requireStudio`'s store only, in an iframe sandboxed to `allow-same-origin` (owner 2026-11-23; `/console/preview` is DENY like every console page; `src/lib/__tests__/framing.test.ts`).
 - **Route handlers are not server actions:** Next checks Origin for actions
   only. A cookie-authenticated POST route checks `Origin` itself, as
   `requireShop` does; `requireShop` also weighs `Sec-Fetch-Site` (`src/lib/auth/fetch-site.ts`: sibling stores
@@ -346,6 +337,17 @@ export async function confirmOrder(input: unknown): Promise<{ ok: boolean; error
   }
 }
 ```
+
+- **A popup that saves part of a settings section** (O2a, 2026-11-23) goes through `parseFields` and `SETUP_FIELDS`
+  (`src/domains/settings/fields.ts`): the subsets are named on the server, only the keys sent are written
+  (`Object.hasOwn`), the whole section is checked against the stored values, and the save keeps every page lock
+  (`columnsIn` in `console/settings/save-locks.ts`: PP1, an open store's grievance officer, Delivery Zones' fields)
+  and the version. Never a whole-section parse of a partial form: a field the popup leaves out would be blanked.
+
+**An anonymous action that reads the database** (O1·7, `src/app/start/check-address-open.ts`) is its own `'use server'`
+file in `check:actions`' ENTRY_POINTS with exactly its named exports (EXACT_EXPORTS: a second export fails the gate),
+limited per network (IPv6 /64), per site (IPv6 /48, `netBucket`) and by one global bucket, all failing closed, and
+answers a silent `limited` rather than a false answer; whatever it guards is checked again where it is written.
 
 **A result goes back to the form, never into a URL or a cookie** (feedback plan 2026-11-12, frata-design-language
 § Feedback). A form that posts to a server action is an `<ActionForm action={…}>` (`src/components/ui/action-form.tsx`);
@@ -492,8 +494,9 @@ G4, 2026-11-16); a "§ <name>" named elsewhere is in SKILL.md or in the file lis
 
 | Open | When | Sections |
 |---|---|---|
-| [reference/money-and-gst.md](reference/money-and-gst.md) | anything that stores, computes or moves money (paise, profit, fees, refunds), GST, Razorpay keys, trials | Money, GST, Razorpay keys that stop working, Trials |
-| [reference/catalogue-and-content.md](reference/catalogue-and-content.md) | products (writing, importing, links), a store's content, search and sharing, photos, delivery zones, attribution, EkCode | A store's content, Writing products, Importing products, Catalogue links, Search and sharing, Photos, Delivery, Attribution, EkCode |
+| [reference/money-and-gst.md](reference/money-and-gst.md) | anything that stores, computes or moves money (paise, profit, fees, refunds), GST, Razorpay keys, trials | Money, GST, Razorpay keys that stop working, Trials, Admin › Costs |
+| [reference/catalogue-and-content.md](reference/catalogue-and-content.md) | products (writing, importing, links), what a store sells (category packs), a store's content, search and sharing, photos, delivery zones, attribution, EkCode | A store's content, Category packs, Writing products, Importing products, Catalogue links, Search and sharing, Photos, Delivery, Attribution, EkCode |
 | [reference/modules-themes-sites.md](reference/modules-themes-sites.md) | a module (apps), a theme (retiring, ADR-0014), or the kit and fleet rules for shop websites as code | Modules, Themes, Shop websites as code |
 | [reference/speed.md](reference/speed.md) | a page, query, cache or background job: the budgets, what holds each, and the findings P1–P15 | Speed |
 | [reference/studio.md](reference/studio.md) | Studio's agent: tools and Apply, the advance, the screen, Send, Stop and the cron as built (V3a) | Tools and Apply, The advance, The screen, Send and the cron |
+| [reference/analytics-database.md](reference/analytics-database.md) | visits, the analytics database, its migrations or the visit beacon | The analytics database |

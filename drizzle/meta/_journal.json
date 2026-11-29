@@ -1177,6 +1177,104 @@
       "when": 1795394202000,
       "tag": "0167_studio_access",
       "breakpoints": true
+    },
+    {
+      "idx": 168,
+      "version": "7",
+      "when": 1795415430737,
+      "tag": "0168_studio_mandate_cancels",
+      "breakpoints": true
+    },
+    {
+      "idx": 169,
+      "version": "7",
+      "when": 1795415459782,
+      "tag": "0169_studio_plus_now",
+      "breakpoints": true
+    },
+    {
+      "idx": 170,
+      "version": "7",
+      "when": 1795437628490,
+      "tag": "0170_passkeys_off",
+      "breakpoints": true
+    },
+    {
+      "idx": 171,
+      "version": "7",
+      "when": 1795437674340,
+      "tag": "0171_passkeys_off_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 172,
+      "version": "7",
+      "when": 1795442556635,
+      "tag": "0172_admin_costs",
+      "breakpoints": true
+    },
+    {
+      "idx": 173,
+      "version": "7",
+      "when": 1795457879842,
+      "tag": "0173_people_and_partner_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 174,
+      "version": "7",
+      "when": 1795457936176,
+      "tag": "0174_people_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 175,
+      "version": "7",
+      "when": 1795460873899,
+      "tag": "0175_admin_cash",
+      "breakpoints": true
+    },
+    {
+      "idx": 176,
+      "version": "7",
+      "when": 1795494459589,
+      "tag": "0176_studio_sent",
+      "breakpoints": true
+    },
+    {
+      "idx": 177,
+      "version": "7",
+      "when": 1795494795214,
+      "tag": "0177_studio_credits_turns",
+      "breakpoints": true
+    },
+    {
+      "idx": 178,
+      "version": "7",
+      "when": 1795500182632,
+      "tag": "0178_admin_fx_rates",
+      "breakpoints": true
+    },
+    {
+      "idx": 179,
+      "version": "7",
+      "when": 1795502892242,
+      "tag": "0179_costs_source",
+      "breakpoints": true
+    },
+    {
+      "idx": 180,
+      "version": "7",
+      "when": 1795503802662,
+      "tag": "0180_signup_without_pickup",
+      "breakpoints": true
+    },
+    {
+      "idx": 181,
+      "version": "7",
+      "when": 1795503806230,
+      "tag": "0181_signup_drop_old_definers",
+      "breakpoints": true
     }
   ]
 }

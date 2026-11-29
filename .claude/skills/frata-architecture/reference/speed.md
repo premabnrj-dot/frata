@@ -12,9 +12,9 @@ Budgets. Each says whether a gate holds it yet:
 
 | Budget | Held by |
 |---|---|
-| Shop first-load JS ≤ 120 kB gz | `check:storefront-build` |
+| Shop first-load JS ≤ 120 kB gz; About/FAQ and checkout also have an own-files ceiling (first load minus `rootMainFiles`, measured + 0.5) and a whole-page one (measured + 1.5, ≤ 120), page weight 2026-11-23; lazy chunk hashes are 8 characters (next.config.ts) | `check:storefront-build` |
 | Every shop route ISR; second visit HIT | build + `check:payload` |
-| Console/Admin/partner first-load JS ≤ 150 kB gz (pages pinned at their 2026-11-16 size + 2 kB; customizer 208; sign-in, start, join and the look editor and preview groups not budgeted) | `check:storefront-build` |
+| Console/Admin/partner first-load JS ≤ 150 kB gz (pinned pages at their measured size + 2 kB, last lowered 2026-11-23; customizer 149.7; sign-in, start, join and the preview group not budgeted). Off Vercel a page within 0.5 kB of its limit fails (Vercel builds ~0.3 kB heavier); zod in any first load fails; the shell loads once (`appShell` in next.config.ts). Every failure names `npm run weight -- '<page>'`: the page's first-load files, heaviest first, the components that bring each and the libraries in them | `check:storefront-build` |
 | Largest shop page HTML ≤ 300 kB raw, RSC ≤ 150 kB; lists paged | lists page at 48 (`PAGE_SIZE`, `/products/page/N`, e2e 13-paging); HTML bytes a review |
 | A cached loader entry ≤ 1 MB (Next refuses > 2 MB, silently) | `catalogue-size.int.test.ts` (880 kB at 600 products with an offer; `src/lib/storefront/catalogue-entry.ts`) |
 | A cold shop page ≤ 12 statements, none repeated | review (loaders are `cache()`d since P3) |
@@ -88,3 +88,8 @@ Rules:
 - **A named exception to the 100 ms query budget**: "+ Filter"'s values with counts (`filterValues`) and saved views'
   counts (`viewCounts`) run in their own transaction with `jit = off` and an 800 ms ceiling, streamed or on demand, and
   show no count when they time out; never inside another read's transaction.
+- **A page's popup reads when it opens, never with the page** (O2a, 2026-11-23): Home's setup popups and Delivery
+  Zones' Pickup PIN code load with next/dynamic on first open and call their loader then; the page's own reads stay
+  as they were. **Every async chunk is one more entry in every console page's script loader** (~20 B gzipped each):
+  pages at their pins felt four popup chunks, so related popups share ONE chunk (`setup/popups.ts`), and a rarely drawn
+  part of a pinned page (Settings' LockedFacts, Brand's ReviewCard) loads when drawn rather than raising a pin.

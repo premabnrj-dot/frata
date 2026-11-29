@@ -68,11 +68,24 @@ describe('parseSection', () => {
 
 describe('formValues', () => {
   it('is the inverse of parseSection for every section', () => {
-    const stored = { name: 'Kesar', orderPrefix: 'KS', legalName: 'Kesar LLP', originCountry: 'India', address: 'Indore', supportEmail: 'a@b.in', supportPhone: '9827041000', whatsapp: '', instagram: 'k', grievanceName: 'R', grievanceRole: '', grievanceEmail: 'g@b.in', grievancePhone: '9827041001', accent: 'oxide', displayFont: 'fraunces', tagline: '', shopLanguage: 'hi', returnKind: 'exchange_or_refund', returnDays: 7, codOn: true, codMin: 0, codMax: 300000, codCharge: 4900, codBlockedPincodes: ['793001'], shippingFlat: 7900, freeShippingAbove: 199900, dispatchDays: 2, metroDays: 4, restDays: 7, pricesIncludeGst: true, gstin: null, gstScheme: 'regular', homeState: '23', turnoverBand: 'under_5cr', gstFiling: 'monthly', b2bInvoices: true, defaultHsn: '6211', invoiceSeries: 'KS/', docSignatory: 'R. Sharma', docNote: 'Exchanges within 7 days.', slipSize: 'label' }
+    const stored = { name: 'Kesar', orderPrefix: 'KS', legalName: 'Kesar LLP', originCountry: 'India', address: 'Indore', supportEmail: 'a@b.in', supportPhone: '9827041000', whatsapp: '', instagram: 'k', grievanceName: 'R', grievanceRole: '', grievanceEmail: 'g@b.in', grievancePhone: '9827041001', accent: 'oxide', displayFont: 'fraunces', tagline: '', pickupPincode: '452009', shopLanguage: 'hi', returnKind: 'exchange_or_refund', returnDays: 7, codOn: true, codMin: 0, codMax: 300000, codCharge: 4900, codBlockedPincodes: ['793001'], shippingFlat: 7900, freeShippingAbove: 199900, dispatchDays: 2, metroDays: 4, restDays: 7, pricesIncludeGst: true, gstin: null, gstScheme: 'regular', homeState: '23', turnoverBand: 'under_5cr', gstFiling: 'monthly', b2bInvoices: true, defaultHsn: '6211', invoiceSeries: 'KS/', docSignatory: 'R. Sharma', docNote: 'Exchanges within 7 days.', slipSize: 'label' }
     for (const sec of SECTIONS) {
       const r = parseSection(sec, formValues(sec, stored))
       expect(r.ok, sec.key).toBe(true)
       if (r.ok) for (const [k, v] of Object.entries(r.patch)) expect(v, `${sec.key}.${k}`).toEqual((stored as Record<string, unknown>)[k])
+    }
+  })  // O2a·0: the whole-section save a popup must not change (O2a·2 adds a subset parser beside it). A registered store too:
+  // its GSTIN, scheme, state and the Regular switches come back as stored, for Regular and for Composition.
+  it('round-trips a registered store, Regular and Composition', () => {
+    const base = { legalName: 'Kesar LLP', originCountry: 'India', address: 'Indore', turnoverBand: 'under_5cr', gstFiling: 'quarterly', defaultHsn: '6204' }
+    const regular = { ...base, gstin: '29AAGCB7383J1Z4', gstScheme: 'regular', homeState: '29', pricesIncludeGst: false, b2bInvoices: true }
+    const composition = { ...base, gstin: '29AAGCB7383J1Z4', gstScheme: 'composition', homeState: '29', pricesIncludeGst: true, b2bInvoices: false }
+    for (const stored of [regular, composition]) {
+      const sec = sectionFor('business')!
+      const r = parseSection(sec, formValues(sec, stored))
+      expect(r.ok, stored.gstScheme).toBe(true)
+      if (r.ok) for (const [k, v] of Object.entries(r.patch)) expect(v, `${stored.gstScheme}.${k}`).toEqual((stored as Record<string, unknown>)[k])
+      if (r.ok) expect(Object.keys(r.patch)).toEqual(expect.arrayContaining(['gstin', 'gstScheme', 'homeState', 'legalName', 'address']))
     }
   })
 })
@@ -115,5 +128,84 @@ describe('documents (D2)', () => {
     expect(parseSection(sec, { docSignatory: 'Riya', docNote: 'Pay at https://x.test', slipSize: 'a4' }).ok).toBe(false)
     expect(parseSection(sec, { docSignatory: 'www.riya.in', docNote: '', slipSize: 'a4' }).ok).toBe(false)
     expect(parseSection(sec, { docSignatory: 'Riya Mehta', docNote: 'Exchanges within 7 days.', slipSize: 'label' }).ok).toBe(true)
+  })
+})
+
+describe('Pickup PIN code (O1·5)', () => {
+  const store = sectionFor('store')!
+  const base = { name: 'Kesar Studio', tagline: '', shopLanguage: 'en' }
+  it('is a field of Store details, after the line about the brand', () => {
+    const keys = store.blocks.flatMap((b) => b.fields.map((f) => f.key))
+    expect(keys.indexOf('pickupPincode')).toBe(keys.indexOf('tagline') + 1)
+    expect(store.blocks.flatMap((b) => b.fields).find((f) => f.key === 'pickupPincode')).toMatchObject({ label: 'Pickup PIN code', kind: 'pincode' })
+  })
+  it('empty saves as null; six digits are kept', () => {
+    expect(parseSection(store, { ...base, pickupPincode: '' })).toMatchObject({ ok: true, patch: { pickupPincode: null } })
+    expect(parseSection(store, { ...base, pickupPincode: ' 302003 ' })).toMatchObject({ ok: true, patch: { pickupPincode: '302003' } })
+  })
+  it('a wrong shape is refused with the words', () => {
+    for (const bad of ['02003', '30200', '0302003', '30200a']) {
+      expect(parseSection(store, { ...base, pickupPincode: bad })).toEqual({ ok: false, errors: { pickupPincode: 'A PIN code is 6 digits and starts with 1 to 9.' } })
+    }
+  })
+  it('formValues round-trips it (null reads as empty)', () => {
+    expect(formValues(store, { name: 'K', pickupPincode: null }).pickupPincode).toBe('')
+    expect(formValues(store, { name: 'K', pickupPincode: '302003' }).pickupPincode).toBe('302003')
+  })
+})
+
+describe('parseFields (O2a·2: a setup popup saves only the fields it sent)', async () => {
+  const { parseFields, SETUP_FIELDS } = await import('../fields')
+  const stored = {
+    name: 'Kesar Studio', legalName: 'Kesar LLP', originCountry: 'India', address: 'Indore', gstin: '29AAGCB7383J1Z4', gstScheme: 'regular', homeState: '29',
+    turnoverBand: 'under_5cr', gstFiling: 'monthly', pricesIncludeGst: false, b2bInvoices: true, defaultHsn: '6204',
+    supportEmail: 'care@kesar.in', supportPhone: '9827041000', whatsapp: '', instagram: 'kesar', grievanceName: 'Riya', grievanceRole: 'Founder', grievanceEmail: 'g@kesar.in', grievancePhone: '9827041001',
+    codOn: true, codMin: 0, codMax: 300000, codCharge: 4900, codBlockedPincodes: [], pickupPincode: '452009', tagline: '', shopLanguage: 'en',
+  }
+  const biz = sectionFor('business')!, contact = sectionFor('contact')!, pay = sectionFor('payments')!, store = sectionFor('store')!
+  it('names the popups’ subsets on the server', () => {
+    expect(SETUP_FIELDS).toEqual({
+      details: { business: ['legalName', 'gstRegistration', 'homeState', 'gstin'], contact: ['grievanceName', 'grievancePhone', 'grievanceEmail'] },
+      payments: { payments: ['codOn', 'codMax'] },
+      pickup: { store: ['pickupPincode'] },
+    })
+  })
+  it('business, Not registered: writes the name, the state and no GSTIN; address, origin, turnover and HSN are left alone', () => {
+    const r = parseFields(biz, SETUP_FIELDS.details.business, { legalName: 'Kesar Studio LLP', gstRegistration: 'none', homeState: '08', gstin: '' }, stored)
+    expect(r).toEqual({ ok: true, patch: { legalName: 'Kesar Studio LLP', homeState: '08', gstin: null, gstScheme: 'regular' } })
+  })
+  it('business, Regular with a GSTIN: the state comes from the GSTIN', () => {
+    const r = parseFields(biz, SETUP_FIELDS.details.business, { legalName: 'Kesar LLP', gstRegistration: 'regular', gstin: '29aagcb7383j1z4' }, { ...stored, gstin: null, homeState: '23' })
+    if (!r.ok) expect.fail(JSON.stringify(r))
+    expect(r.patch).toEqual({ legalName: 'Kesar LLP', gstin: '29AAGCB7383J1Z4', gstScheme: 'regular', homeState: '29' })
+    expect(Object.keys(r.patch)).not.toContain('address')
+  })
+  it('a GSTIN left out of the values keeps the stored GSTIN: not in the patch, no error', () => {
+    const r = parseFields(biz, SETUP_FIELDS.details.business, { legalName: 'Kesar LLP', gstRegistration: 'regular' }, stored)
+    expect(r.ok).toBe(true)
+    if (r.ok) { expect(r.patch).not.toHaveProperty('gstin'); expect(r.patch.homeState).toBe('29') }
+  })
+  it('Composition sets the two columns it implies', () => {
+    const r = parseFields(biz, SETUP_FIELDS.details.business, { legalName: 'Kesar LLP', gstRegistration: 'composition', gstin: '29AAGCB7383J1Z4' }, stored)
+    if (!r.ok) expect.fail(JSON.stringify(r))
+    expect(r.patch).toEqual({ legalName: 'Kesar LLP', gstin: '29AAGCB7383J1Z4', gstScheme: 'composition', homeState: '29', pricesIncludeGst: true, b2bInvoices: false })
+  })
+  it('a typed field’s error comes back by field', () => {
+    expect(parseFields(biz, SETUP_FIELDS.details.business, { legalName: 'K', gstRegistration: 'regular', gstin: '29AAGCB7383J1Z5' }, stored)).toMatchObject({ ok: false, errors: { gstin: expect.any(String) } })
+  })
+  it('contact: a grievance email left out keeps the stored one; customer care is never written', () => {
+    const r = parseFields(contact, SETUP_FIELDS.details.contact, { grievanceName: 'Meera', grievancePhone: '98270 41002', supportEmail: 'x@evil.in' }, stored)
+    expect(r).toEqual({ ok: true, patch: { grievanceName: 'Meera', grievancePhone: '9827041002' } })
+  })
+  it('payments: a highest order under the stored lowest is a stale lowest, not the typed field', () => {
+    expect(parseFields(pay, SETUP_FIELDS.payments.payments, { codOn: true, codMax: '1,000' }, { ...stored, codMin: 200000 })).toEqual({ ok: false, stale: ['codMin'] })
+    expect(parseFields(pay, SETUP_FIELDS.payments.payments, { codOn: false, codMax: '3,000', codCharge: '0' }, stored)).toEqual({ ok: true, patch: { codOn: false, codMax: 300000 } })
+  })
+  it('a key outside the subset is ignored, never written', () => {
+    const r = parseFields(store, SETUP_FIELDS.pickup.store, { pickupPincode: '302003', name: 'Someone else' }, stored)
+    expect(r).toEqual({ ok: true, patch: { pickupPincode: '302003' } })
+  })
+  it('pickup: empty is null', () => {
+    expect(parseFields(store, SETUP_FIELDS.pickup.store, { pickupPincode: '' }, stored)).toEqual({ ok: true, patch: { pickupPincode: null } })
   })
 })

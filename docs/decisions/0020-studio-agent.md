@@ -28,7 +28,9 @@ ADR-0018 (the build-key amendment), ADR-0003, ADR-0008
    host) stays drawn as a second implementation behind it and is not built until a switch signal (point 7). The client
    is made with a 30-second timeout and 1 retry for control calls and 15 seconds for the event fetch after a webhook.
 3. **Frrata's own Claude account.** One Anthropic Console organisation in the company's name, billed to the company,
-   with workspaces `studio` (partners' sessions) and `studio-eval` (the proof and model upgrades). The app reaches
+   with workspaces `studio-eval` (the proof, model upgrades and, until a partner uses Studio, staff turns; **the only
+   one that exists and holds the live key, 2026-11-23**) and `studio` (partners' sessions; made, with its own spend limit
+   and key, before any partner uses Studio: `docs/setup.md` V3a step 1). The app reaches
    Anthropic through Vercel's OIDC token if the spike proves it, else one Production-only API key through `secret()`;
    no key in a sandbox, a repository or a browser. **Never a partner's Claude sign-in** (the Agent SDK's terms):
    every model call is Frrata's, billed to Frrata and then to the partner as credits. The agent is "Frrata agent",
@@ -68,8 +70,11 @@ ADR-0018 (the build-key amendment), ADR-0003, ADR-0008
    Studio is staff-only, an owner or an assigned Lead on the current store, both REAL step-ups live) through
    `withStudio`, and `app_studio_bind_turn` (an open turn whose person `app_turn_actor` still answers for) for `asTurn`
    and the cron's advance. Sessions are made, their vendor ids and build key written once, turns opened and closed and
-   spend settled only through definers matching the bound person. Studio ignores the passkeys-off switch: a turn keeps
-   the ids of its person's step-up rows, so sign-out or expiry ends it. Ending, cleaning and deleting a session go
+   spend settled only through definers matching the bound person. With passkeys on, a turn keeps
+   the ids of its person's step-up rows, so sign-out or expiry ends it. **Amended (owner, 2026-11-23,
+   `docs/plans/2026-11-23-passkeys-off.md`):** while passkeys are off from Admin › Staff, the person binds and a turn
+   runs with no step-up (`app_passkeys_off()`, drizzle/0171). Such a turn ends at its next check once passkeys are on,
+   when its staff place, store or partner goes, or at its ceiling. Signing out alone does not end it while off. Ending, cleaning and deleting a session go
    through definers that read no partner's rows (an unbound end settles at most the reserve). The cron's work list
    (`app_studio_due`) answers ids only; its callers and `app_studio_bind_turn`'s are pinned by `check:studio` (a code
    boundary; a separate database login for the runner is the database-held version, before partners use Studio). The

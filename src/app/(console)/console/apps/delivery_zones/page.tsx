@@ -13,6 +13,7 @@ import { AppHome } from '../_components/app-home'
 import { ZonesTab } from './zones'
 import { RulesTab } from './rules'
 import { DatesTab } from './dates'
+import { PickupPin } from './pickup-pin'
 
 export const metadata = { title: 'Delivery Zones' }
 export const dynamic = 'force-dynamic'
@@ -45,9 +46,14 @@ export default async function DeliveryZonesPage({ searchParams }: { searchParams
   const q = /^[0-9]{1,6}$/.test(sp.q ?? '') ? sp.q! : ''
   const page = Math.max(1, Math.min(50, Number(sp.page) || 1))
   const d = tab === 'billing' ? null : await deliveryConsole(auth.membership.tenantId, q, page).catch((err) => { console.error('[zones]', errName(err)); return undefined })
+  // The pickup PIN code is a Store details field (O1·5): who may edit it opens its popup from here (O2a·9).
+  const pickup = d?.settings ? d.settings.pickup : undefined
+  const meta = canEdit && d?.settings
+    ? <PickupPin pickup={pickup ?? null} />
+    : pickup ? <>From <span className="font-mono">{pickup}</span></> : undefined
   const home = (body?: React.ReactNode) => (
     <AppHome k="delivery_zones" tab={tab} first="Zones" tabs={TABS} offer={about.offer} worksWith={about.worksWith} billing
-      canTurnOff={mayTurnOff(auth.membership)} meta={d?.settings?.pickup ? <>From <span className="font-mono">{d.settings.pickup}</span></> : undefined}
+      canTurnOff={mayTurnOff(auth.membership)} meta={meta}
       badge={d && d.zones.length ? <Badge tone="neutral">{d.zones.length} zones</Badge> : undefined}>{body}</AppHome>
   )
   if (tab === 'billing') return home()

@@ -10,7 +10,7 @@ import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 import { createHash, randomInt } from 'node:crypto'
 import { crc32 } from 'node:zlib'
-import { CONSOLE, OWN_DOMAIN, PORTS, expectToast, signedIn } from '../lib.mjs'
+import { CONSOLE, OWN_DOMAIN, PORTS, expectToast, openStore, signedIn } from '../lib.mjs'
 
 const API = 'api.localhost'
 const AXE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
@@ -180,11 +180,11 @@ export default {
         })
 
         // D0 (Studio workbench plan; mockup docs/mockups/2026-11-22-studio-workbench.html screen 2): no domain is asked for
-        // (the frrata name and Connect my domain), a Test key's last week shows as days left, and Open my store refuses
+        // (the frrata name and Connect my domain), a Test key's last week shows as days left, and opening the store refuses
         // while a Test key builds a website with no proved address, then opens once the domain is the Website.
         const [{ published_at: pub }] = await db`select published_at from shop_settings where tenant_id = ${T}`
         try {
-          await t.step('D0: the frrata name, days left, and Open my store refuses until the domain is the Website', async () => {
+          await t.step('D0: the frrata name, days left, and opening refuses until the domain is the Website', async () => {
             const k4 = testKey(); await addTest(k4)
             await db`update storefront_keys set created_at = now() - interval '24 days', expires_at = now() + interval '6 days' - interval '1 hour'
               where hash = ${createHash('sha256').update(k4).digest('hex')}`
@@ -207,9 +207,8 @@ export default {
             const v = await audit(p); assert.deepEqual(v, [], `axe: ${v.join('; ')}`)
 
             await p.goto(`${CONSOLE}/console/setup`)
-            await p.getByRole('button', { name: 'Open my store' }).click()
-            await p.getByRole('button', { name: 'Open it' }).click()
-            const dlg = p.getByRole('dialog', { name: 'Your store is still closed.' })
+            await openStore(p, { moment: false })
+            const dlg = p.getByRole('dialog', { name: 'Your store is still closed' })
             await dlg.getByText('Your website runs on a Test key. Test keys stop when the store opens.').waitFor()
             await dlg.getByRole('link', { name: 'Connect my domain' }).waitFor()
             await p.screenshot({ path: t.out('open-refused-1280') })
@@ -221,20 +220,18 @@ export default {
             await db`insert into shop_domains (id, tenant_id, host, apex, with_www, claimed_by, proved_at, cert_ok_at) values (${domain}, ${T}, ${'shop.' + OWN_DOMAIN}, ${OWN_DOMAIN}, false, ${'cccccccc-0000-0000-0000-000000000001'}, now(), now())`
             await db`update shop_settings set site_origin = ${'https://' + OWN_DOMAIN}, site_domain_id = ${domain} where tenant_id = ${T}`
             await p.reload()
-            await p.getByRole('button', { name: 'Open my store' }).click()
-            await p.getByRole('button', { name: 'Open it' }).click()
+            await openStore(p, { moment: false })
             let opened = null
             for (let i = 0; i < 20 && !opened; i++) { opened = (await db`select published_at from shop_settings where tenant_id = ${T}`)[0].published_at; if (!opened) await new Promise((r) => setTimeout(r, 250)) }
             assert.ok(opened, 'the store did not open once its domain was the Website')
             // Closed again with its Website gone: its Test keys ended at the first opening, so opening again is never refused.
             await db`update shop_settings set published_at = null, site_origin = null, site_domain_id = null where tenant_id = ${T}`
             await p.reload()
-            await p.getByRole('button', { name: 'Open my store' }).click()
-            await p.getByRole('button', { name: 'Open it' }).click()
+            await openStore(p, { moment: false })
             let again = null
             for (let i = 0; i < 20 && !again; i++) { again = (await db`select published_at from shop_settings where tenant_id = ${T}`)[0].published_at; if (!again) await new Promise((r) => setTimeout(r, 250)) }
             assert.ok(again, 'a store that opened once was refused when opened again')
-            assert.equal(await p.getByRole('dialog', { name: 'Your store is still closed.' }).count(), 0)
+            assert.equal(await p.getByRole('dialog', { name: 'Your store is still closed' }).count(), 0)
           })
         } finally {
           await db`update shop_settings set published_at = ${pub} where tenant_id = ${T}`

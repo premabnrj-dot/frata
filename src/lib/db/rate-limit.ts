@@ -25,7 +25,18 @@ export const LIMITS = {
   partnerInvite: { action: 'partner_invite:owner', max: 20, windowSeconds: 3600 },
   // Builders T1c (security review L11): an owner changes Lead ↔ Builder at most 30 times an hour; fail closed.
   partnerRole: { action: 'partner_role:owner', max: 30, windowSeconds: 3600 },
+  // Settings › People (security re-review H1, 2026-11-23): invitations a person sends, and a store sends, an hour; and a
+  // person's day. Counted before any check, failing closed. Per recipient is capped in SQL (app_people_mail).
+  peopleInvitePerson: { action: 'people_invite:person', max: 20, windowSeconds: 3600 },
+  peopleInviteStore: { action: 'people_invite:store', max: 20, windowSeconds: 3600 },
+  peopleInviteDay: { action: 'people_invite:day', max: 50, windowSeconds: 86400 },
   checkAddressUser: { action: 'check_address:user', max: 120, windowSeconds: 600 },
+  // Sign-up's address check before sign-in (O1·7), all three failing closed (an answer of `limited` costs a person
+  // nothing): per network (a name typed with the 300 ms pause is ~10 checks; a carrier NAT shares an address), per IPv6
+  // /48 (one site's many /64s), and across Frrata (5 a second; bounds enumeration through many networks).
+  addressOpenIp: { action: 'address_open:ip', max: 60, windowSeconds: 600 },
+  addressOpenNet: { action: 'address_open:net', max: 300, windowSeconds: 600 },
+  addressOpenAll: { action: 'address_open:all', max: 3000, windowSeconds: 600 },
   // Checkout (1C). Subjects are "<tenant>:<ip>" or "<tenant>:<phone>" (hashed with the action below). Mobile networks share IPs: generous per IP.
   quoteIp: { action: 'shop_quote:ip', max: 300, windowSeconds: 600 },
   // Delivery Zones: the product page's PIN code check, apart from checkout's quote budget (security review L1).
