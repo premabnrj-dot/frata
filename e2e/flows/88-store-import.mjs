@@ -37,12 +37,14 @@ export default {
       const ctx = await signedIn(t.browser, 'owner')
       const p = await ctx.newPage(); p.setDefaultTimeout(15_000); p.on('pageerror', (e) => t.errors.push(e.message))
       await p.goto(CONSOLE + '/console/import')
+      await p.screenshot({ path: t.out('start'), fullPage: true })
       await p.getByRole('link', { name: /^Shopify/ }).click()
       await p.getByRole('heading', { name: 'Your Shopify files' }).waitFor()
       await p.locator('input[type=file]').setInputFiles([
         { name: 'customers_export.csv', mimeType: 'text/csv', buffer: Buffer.from(customers) },
         { name: 'orders_export_1.csv', mimeType: 'text/csv', buffer: Buffer.from(orders) },
       ])
+      await p.screenshot({ path: t.out('files'), fullPage: true })
       await p.getByRole('button', { name: 'Check 2 files' }).click()
       const what = p.getByRole('group', { name: 'What will arrive' })
       await what.getByText('Older, left out').waitFor()
@@ -70,6 +72,19 @@ export default {
       await p.getByText(/^Import undone/).waitFor()
       const [{ left }] = await db`select (select count(*) from past_orders where tenant_id = ${T} and phone = ${ph(1)}) + (select count(*) from shop_customers where tenant_id = ${T} and phone = ${ph(1)}) as left`
       assert.equal(Number(left), 0, 'the run is undone')
+      await ctx.close()
+    })
+  
+
+    await t.step('a phone: Start and Files fit 390 px', async () => {
+      const ctx = await signedIn(t.browser, 'owner')
+      const p = await ctx.newPage(); p.setDefaultTimeout(15_000); await p.setViewportSize({ width: 390, height: 844 })
+      await p.goto(CONSOLE + '/console/import')
+      await p.screenshot({ path: t.out('start-390'), fullPage: true })
+      await p.goto(CONSOLE + '/console/import?from=woocommerce')
+      await p.getByRole('heading', { name: 'Your WooCommerce files' }).waitFor()
+      assert.equal(await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1), false, 'no sideways scroll at 390 px')
+      await p.screenshot({ path: t.out('files-390'), fullPage: true })
       await ctx.close()
     })
   },
