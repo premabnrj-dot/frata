@@ -11,7 +11,8 @@ Supabase auth (`e2e/fakes/auth.mjs`: a session per `USERS` person; the emailed c
 (`e2e/fakes/razorpay.mjs`); a stand-in Blob store (`e2e/fakes/blob.mjs`: a flow puts what the browser
 uploaded there, and the app reads it through the test-only preload `e2e/fakes/blob-read.mjs`); the fake Managed Agents server
 (`e2e/fakes/anthropic.mjs`, port 4070, with the Studio settings on `next start`; never the live API); a production build started on port 3077 (and on 3078 with Studio open to partners, V3b K6, for 99-studio-agent), the shop
-reached as `kesar-studio.frata.test` through Chromium's host resolver. It never
+reached as `kesar-studio.frata.test` through Chromium's host resolver. `E2E_PORT_OFFSET=<n>` runs a second stack
+beside the first: every port + n, Postgres in `/var/tmp/frata-e2e-<n>` (a worktree, or `npm run speed` beside `npm run e2e`). It never
 touches Supabase; the app's database password is made up per run.
 
 **A flow** is `e2e/flows/NN-name.mjs` exporting `{ name, run(t) }`. `t.step(name,
