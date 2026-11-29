@@ -4,7 +4,8 @@
 // store: the partner sees Policies, Business and GST, the grievance officer and the invoice signatory and series as
 // facts with the chip; customer care still saves; Ask the owner tells the owner (and not staff) once, then reads "Asked
 // today"; a save from a tab opened before handover is refused in words with Reload, nothing changed; the owner edits all
-// of it. Phone and desktop. Puts the store back.
+// of it. Store details' What you sell (C1b) reads locked with the chip, its Ask the owner in the header, and a save from
+// before handover is refused. Phone and desktop. Puts the store back.
 // =============================================================================
 import assert from 'node:assert/strict'
 import { CONSOLE, USERS, expectToast, partnerOn, signedIn } from '../lib.mjs'
@@ -150,6 +151,43 @@ export default {
         assert.equal((await settings()).legal_name, before.legal_name, 'the stale save changed nothing')
         await toast.getByRole('button', { name: 'Reload' }).click()
         await p.locator('header').getByText(CHIP, { exact: true }).waitFor()
+      })
+
+      await t.step('C1b: Store details › What you sell locked with the chip, Ask the owner in the header; a save from before handover is refused', async () => {
+        const p = pia.p
+        const sells = async () => (await db`select sells from shop_settings where tenant_id = ${KESAR}`)[0].sells
+        const was = await sells()
+        await p.goto(CONSOLE + '/console/settings/store')
+        const card = p.getByRole('region', { name: 'What you sell' })
+        await card.getByText(CHIP, { exact: true }).waitFor()
+        assert.equal(await card.getByRole('button', { name: 'Save what you sell' }).count(), 0, 'no save when locked')
+        assert.equal(await card.getByRole('button', { name: 'Women', exact: true }).isDisabled(), true, 'the tiles are disabled')
+        assert.equal(await card.getByRole('button', { name: 'Women', exact: true }).getAttribute('aria-pressed'), String(was.includes('women')))
+        await p.getByRole('textbox', { name: /^One line about your brand/ }).waitFor() // the rest of the page stays the partner's
+        await p.screenshot({ path: t.out('owner-only-sell-1280'), fullPage: true })
+        await p.setViewportSize({ width: 390, height: 844 })
+        await p.reload()
+        await card.getByText(CHIP, { exact: true }).waitFor()
+        assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= 390), 'no sideways scroll on a phone')
+        await p.screenshot({ path: t.out('owner-only-sell-390'), fullPage: true })
+        await p.setViewportSize({ width: 1280, height: 900 })
+        await p.reload()
+        await p.locator('header').getByRole('button', { name: 'Ask the owner' }).click()
+        await expectToast(p, 'Asked the owner.', 'ok')
+        assert.equal((await db`select count(*)::int n from notices where tenant_id = ${KESAR} and source_kind = 'ask_owner' and href = '/console/settings/store'`)[0].n, 1)
+        // A tab opened before handover: the tiles and the save are there; the save is refused in words, nothing changes.
+        await db`update members set role = 'admin' where tenant_id = ${KESAR} and user_id = ${USERS.owner.id}`
+        try {
+          await p.goto(CONSOLE + '/console/settings/store')
+          await card.getByRole('button', { name: 'Save what you sell' }).waitFor()
+        } finally { await db`update members set role = 'owner' where tenant_id = ${KESAR} and user_id = ${USERS.owner.id}` }
+        await card.getByRole('button', { name: 'Kids', exact: true }).click()
+        await card.getByRole('button', { name: 'Save what you sell' }).click()
+        const toast = await expectToast(p, 'Only the owner or a Manager can change this now.')
+        await toast.getByText('Nothing was changed.').waitFor()
+        assert.deepEqual(await sells(), was, 'the refused save changed nothing')
+        await toast.getByRole('button', { name: 'Reload' }).click()
+        await card.getByText(CHIP, { exact: true }).waitFor()
       })
 
       await t.step('The owner edits all of it, as today', async () => {

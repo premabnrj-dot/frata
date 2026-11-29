@@ -16,7 +16,8 @@ export type Label = { net: string; unit: NetUnit; maker: string; shelfMonths: nu
 export type LabelInput = { net: string; unit: string; maker: string; shelf: string; ingredients: string; use: string }
 export const EMPTY_LABEL: Label = { net: '', unit: 'ml', maker: '', shelfMonths: null, ingredients: '', use: '' }
 
-// Which shops are asked for it is the category packs' (packs/index.ts labelAsked, from what sign-up said): this file is
+// Which shops are asked for it is the category packs' (packs/index.ts labelAsked, from what the store sells, set at sign-up
+// and in Settings › Store details): this file is
 // imported by client components, so it never imports the packs.
 
 /** products.label as stored, read leniently: an unknown or missing field is its empty value. */

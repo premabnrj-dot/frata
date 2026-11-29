@@ -54,7 +54,7 @@ Part of `frata-architecture` (SKILL.md holds the rules every change obeys: layer
   its starting `charts`, `label` (the editor asks what the pack says) and its return line. `packs/list.ts` holds `PACKS`,
   append only (its order is the CHECK's). `packs/registry.ts` is the pure, generic `registry(packs)`; `packs/index.ts`
   applies it and is what readers import: `SELL_KEYS`, `SellKey`, `SELL_TILES`, `startingHsn`, `sellsSized`, `chartKeys`,
-  `labelAsked`, `returnLines`. `sell-keys.ts` re-exports them; `starting-charts.ts` holds `presetsFor`.
+  `labelAsked`, `returnLines`, `packChange`. `sell-keys.ts` re-exports them; `starting-charts.ts` holds `presetsFor`.
 - **A store's packs are taken in its own order** (`sells.flatMap(k => byKey[k] ?? [])`): `men, women` starts Shirt · Men
   before Kurta set · Women. An empty list is **UNSAID** (`ethnic, women, men`: fashion, HSN 6211, three charts, no
   label); an unknown key is ignored. The starting HSN is the lowest rank among the packs, else `FALLBACK_HSN`.
@@ -68,7 +68,8 @@ Part of `frata-architecture` (SKILL.md holds the rules every change obeys: layer
 - **`check:packs`** (`scripts/check-packs.mjs`) holds it: one key per pack file, its name (rule 1); every pack in
   `PACKS` (2); the newest `shop_settings_sells` CHECK lists the registry's keys in order (3); `schema.ts` uses
   `SELL_KEYS` (4); **no quoted sell key in `src` outside `packs/` and tests** (5), but its `ALLOW` list, each with its
-  reason (`kind.ts` and `new-product-form.tsx`: product kinds; `src/domains/themes/catalogue/**`: frozen theme code).
+  reason (`kind.ts` and `new-product-form.tsx`: product kinds; `src/domains/themes/catalogue/**`: frozen theme code);
+  `packs/keys.ts` lists the registry's keys in order and imports nothing (6).
   A new category fact is a pack field read through an accessor, never `sells.some(…)` in a reader.
 - **A refactor starts with a characterization test** of today's values, committed alone and unchanged after:
   `src/domains/catalogue/__tests__/sells-today.test.ts` (19 rows in `sells-today.rows.ts`; rows are only added).
@@ -76,7 +77,7 @@ Part of `frata-architecture` (SKILL.md holds the rules every change obeys: layer
   list flows through every reader, and no reader file changes):
   1. `src/domains/catalogue/packs/<key>.ts`, copied from the nearest pack, in its form:
      `export const <key> = /*#__PURE__*/ pure(() => ({ … }) as const satisfies Pack)`;
-  2. append it to `PACKS` in `packs/list.ts`; never reorder;
+  2. append it to `PACKS` in `packs/list.ts` and its key to `SELL_KEY_LIST` in `packs/keys.ts`; never reorder;
   3. `npm run db:generate`, which writes `01NN_*.sql` (DROP and ADD `shop_settings_sells`);
   4. apply that migration in production (`scripts/prod-migrate.mjs`, the Supabase API) before the push that adds the pack,
      because the widen comes first;
@@ -84,6 +85,16 @@ Part of `frata-architecture` (SKILL.md holds the rules every change obeys: layer
   6. add the pack's rows to `sells-today.rows.ts` (new rows only) and its icon to `registry.test.ts`;
   7. date and source every fact the pack holds (HSN with a CA's read, legal lines), `words-reviewer` on its words, and
      `unit-economics-reviewer` when its order values are low (spec 2026-11-23-merchant-onboarding § C3).
+- **A store changes what it sells in Settings › Store details** (C1b, 2026-11-29). The field is `sells` (kind `'packs'`)
+  in `sections.ts`, checked against `SELL_KEY_LIST` (`packs/keys.ts`, a literal list that imports nothing, because a client
+  file imports `sections.ts`; `check:packs` rule 6 holds it equal to the registry). The tiles reach the form from the server
+  page (`SELL_TILES`), never through `sections.ts`. The parse: not sent writes nothing (never `[]`); a list no longer than the
+  registry, of keys found by `includes`, deduplicated, in registry order. "Save what you sell" is `saveSection(…, 'sells')`:
+  the part is named on the server and merged over the locked stored row (`parseFields`). The save reads the stored list FOR
+  UPDATE after `columnsIn`, and `packChange(before, after, defaultHsn)` gives what it means: `packTypesIn` adds only the
+  starting charts the new list has and the old lacks, by name, once (nothing for a same list or a store with no types; never
+  a delete), and the starting HSN follows only while it is the old list's own (`case when default_hsn = old`). It is
+  owner-only after handover (`OWNER_ONLY_FIELDS.store`), with Ask the owner (drizzle/0191). `ensureTypes` reads `sells` FOR SHARE.
 - **A registry proves it is modular with a fixture entry in a test, never one shipped**: mock its list, re-import the real
   readers, and assert the entry reaches each while the existing rows stay equal.
 
