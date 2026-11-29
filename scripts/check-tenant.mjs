@@ -287,7 +287,8 @@ for (const m of sql.matchAll(/grant\s+(?:select|insert|update|delete|all|referen
 // Each family is a few platform tables only frata_admin touches, named once here with the grants it may have and the only two files
 // that may name them. A grant on one to any other role or beyond its list, a policy that is not exactly "for all to frata_admin
 // using …", an `alter policy`, an owner change or RLS turned off, a view, function, RULE, TRIGGER or PUBLICATION that reads, copies or
-// publishes one, a `begin atomic` body (its dependencies hide from this text), a role membership or a blanket grant, fails. The
+// publishes one, a `begin atomic` body (its dependencies hide from this text; one exception, app_current_tenant() below), a role
+// membership or a blanket grant, fails. The
 // database cannot tell a master admin from support staff (one connection), so the file fence is the second lock: every export of
 // the lib file re-checks ADMIN_ONLY, and another module reads these tables only through those exports. tenancy.sql proves the same
 // on a real Postgres, including the catalog (pg_rewrite, pg_trigger, pg_depend, pg_publication_tables).
@@ -319,9 +320,24 @@ for (const m of sql.matchAll(/create\s+(?:or\s+replace\s+)?rule\b[^;]*;/g)) if (
 for (const m of sql.matchAll(/create\s+(?:or\s+replace\s+)?(?:constraint\s+)?trigger\b[^;]*;/g)) if (PROTECTED.test(m[0])) failures.push('a TRIGGER on an Admin-only table  — its function could copy a row out of it (check:tenant § 10)')
 for (const m of sql.matchAll(/(?:alter|create)\s+publication\b[^;]*;/g)) if (PROTECTED.test(m[0])) failures.push('a publication holds an Admin-only table  — replication would carry its rows (check:tenant § 10)')
 // One exception, by its whole text: the shop check every policy calls (drizzle/0193, ADR-0002 amendment 2026-11-29). Its body
-// reads no table, only pg_catalog.current_setting, and tenancy.sql § D1 proves its shape on a real Postgres.
+// reads no table and binds everything it uses when created; tenancy.sql § D1 proves its shape on a real Postgres. The gate
+// also holds that shape (tenancy audit 2026-11-29): the LAST definition of app_current_tenant() in migration order is exactly
+// this text, and after it the only `alter` allowed is `reset all` (no definer, no search_path, no owner change). Block
+// comments are blanked first, so `begin/**/atomic` is still a `begin atomic`.
 const TENANT_FN_ATOMIC = /create\s+or\s+replace\s+function\s+public\.app_current_tenant\(\)\s+returns\s+uuid\s+language\s+sql\s+stable\s+parallel\s+unsafe\s+begin\s+atomic\s+select\s+nullif\(pg_catalog\.current_setting\('app\.tenant_id',\s*true\),\s*''\)::uuid;\s*end;/g
-if (/\bbegin\s+atomic\b/.test(sql.replace(TENANT_FN_ATOMIC, ''))) failures.push('a `begin atomic` function body  — this gate cannot read what it depends on; write the body as a string (check:tenant § 10)')
+const sqlNoBlock = sql.replace(/\/\*[\s\S]*?\*\//g, ' ')
+if (/\bbegin\s+atomic\b/.test(sqlNoBlock.replace(TENANT_FN_ATOMIC, ''))) failures.push('a `begin atomic` function body  — this gate cannot read what it depends on; write the body as a string (check:tenant § 10)')
+{
+  const fnRe = /\bcreate\s+(?:or\s+replace\s+)?function\s+(?:"?public"?\.)?"?app_current_tenant"?\s*\(/g
+  const defs = [...sqlNoBlock.matchAll(fnRe)]
+  const last = defs.at(-1)
+  const exact = new RegExp(`^${TENANT_FN_ATOMIC.source}`)
+  if (!last || !exact.test(sqlNoBlock.slice(last.index))) failures.push('app_current_tenant()  — its last definition must be exactly drizzle/0193\'s (begin atomic, pg_catalog.current_setting, stable, parallel unsafe, no SET): every policy calls it (check:tenant § 10)')
+  const after = last ? sqlNoBlock.slice(last.index) : sqlNoBlock
+  for (const m of after.matchAll(/\balter\s+(?:function|routine|procedure)\s+(?:"?public"?\.)?"?app_current_tenant"?\b[^;]*;/g)) {
+    if (!/^alter\s+function\s+public\.app_current_tenant\(\)\s+reset\s+all\s*;$/.test(m[0].replace(/\s+/g, ' ').trim().replace(/ \(/, '(').replace(/\( \)/, '()'))) failures.push(`${m[0].replace(/\s+/g, ' ').trim()}  — after its last definition app_current_tenant() may only be reset (no definer, search_path or owner change; check:tenant § 10)`)
+  }
+}
 // A role handed another role's powers, or a blanket grant, reaches the tables without naming them.
 for (const m of sql.matchAll(/\bgrant\s+(frata_\w+)\s+to\s+([^;]*);/g)) failures.push(`grant ${m[1]} to ${m[2].trim()}  — a role membership hands over every grant of ${m[1]} (the proofs in § 82 and § 102 name none)`)
 for (const m of sql.matchAll(/\bgrant\s+[^;]*\bon\s+all\s+(?:tables|functions)\s+in\s+schema\b[^;]*;/g)) failures.push('a blanket grant on all tables or functions in a schema  — grant each object by name (check:tenant § 10)')

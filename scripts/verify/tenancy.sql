@@ -8009,10 +8009,18 @@ begin
   if not f.atomic then raise exception 'FAIL: D1 app_current_tenant() is a string body: a search_path can shadow what it calls'; end if;
   if f.proconfig is not null then raise exception 'FAIL: D1 app_current_tenant() has a SET clause (%): the planner cannot inline it', f.proconfig; end if;
   if f.prosecdef or f.provolatile <> 's' or f.proparallel <> 'u' then raise exception 'FAIL: D1 app_current_tenant() must be an invoker, stable, parallel unsafe'; end if;
+  -- owned by the role that ran the migrations (the tables' owner)
+  if (select p.proowner from pg_proc p where p.oid = 'public.app_current_tenant()'::regprocedure)
+     <> (select c.relowner from pg_class c where c.oid = 'public.orders'::regclass) then
+    raise exception 'FAIL: D1 app_current_tenant() is owned by % (not the migrations'' owner)', (select pg_get_userbyid(p.proowner) from pg_proc p where p.oid = 'public.app_current_tenant()'::regprocedure); end if;
   if (select string_agg(r.rolname, ',' order by r.rolname) from pg_roles r
        where has_function_privilege(r.oid, 'public.app_current_tenant()', 'EXECUTE') and not r.rolsuper and r.rolname not like 'pg\_%')
      is distinct from 'frata_admin,frata_app,frata_builder' then
     raise exception 'FAIL: D1 app_current_tenant() runs for other roles than frata_app, frata_admin, frata_builder'; end if;
+  -- its body exactly 0193's, as Postgres prints it
+  if pg_get_functiondef('public.app_current_tenant()'::regprocedure) is distinct from
+     E'CREATE OR REPLACE FUNCTION public.app_current_tenant()\n RETURNS uuid\n LANGUAGE sql\n STABLE\nBEGIN ATOMIC\n SELECT (NULLIF(current_setting(\'app.tenant_id\'::text, true), \'\'::text))::uuid AS "nullif";\nEND\n' then
+    raise exception 'FAIL: D1 app_current_tenant() is not 0193''s body: %', pg_get_functiondef('public.app_current_tenant()'::regprocedure); end if;
 end $$;
 do $$ begin
   if not exists (select 1 from orders where tenant_id = '22222222-2222-2222-2222-222222222222') then raise exception 'FAIL: D1 proof B has no order to leak'; end if;
@@ -8041,4 +8049,4 @@ begin
 end $$;
 rollback;
 drop schema d1_evil cascade;
-\echo 'tenancy proof — all checks passed (through § 112)'
+\echo 'tenancy proof — all checks passed (through § 112 and § D1)'
