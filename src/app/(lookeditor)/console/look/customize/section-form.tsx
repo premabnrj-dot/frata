@@ -1,14 +1,14 @@
 'use client'
 
-import { MAX_LOOPS, MAX_TABS, type ProductLayout, type SectionScheme } from '@/domains/themes/sections-facts'
+import { MAX_LOOPS, MAX_TABS } from '@/domains/themes/sections-facts'
 import { useState } from 'react'
-import { PROMISES, sectionName, type VideoKey } from '@/domains/themes/sections-facts'
+import { PROMISES, sectionName } from '@/domains/themes/sections-facts'
 import type { SectionInstance, SectionOf } from '@/domains/themes/sections'
-import { Choice, Field, ImageField, LinkPicker, SourcePicker, Switch, Text, WhenIST, paiseToRupees, rupeesToPaise, type LibraryPhoto, type LinkTarget } from './controls'
+import type { FormCtx } from '@/components/designs/form-ctx'
+import { Choice, Field, ImageField, LinkPicker, SourcePicker, Switch, Text, WhenIST, paiseToRupees, rupeesToPaise, type LinkTarget } from './controls'
 import { Icon } from '@/components/icons/icon'
 import { urlFor } from '@/domains/media/sizes'
 import dynamic from 'next/dynamic'
-import type { Design } from '@/domains/themes/blocks'
 
 // Only a video section shows it: it loads when one is edited (feedback F1, the editor's budget).
 const VideoField = dynamic(() => import('./video-field').then((m) => m.VideoField))
@@ -22,30 +22,8 @@ const DesignForm = dynamic(() => import('./design-form').then((m) => m.DesignFor
 // One section's settings (themes spec § Sections: every field, type and limit). The form edits a copy; every
 // change goes through `set`, which the editor turns into an undo step and an autosave.
 
-export type FormCtx = {
-  tenantId: string
-  targets: LinkTarget[]
-  collections: { handle: string; title: string }[]
-  schemes: { key: SectionScheme; name: string }[]
-  masks: ('none' | 'arch')[]
-  /** The products section's layouts this theme offers (Signal plan T1). */
-  layouts: readonly ProductLayout[]
-  /** Whether this theme shows section labels (theme Signal): then each section asks for its label. */
-  labels: boolean
-  promiseWords: Record<(typeof PROMISES)[number], { text: string; true: boolean }>
-  /** The shop's product photos (each product's first, newest first): "From your products" in a photo field (Look v3). */
-  photos: LibraryPhoto[]; shopName: string
-  /** The shop's products, newest first (Shop the look picks from them). */
-  products: { handle: string; title: string }[]
-  /** V1: the sections this theme lets carry a loop, and whether video is switched on for shops (Mux is set up). */
-  video?: { sections: readonly VideoKey[]; on: boolean }
-  /** TS1b: the Home already plays MAX_LOOPS (a section without a loop offers none). */
-  loopsFull?: boolean
-  /** Signal 1.2 (S2): Image with text's Spotlight layout and the Hero's script line, where the theme offers them. */
-  spotlight?: boolean; heroScript?: boolean
-  /** TS0b: this theme version's designs, by id (a design's form and readiness read them). */
-  designs?: Record<string, Design>
-}
+/** What a form is given: its one home is components/designs/form-ctx.ts (S7a·11); the customizer keeps the name. */
+export type { FormCtx } from '@/components/designs/form-ctx'
 
 type Set<S> = (s: S) => void
 
@@ -256,7 +234,7 @@ export function SectionForm({ s, set, c }: { s: SectionInstance; set: (s: Sectio
       case 'shop_the_look': return <Look s={s} set={set} c={c} />
       case 'story_fan': return <StoryFanForm s={s} set={set} c={c} />
       case 'statement': return <StatementForm s={s} set={set} c={c} />
-      case 'design': { const d = designOf(c, s.design); return d ? <DesignForm s={s} set={set as (x: SectionOf<'design'>) => void} c={c} d={d} /> : null }
+      case 'design': { const d = designOf(c, s.design); return d ? <DesignForm s={s} set={set as (x: SectionOf<'design'>) => void} c={c} d={d} Loop={LoopField} /> : null }
     }
   })()
   return (

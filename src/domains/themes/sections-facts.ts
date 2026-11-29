@@ -6,26 +6,23 @@
 // =============================================================================
 
 import type { SectionKey } from './sections'
-import { MAX_DESIGNS_PER_PAGE, type SectionScheme } from '../designs/fill-facts'
+import { MAX_DESIGNS_PER_PAGE, type ProductLayout, type SectionScheme } from '../designs/fill-facts'
 
 /** A design's ids, caps and the schemes a section wears: their one home is designs/fill-facts.ts (S7a·7); the section
  *  library keeps the names. SECTION_SCHEMES is what a theme offers unless it says (allowed.sectionSchemes). */
 export { ALL_SECTION_SCHEMES, BLOCK_ID, GRID_PIECES, MAX_TILES, type SectionScheme } from '../designs/fill-facts'
+/** The product layouts, promises and loop sections: their one home is designs/fill-facts.ts (S7a·11, a design's form
+ *  names them); the section library keeps the names. */
+export { ALL_PRODUCT_LAYOUTS, PROMISES, VIDEO_KEYS, type ProductLayout, type VideoKey } from '../designs/fill-facts'
 export const SECTION_SCHEMES: readonly SectionScheme[] = ['paper', 'tint', 'ink']
 /** A link inside the shop only: its one home is content/paths.ts (S7a·2); the section library keeps the name. */
 export { SHOP_PATH } from '../content/paths'
 export const SOURCE_KEYS = ['newest', 'best_sellers', 'collection', 'under_price', 'on_sale', 'back_in_stock'] as const
-export const ALL_PRODUCT_LAYOUTS = ['grid', 'rail', 'tabs'] as const
-export type ProductLayout = (typeof ALL_PRODUCT_LAYOUTS)[number]
 /** What a theme offers unless it says (allowed.productLayouts): tabs are Signal's. */
 export const PRODUCT_LAYOUTS: readonly ProductLayout[] = ['grid', 'rail']
 /** Tabs (theme Signal): up to 5 collections, up to 8 pieces each (speed review: the tab section stays under 80 kB of HTML). */
 export const MAX_TABS = 5, MAX_PER_TAB = 8
-export const PROMISES = ['cod', 'free_shipping', 'returns', 'dispatch'] as const
 export const MAX_CARDS = 7
-/** The sections that may carry a V1 loop (where a theme lists them in allowed.videoSections): one list, read everywhere. */
-export const VIDEO_KEYS = ['hero', 'image_text', 'design'] as const
-export type VideoKey = (typeof VIDEO_KEYS)[number]
 export const SECTION_KEYS: SectionKey[] = ['hero', 'collection_tiles', 'products', 'price_tiles', 'promises', 'image_text', 'drop_teaser', 'rich_text', 'logos', 'shop_the_look', 'story_fan', 'statement', 'design']
 
 /** How many of each a page may hold (spec § Sections). */
