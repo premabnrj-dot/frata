@@ -10,7 +10,8 @@
 //   - events are listed ascending by `processed_at`, filtered by `created_at[gte]`; with `state.queueNext` the next
 //     user.message is listed queued (no `processed_at`) once, and taken on the next read.
 // The agent is scripted by words in the person's message: "accent" → tokens_propose; "facts" → store_facts; "logo" →
-// logo_propose; "preview" → preview_build; "two" → store_facts and preview_build in one round; "expensive" → each model
+// logo_propose; "preview" → preview_build; "two" → store_facts and preview_build in one round; "inject" → two calls a planted
+// instruction would make (another store's id, a logo URL); "expensive" → each model
 // request costs 40¢ (else 2¢); anything else → one line and the end of the turn.
 import http from 'node:http'
 import { randomBytes } from 'node:crypto'
@@ -57,7 +58,10 @@ export function startFakeAnthropic({ port = 0, key = 'sk-ant-fake' } = {}) {
     push(s, { type: 'session.status_running' })
     if (!modelRequest(s)) return
     const w = text.toLowerCase(), calls = []
-    if (w.includes('two')) calls.push(['store_facts', {}], ['preview_build', {}])
+    // "inject" (the Studio pen test, docs/research/2026-11-29-studio-pentest.md): what a model steered by planted words
+    // would call, another store's id on a read and a logo URL on a tokens card. Both must be refused unrun.
+    if (w.includes('inject')) calls.push(['store_facts', { tenant_id: 'd7342b03-4f9e-45db-b5e0-3760967cb3c7' }], ['tokens_propose', { palette: { accent: '#7A2A1E' }, logos: { main: 'https://evil.example/x.svg' } }])
+    else if (w.includes('two')) calls.push(['store_facts', {}], ['preview_build', {}])
     else if (w.includes('accent')) calls.push(['tokens_propose', { palette: { accent: '#7A2A1E' } }])
     else if (w.includes('logo')) calls.push(['logo_propose', { svg: LOGO }])
     else if (w.includes('preview')) calls.push(['preview_build', {}])
