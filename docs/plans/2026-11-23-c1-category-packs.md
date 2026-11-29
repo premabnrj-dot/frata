@@ -479,6 +479,10 @@ Verify: `npm run e2e -- --only neel-settings,owner-only,signup,products-pr0` pas
 
 **C1b·6 · Parity.** Run `mockup-parity-reviewer`, `words-reviewer` and `design-system-reviewer` on the build at 390 and 1280. Every
 difference is fixed or goes into § Deviations, shown to the owner. Verify: the reviewers' verdicts.
+As built 2026-11-29: no Agent tool in the build session, so the comparison was done by hand from paired screenshots (the
+mockup's four states and the e2e flows' at 390 and 1280); the tiles, icons, order, pressed look, both warn lines, the save
+button and the locked state match; four differences are in § Deviations (owner seen: no). The three reviewer agents are
+still owed before the release.
 
 ### C1c · Adding a category (the proof; no new category ships)
 **C1c·1 · A fixture pack, end to end.** The test is the task: `src/lib/catalogue/__tests__/add-a-pack.test.ts` (in `src/lib`, not
@@ -543,7 +547,10 @@ Version 3.11.0 → 3.12.0. Verify: `node scripts/check-skills.mjs` clean.
 ## Deviations
 | Mockup element | What was built | Reason | Owner seen |
 |---|---|---|---|
-| (C1b; filled at C1b·6, empty is the goal) | | | |
+| What you sell, locked: the chip "Only the owner or a Manager can edit" beside the page title "Store details" | the chip beside the card's title "What you sell"; Ask the owner in the page header, as drawn | the rest of Store details stays the partner's after handover; PP1's rule puts a block's chip by the block, so the page title would claim the whole page is locked | no |
+| The card's header: a hairline under "What you sell" | the `Section` card every Settings page uses, no hairline under the title | one card primitive across Settings (frata-design-language § Neel primitives); the mockup's generic card draws the rule on every card | no |
+| The chip: outlined words, no dot | PP1's `Badge` (a dot and the words), as on Policies, Business and GST, Contact and Invoices | the same chip on every owner-only page | no |
+| Tiles four across at 1280 | three across at 1280 (the same 140 px auto-fill rule) | the store preview takes the right column of every Settings page, which the mockup's frame leaves out; at 390 two across, as drawn | no |
 
 ## Debt
 - ~~`SELL_LABELS` (`sell-keys.ts`) has a test as its only reader once C1a·6 hands sign-up `SELL_TILES` (finding 8).~~ Paid
