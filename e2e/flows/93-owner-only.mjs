@@ -69,10 +69,10 @@ export default {
         // S5a·4: Refund time stays as a Facts row, its value beside the chip, never hidden.
         const returnsCard = p.locator('section').filter({ has: p.getByRole('heading', { name: 'Returns', exact: true }) })
         await returnsCard.locator('dd').filter({ hasText: 'working days' }).getByText(CHIP, { exact: true }).waitFor()
-        const pages = p.getByRole('navigation', { name: 'Policy pages' })
+        const pages = p.getByRole('tablist', { name: 'Policy pages' })
         await p.waitForLoadState('networkidle')
-        await pages.getByRole('button', { name: 'Shipping', exact: true }).click()
-        assert.equal(await pages.getByRole('button', { name: 'Shipping', exact: true }).getAttribute('aria-current'), 'page', 'a page still picks the screen')
+        await pages.getByRole('tab', { name: 'Shipping', exact: true }).click()
+        assert.equal(await pages.getByRole('tab', { name: 'Shipping', exact: true }).getAttribute('aria-selected'), 'true', 'a page still picks the screen')
         await p.getByRole('region', { name: 'Preview of Shipping' }).waitFor()
         assert.equal(await p.locator('[role="region"][aria-label="Unsaved changes"]').count(), 0)
         await p.screenshot({ path: t.out('owner-only-policies'), fullPage: true })
