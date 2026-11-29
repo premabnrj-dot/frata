@@ -167,7 +167,9 @@ textarea.inp { padding:8px 10px; min-height:72px; resize:vertical }
 .stop { display:flex; align-items:center; gap:10px; padding:0 12px; border-bottom:1px solid var(--line); background:var(--side); min-width:0 }
 .stop b { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 .stop .credits { margin-left:auto; border:1px solid var(--line); border-radius:999px; padding:3px 10px; font-size:13px; white-space:nowrap; background:var(--surface) }
-.work { display:grid; grid-template-columns:300px minmax(0,1fr) 330px; min-height:0 }
+.work { display:grid; grid-template-columns:320px minmax(0,1fr) 320px; min-height:0 }
+.pane, .feed, .feed .in { grid-template-columns:minmax(0,1fr) } .pane.chat { overflow:hidden } .feed > *, .feed .in > *, .prop { min-width:0 } .prop [style*="display:flex"] { flex-wrap:wrap; gap:6px } .me { overflow-wrap:anywhere }
+.composer .btn { flex:none }
 .pane { min-width:0; min-height:0; display:grid; grid-template-rows:minmax(0,1fr) auto; background:var(--surface) }
 .pane.chat { border-right:1px solid var(--line) } .pane.insp { border-left:1px solid var(--line); grid-template-rows:42px minmax(0,1fr) }
 .feed { overflow:auto; padding:12px; display:grid; gap:12px; align-content:start }
@@ -257,14 +259,14 @@ textarea.inp { padding:8px 10px; min-height:72px; resize:vertical }
 <section class="s" id="short">
   <h2>In short</h2>
   <div class="cards">
-    <div class="card"><h3>Studio is the one place a website is made</h3><p>Plan, design, build, check, publish and roll back, in one screen, by a partner with Frrata's agent. The merchant never opens Studio.</p></div>
-    <div class="card"><h3>Frrata is the house partner</h3><p>A store with no partner gets Frrata as its partner. Frrata's team builds in Studio exactly as a partner would. No new kind of account.</p></div>
-    <div class="card"><h3>The merchant runs everything else</h3><p>Words, photos, sections, menus, policies and the brand, from the console, live in a minute, with Undo. No build, no developer, no credits.</p></div>
+    <div class="card"><h3>Studio is the one place a website is made</h3><p>Plan, design, build, check, publish and roll back, in one screen, by a partner with Frrata's agent. The owner never opens Studio.</p></div>
+    <div class="card"><h3>The owner runs everything else</h3><p>Words, photos, sections, menus, policy facts and the brand, from the console. Live in a minute, with Undo. No build, no developer, no credits.</p></div>
     <div class="card"><h3>Every version is kept</h3><p>Publish makes a version live. Roll back brings an earlier one back in seconds. Take the website down shows a page in the brand. Checkout keeps working.</p></div>
-    <div class="card"><h3>Policies and checkout use the brand</h3><p>Policies come from store data and are drawn by the website in its own design, words unaltered. Checkout, bag and order pages take the brand and a few named slots.</p></div>
-    <div class="card"><h3>Themes end, in order</h3><p>Brand for every store, a website for each of the 5 stores on a theme, then about 8,400 lines and 4 tables go.</p></div>
-    <div class="card"><h3>Categories run beside it</h3><p>What you sell in Settings, then words by category, then typed product fields and wave 1 after a CA reads the tax codes.</p></div>
-    <div class="card"><h3>Needed from you</h3><p>Twelve calls at the end. Two things can start this week without any accounts: Brand everywhere with policies as data, and What you sell.</p></div>
+    <div class="card"><h3>A starter website for every store</h3><p>One shared starter draws every store that has not been customised, from its own data. A store gets its own code only when it is customised in Studio.</p></div>
+    <div class="card"><h3>Frrata builds when invited</h3><p>A store with no partner can invite Frrata. Frrata's team never sees orders, shoppers or costs, and every publish waits for the owner.</p></div>
+    <div class="card"><h3>Policies and checkout use the brand</h3><p>Policy pages come from the store's facts and look like the website. Checkout, bag and order pages take the brand and a few named slots.</p></div>
+    <div class="card"><h3>Themes end, safely</h3><p>Shared parts leave theme code now. Each store moves when its owner publishes. Themes are deleted only after a month with none in use.</p></div>
+    <div class="card"><h3>Needed from you</h3><p>Fourteen calls at the end. Four pieces of work can start this week with no accounts.</p></div>
   </div>
 </section>
 
@@ -274,16 +276,16 @@ textarea.inp { padding:8px 10px; min-height:72px; resize:vertical }
     <div><span class="big">0</span><span>code websites made, kept or published by Studio</span></div>
     <div><span class="big">5 / 7</span><span>stores still drawn by a theme</span></div>
     <div><span class="big">1</span><span>partner signed up</span></div>
-    <div><span class="big">~25</span><span>places other code imports theme code</span></div>
+    <div><span class="big">~68</span><span>files outside themes that import theme code</span></div>
   </div>
   <div class="tw"><table><tr><th>Area</th><th>Live today</th><th>Missing</th><th>Proposed</th></tr>
     <tr><td><b>Studio</b></td><td>Staff-only chat. The agent proposes brand colours and logos; Apply; credits.</td><td>Code written in a session is lost when it ends. No repository, preview, checks, publish or versions.</td><td>A repository per website; every turn a commit and a preview; Plan, Versions, Checks, Editable.</td></tr>
     <tr><td><b>Hosting</b></td><td>—</td><td>The sites tables and hosting. Their plan waits on your accounts and 8 answers.</td><td>Phase S0 and S1 first.</td></tr>
     <tr><td><b>Merchant's website controls</b></td><td>Settings › Website: keys and where the site runs.</td><td>Live version, preview, publish, roll back, take down.</td><td>Console › Website.</td></tr>
     <tr><td><b>Content</b></td><td>Bars, menus, contact line, About, FAQ. Live in a minute.</td><td>Sections a website declares for the merchant to fill. The starter ignores menus and bars.</td><td>Content › Sections, drawn from the website's code.</td></tr>
-    <tr><td><b>Policies</b></td><td>Generated from Settings; the merchant may rewrite one.</td><td>A website gets links only, never the words, so it cannot design them.</td><td>Policies served as data; drawn by the website; words checked on publish.</td></tr>
+    <tr><td><b>Policies</b></td><td>Generated from Settings; the owner may rewrite one.</td><td>A website gets links only. The pages do not look like the website.</td><td>Frrata's pages in the website's look; the API serves them as data too.</td></tr>
     <tr><td><b>Checkout and order pages</b></td><td>Code-site stores: the brand and a small checkout design.</td><td>Theme stores, invoices and share cards don't use Brand. No confirmation image, no header links to the website.</td><td>Brand for every store, plus named slots.</td></tr>
-    <tr><td><b>Themes</b></td><td>The only way a store without a code website is drawn.</td><td>—</td><td>A website for every store, then delete.</td></tr>
+    <tr><td><b>Themes</b></td><td>The only way a store without a code website is drawn.</td><td>—</td><td>A shared starter for every store, then delete.</td></tr>
     <tr><td><b>Categories</b></td><td>9 category packs behind sign-up.</td><td>Changing them later; typed product fields; tax codes beyond fashion and beauty.</td><td>C1b, C1d, C2a, then waves.</td></tr>
   </table></div>
 </section>
@@ -294,7 +296,7 @@ textarea.inp { padding:8px 10px; min-height:72px; resize:vertical }
   <div class="cards">
     <div class="card"><h3>Vercel deployments</h3><p>Every deployment is immutable. Rollback repoints production with no rebuild. After a rollback, new pushes wait until promoted.</p><p><span class="take">Take:</span> versions, live as a pointer, the pause after a rollback.</p><span class="src">vercel.com/docs/instant-rollback (index)</span></div>
     <div class="card"><h3>Shopify checkout branding</h3><p>A typed branding object, a draft before publishing, named slots on the thank-you and order pages. Plus only.</p><p><span class="take">Take:</span> tokens and slots for every store. <span class="skip">Skip:</span> code on checkout.</p><span class="src">shopify.dev checkout extensibility (index)</span></div>
-    <div class="card"><h3>Shopify policies</h3><p>The Storefront API returns each policy's body, title and address, with a default when unset. The site draws it.</p><p><span class="take">Take:</span> policies as data. <span class="skip">Skip:</span> one HTML blob; ours is structured.</p><span class="src">shopify.dev Storefront API Shop (index)</span></div>
+    <div class="card"><h3>Shopify policies</h3><p>The Storefront API returns each policy's body, title and address, with a default when unset. The site draws it.</p><p><span class="take">Take:</span> policies as data. <span class="skip">Skip:</span> handing the page to the site. Ours stays Frrata's.</p><span class="src">shopify.dev Storefront API Shop (index)</span></div>
     <div class="card"><h3>Webflow and Framer</h3><p>A restore saves the current state first. A content editor changes words but cannot publish.</p><p><span class="take">Take:</span> undoable rollback; the merchant edits, the partner builds.</p><span class="src">help.webflow.com, framer.com help (index)</span></div>
     <div class="card"><h3>Builder.io, Makeswift, Sanity</h3><p>Code registers typed inputs per section; the editor is drawn from that; editing sits beside the real page.</p><p><span class="take">Take:</span> the website declares, the console draws. <span class="skip">Skip:</span> drag and drop.</p><span class="src">builder.io, makeswift, sanity.io docs (index)</span></div>
     <div class="card"><h3>Lovable</h3><p>A plan mode that changes no code, then build. Every version kept.</p><p><span class="take">Take:</span> plan, approve, build. <span class="skip">Skip:</span> whole-project revert as the merchant's undo.</p><span class="src">docs.lovable.dev (index)</span></div>
@@ -312,8 +314,8 @@ textarea.inp { padding:8px 10px; min-height:72px; resize:vertical }
       <rect x="350" y="20" width="230" height="165" rx="10" fill="var(--surface)" stroke="var(--line)"/><text x="366" y="48" font-weight="600" font-size="15">Console</text><text x="366" y="70" class="t2" font-size="12.5">the brand's owner and team</text><text x="366" y="100" font-size="12.5">Live in a minute</text><text x="366" y="120" font-size="12.5">No build, no credits</text><text x="366" y="140" font-size="12.5">Undo on every save</text>
       <rect x="350" y="210" width="230" height="70" rx="10" fill="var(--surface)" stroke="var(--line)"/><text x="366" y="238" font-weight="600" font-size="15">Studio</text><text x="366" y="260" class="t2" font-size="12.5">partner or Frrata, with the agent</text>
       <line x1="280" y1="55" x2="346" y2="70" stroke="var(--text-2)" marker-end="url(#ah)"/><line x1="280" y1="150" x2="346" y2="140" stroke="var(--text-2)" marker-end="url(#ah)"/><line x1="280" y1="245" x2="346" y2="245" stroke="var(--text-2)" marker-end="url(#ah)"/>
-      <rect x="660" y="20" width="310" height="120" rx="10" fill="var(--shop-bg)" stroke="var(--shop-soft)"/><text x="676" y="48" font-weight="600" font-size="15" fill="#2B1B14">The store's website</text><text x="676" y="70" font-size="12.5" fill="#5a4a40">content + design + structure</text><text x="676" y="92" font-size="12.5" fill="#5a4a40">policies drawn in its design</text>
-      <rect x="660" y="160" width="310" height="120" rx="10" fill="var(--shop-bg)" stroke="var(--shop-soft)"/><text x="676" y="188" font-weight="600" font-size="15" fill="#2B1B14">Bag, checkout, orders, emails</text><text x="676" y="210" font-size="12.5" fill="#5a4a40">content + design only</text><text x="676" y="232" font-size="12.5" fill="#5a4a40">drawn by Frrata, never partner code</text>
+      <rect x="660" y="20" width="310" height="120" rx="10" fill="var(--shop-bg)" stroke="var(--shop-soft)"/><text x="676" y="48" font-weight="600" font-size="15" fill="#2B1B14">The store's website</text><text x="676" y="70" font-size="12.5" fill="#5a4a40">content + design + structure</text><text x="676" y="92" font-size="12.5" fill="#5a4a40">shared starter, or its own code</text>
+      <rect x="660" y="160" width="310" height="120" rx="10" fill="var(--shop-bg)" stroke="var(--shop-soft)"/><text x="676" y="188" font-weight="600" font-size="15" fill="#2B1B14">Bag, checkout, orders, policies</text><text x="676" y="210" font-size="12.5" fill="#5a4a40">content + design only</text><text x="676" y="232" font-size="12.5" fill="#5a4a40">drawn by Frrata, never partner code</text>
       <line x1="580" y1="100" x2="656" y2="80" stroke="var(--text-2)" marker-end="url(#ah)"/><line x1="580" y1="120" x2="656" y2="200" stroke="var(--text-2)" marker-end="url(#ah)"/><line x1="580" y1="245" x2="656" y2="110" stroke="var(--text-2)" marker-end="url(#ah)"/>
     </svg>
   </div>
@@ -346,7 +348,7 @@ textarea.inp { padding:8px 10px; min-height:72px; resize:vertical }
   <div class="two">
     <div class="frame" id="fst" data-view="desk">
       <div class="studio">
-        <div class="stop"><b>Kesar Studio</b><span class="tag">House partner</span><span class="credits num" id="st-cr">182 credits</span></div>
+        <div class="stop"><b>Kesar Studio</b><span class="tag">Frrata, invited</span><span class="credits num" id="st-cr">182 credits</span></div>
         <div class="work">
           <div class="pane chat">
             <div class="feed" id="st-feed"></div>
@@ -365,7 +367,7 @@ textarea.inp { padding:8px 10px; min-height:72px; resize:vertical }
             </div></div>
           </div>
           <div class="pane insp">
-            <div class="tabs" role="tablist" id="st-tabs"><button role="tab" aria-selected="true" data-tab="plan">Plan</button><button role="tab" aria-selected="false" data-tab="versions">Versions</button><button role="tab" aria-selected="false" data-tab="checks">Checks</button><button role="tab" aria-selected="false" data-tab="editable">Editable fields</button></div>
+            <div class="tabs" role="tablist" id="st-tabs"><button role="tab" aria-selected="true" data-tab="design">Design</button><button role="tab" aria-selected="false" data-tab="code">Code</button><button role="tab" aria-selected="false" data-tab="checks">Checks</button><button role="tab" aria-selected="false" data-tab="versions">Versions</button></div>
             <div class="pbody" id="st-body"></div>
           </div>
         </div>
@@ -375,16 +377,16 @@ textarea.inp { padding:8px 10px; min-height:72px; resize:vertical }
     <div style="display:grid;gap:12px">
       <h3>Step by step</h3>
       <ol class="steps">
-        <li><b>Ask.</b> The partner, or Frrata for a store with no partner, writes what should change.</li>
+        <li><b>Ask.</b> The partner, or Frrata when the owner invites it, writes what should change.</li>
         <li><b>Plan.</b> The agent answers with what it will touch, what the merchant will be able to edit, and the price. Nothing changes yet.</li>
         <li><b>Build.</b> The agent commits to the website's repository. A new version appears with its own preview.</li>
         <li><b>Check.</b> Pages load, bag reaches checkout, the legal block, policy words, no outside scripts, size, every editable field drawn.</li>
         <li><b>Publish</b>, or <b>Send to the owner</b> when the store asks to approve first. Roll back sits on every earlier live version.</li>
       </ol>
       <h3>For Claude in the cloud</h3>
-      <p class="note">Each website is a repository in Frrata's GitHub organisation, made from a starter. The starter carries instructions for agents. A session works on a branch, and every turn ends in a commit and a preview. A partner can also work in the repository with their own tools. The same checks decide what goes live.</p>
+      <p class="note">A customised website is a repository in Frrata's GitHub organisation, forked from the starter. Frrata's server is the only writer to the branches that build. The agent works on a branch per session, and every turn ends in a commit and a preview. A partner's own tools push to partner branches, which never build. Frrata re-checks and re-commits what goes forward.</p>
       <h3>States</h3>
-      <p class="note">Plan ready, building, new version, a check failed, published, rolled back, out of credits (today's refusal card), a Builder (no Publish), a support visit (read only), phone (one column; Publish stays on desktop).</p>
+      <p class="note">Plan ready, building, new version, a check failed, published, rolled back, out of credits (today's refusal card), a Builder or Frrata invited (Send to the owner, no Publish), a support visit (read only), phone (one column).</p>
     </div>
   </div>
 </section>
@@ -409,7 +411,7 @@ textarea.inp { padding:8px 10px; min-height:72px; resize:vertical }
       </div></div>
       <div class="ov" id="ov-down"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="t-down">
         <div class="dh"><h4 id="t-down">Take the website down?</h4><button class="x" data-close aria-label="Close"><svg class="i" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
-        <div class="db"><p>Shoppers see your logo, a line and how to reach you. Checkout and order pages keep working.</p><div class="f"><label for="wb-line">Line on the page</label><input class="inp" id="wb-line" maxlength="120" value="We are updating our store. Back soon."></div></div>
+        <div class="db"><p>Shoppers see your logo, a line and how to reach you. Bag links, checkout and order pages keep working. Search rankings drop after about two weeks down.</p><div class="f"><label for="wb-line">Line on the page</label><input class="inp" id="wb-line" maxlength="120" value="We are updating our store. Back soon."></div></div>
         <div class="df"><button class="btn" data-close>Keep website up</button><button class="btn pri" id="wb-dodown">Take website down</button></div>
       </div></div>
       <div class="ov" id="ov-ask"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="t-ask">
@@ -424,12 +426,12 @@ textarea.inp { padding:8px 10px; min-height:72px; resize:vertical }
       <ol class="steps">
         <li><b>Live now</b> names the version, who published it and when, with a link to see it.</li>
         <li><b>Waiting for you</b> appears only when the store asks to approve publishes first.</li>
-        <li><b>Roll back</b> puts any earlier live version back in seconds, with no rebuild.</li>
+        <li><b>Roll back</b> puts any earlier live version back in seconds, with no rebuild. Your partner then waits for your yes before publishing.</li>
         <li><b>Take the website down</b> shows a page in the brand. <b>Put it back</b> restores the last live version.</li>
-        <li><b>Ask for a change</b> goes to the store's partner, or to Frrata. No agent runs for the merchant.</li>
+        <li><b>Ask for a change</b> goes to the store's partner, or invites Frrata. No agent runs for the owner.</li>
       </ol>
       <h3>Who</h3>
-      <p class="note">Owner and Manager act. Staff see Live and History. A partner sees everything. A support visit reads only. Keys move to a Developer tab for partners.</p>
+      <p class="note">Owner and Manager act. Staff read. A partner publishes only as the store allows. Nothing is changed during a support visit. Keys move to a Developer tab for partners.</p>
     </div>
   </div>
 </section>
@@ -478,8 +480,8 @@ textarea.inp { padding:8px 10px; min-height:72px; resize:vertical }
     <div style="display:grid;gap:12px">
       <h3>Step by step</h3>
       <ol class="steps">
-        <li><b>The website's code declares</b> each page's sections and their fields: text, photo, product, collection, link, list, choice.</li>
-        <li><b>The merchant shows, hides, reorders and edits</b> them here, beside the page. Saved is live in a minute, with Undo.</li>
+        <li><b>The website's code declares</b> each page's sections and their fields: text, photo, product, collection, store link, list, choice. Never code or outside links.</li>
+        <li><b>The owner shows, hides, reorders and edits</b> them here, beside the page. Saved is live in a minute, with Undo.</li>
         <li><b>Repeatable sections</b> (banners, testimonials) can be added up to the number the code allows.</li>
         <li><b>A new kind of section</b> is a Studio change: Ask for a change.</li>
       </ol>
@@ -490,7 +492,7 @@ textarea.inp { padding:8px 10px; min-height:72px; resize:vertical }
 </section>
 
 <section class="s" id="policies">
-  <h2>Policies: store data, the website's design</h2>
+  <h2>Policies: store data, the website's look</h2>
   <div class="ctrl" data-for="fpo">
     <span class="lab">Width</span><button data-view="desk" aria-pressed="true">Desktop</button><button data-view="phone" aria-pressed="false">Phone</button>
     <span class="lab" style="margin-left:8px">Words</span><button data-po="ours" aria-pressed="true">Frrata's words</button><button data-po="own" aria-pressed="false">Your own words</button>
@@ -523,10 +525,10 @@ textarea.inp { padding:8px 10px; min-height:72px; resize:vertical }
       <h3>How it works</h3>
       <ol class="steps">
         <li><b>The words come from the store's facts</b>: return days, pickup cost, refund route, legal name, grievance officer. Change a fact, every policy follows.</li>
-        <li><b>The Storefront API serves each policy as structured text</b>, facts already filled in.</li>
-        <li><b>The website draws it in its own design</b>, at its own address.</li>
-        <li><b>Publishing checks the words</b>: a version that changes them is refused. Frrata's copy stays at the checkout address.</li>
-        <li><b>Your own words</b> stay possible, as today; they then stop following the facts.</li>
+        <li><b>Frrata draws the page</b> at the store's own address, in its Brand, with the website's header and footer menus. It looks like the website.</li>
+        <li><b>Brand › Pages</b> sets the layout: heading style, width, a contents list.</li>
+        <li><b>The API also serves each policy as data</b>, so a website can show a returns summary beside a product and link to the page.</li>
+        <li><b>Your own words</b> stay possible, as today. They then stop following the facts.</li>
       </ol>
       <h3>Also</h3>
       <p class="note">Returns and refunds also show at checkout and on the order page, before purchase. The 2027 rules expect this. Counsel confirms whether they apply to a brand's own store.</p>
@@ -617,10 +619,10 @@ textarea.inp { padding:8px 10px; min-height:72px; resize:vertical }
 <section class="s" id="themes">
   <h2>Moving off themes</h2>
   <div class="tl">
-    <div><span class="when">Now · no accounts needed</span><h3>Brand for every store</h3><p>Every store gets a Brand record from its look. Emails, invoices, share images and checkout read it. Shared parts move out of theme code.</p></div>
-    <div><span class="when">After S2 and S4</span><h3>A website for each</h3><p>New stores get one from a starter at setup. Frrata builds the 5 theme stores' websites in Studio from their looks, by hand.</p></div>
-    <div><span class="when">As each goes live</span><h3>The owner publishes</h3><p>The owner reviews it on the Website page and publishes. The Look page closes for that store.</p></div>
-    <div><span class="when">When all 5 are live</span><h3>Delete</h3><p>Themes, the customizer, Theme Studio, 4 tables, 6 flows, 3 build checks: about 8,400 lines.</p></div>
+    <div><span class="when">Now · no accounts needed</span><h3>Shared parts move out</h3><p>Menus, page designs, colours and fonts leave theme code. Nothing a shopper sees changes.</p></div>
+    <div><span class="when">After live hosting is measured</span><h3>The shared starter</h3><p>One starter draws every store that is not customised. New stores start on it.</p></div>
+    <div><span class="when">Store by store</span><h3>The owner publishes</h3><p>Each theme store gets its website and its Brand from its look. The owner reviews and publishes. The Look page closes for that store.</p></div>
+    <div><span class="when">A month with no theme in use</span><h3>Delete</h3><p>Upkeep measured first. Then themes, the customizer, Theme Studio, 4 tables and 6 flows go: about 8,400 lines.</p></div>
   </div>
   <div class="ctrl" data-for="fth"><span class="lab">Width</span><button data-view="desk" aria-pressed="true">Desktop</button><button data-view="phone" aria-pressed="false">Phone</button></div>
   <div class="two">
@@ -641,7 +643,7 @@ textarea.inp { padding:8px 10px; min-height:72px; resize:vertical }
     <div style="display:grid;gap:12px">
       <h3>What moves before deleting</h3>
       <ul class="steps">
-        <li>About and FAQ page designs, the menus schema, colour contrast and font pairings out of theme code.</li>
+        <li>About and FAQ page designs, the menus schema, store links, colour contrast and font pairings out of theme code (about 68 files import it).</li>
         <li>The videos and pages tables out of the theme schema.</li>
         <li>Emails, invoices, share images and icons onto Brand.</li>
         <li>Studio's preview onto the website's own preview.</li>
@@ -653,38 +655,46 @@ textarea.inp { padding:8px 10px; min-height:72px; resize:vertical }
 <section class="s" id="phases">
   <h2>Phases</h2>
   <div class="tw"><table><tr><th>Phase</th><th>A store can…</th><th>Depends on</th><th>Built with</th></tr>
-    <tr><td><b>S0 Accounts and answers</b></td><td>(Frrata) GitHub Team and app keys, the sites Vercel team, the preview domain, the Studio workspace; your answers on hosting and domains</td><td>You</td><td>—</td></tr>
-    <tr><td><b>S5 Brand everywhere</b></td><td>Have one Brand that colours checkout, emails, invoices and share images; policies served as data; checkout slots</td><td>Nothing. Can start now.</td><td>Sonnet for the moves, Opus for the API version</td></tr>
+    <tr><td colspan="4"><b>Now, in parallel, no accounts</b></td></tr>
     <tr><td><b>C1b What you sell</b></td><td>Change its categories in Settings</td><td>This mockup</td><td>Sonnet, Opus reviews</td></tr>
-    <tr><td><b>S1 Sites</b></td><td>(Partner) keep a website in a repository, see a preview per version, see checks</td><td>S0</td><td>Opus</td></tr>
-    <tr><td><b>S2 Live</b></td><td>Publish, roll back and take down; the Website page</td><td>S1; one address</td><td>Opus</td></tr>
-    <tr><td><b>S3 House partner</b></td><td>Ask Frrata for a change when it has no partner</td><td>S1</td><td>Opus</td></tr>
-    <tr><td><b>S4 Sections</b></td><td>Show, hide, reorder and edit its website's sections</td><td>S2</td><td>Opus for the check and API, Sonnet for the screens</td></tr>
-    <tr><td><b>C1d, C2a</b></td><td>See words that fit what it sells; fill typed product fields</td><td>C1b</td><td>Sonnet, then Opus</td></tr>
-    <tr><td><b>S6 A website for every store</b></td><td>Get a website at setup; the 5 theme stores moved</td><td>S2, S4, S5; hosting cost measured</td><td>Opus; Frrata's team in Studio</td></tr>
-    <tr><td><b>S7 Themes end</b></td><td>(Frrata) delete theme code</td><td>S6</td><td>Sonnet, Opus reviews</td></tr>
-    <tr><td><b>C2b, C3 Waves</b></td><td>Sell home, handicrafts, stationery; then food, supplements, toys, electronics</td><td>C2a; a CA, then a lawyer</td><td>Sonnet, then Opus</td></tr>
+    <tr><td><b>C1d Words by category</b></td><td>See words and photo shapes that fit what it sells</td><td>C1b</td><td>Sonnet</td></tr>
+    <tr><td><b>S5a Policies and checkout</b></td><td>See policy pages in its website's look; set checkout links and the order-placed photo</td><td>Nothing</td><td>Opus for the API, Sonnet for screens</td></tr>
+    <tr><td><b>S7a Shared parts out</b></td><td>(Frrata) move what other code uses out of theme code. No visible change.</td><td>Nothing</td><td>Sonnet, Opus reviews</td></tr>
+    <tr><td><b>S0 Accounts and answers</b></td><td>(Frrata) GitHub Team, the sites team, the preview domain, the Studio workspace; your answers on hosting and domains</td><td>You</td><td>—</td></tr>
+    <tr><td colspan="4"><b>The critical path</b></td></tr>
+    <tr><td><b>S1 Sites</b></td><td>(Partner) a repository, a preview per version, checks</td><td>S0</td><td>Opus</td></tr>
+    <tr><td><b>S2 Live</b></td><td>Publish, roll back, take down; the Website page</td><td>S1; one address</td><td>Opus</td></tr>
+    <tr><td><b>S4 Sections</b></td><td>Show, hide, reorder and edit its website's sections</td><td>S2</td><td>Opus for checks and API, Sonnet for screens</td></tr>
+    <tr><td><b>S3 Frrata, invited</b></td><td>Invite Frrata to build or change its website</td><td>S4</td><td>Opus</td></tr>
+    <tr><td><b>S6 Shared starter</b></td><td>Have a website from sign-up; theme stores move</td><td>S2, S4; a month of live hosting measured</td><td>Opus</td></tr>
+    <tr><td><b>S7b Delete themes</b></td><td>(Frrata) remove theme code</td><td>S6 plus a month; upkeep measured</td><td>Sonnet, Opus reviews</td></tr>
+    <tr><td colspan="4"><b>Categories</b></td></tr>
+    <tr><td><b>C2a Product fields</b></td><td>Fill fields its categories require</td><td>C1d</td><td>Opus</td></tr>
+    <tr><td><b>C2b Wave 1</b></td><td>Sell home, handicrafts, stationery and books</td><td>C2a; a CA</td><td>Sonnet, Opus reviews</td></tr>
+    <tr><td><b>C3 Wave 2</b></td><td>Sell food, supplements, toys, electronics accessories</td><td>C2b; a lawyer per category</td><td>Opus</td></tr>
   </table></div>
 </section>
 
 <section class="s" id="calls">
   <h2>Your calls</h2>
   <div class="tw"><table><tr><th style="width:36px">#</th><th>Decision</th><th>Recommendation</th></tr>
-    <tr><td class="num">1</td><td>Frrata is the house partner for stores with no partner</td><td><b>Yes.</b> No new kind of account. Frrata's team works in Studio like any partner.</td></tr>
-    <tr><td class="num">2</td><td>Studio is the only way a website is made; Look closes once a store's website is live</td><td><b>Yes.</b></td></tr>
-    <tr><td class="num">3</td><td>The merchant's Website page: roll back and take down (owner, Manager), approve publishes when the store asks to</td><td><b>Yes.</b></td></tr>
-    <tr><td class="num">4</td><td>Taking the website down shows a page in the brand; checkout and orders keep working</td><td><b>Yes.</b></td></tr>
-    <tr><td class="num">5</td><td>The website may redesign policies. The words come from the API unaltered. Publishing checks it.</td><td><b>Yes.</b></td></tr>
-    <tr><td class="num">6</td><td>Brand becomes every store's one design source</td><td><b>Yes.</b> Theme stores' emails and invoices change to their Brand colours.</td></tr>
+    <tr><td class="num">1</td><td>Frrata builds only when a store invites it. Its team works as Builders, never seeing orders, shoppers or costs. Every publish waits for the owner.</td><td><b>Yes.</b> The support-visit rule gets a written amendment.</td></tr>
+    <tr><td class="num">2</td><td>Studio is the only way a website is customised. The Look page closes once a store's website is live.</td><td><b>Yes.</b></td></tr>
+    <tr><td class="num">3</td><td>The owner or a Manager publishes, rolls back and takes down. An owner's rollback makes that partner wait for the owner's yes.</td><td><b>Yes.</b></td></tr>
+    <tr><td class="num">4</td><td>Taking the website down shows a page in the brand. Bag links, checkout, orders and policies keep working.</td><td><b>Yes.</b></td></tr>
+    <tr><td class="num">5</td><td>Policy pages stay Frrata's, drawn in the website's look with its menus. The API also serves them as data.</td><td><b>Yes.</b> A website cannot change the words.</td></tr>
+    <tr><td class="num">6</td><td>Checkout stays bounded. Brand colours and named slots, no partner code. After opening, changes that reach it wait for the owner.</td><td><b>Yes.</b></td></tr>
     <tr><td class="num">7</td><td>The owner fills, shows, hides and reorders what the code declares. A new kind of section is a Studio change.</td><td><b>Yes.</b> No drag and drop.</td></tr>
-    <tr><td class="num">8</td><td>Checkout stays bounded. Brand colours and named slots, no partner code.</td><td><b>Yes.</b></td></tr>
-    <tr><td class="num">9</td><td>Themes end in order. Brand for all, a website for each of the 5 stores by hand, then delete.</td><td><b>Yes.</b></td></tr>
-    <tr><td class="num">10</td><td>Answer the hosting plan's 8 open questions as recommended there and approve its first two phases</td><td><b>Yes.</b> It unblocks S1.</td></tr>
-    <tr><td class="num">11</td><td>Category order: C1b, C1d, C2a, then wave 1 after a CA, wave 2 after a lawyer</td><td><b>Yes.</b></td></tr>
-    <tr><td class="num">12</td><td>Start S5 and C1b now, without accounts</td><td><b>Yes.</b></td></tr>
+    <tr><td class="num">8</td><td>One shared starter draws every store that is not customised.</td><td><b>Yes.</b> A decision record and a security review first.</td></tr>
+    <tr><td class="num">9</td><td>Themes end in order. Shared parts out now. Each store moves when its owner publishes. Delete after a month with none in use, upkeep measured.</td><td><b>Yes.</b></td></tr>
+    <tr><td class="num">10</td><td>Answer the hosting plan's 8 questions as recommended there and approve its first two phases. It goes back for review with partner branches.</td><td><b>Yes.</b> It unblocks S1.</td></tr>
+    <tr><td class="num">11</td><td>Set the hosting allowance per plan: ₹500, ₹1,500, ₹4,500 a month.</td><td><b>Yes.</b> Hosting must cost a third of it or less.</td></tr>
+    <tr><td class="num">12</td><td>Asking Frrata for a change includes about 1, 8 or 20 a month on Launch, Growth and Scale. More are credits on the invoice.</td><td><b>Yes.</b></td></tr>
+    <tr><td class="num">13</td><td>Category order: C1b, C1d, C2a, wave 1 after a CA, wave 2 after a lawyer. Perishables default to prepaid.</td><td><b>Yes.</b></td></tr>
+    <tr><td class="num">14</td><td>Start now, with no accounts: C1b, C1d, S5a, S7a.</td><td><b>Yes.</b></td></tr>
   </table></div>
   <h3>Deliberately not built</h3>
-  <p class="note">The agent for merchants (later, after the house partner's requests are measured). Drag-and-drop pages. Code on checkout, bag or order pages. Multi-language websites. Furniture, pet food and hallmarked jewellery.</p>
+  <p class="note">The agent run by owners (later, after Frrata's requests are measured). Drag-and-drop pages. Code on checkout, bag, order or policy pages. Multi-language websites. A second starter. Furniture, pet food and hallmarked jewellery.</p>
 </section>
 </div>
 
@@ -732,16 +742,11 @@ const ST = {
     <div class="chk">Policy words unchanged<small>Returns, shipping, privacy, terms</small></div>
     <div class="chk ${s === 'fail' ? 'bad' : ''}">${s === 'fail' ? 'Loads a script from instagram.com<small>The owner must approve outside scripts.</small>' : 'No outside scripts'}</div>
     <div class="chk">First load 96 kB of 120 kB</div>
-    <div class="chk">Every editable field is drawn<small>6 sections on Home</small></div>`,
-  editable: () => `
-    <div class="edt"><b style="font-weight:500">Main banner</b><small>Small line · Heading · Photo · Button link</small></div>
-    <div class="edt"><b style="font-weight:500">Best sellers</b><small>Heading · Collection · How many</small></div>
-    <div class="edt"><b style="font-weight:500">Our story</b><small>Heading · Text · Photo</small></div>
-    <div class="edt"><b style="font-weight:500">Reviews</b><small>Heading · How many · New in version 13</small></div>
-    <div class="edt"><b style="font-weight:500">Banner</b><small>Repeatable, up to 4</small></div>`,
-  plan: (s) => s === 'plan' ? `<div class="prop"><b style="font-weight:500">Will change</b><ul><li class="mono">app/(store)/page.tsx</li><li class="mono">components/reviews.tsx</li><li class="mono">frrata/fields.json</li></ul></div><div class="prop"><b style="font-weight:500">The owner will be able to</b><ul><li>Show or hide Reviews</li><li>Move it</li><li>Change its heading and how many show</li></ul></div>` : `<p style="color:var(--text-2)">No plan waiting.</p>`,
+    <div class="chk">Every editable field is drawn<small>Main banner, Best sellers, Our story, Reviews, Banner (up to 4)</small></div>`,
+  design: () => `<div class="edt"><b style="font-weight:500">Colours</b><small>From Brand · maroon, cream, ink</small></div><div class="edt"><b style="font-weight:500">Fonts</b><small>Cormorant Garamond, Inter</small></div><div class="edt"><b style="font-weight:500">Logo</b><small>Kesar wordmark</small></div><div class="edt"><b style="font-weight:500">Corners</b><small>Soft</small></div>`,
+  code: (s) => s === 'plan' ? `<div class="prop"><b style="font-weight:500">The plan will change</b><ul><li class="mono">app/(store)/page.tsx</li><li class="mono">components/reviews.tsx</li><li class="mono">frrata/fields.json</li></ul></div>` : `<div class="prop"><b style="font-weight:500">Version 13 changed</b><ul><li class="mono">app/(store)/page.tsx</li><li class="mono">components/reviews.tsx</li><li class="mono">frrata/fields.json</li></ul></div>`,
 }
-let stState = 'plan', stTab = 'plan'
+let stState = 'plan', stTab = 'code'
 const stRender = () => {
   $('#st-feed').innerHTML = `<div class="in" style="display:grid;gap:12px">${ST.feed[stState === 'roll' ? 'live' : stState]}</div>`
   $('#st-body').innerHTML = `<div class="in" style="display:grid;gap:4px">${ST[stTab](stState)}</div>`
@@ -751,7 +756,7 @@ const stRender = () => {
   $('#st-chip').textContent = stState === 'live' ? 'Version 13 · Live' : stState === 'built' ? 'Version 13' : stState === 'fail' ? 'Version 13 · Check failed' : 'Version 12 · Live'
   $('#st-url').textContent = (stState === 'built' || stState === 'fail') ? 'v13.kesar-studio.frratapreview.online' : 'kesar-studio.frrata.shop'
 }
-const stGo = (s) => { stState = s; if (s === 'built' || s === 'live') stTab = 'versions'; if (s === 'fail') stTab = 'checks'; if (s === 'plan') stTab = 'plan'; stRender(); press('[data-st]', $(`[data-st="${s}"]`))
+const stGo = (s) => { stState = s; if (s === 'built' || s === 'live') stTab = 'versions'; if (s === 'fail') stTab = 'checks'; if (s === 'plan') stTab = 'code'; stRender(); press('[data-st]', $(`[data-st="${s}"]`))
   if (s === 'build') setTimeout(() => stState === 'build' && stGo('built'), 2200)
   if (s === 'live') toast($('#st-toast'), 'Version 13 is live.') }
 $('#fst').addEventListener('click', (e) => { const g = e.target.closest('[data-st-go]'); if (g) { if (g.dataset.stGo === 'roll') { stState = 'plan'; stTab = 'versions'; stRender(); toast($('#st-toast'), 'Version 12 is live again. New versions wait for a publish.'); return } stGo(g.dataset.stGo) }
