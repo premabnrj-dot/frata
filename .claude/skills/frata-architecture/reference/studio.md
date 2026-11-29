@@ -25,8 +25,10 @@ Read with `SKILL.md` § Studio's agent (the rules) and `docs/plans/2026-11-22-v3
   (`app_studio_settle_ended`: Stop after its interrupt, bound and uncapped; the clean-up after archive, capped at the
   reserve; `measure.ts` is the one settle delta). A fresh start checks `agentMatches()` first. Migrations 0166–0167.
 - **Credits (V3b K3, 0177)**: Send reserves the turn's ceiling in credits as the person (`reserveCredits`; $0.50 at the
-  day's rate × 1.10, 9 credits at ₹94.20), then ties the use to the turn in the transaction that opens it
-  (`app_studio_turn_use`, the bound person's own open turn only). `app_studio_settle`, which every end already passes,
+  day's rate × 1.10, 9 credits at ₹94.20; from 4 up it takes what is left, K5, and the turn's ceiling is what those buy),
+  then opens the turn holding the use (`app_studio_open_turn` refuses `no_credits` without the bound person's own turn use,
+  or with a ceiling above what it buys; 0183). `app_studio_settle`, which every end already passes,
   settles the use with the raw measured cost (charged at most the reserve) for an end, a pause, a Stop, a store switch or a
   person removed, and gives every credit back for a failure of ours ('frrata') or an expiry ('timeout'). One lock order:
-  the spend rows, then the credit use. The credits run's stale sweep never takes a use whose turn is still running.
+  the spend rows, then the credit use. The credits run's stale sweep never takes a use whose turn is still running, and
+  settles one on an ended session from the runtime's cost (`cron.ts` settleEnded) before returning anything whole.
