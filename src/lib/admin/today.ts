@@ -10,10 +10,9 @@ import { paise } from '@/domains/money/paise'
 import { errName } from '@/lib/log'
 import { countsOf, orderItems, sourcesFor, type TodayArea, type TodayItem, type TodayKind } from '@/domains/admin/today'
 import { shopTrials } from '@/lib/db/schema-trials'
-import { themeVersions } from '@/lib/db/schema-themes'
 import { trialView } from './trials'
 import { monthStartIST } from '@/domains/time/month'
-import { codeSource } from '@/domains/themes/source'
+import { themeNewItems } from './theme-today'
 import { listPartners } from './partners'
 import { dueCostItems } from './costs'
 import { cashLowItems } from './cash'
@@ -84,16 +83,8 @@ const READERS: Record<TodayKind, Reader> = {
     return rows.map((r) => ({ kind: 'owner_waiting' as const, key: r.tenantId, tenantId: r.tenantId, need: 'Owner hasn’t signed in', title: `${r.name}'s owner hasn't signed in`, line: `Added ${ago(r.at, now)}`,
       action: `Open ${r.name}`, href: `/admin/merchants/${r.tenantId}`, since: r.at }))
   },
-  // A version in this build with no row yet is new in this deploy (versionState 'deployed'): the small table only,
-  // never every shop's publishes (speed review on the plan, HIGH 2).
-  theme_new: async () => {
-    const rows = await adminDb().select({ key: themeVersions.themeKey, version: themeVersions.version }).from(themeVersions)
-    const known = new Set(rows.map((r) => `${r.key}@${r.version}`))
-    return codeSource.keys().flatMap((k) => codeSource.versions(k)).filter((m) => !known.has(`${m.key}@${m.version}`)).map((v) => ({
-    kind: 'theme_new' as const, key: `${v.key}@${v.version}`, title: `${v.name} ${v.version} is new in this deploy`, line: 'Add pilot stores, then release it',
-    action: `Open ${v.name} ${v.version}`, href: `/admin/themes/${v.key}/${v.version}`, since: null,
-  }))
-  },
+  // A version in this build with no row yet is new in this deploy: the body is src/lib/admin/theme-today.ts.
+  theme_new: (staff) => themeNewItems(staff),
   // SA1b: an open store whose own website hasn't read the API since the day before yesterday (one aggregate definer,
   // counts and dates only: speed review 33 ms; never a key).
   site_no_reads: async (staff, now) => {

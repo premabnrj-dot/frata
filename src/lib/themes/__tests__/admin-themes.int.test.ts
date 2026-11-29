@@ -11,13 +11,13 @@ const staff = { ok: true as const, userId: 'aaaaaaaa-0000-0000-0000-0000000000ff
 const baseline = () => ({ themeKey: 'classic', themeVersion: '1.0.0', styleKey: 'oxide', settings: { settings: {} } })
 
 describe.skipIf(!host)('Admin › Themes and what shops see', () => {
-  let themes: typeof import('../themes')
+  let themes: typeof import('@/lib/admin/themes')
   let L: typeof import('@/lib/themes/look')
   let withTenant: typeof import('@/lib/db/tenant')['withTenant']
   beforeAll(async () => {
     process.env.DATABASE_URL = `postgresql://frata_app:${pass}@${host}/${dbName}`
     process.env.ADMIN_DATABASE_URL = `postgresql://frata_admin:${pass}@${host}/${dbName}`
-    themes = await import('../themes')
+    themes = await import('@/lib/admin/themes')
     L = await import('@/lib/themes/look')
     ;({ withTenant } = await import('@/lib/db/tenant'))
   })

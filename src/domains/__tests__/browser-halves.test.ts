@@ -7,12 +7,6 @@ import * as templates from '../pages/templates'
 import * as templatesFacts from '../pages/templates-facts'
 import * as fill from '../designs/fill'
 import * as fillFacts from '../designs/fill-facts'
-import * as sections from '../themes/sections'
-import * as sectionsFacts from '../themes/sections-facts'
-import * as site from '../themes/site'
-import * as siteFacts from '../themes/site-facts'
-import * as layer from '../themes/layer'
-import * as layerFacts from '../themes/layer-facts'
 import * as stories from '../catalogue/stories'
 import * as storiesFacts from '../catalogue/stories-facts'
 import * as productForm from '../catalogue/product-form'
@@ -28,10 +22,11 @@ import * as answersFacts from '../policies/answers-facts'
 
 // Page weight (2026-11-23, docs/plans/2026-11-23-page-weight.md): a browser imports a domain file's zod-free half, the
 // server its original, which re-exports the half. They must be ONE value, never a copy that drifts: each name a half
-// exports is the very same object in the original. (check:layers keeps each half zod-free.)
+// exports is the very same object in the original. (check:layers keeps each half zod-free.) The themes pairs (sections, site, layer) are in
+// src/domains/themes/__tests__/browser-halves.test.ts (S7a·18).
 const pairs: [string, Record<string, unknown>, Record<string, unknown>][] = [
-  ['content/kinds', kinds, kindsFacts], ['content/menus', menus, menusFacts], ['pages/templates', templates, templatesFacts], ['designs/fill', fill, fillFacts], ['themes/sections', sections, sectionsFacts],
-  ['themes/site', site, siteFacts], ['themes/layer', layer, layerFacts], ['catalogue/stories', stories, storiesFacts],
+  ['content/kinds', kinds, kindsFacts], ['content/menus', menus, menusFacts], ['pages/templates', templates, templatesFacts], ['designs/fill', fill, fillFacts],
+  ['catalogue/stories', stories, storiesFacts],
   ['catalogue/product-form', productForm, readiness], ['orders/documents', documents, printCap],
   ['checkout/discounts', discounts, discountStyles], ['checkout/offer-text', offerText, saysOnline],
   ['policies/answers', answers, answersFacts],
