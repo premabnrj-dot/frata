@@ -7,7 +7,9 @@ last build (only when nothing under `src/` changed since).
 **The stack** (`e2e/stack.mjs`): a throwaway Postgres in `/var/tmp/frata-e2e`
 on port 54340 (or `E2E_ADMIN_URL`, as in CI), a fresh database every run, every
 migration (`scripts/verify/apply-migrations.sh`), then `e2e/seed.sql`; the fake
-Supabase auth (`e2e/fakes/auth.mjs`: a session per `USERS` person; the emailed code `246810` signs that person in) and fake Razorpay API
+Supabase auth (`e2e/fakes/auth.mjs`: a session per `USERS` person, a real `auth.sessions` row, a token signed ES256 with a key it
+publishes, so the app checks the sign-in itself and a deleted row signs the browser out; the emailed code `246810` signs that
+person in; `authCalls()` in `e2e/lib.mjs` counts its requests; `AUTH_LOCAL_CLAIMS=off npm run e2e` runs the old getUser path) and fake Razorpay API
 (`e2e/fakes/razorpay.mjs`); a stand-in Blob store (`e2e/fakes/blob.mjs`: a flow puts what the browser
 uploaded there, and the app reads it through the test-only preload `e2e/fakes/blob-read.mjs`); the fake Managed Agents server
 (`e2e/fakes/anthropic.mjs`, port 4070, with the Studio settings on `next start`; never the live API); a production build started on port 3077 (and on 3078 with Studio open to partners, V3b K6, for 99-studio-agent), the shop
