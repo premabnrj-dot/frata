@@ -1,6 +1,11 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { breachWords } from '@/domains/admin/speed-words'
+import { sourceOf, sourcesFor } from '@/domains/admin/today'
+import { BeaconZ, toBatch } from '@/domains/analytics/event'
+import { byDeployment, byPeriod, byRoute, bySurface } from '../rollups'
+import { vercelSpeedOf } from '../vercel'
 import { p75 as trafficP75 } from '@/domains/analytics/traffic'
 import { BUCKETS, bucketOf, countOf, histogramOf, lowerOf, mergeBuckets, middleOf, percentile, shareWithin, upperOf } from '../histogram'
 import { MAX_REPORT_ENTRIES, ReportZ, deploymentOf, toPerfRows } from '../report'
@@ -103,6 +108,7 @@ describe('targets — the one table', () => {
   })
   it('samples every signed-in load and the beacon\'s constant on shops', () => {
     expect(SAMPLE).toEqual({ console: 1, admin: 1, partner: 1, shop: SHOP_SAMPLE })
+    expect(readFileSync('src/beacon/fe.ts', 'utf8')).toMatch(/Math\.random\(\) < SHOP_SAMPLE/)
   })
 })
 
@@ -169,5 +175,62 @@ describe('statements — an hour between two snapshots', () => {
   it('counts everything whole after a reset of the whole view, or with no snapshot before', () => {
     expect(statementDeltas([s('a', 100, 500)], [s('a', 130, 650)], true)[0]!.calls).toBe(130)
     expect(statementDeltas(null, [s('a', 1, 2)])[0]!.calls).toBe(1)
+  })
+})
+
+describe('the shop beacon\'s new numbers (0·3)', () => {
+  const agent = { device: 'phone', browser: 'chrome', inApp: '' } as const
+  it('accepts TTFB, FCP and the two marks; keeps a vital\'s page as its template, a view as its shape', () => {
+    const b = BeaconZ.parse({ e: [
+      { k: 'page_view', p: '/products/blue-kurta' },
+      { k: 'web_vital', m: 'ttfb', v: 380, p: '/products/blue-kurta', pid: '3f2a1c4e-5b6d-4e7f-8a9b-0c1d2e3f4a5b' },
+      { k: 'web_vital', m: 'bag', v: 70, p: '/products/blue-kurta' },
+      { k: 'web_vital', m: 'pay', v: 900, p: '/checkout' },
+      { k: 'web_vital', m: 'fcp', v: 1200, p: '/9876543210' },
+    ] })
+    const batch = toBatch(b, agent as never, 'Pune', 'abcdef123456')
+    expect(batch.dep).toBe('abcdef123456')
+    expect(batch.e.map((e) => e.p)).toEqual(['/products/blue-kurta', '/products/[handle]', '/products/[handle]', '/checkout', 'other'])
+    expect(BeaconZ.safeParse({ e: [{ k: 'web_vital', m: 'nav', v: 1 }] }).success).toBe(false)
+  })
+  it('reads the shop\'s two marks as measures of those names, from the beacon', () => {
+    const fe = readFileSync('public/fe.js', 'utf8')
+    expect(fe).toContain('"measure"')
+    expect(fe).toContain('frrata:(add-to-bag|pay)')
+  })
+})
+
+describe('rollups — admin_perf\'s rows merged as Admin › Speed shows them', () => {
+  const row = (at: string, route: string, deployment: string, values: number[]) =>
+    ({ at, surface: 'console' as const, route, metric: 'nav' as const, deployment, n: values.length, buckets: histogramOf(values) })
+  const rows = [row('2026-11-27', '/console/orders', 'a', [300, 400]), row('2026-11-28', '/console/orders', 'b', [900]), row('2026-11-28', '/console', 'b', [200])]
+  it('merges by surface, route, period and deployment as bucket sums', () => {
+    expect(bySurface(rows)).toEqual([{ surface: 'console', metric: 'nav', buckets: histogramOf([300, 400, 900, 200]) }])
+    expect(byRoute(rows, 'console').map((r) => [r.route, r.n])).toEqual([['/console/orders', 3], ['/console', 1]])
+    expect(byPeriod(rows, 'console', 'nav').map((r) => [r.at, r.n])).toEqual([['2026-11-27', 2], ['2026-11-28', 2]])
+    expect(byDeployment(rows, 'console', 'nav').map((r) => [r.deployment, r.first, r.n])).toEqual([['a', '2026-11-27', 2], ['b', '2026-11-28', 2]])
+  })
+})
+
+describe('Vercel\'s summaries — one table per route', () => {
+  it('joins the four summaries, counts 5xx and timeouts, and the CDN\'s hit share', () => {
+    const d = vercelSpeedOf('f', 't',
+      [{ route: '/console', vercel_function_invocation_ttfb_ms_p75: 184 }, { route: 7, vercel_function_invocation_ttfb_ms_p75: 1 }],
+      [{ route: '/console', vercel_function_invocation_ttfb_ms_p95: '1027' }],
+      [{ route: '/console', vercel_function_invocation_count_sum: 258 }],
+      [{ route: '/console', http_status: '500', cache_result: '', vercel_request_count_sum: 3 }, { route: '/', http_status: '200', cache_result: 'STALE', vercel_request_count_sum: 1 }, { route: '/', http_status: '200', cache_result: 'MISS', vercel_request_count_sum: 3 }])
+    expect(d.routes[0]).toEqual({ route: '/console', ttfbP75: 184, ttfbP95: 1027, invocations: 258, errors: 3, timeouts: 0 })
+    expect(d.cacheHitShare).toBe(0.25)
+  })
+})
+
+describe('Admin › Today — a missed target is a source', () => {
+  it('is listed for every staff role, counted under Speed', () => {
+    expect(sourceOf('speed_missed')).toEqual({ kind: 'speed_missed', area: 'speed', roles: ['admin', 'support'], chip: 'Speed', tone: 'warn' })
+    expect(sourcesFor('support').some((s) => s.kind === 'speed_missed')).toBe(true)
+  })
+  it('says the surface, the measure, its p75 and the target', () => {
+    const [b] = breaches([{ surface: 'shop', metric: 'lcp', buckets: histogramOf(Array(40).fill(3500)) }])
+    expect(breachWords(b!)).toEqual({ title: 'Store websites: LCP is 3.3 s (target 2.0 s)', line: '0% inside 2.5 s · last 28 days' })
   })
 })

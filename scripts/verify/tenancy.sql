@@ -2655,7 +2655,7 @@ end $$;
 begin; set local role frata_admin;
 do $$ declare h jsonb := admin_db_health(); k text; begin
   for k in select jsonb_object_keys(h) loop
-    if k not in ('db_bytes', 'max_connections', 'cache_hit', 'connections', 'outbox_waiting', 'outbox_oldest_s', 'outbox_dead_today', 'webhooks_waiting', 'tables', 'queries')
+    if k not in ('db_bytes', 'max_connections', 'cache_hit', 'index_hit', 'connections', 'outbox_waiting', 'outbox_oldest_s', 'outbox_dead_today', 'webhooks_waiting', 'tables', 'queries', 'statements', 'statements_reset')
     then raise exception 'FAIL: admin_db_health returns an unexpected key %', k; end if;
   end loop;
   if exists (select 1 from jsonb_array_elements(h->'connections') c where c ?| array['query', 'client_addr', 'application_name'])
@@ -8049,4 +8049,43 @@ begin
 end $$;
 rollback;
 drop schema d1_evil cascade;
-\echo 'tenancy proof — all checks passed (through § 112 and § D1)'
+-- S0. Admin › Speed (speed plan 2026-11-29 0·7; drizzle/0196–0197). admin_db_health() is still the ONE health definer:
+-- staff only (no API role, frata_app, frata_builder or frata_studio_cron runs it), a definer with an empty search_path;
+-- its connections are counts by role and state, never a session's query or address, and its statements belong to the
+-- app roles only. speed_snapshots is a platform table: RLS on, frata_admin reads/writes/prunes it, no one else touches it.
+do $$
+declare h jsonb; f record;
+begin
+  select p.prosecdef, p.proconfig into f from pg_proc p where p.oid = 'public.admin_db_health()'::regprocedure;
+  if not f.prosecdef or not coalesce(f.proconfig, '{}') @> array['search_path=""'] then raise exception 'FAIL: S0 admin_db_health is not a definer with an empty search_path'; end if;
+  if exists (select 1 from unnest(array['anon', 'authenticated', 'service_role', 'frata_app', 'frata_builder', 'frata_studio_cron']) r
+             where exists (select 1 from pg_roles where rolname = r) and has_function_privilege(r, 'admin_db_health()', 'execute'))
+  then raise exception 'FAIL: S0 a non-staff role runs admin_db_health'; end if;
+  if (select count(*) from pg_proc where proname like 'admin_db_%') <> 1 then raise exception 'FAIL: S0 a second database-health definer exists (extend admin_db_health)'; end if;
+  if exists (select 1 from unnest(array['anon', 'authenticated', 'service_role', 'frata_app', 'frata_builder']) r, unnest(array['select', 'insert', 'update', 'delete']) p
+             where has_table_privilege(r, 'speed_snapshots', p)) then raise exception 'FAIL: S0 a non-staff role reads or writes speed snapshots'; end if;
+  if not (has_table_privilege('frata_admin', 'speed_snapshots', 'insert') and has_table_privilege('frata_admin', 'speed_snapshots', 'delete'))
+     or has_table_privilege('frata_admin', 'speed_snapshots', 'update') then raise exception 'FAIL: S0 Admin''s reach on speed snapshots is not select, insert, delete'; end if;
+  if not (select relrowsecurity from pg_class where oid = 'speed_snapshots'::regclass) then raise exception 'FAIL: S0 speed_snapshots without RLS'; end if;
+end $$;
+begin; set local role frata_admin;
+do $$ declare h jsonb := admin_db_health(); begin
+  if jsonb_typeof(h -> 'statements') <> 'array' then raise exception 'FAIL: S0 admin_db_health has no statements list'; end if;
+  if exists (select 1 from jsonb_array_elements(h -> 'statements') s where s ->> 'role' not in ('frata_app', 'frata_admin', 'frata_builder', 'frata_studio_cron') or length(s ->> 'text') > 300)
+  then raise exception 'FAIL: S0 a statement of another role, or past 300 characters'; end if;
+  if exists (select 1 from jsonb_array_elements(h -> 'connections') c where c ?| array['query', 'client_addr', 'application_name', 'pid', 'usesysid'] or not c ?& array['role', 'open', 'busy', 'idle', 'idle_tx'])
+  then raise exception 'FAIL: S0 connections are not counts by role and state'; end if;
+  if exists (select 1 from jsonb_array_elements(h -> 'connections') c where c ->> 'role' not in ('frata_app', 'frata_admin', 'frata_builder', 'frata_studio_cron', 'other'))
+  then raise exception 'FAIL: S0 a connection row names a role other than the app''s'; end if;
+  insert into speed_snapshots (source, ok, data) values ('database', true, '{"statements": []}');
+  delete from speed_snapshots where source = 'database';
+end $$;
+rollback;
+begin; set local role frata_app;
+do $$ begin
+  begin perform 1 from speed_snapshots; raise exception 'FAIL: S0 frata_app read speed snapshots'; exception when insufficient_privilege then null; end;
+  begin perform admin_db_health(); raise exception 'FAIL: S0 frata_app ran admin_db_health'; exception when insufficient_privilege then null; end;
+end $$;
+rollback;
+
+\echo 'tenancy proof — all checks passed (through § 112, § D1 and § S0)'

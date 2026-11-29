@@ -1373,6 +1373,20 @@
       "when": 1795984589077,
       "tag": "0195_order_events_undoes",
       "breakpoints": true
+    },
+    {
+      "idx": 196,
+      "version": "7",
+      "when": 1795987892474,
+      "tag": "0196_speed_snapshots",
+      "breakpoints": true
+    },
+    {
+      "idx": 197,
+      "version": "7",
+      "when": 1795987899498,
+      "tag": "0197_speed_health",
+      "breakpoints": true
     }
   ]
 }

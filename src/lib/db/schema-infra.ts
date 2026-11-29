@@ -6,7 +6,7 @@
 // =============================================================================
 
 import { sql } from 'drizzle-orm'
-import { bigint, boolean, check, date, index, numeric, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
+import { bigint, boolean, check, date, index, jsonb, numeric, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
 import { at, id } from './schema'
 
 export const INFRA_SOURCES = ['vercel', 'mux'] as const
@@ -38,4 +38,21 @@ export const infraPulls = pgTable('infra_pulls', {
   index('infra_pulls_recent').on(t.source, t.at),
   check('infra_pulls_source', sql`${t.source} in ('vercel', 'mux')`),
   check('infra_pulls_why', sql`${t.why} is null or length(${t.why}) <= 40`),
+])
+
+/** Admin › Speed's hourly snapshots (speed plan 2026-11-29 SP·0 0·7, 0·8, 0·10; access drizzle/0196): the database's
+ *  statement counters (for the hour's deltas), Vercel's per-route server times, and the synthetic probe of shop pages.
+ *  Platform rows, no tenant: frata_admin reads and writes them; frata_app and the API roles hold nothing. Kept 35 days. */
+export const SPEED_SNAPSHOT_SOURCES = ['database', 'vercel', 'probe'] as const
+export const speedSnapshots = pgTable('speed_snapshots', {
+  id: id(),
+  source: text('source').notNull(),
+  at: at('at').notNull().defaultNow(),
+  ok: boolean('ok').notNull(),
+  why: text('why'),
+  data: jsonb('data'),
+}, (t) => [
+  index('speed_snapshots_recent').on(t.source, t.at),
+  check('speed_snapshots_source', sql`${t.source} in ('database', 'vercel', 'probe')`),
+  check('speed_snapshots_why', sql`${t.why} is null or length(${t.why}) <= 40`),
 ])

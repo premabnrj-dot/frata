@@ -21,6 +21,8 @@ import { domainsNeedingFrrata } from './addresses'
 import { apiShops } from './storefront-api'
 import { apiShopState } from '@/domains/storefront-api/admin-view'
 import { istDayKey } from '@/domains/time/day'
+import { breachWords } from '@/domains/admin/speed-words'
+import { speedBreaches } from './speed'
 
 // =============================================================================
 // FILE: src/lib/admin/today.ts — ADMIN › TODAY AND THE NAV COUNTS (Neel N4; plan, reviews folded in). Each source
@@ -104,6 +106,10 @@ const READERS: Record<TodayKind, Reader> = {
       action: `Open ${r.name}`, href: `/admin/storefront-api?id=${r.tenantId}`, since: r.lastRead ? new Date(`${r.lastRead}T00:00:00+05:30`) : r.openedAt,
     }))
   },
+  // Speed plan 0·11: each browser target missed over 28 days (verdict: p75 over good, or under 95 % inside the limit).
+  speed_missed: async (staff, now) => (await speedBreaches(staff, now)).map((b) => ({
+    kind: 'speed_missed' as const, key: `${b.surface}:${b.targetId}`, ...breachWords(b), action: 'Open Speed', href: `/admin/speed?surface=${b.surface}`, since: null,
+  })),
 }
 
 async function passkeys(staff: StaffOk, now: Date, kind: 'partner' | 'staff'): Promise<TodayItem[]> {
