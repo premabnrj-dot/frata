@@ -21,8 +21,9 @@ export const OWNER_ONLY_FIELDS = {
   store: ['sells'],
 } as const satisfies Partial<Record<SectionKey, readonly string[]>>
 
-/** The pages a partner may ask the owner about: the Ask the owner action's input and the notice's page. */
-export const ASK_PAGES = ['policies', 'business', 'contact', 'invoices'] as const
+/** The pages a partner may ask the owner about: the Ask the owner action's input and the notice's page. Each is in
+ *  app_ask_owner's own list (drizzle/0191 added 'store'; the migration goes live before this list does). */
+export const ASK_PAGES = ['policies', 'business', 'contact', 'invoices', 'store'] as const
 export type AskPage = (typeof ASK_PAGES)[number]
 
 export type Locked = { pages: readonly SectionKey[]; fields: Partial<Record<SectionKey, readonly string[]>> }

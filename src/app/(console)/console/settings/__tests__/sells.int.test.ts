@@ -51,7 +51,7 @@ describe.skipIf(!host)('Settings › Store details: What you sell (C1b·3)', () 
   })
   afterAll(async () => {
     if (!su) return
-    for (const t of ['audit_events', 'product_types', 'members', 'partner_links', 'shop_settings']) await su`delete from ${su(t)} where tenant_id = ${T}`
+    for (const t of ['audit_events', 'notices', 'product_types', 'members', 'partner_links', 'shop_settings']) await su`delete from ${su(t)} where tenant_id = ${T}`
     await su`delete from tenants where id = ${T}`
     await su.end()
   })
@@ -119,5 +119,9 @@ describe.skipIf(!host)('Settings › Store details: What you sell (C1b·3)', () 
     expect(await sells(['kids'])).toEqual({ ok: false, locked: true, error: 'Only the owner or a Manager can change this now.' })
     expect(await page({ sells: ['women'] })).toMatchObject({ ok: false, locked: true })
     expect(await read()).toMatchObject({ version: v, sells: ['beauty', 'kids', 'kids'] })
+    // Ask the owner on Store details (C1b·3b, drizzle/0191): one line, for owners and Managers, at the page's own address.
+    expect(await A.askOwnerAction('store')).toEqual({ ok: true })
+    expect(await A.askOwnerAction('store')).toEqual({ ok: true })
+    expect((await su`select count(*)::int n from notices where tenant_id = ${T} and source_kind = 'ask_owner' and href = '/console/settings/store'`)[0]!.n).toBe(1)
   })
 })

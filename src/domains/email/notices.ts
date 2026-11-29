@@ -36,7 +36,7 @@ export type NoticeSource =
 export type NoticeWords = { title: string; body: string }
 
 /** What a partner's ask names (PP1 mockup § Words; the invoice line is ours, the mockup drew three). */
-const ASKED: Record<AskPage, string> = { contact: 'the grievance officer', policies: 'your policies', business: 'Business and GST', invoices: 'your invoice details' }
+const ASKED: Record<AskPage, string> = { contact: 'the grievance officer', policies: 'your policies', business: 'Business and GST', invoices: 'your invoice details', store: 'what you sell' }
 
 export function noticeWords(s: NoticeSource, shopName: string): NoticeWords {
   switch (s.kind) {

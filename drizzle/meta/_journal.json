@@ -1338,6 +1338,13 @@
       "when": 1795926379228,
       "tag": "0190_passkeys_simpler_access",
       "breakpoints": true
+    },
+    {
+      "idx": 191,
+      "version": "7",
+      "when": 1795942508636,
+      "tag": "0191_ask_owner_store",
+      "breakpoints": true
     }
   ]
 }

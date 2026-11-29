@@ -6183,14 +6183,20 @@ do $$ declare pia constant uuid := 'a8700000-0000-0000-0000-0000000000a1'; n int
   perform set_config('app.tenant_id', 'c8700000-0000-0000-0000-000000000001', true);
   if app_ask_owner('a8700000-0000-0000-0000-0000000000b1', 'contact') then raise exception 'FAIL: the owner asked the owner'; end if;
   if app_ask_owner('a8700000-0000-0000-0000-0000000000b3', 'contact') then raise exception 'FAIL: staff asked the owner'; end if;
-  if app_ask_owner(pia, 'store') or app_ask_owner(pia, null) or app_ask_owner(null, 'contact') then raise exception 'FAIL: an ask about a page that is not locked'; end if;
+  if app_ask_owner(pia, 'payments') or app_ask_owner(pia, null) or app_ask_owner(null, 'contact') then raise exception 'FAIL: an ask about a page that is not locked'; end if;
+  -- Store details (C1b·3b): what the store sells is the owner's after handover. Never the owner or staff asking.
+  if app_ask_owner('a8700000-0000-0000-0000-0000000000b1', 'store') or app_ask_owner('a8700000-0000-0000-0000-0000000000b3', 'store')
+    then raise exception 'FAIL: the owner or staff asked about Store details'; end if;
   if not app_ask_owner(pia, 'contact') then raise exception 'FAIL: the store''s partner could not ask its owner'; end if;
   if app_ask_owner(pia, 'contact') then raise exception 'FAIL: a second ask the same India day wrote a second line'; end if;
   if not app_ask_owner(pia, 'policies') then raise exception 'FAIL: another page''s ask was refused'; end if;
+  if not app_ask_owner(pia, 'store') then raise exception 'FAIL: the store''s partner could not ask about what the store sells'; end if;
+  if app_ask_owner(pia, 'store') then raise exception 'FAIL: a second Store details ask the same India day wrote a second line'; end if;
+  if app_ask_owner(pia, 'payments') then raise exception 'FAIL: an ask about Pay on delivery, which is not locked'; end if;
   select count(*) into n from notices where source_kind = 'ask_owner';
-  if n <> 2 then raise exception 'FAIL: % ask lines, not 2', n; end if;
+  if n <> 3 then raise exception 'FAIL: % ask lines, not 3', n; end if;
   if exists (select 1 from notices where source_kind = 'ask_owner' and (title is not null or body is not null or by <> pia or type <> 'needs_you' or required
-             or href not in ('/console/settings/contact', '/console/settings/policies'))) then raise exception 'FAIL: an ask line carries words or the wrong page, asker or type'; end if;
+             or href not in ('/console/settings/contact', '/console/settings/policies', '/console/settings/store'))) then raise exception 'FAIL: an ask line carries words or the wrong page, asker or type'; end if;
   select id into ask from notices where source_kind = 'ask_owner' and href = '/console/settings/contact';
   if (select array_agg(user_id::text order by user_id) from app_notice_members(ask)) is distinct from array['a8700000-0000-0000-0000-0000000000b1', 'a8700000-0000-0000-0000-0000000000b2']
     then raise exception 'FAIL: an ask reaches % (owners and Managers only)', (select array_agg(role) from app_notice_members(ask)); end if;
@@ -6204,7 +6210,7 @@ do $$ declare pia constant uuid := 'a8700000-0000-0000-0000-0000000000a1'; n int
   if app_ask_owner(pia, 'contact') then raise exception 'FAIL: a partner asked the owner of a store it is not the partner of'; end if;
   if exists (select 1 from notices) then raise exception 'FAIL: Z sees or got an ask'; end if;
   perform set_config('app.tenant_id', 'c8700000-0000-0000-0000-000000000002', true);
-  if app_ask_owner(pia, 'contact') then raise exception 'FAIL: an ask on a store with no owner'; end if;
+  if app_ask_owner(pia, 'contact') or app_ask_owner(pia, 'store') then raise exception 'FAIL: an ask on a store with no owner'; end if;
   perform set_config('app.tenant_id', 'c8700000-0000-0000-0000-000000000004', true);
   if app_ask_owner(pia, 'contact') then raise exception 'FAIL: an ask through a removed link'; end if;
 end $$;

@@ -2,7 +2,7 @@
 name: frata-architecture
 description: Use when adding a page, route, server action, query, database table, migration, webhook, cron or connector to Frata, or when deciding where code belongs, how tenant isolation and auth are enforced, how money is stored, or how data reaches a component.
 metadata:
-  version: 3.24.0
+  version: 3.24.1
   owner: owner
   verified: 2026-11-23
   decisions: [ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0006, ADR-0007, ADR-0008, ADR-0012, ADR-0013, ADR-0015, ADR-0018, ADR-0020]
@@ -202,7 +202,7 @@ src/components/  rendering primitives: data/, layout/, ui/, nav/
   `docs/specs/2026-11-16-partner-publishing.md`, drizzle/0150, proof § 87): what only the owner or a Manager changes once
   a store has an owner is ONE pure list, `src/domains/settings/owner-only.ts` (`lockedFor(role, hasOwner, support)`):
   Policies and every policy page's text, Business and GST whole, Contact's grievance officer, the invoice signatory and
-  series. A partner is locked only when `hasOwner && !holds(role, 'shop.manage')`; a support visit always; owners and
+  series, Store details' What you sell (C1b, drizzle/0191: it writes the returns page's lines). A partner is locked only when `hasOwner && !holds(role, 'shop.manage')`; a support visit always; owners and
   Managers never. `editors` stay CAN_BUILD (the pages open); `saveSection` and `savePolicyText` are the lock (Postgres
   doesn't stop a missed writer: frata_app updates `shop_settings`), and they read it inside the `asMember` transaction
   through `hasOwnerHeldIn` (the store's row FOR SHARE first; accepting a handover holds it FOR UPDATE), refuse a whole page

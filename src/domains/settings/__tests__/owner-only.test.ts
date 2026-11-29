@@ -62,7 +62,7 @@ describe('owner-only settings (PP1)', () => {
   })
   it('the ask names its page from its fixed address only', () => {
     for (const p of ASK_PAGES) expect(askPageOf(`/console/settings/${p}`)).toBe(p)
-    for (const h of [null, '/console/settings/store', '/console/settings/contact?x=1', '/console/content', '/console/settings/contact/']) expect(askPageOf(h)).toBeNull()
+    for (const h of [null, '/console/settings/payments', '/console/settings/contact?x=1', '/console/content', '/console/settings/contact/']) expect(askPageOf(h)).toBeNull()
   })
   it('a refused save says what it touched', () => {
     expect(refusalFor('contact')).toBe('Only the owner or a Manager can change the grievance officer now.')
@@ -100,5 +100,12 @@ describe('What you sell (C1b·2)', () => {
   it('a support visit: locked, with no Ask the owner', () => {
     expect(lockOf(lockedFor('owner', true, true), 'store')).toEqual({ whole: false, fields: ['sells'] })
     expect(mayAskOwner('owner', true, true)).toBe(false)
+  })
+})
+
+describe('Ask the owner on Store details (C1b·3b)', () => {
+  it('is a page a partner may ask about, named from its fixed address', () => {
+    expect(ASK_PAGES).toContain('store')
+    expect(askPageOf('/console/settings/store')).toBe('store')
   })
 })
