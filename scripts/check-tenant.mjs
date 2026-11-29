@@ -380,7 +380,7 @@ for (const f of readdirSync('drizzle').filter(f => f.endsWith('.sql'))) {
   const body = readFileSync(join('drizzle', f), 'utf8').split(/\r?\n/).filter(l => !l.trim().startsWith('--')).join('\n').toLowerCase()
   for (const m of body.matchAll(/grant\s+([^;]*?)\bto\s+([^;]*\bfrata_builder\b[^;]*);/g)) {
     const what = m[1].trim()
-    const ok = (f === '0189_studio_builders.sql' && (BUILDER_STUDIO.some((r) => r.test(what)) || builderSelectOk(what))) || /_builders_access\.sql$|_brand_record\.sql$|_checkout_design\.sql$/.test(f) && (
+    const ok = (f === '0187_studio_builders.sql' && (BUILDER_STUDIO.some((r) => r.test(what)) || builderSelectOk(what))) || /_builders_access\.sql$|_brand_record\.sql$|_checkout_design\.sql$/.test(f) && (
       /^usage on schema public$/.test(what)
       || /^execute on function (app_member_role\(\)|app_current_tenant\(\))$/.test(what)
       || builderSelectOk(what))
