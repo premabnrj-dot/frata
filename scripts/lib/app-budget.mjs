@@ -14,9 +14,10 @@ export const APP_BUDGET_KB = 150
 // Several now sit under the 150 budget: they hold what was won (before → after: Content 194.4 → 155.8, a product 208.3
 // → 176.0, Orders 159.0 → 146.7). Lowered again the same day after the 8-character hashes and the theme faces'
 // stylesheet (each page 0.2–0.4 kB lighter): measured + 2.
+// 2026-11-29 (speed plan 1·10): Content (154.8 → 128.1 kB: its five editors load when their tab shows) and the product
+// editor (176.5 → 148.3: its panels, grid, photos, share sheet and save bar load late) left the pins, under the 150 budget;
+// Home 144.0 → 138.3 (the share sheet loads late), pinned at 136.3 + 2.
 export const APP_PINNED = {
-  '/(console)/console/content/page': 157.6,
-  '/(console)/console/products/[handle]/page': 177.7,
   '/(console)/console/settings/[section]/page': 150.9,
   '/(console)/console/orders/page': 148.5,
   '/(console)/console/offers/[id]/page': 144.3,
@@ -32,7 +33,7 @@ export const APP_PINNED = {
   '/start/page': 128.5,
   // Home (O2a·7, plan 2026-11-23-o2a-setup-card § Performance): before the setup card 140.7 kB, after 142.0 kB (the
   // card's island; its popups, the uploader and the moment load with next/dynamic) + 2, so growth is a finding.
-  '/(console)/console/page': 144.0,
+  '/(console)/console/page': 138.3,
   // The live Studio screen (V3a R7): the same shell, at the fixture's pin (plan docs/plans/2026-11-22-v3a-runtime.md).
   '/(partner)/partner/studio/page': 133.4,
 }

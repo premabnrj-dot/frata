@@ -6,8 +6,10 @@ import { useEffect, useRef, useState } from 'react'
 // =============================================================================
 // FILE: src/components/shell/nav-progress.tsx — the top progress bar.
 //
-// Console and Admin have no loading.tsx (frata-design-language § Console
-// patterns): a 2 px ink bar shows that a move is on its way. It appears only
+// A page whose server answer takes about 300 ms or more has a loading.tsx (orders, an order, a product, analytics;
+// frata-design-language § Console patterns · Loading: React holds a fallback's content back 300 ms, so a faster page
+// is better off without one). This 2 px ink bar covers every other move, and a move a skeleton cannot show (a
+// search-param link, a form's redirect, a hard load): it appears only
 // if the move takes longer than 150 ms, so quick ones show nothing. It starts
 // on a click on an internal link (the leave guard stops the click and moves
 // later, through startNavigation()), and stops when

@@ -2,9 +2,10 @@
 
 import { isSizeOption } from '@/domains/storefront/picker'
 import { colourIndex } from '@/domains/catalogue/option-kind'
-import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
+import dynamic from 'next/dynamic'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { LeaveDialog, SaveBar, useLeaveGuard } from '@/components/ui/unsaved'
+import { LeaveDialog, useLeaveGuard } from '@/components/ui/unsaved'
 import { FieldError, fieldProps, useErrorSummary } from '@/components/ui/field-error'
 import { useToast } from '@/components/ui/toast'
 import type { Status } from '@/domains/catalogue/availability'
@@ -14,24 +15,17 @@ import { parseRupees } from '@/domains/money/rupees'
 import { defaultDescription, defaultTitle } from '@/domains/seo/defaults'
 import { combinations, handleFor, keyOf, skuFor, type Option } from '@/domains/catalogue/variants'
 import { saveProduct } from '../actions'
-import { ColoursPanel, type Family } from './colours-panel'
-import { DetailsPanel } from './details-panel'
-import { OptionsEditor } from './options-editor'
-import { OrganiseCard, type CollectionChip, type PickedCategory } from './organise-card'
-import { Photos, type Photo } from './photos'
-import { SeoPanel } from './seo-panel'
-import { SizeChartPanel, type TypeRow } from './size-chart'
+import type { Family } from './colours-panel'
+import type { CollectionChip, PickedCategory } from './organise-card'
+import type { Photo } from './photos'
+import type { TypeRow } from './size-chart'
 import { StatusBadge } from './status-badge'
-import { StatusCard } from './status-card'
-import { TaxPanel } from './tax-panel'
-import { LabelPanel } from './label-panel'
-import { PairsPanel, StoriesPanel } from './extras-panel'
 import type { Piece, Story } from '@/domains/catalogue/stories'
 import { labelMissing, readLabel, type LabelInput } from '@/domains/catalogue/label'
 import type { TaxInput } from '@/domains/catalogue/product-form'
 import { inGap, ruleOn } from '@/domains/tax/rates'
 import { useNow } from '@/components/time/now'
-import { EMPTY_CELL, shopperSees, VariantGrid, type Cell } from './variant-grid'
+import { EMPTY_CELL, shopperSees, type Cell } from './cells'
 import { Section } from '@/components/layout/section'
 import { FoldSection } from '@/components/layout/fold-section'
 import { InfoTip } from '@/components/ui/info-tip'
@@ -42,8 +36,27 @@ import { commonPrice, targetsOf, targetsWords } from '@/domains/catalogue/common
 import { rupeesText } from '@/domains/money/rupees'
 import { formatInr } from '@/lib/format'
 import { paise } from '@/domains/money/paise'
-import { WhatsAppPreview } from './editor-side'
-import { ProductMore } from './product-more'
+
+// The panels a merchant opens one at a time (folded, or beside the form) load after the first paint (speed plan 1·10:
+// the editor's first load was 176 kB gzipped against a 150 kB budget). Each is memoised: a key press in the name
+// re-renders the panels whose own props changed, not all of them.
+const DetailsPanel = memo(dynamic(() => import('./details-panel').then((m) => m.DetailsPanel)))
+const SizeChartPanel = memo(dynamic(() => import('./size-chart').then((m) => m.SizeChartPanel)))
+const SeoPanel = dynamic(() => import('./seo-panel').then((m) => m.SeoPanel))
+const TaxPanel = dynamic(() => import('./tax-panel').then((m) => m.TaxPanel))
+const LabelPanel = dynamic(() => import('./label-panel').then((m) => m.LabelPanel))
+const ColoursPanel = memo(dynamic(() => import('./colours-panel').then((m) => m.ColoursPanel)))
+const StoriesPanel = dynamic(() => import('./extras-panel').then((m) => m.StoriesPanel))
+const PairsPanel = dynamic(() => import('./extras-panel').then((m) => m.PairsPanel))
+const StatusCard = dynamic(() => import('./status-card').then((m) => m.StatusCard))
+const WhatsAppPreview = dynamic(() => import('./editor-side').then((m) => m.WhatsAppPreview))
+const OrganiseCard = dynamic(() => import('./organise-card').then((m) => m.OrganiseCard))
+const MemoOptions = memo(dynamic(() => import('./options-editor').then((m) => m.OptionsEditor)))
+const MemoGrid = memo(dynamic(() => import('./variant-grid').then((m) => m.VariantGrid)))
+const SaveBar = dynamic(() => import('@/components/ui/unsaved').then((m) => m.SaveBar))
+const Photos = dynamic(() => import('./photos').then((m) => m.Photos))
+const ProductMore = dynamic(() => import('./product-more').then((m) => m.ProductMore))
+const NO_ATTRIBUTES: never[] = []
 
 export type EditorProduct = {
   id: string; title: string; description: string; typeId: string | null; modelHeight: string; modelSize: string
@@ -99,17 +112,20 @@ export function ProductEditor({ initial, shop, photos, types, tenantId, blobRead
   const [attempt, setAttempt] = useState(0)
   const [refusal, setRefusal] = useState<string | undefined>(undefined)
   useErrorSummary(errors, { attempt, scope: root, sub: refusal })
-  const fix = (...keys: string[]) => setErrors((e) => (keys.some((k) => k in e) ? Object.fromEntries(Object.entries(e).filter(([k]) => !keys.includes(k))) : e))
+  const fix = useCallback((...keys: string[]) => setErrors((e) => (keys.some((k) => k in e) ? Object.fromEntries(Object.entries(e).filter(([k]) => !keys.includes(k))) : e)), [])
   const [pending, start] = useTransition()
   const [saving, setSaving] = useState(false)
   const dirty = JSON.stringify(d) !== JSON.stringify(saved)
   const guard = useLeaveGuard(dirty)
   // A change to a field takes its mistake away (the patch's keys are the error keys for the top-level fields).
-  const set = (patch: Partial<Draft>) => { setD((x) => ({ ...x, ...patch })); fix(...Object.keys(patch)) }
+  const set = useCallback((patch: Partial<Draft>) => { setD((x) => ({ ...x, ...patch })); fix(...Object.keys(patch)) }, [fix])
+  // The latest draft for handlers that must stay the same function between key presses (they are props of memoised parts).
+  const dRef = useRef(d)
+  dRef.current = d
   /** The keys of an object panel (tax, label) that changed, as error keys ("tax.hsn"). */
   const changed = <T extends object>(prefix: string, a: T, b: T) => (Object.keys(b) as (keyof T & string)[]).filter((k) => a[k] !== b[k]).map((k) => `${prefix}.${k}`)
 
-  const opts = d.options.filter((o) => o.name.trim() && o.values.length)
+  const opts = useMemo(() => d.options.filter((o) => o.name.trim() && o.values.length), [d.options])
   const combos = useMemo(() => combinations(opts), [d.options]) // eslint-disable-line react-hooks/exhaustive-deps
   const cells = combos.map((c) => d.cells[keyOf(c)] ?? EMPTY_CELL)
   const type = types.find((t) => t.id === d.typeId)
@@ -136,7 +152,7 @@ export function ProductEditor({ initial, shop, photos, types, tenantId, blobRead
 
   /** A size or colour renamed in place keeps what it had: its cells (price, stock, SKU…), its swatch, and — on save —
    *  the photos tagged with it (PR·0: a rename used to be a remove and an add, wiping all of these). */
-  function rename(option: number, from: string, to: string) {
+  const rename = useCallback((option: number, from: string, to: string) => {
     setD((x) => {
       const options = x.options.map((o, i) => (i === option ? { ...o, values: o.values.map((v) => (v === from ? to : v)) } : o))
       const live = x.options.filter((o) => o.name.trim() && o.values.length)
@@ -151,9 +167,19 @@ export function ProductEditor({ initial, shop, photos, types, tenantId, blobRead
       const colours = option === colourIndex(x.options.map((o) => o.name)) ? x.colours.map((c) => (c.value === from ? { ...c, value: to } : c)) : x.colours
       return { ...x, options, cells, colours }
     })
-    if (option === colourIndex(d.options.map((o) => o.name))) setRenames((r) => [...r.map((x) => (x.to === from ? { ...x, to } : x)), ...(r.some((x) => x.to === from) ? [] : [{ from, to }])])
+    if (option === colourIndex(dRef.current.options.map((o) => o.name))) setRenames((r) => [...r.map((x) => (x.to === from ? { ...x, to } : x)), ...(r.some((x) => x.to === from) ? [] : [{ from, to }])])
     fix('options')
-  }
+  }, [fix])
+  const onOptions = useCallback((options: Option[]) => set({ options }), [set])
+  const onCell = useCallback((k: string, patch: Partial<Cell>) => {
+    setD((x) => ({ ...x, cells: { ...x.cells, [k]: { ...(x.cells[k] ?? EMPTY_CELL), ...patch } } }))
+    fix(...Object.keys(patch).map((f) => `v:${k}:${f === 'leadMin' || f === 'leadMax' ? 'lead' : f}`))
+  }, [fix])
+  const skuBase = d.handle || defaults.handle
+  const autoSku = useCallback((values: string[]) => skuFor(shop.skuPrefix, skuBase, values), [shop.skuPrefix, skuBase])
+  const onAttributes = useCallback((attributes: Record<string, string[]>) => set({ attributes }), [set])
+  const onType = useCallback((typeId: string | null) => set({ typeId }), [set])
+  const onColours = useCallback((colours: ColourInput[]) => set({ colours }), [set])
 
   function save() { start(async () => { await saveNow() }) }
   /** The one Save; true when it saved (Publish with unsaved changes saves first, then publishes: one action). */
@@ -273,20 +299,19 @@ export function ProductEditor({ initial, shop, photos, types, tenantId, blobRead
             <p className="truncate text-small text-muted-foreground">{host}/products/<b className="font-medium text-foreground">{d.handle || defaults.handle}</b>{everLive ? null : ' · follows the name until it’s live'}</p>
           </Section>
           <Section title="Sizes and colours" action={combos.length ? <span className="text-small text-muted-foreground tabular-nums">{combos.length} of 100</span> : undefined}>
-            <OptionsEditor options={d.options} onChange={(options) => set({ options })} error={errors.options} onRename={rename} />
-            {colourOpt && colourOpt.values.length > 0 && <ColoursPanel values={colourOpt.values} colours={d.colours} onChange={(colours) => set({ colours })} photos={photos} families={families} />}
+            <MemoOptions options={d.options} onChange={onOptions} error={errors.options} onRename={rename} />
+            {colourOpt && colourOpt.values.length > 0 && <ColoursPanel values={colourOpt.values} colours={d.colours} onChange={onColours} photos={photos} families={families} />}
           </Section>
           {combos.length > 0 && <Section title={<span className="inline-flex items-center gap-1">Stock and prices<InfoTip about="stock and prices">{shop.costs ? 'Shoppers never see your cost. Frrata uses it for profit on each order. ' : ''}At 0 stock a size can stop selling, take pre-orders or be made to order. An empty SKU is made when you save.</InfoTip></span>}>
-            <VariantGrid options={opts} cells={d.cells} errors={errors} costs={shop.costs} autoSku={(values) => skuFor(shop.skuPrefix, d.handle || defaults.handle, values)}
-              onChange={(k, patch) => { setD((x) => ({ ...x, cells: { ...x.cells, [k]: { ...(x.cells[k] ?? EMPTY_CELL), ...patch } } })); fix(...Object.keys(patch).map((f) => `v:${k}:${f === 'leadMin' || f === 'leadMax' ? 'lead' : f}`)) }} />
+            <MemoGrid options={opts} cells={d.cells} errors={errors} costs={shop.costs} autoSku={autoSku} onChange={onCell} />
           </Section>}
           {/* Folded as drawn, filled or not: its line names what is set ("Adults · Female · Cotton"). */}
           <FoldSection title="Details" start={false} action={Object.keys(d.attributes).length ? 'Edit' : 'Add'}
             summary={detailWords(d) || (d.category ? 'Fabric, work, occasion' : 'Pick a category first')} invalid={has('attributes')}>
-            <DetailsPanel attributes={d.category?.attributes ?? []} values={d.attributes} onChange={(attributes) => set({ attributes })} />
+            <DetailsPanel attributes={d.category?.attributes ?? NO_ATTRIBUTES} values={d.attributes} onChange={onAttributes} />
           </FoldSection>
           {showSizes && <FoldSection title="Size chart" start={false} action={d.typeId ? 'Edit' : 'Add'} summary={sizedSummary} invalid={has('typeId')}>
-            <SizeChartPanel types={types} typeId={d.typeId} onType={(typeId) => set({ typeId })} />
+            <SizeChartPanel types={types} typeId={d.typeId} onType={onType} />
           </FoldSection>}
           <FoldSection title="Search and sharing" start={false} action="Edit" summary={`${d.seoTitle || defaults.title}`} invalid={has('handle', 'seoTitle', 'seoDescription')}>
             <SeoPanel bare handle={d.handle} onHandle={(handle) => set({ handle })} seoTitle={d.seoTitle} onSeoTitle={(seoTitle) => set({ seoTitle })} seoDescription={d.seoDescription} onSeoDescription={(seoDescription) => set({ seoDescription })}
