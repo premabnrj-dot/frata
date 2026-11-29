@@ -99,6 +99,14 @@ export async function requestPasskey(p: PartnerIdentity | PartnerOk, device: str
   })
 }
 
+/** "That wasn't me" (passkeys, simpler screen 6a): this browser lost the race for the person's first passkey and they
+ *  did not make it. The definer deletes it with its checks and tells everyone (drizzle/0184); no check needed. */
+export async function disownPasskey(p: PartnerIdentity | PartnerOk): Promise<Result<null>> {
+  const w = who(p)
+  if (!w) return signInAgain
+  return run('disown', async () => { await db().execute(sql`select app_partner_pk_disown(${w.userId}::uuid, ${w.sessionId}::uuid)`); return null })
+}
+
 /** The owner approves a Lead's request with the code the Lead reads out; a check in the last 5 minutes. */
 export async function approveRequest(p: PartnerOk, memberId: string, code: string): Promise<Result<string>> {
   const again = fresh(p)

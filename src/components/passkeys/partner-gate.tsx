@@ -10,6 +10,8 @@ import { deviceLabel } from '@/domains/partners/passkeys'
 import { passkeyClient } from './passkey-client'
 import { JoinSteps, PasskeyTile, ReadCode } from './partner-frame'
 import { ConfirmSteps } from './confirm-steps'
+import { rememberSaved } from './passkey-saved'
+import { momentIN } from '@/lib/format-date'
 import type { PartnerGate } from './types'
 import type { SavedPasskey } from '@/domains/auth/gate-state'
 
@@ -57,7 +59,8 @@ export function PartnerGate({ state, ownerName, phone, signOut, staff = null }: 
   const [code, setCode] = useState<Code | null>(null)
   const [lost, setLost] = useState(false)
   const [now, setNow] = useState<number | null>(null)
-  const [done, setDone] = useState<{ name: string } | null>(null)
+  // "It was me" on screen 6a: the passkey another browser just saved is theirs; go on to Confirm it's you.
+  const [itWasMe, setItWasMe] = useState(false)
   const [back, setBack] = useState(false)
   const asked = useRef(false)
   const owner = state?.role === 'owner'
@@ -66,7 +69,10 @@ export function PartnerGate({ state, ownerName, phone, signOut, staff = null }: 
   const waiting = !!request && !request.approved && !request.declined
   // "Use my passkey" from an ask screen: back to screens 1–3 while a request may still wait (P2 ends it on a check).
   const [mine, setMine] = useState(false)
-  const wantsCode = !!state && !done && !mine && !staff && (firstTime || lost || waiting) && !request?.approved && !request?.declined
+  // P2a: the first passkey saves now, with no approval and no call (screen 4).
+  const firstNow = !!state?.first && firstTime && !staff
+  const fresh = !itWasMe && !staff && state?.fresh ? state.fresh : null
+  const wantsCode = !!state && !mine && !staff && !firstNow && (firstTime || lost || waiting) && !request?.approved && !request?.declined
 
   const ask = useCallback(async () => {
     setBusy(true); toast.dismiss()
@@ -101,12 +107,14 @@ export function PartnerGate({ state, ownerName, phone, signOut, staff = null }: 
   }
   const create = () => run(async () => {
     const r = await addPasskey(deviceLabel(navigator.userAgent) ?? 'My passkey')
-    if (r.ok) { save(null); setDone({ name: r.value?.name ?? '' }) }
+    // Screen 5: the page that opens says it (its own toaster; this gate's is gone after the reload).
+    if (r.ok) { save(null); rememberSaved(r.value?.name ?? ''); router.refresh() }
     return r
   }, () => {})
+  const disown = () => run(async () => call('disown'))
 
   // Each state change replaces the focused control: focus moves to the new heading, which a screen reader reads.
-  const phase = !state ? 'again' : done ? 'done' : request?.approved ? 'create' : request?.declined ? 'declined' : wantsCode ? 'code' : 'confirm'
+  const phase = !state ? 'again' : fresh ? 'fresh' : firstNow ? 'first' : request?.approved ? 'create' : request?.declined ? 'declined' : wantsCode ? 'code' : 'confirm'
   const head = useRef<HTMLHeadingElement>(null)
   const first = useRef(true)
   useEffect(() => { if (first.current) { first.current = false; return } head.current?.focus() }, [phase])
@@ -115,23 +123,34 @@ export function PartnerGate({ state, ownerName, phone, signOut, staff = null }: 
   if (!state) {
     body = <><Heading ref={head}>Sign in again</Heading>
       <Link href="/partner/sign-in" className={button({ size: 'lg' })}>Sign in</Link></>
-  } else if (done) {
-    // Screen 9.
+  } else if (fresh) {
+    // Screen 6a: two browsers raced for the first passkey; this one lost. The passkey is the person's, or it isn't.
     body = (
       <>
-        <p role="status" className="flex items-center gap-2 text-sm font-medium text-ok-text">
-          <span aria-hidden="true" className="size-4.5 rounded-full bg-ok-mark" />{done.name ? `Passkey saved to ${done.name}` : 'Passkey saved'}
-        </p>
-        <Heading ref={head}>You’re in</Heading>
-        <Button size="lg" onClick={() => router.refresh()}>Open your clients</Button>
-        <Link href="/partner/passkeys" className={`${button({ variant: 'link' })} justify-self-start`}>Add a passkey on another device</Link>
+        <Heading ref={head}>A passkey was saved for you</Heading>
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
+          <dt className="text-muted-foreground">Saved to</dt><dd>{fresh.name}</dd>
+          <dt className="text-muted-foreground">Saved</dt><dd className="font-num">{now === null ? '' : momentIN(fresh.createdAt, new Date(now))}</dd>
+        </dl>
+        <Button size="lg" busy={busy} onClick={disown}>That wasn’t me</Button>
+        <Button variant="link" className="justify-self-start" onClick={() => setItWasMe(true)}>It was me</Button>
+      </>
+    )
+  } else if (firstNow) {
+    // Screen 4: the invite (a Lead, a Builder) or Frrata's approval (the owner) is the approval. Nobody calls.
+    body = (
+      <>
+        {!owner && <JoinSteps at={2} />}
+        <PasskeyTile />
+        <Heading ref={head}>Save a passkey</Heading>
+        <p className="text-sm text-muted-foreground">Anyone who can unlock this device can sign in.</p>
+        <Button size="lg" busy={busy} onClick={create}>Save passkey</Button>
       </>
     )
   } else if (request?.approved) {
     // Screen 8.
     body = (
       <>
-        {firstTime && !owner && <JoinSteps at={3} />}
         <PasskeyTile />
         <Heading ref={head}>Sign in faster next time</Heading>
         <p className="text-sm text-muted-foreground">Approved by {request.approvedBy === 'Frrata' ? 'Frrata' : ownerName}. Anyone who can unlock this device can sign in.</p>
@@ -165,7 +184,6 @@ export function PartnerGate({ state, ownerName, phone, signOut, staff = null }: 
     // Screen 7.
     body = (
       <>
-        {firstTime && <JoinSteps at={2} />}
         <Heading ref={head}>Ask {ownerName} to call you</Heading>
         <p className="text-sm text-muted-foreground">Read {ownerName} this code</p>
         {code ? <ReadCode code={code.code} /> : <p role="status" className="text-sm text-muted-foreground">{busy ? 'Getting a code…' : ''}</p>}

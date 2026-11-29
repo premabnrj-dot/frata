@@ -5,7 +5,7 @@ import { requirePartner } from '@/lib/auth/require-partner'
 import { partnerCookieName, partnerCookieOptions } from '@/lib/auth/partner-cookie'
 import { PASSKEY_BODY_MAX, PasskeyResponse, passkeySite, readCapped, type Result } from '@/lib/auth/webauthn'
 import {
-  addOptions, addVerify, approveRequest, confirmOptions, confirmVerify, declineRequest, removeAllPasskeys, removePasskey, requestPasskey,
+  addOptions, addVerify, approveRequest, confirmOptions, confirmVerify, declineRequest, disownPasskey, removeAllPasskeys, removePasskey, requestPasskey,
 } from '@/lib/db/partner-passkeys'
 import { cityLabel, CONFIRM_FIRST, deviceLabel } from '@/domains/partners/passkeys'
 
@@ -22,7 +22,7 @@ import { cityLabel, CONFIRM_FIRST, deviceLabel } from '@/domains/partners/passke
 export const maxDuration = 15
 
 const Body = z.object({
-  op: z.enum(['confirm-options', 'confirm-verify', 'add-options', 'add-verify', 'request', 'approve', 'decline', 'remove', 'remove-all']),
+  op: z.enum(['confirm-options', 'confirm-verify', 'add-options', 'add-verify', 'request', 'disown', 'approve', 'decline', 'remove', 'remove-all']),
   response: PasskeyResponse.optional(),
   name: z.string().trim().min(1).max(40).optional(),
   code: z.string().regex(/^[0-9 ]{6,8}$/).optional(),
@@ -63,6 +63,7 @@ export async function POST(request: Request) {
     }
     case 'request':
       return send(await requestPasskey(caller, deviceLabel(request.headers.get('user-agent')), cityLabel(request.headers.get('x-vercel-ip-city'))))
+    case 'disown': return send(await disownPasskey(caller))
     case 'approve':
       if (!ok) return no(CONFIRM_FIRST, 403)
       if (!parsed.memberId || !parsed.code) return no('Bad request')

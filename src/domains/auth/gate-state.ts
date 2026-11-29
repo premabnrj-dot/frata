@@ -15,5 +15,8 @@ export type GateState = {
 }
 
 /** The partner gate's state (app_partner_pk_state): the person's role, and whether the owner declined the request. */
-export type PartnerGate = GateState & { role: 'owner' | 'lead'; request: (NonNullable<GateState['request']> & { declined?: boolean }) | null
-}
+export type PartnerGate = GateState & { role: 'owner' | 'lead' | 'builder'; request: (NonNullable<GateState['request']> & { declined?: boolean }) | null
+  /** The first passkey may be saved now, with no approval (passkeys, simpler P2a; drizzle/0184). */
+  first?: boolean
+  /** The person's only passkey, saved in the last 15 minutes by another browser (screen 6a, "That wasn't me"). */
+  fresh?: { name: string; createdAt: string } | null }

@@ -16,6 +16,7 @@ import { Submit } from '@/components/ui/submit'
 import { PartnerFrame } from '@/components/passkeys/partner-frame'
 import { PartnerGate } from '@/components/passkeys/lazy-gates'
 import { CheckTimer } from '@/components/passkeys/check-timer'
+import { PasskeySaved } from '@/components/passkeys/passkey-saved'
 import { gateState } from '@/lib/db/partner-passkeys'
 import { gateState as staffGateState } from '@/lib/admin/passkeys'
 import { ANY_STAFF, requireStaff } from '@/lib/auth/require-staff'
@@ -93,6 +94,7 @@ export default async function PartnerLayout({ children }: { children: React.Reac
   return (
     <AppShell rail={railFrom((await cookies()).get('rail')?.value)} title={name} tag="PARTNER" navLabel="Partner" groups={[{ label: '', items }]} tabs={bar.slice(0, 3)} more={[...bar.slice(3), developer]} foot={[]}
       email={auth.email} places={places} signOutTo="partner">
+      <PasskeySaved />
       <CheckTimer confirmedAt={auth.confirmedAt.toISOString()} signOut={<form action={signOutAction}><input type="hidden" name="to" value="partner" /><Submit variant="secondary">Sign out</Submit></form>} />
       {children}
     </AppShell>
