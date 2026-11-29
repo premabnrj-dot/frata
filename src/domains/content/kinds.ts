@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { ICON_NAMES } from '../icons/names'
 import { SHOP_PATH } from './paths'
-import { MENU_LIMITS, MenusSchema, type MenuItem } from '../themes/site'
+import { MENU_LIMITS, MenusSchema, type MenuItem } from './menus'
 import { layerBytes } from '../themes/layer'
 import { plainText } from './plain-text'
 import { BAR_SCHEMES, BAR_TEXT_MAX, CONTACT_KEY, CONTACT_MAX, MAX_MENU_ITEMS, MENU_KEYS, type MenuKey } from './kinds-facts'

@@ -12,7 +12,7 @@
 import type { z } from 'zod'
 import { writtenOrder } from '../../content/bar'
 import type { StoreContent } from '../../content/kinds'
-import type { MenuItem } from '../../themes/site'
+import type { MenuItem } from '../../content/menus-facts'
 import { ICON_NAMES } from '../../icons/names'
 import { SHOP_PATH } from '../../content/paths'
 import type { PageNode } from '../../pages/page'
