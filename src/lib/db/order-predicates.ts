@@ -276,17 +276,23 @@ const restockedLineCost = sql.raw('l.restocked_qty * ol.unit_cost')
  * one row per order with such a note — `order_id, credited, returned, restocked` — from the same rules. Join it with
  * `left join … cr on cr.order_id = <order>.id` and read each through `coalesce(cr.<col>, 0)`: equal to the three
  * subqueries per order (src/lib/queries/__tests__/analytics-credits.int.test.ts), which cost three index probes per
- * order row (~450 ms at the 10× seed's 80k-order window). It reads the shop's credit notes of those kinds, not reversals.
+ * order row (~450 ms at the 10× seed's 80k-order window). It reads the notes of those kinds (not reversals) of the
+ * orders placed in `placed`; an order outside it has no row (so reads as 0): pass the range the caller's orders lie in.
  * Pass `before` as returnedSql's (feeBaseSql's `now`); the columns go to creditedSql's, cogsSql's and feeBaseSql's places.
  */
-export const creditsByOrderSql = (tenantId: string, before: Date): SQL => sql`(select x.order_id, sum(x.credited) credited, sum(x.returned) returned, sum(x.restocked) restocked from (
+export const creditsByOrderSql = (tenantId: string, before: Date, placed: PlacedRange): SQL => sql`(select x.order_id, sum(x.credited) credited, sum(x.returned) returned, sum(x.restocked) restocked from (
     select cn.order_id, case when ${creditedNoteSql('cn')} then cn.taxable end credited, case when ${returnedNoteSql('cn', 'co', before)} then cn.taxable end returned, null::bigint restocked
       from credit_notes cn join ${orders} co on co.tenant_id = cn.tenant_id and co.id = cn.order_id
-     where cn.tenant_id = ${tenantId} and ${creditedNoteSql('cn')}
+     where cn.tenant_id = ${tenantId} and ${creditedNoteSql('cn')} and ${placedInSql('co', placed)}
     union all
     select cn.order_id, null, null, ${restockedLineCost} from credit_notes cn ${restockedLinesSql}
-     where cn.tenant_id = ${tenantId} and cn.kind = 'return' and l.restocked_qty > 0) x
+      join ${orders} co on co.tenant_id = cn.tenant_id and co.id = cn.order_id
+     where cn.tenant_id = ${tenantId} and cn.kind = 'return' and l.restocked_qty > 0 and ${placedInSql('co', placed)}) x
   group by x.order_id)`
+/** The orders a per-shop set reads: placed in `[from, to)` (the caller's window), so it grows with the window, never
+ * with the shop's history. By the ORDER's placement: a note or an event comes any time after it. */
+export type PlacedRange = { from: Date; to: Date }
+const placedInSql = (a: string, p: PlacedRange) => sql`${c(a, 'placed_at')} >= ${p.from.toISOString()}::timestamptz and ${c(a, 'placed_at')} < ${p.to.toISOString()}::timestamptz`
 
 /**
  * A return whose stock was put back: its came-back event recorded it (`reason = 'restocked'`, markCameBack in
@@ -301,11 +307,16 @@ const restockedEventSql = sql.raw(`re.kind = 'rto' and re.reason = 'restocked'
      and not exists (select 1 from order_events ru where ru.tenant_id = re.tenant_id and ru.order_id = re.order_id and ru.undoes = re.id)`)
 /**
  * The orders of a shop whose came-back event put the stock back (rtoRestockedSql's events, one row per order), for a
- * grouped read over many orders (Analytics' window, speed plan 3·3): `left join … rs on rs.order_id = <order>.id`, then
- * `(<order>.rto_initiated_at is not null and rs.order_id is not null)` is rtoRestockedSql (the parity int test holds it).
- * As a per-row EXISTS the planner costed it per order and kept a sort over a hash grouping that was 30% faster.
+ * grouped read over many orders (Analytics' window, speed plan 3·3): `left join … rs on rs.order_id = <order>.id`,
+ * then `restockedFlagSql(<order>, 'rs')` is rtoRestockedSql (the parity int test holds the two equal). As a per-row
+ * EXISTS the planner costed it per order and kept a sort over a hash grouping that was 30% faster.
+ * NOT bounded by the window, on purpose (impact review 2026-11-29, measured): the events carry no order date, so a bound
+ * by the order's placement reads the same events plus a probe of orders for each (10× seed: 44 -> 88 ms). It reads the
+ * shop's restocked returns only (order_events_restocked; 20k at 10×), a small share of its history.
  */
 export const restockedOrdersSql = (tenantId: string): SQL => sql`(select distinct re.order_id from order_events re where re.tenant_id = ${tenantId} and ${restockedEventSql})`
+/** rtoRestockedSql for the order at `a`, read from restockedOrdersSql joined as `rs`: the ONE copy of that expression. */
+export const restockedFlagSql = (a: string, rs: string): SQL<boolean> => sql<boolean>`(${c(a, 'rto_initiated_at')} is not null and ${sql.raw(`${rs}.order_id`)} is not null)`
 
 /** The order's COGS for ₹ kept: as placed, less what returns put back in stock; null while unknown. keptSql and Analytics alike.
  * `restocked`: that amount already read for the order (creditsByOrderSql's `coalesce(cr.restocked, 0)`). */

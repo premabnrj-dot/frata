@@ -1,8 +1,10 @@
 // Analytics reads what credit notes gave back, and which returns were restocked, once per shop (speed plan 3·3):
 // creditsByOrderSql and restockedOrdersSql must equal the per-order subqueries every other read uses (creditedSql,
 // returnedSql, restockedCostSql, rtoRestockedSql) on every order of the shop. Fixture orders of tenant A of the proof
-// cover each rule's edge (a return inside and outside its window, discount, goodwill, a reversal, restocked lines with
-// and without a cost, came-back events restocked, not, and undone); rolled back. Skipped unless INT_DB_HOST is set (CI).
+// cover each rule's edge (a return inside and outside its window, two returns on one order, discount, goodwill, a
+// reversal, restocked lines with and without a cost, came-back events restocked, not, and undone); rolled back. The
+// credits set reads only orders placed in the range it is given: an order outside it has no row. CI: job `test`, step "Admin
+// library and order predicates on the migrated database" (INT_DB_HOST set, .github/workflows/test.yml). Skipped unless INT_DB_HOST is set (CI).
 // INT_TENANT points it at another shop (the 10× seed's 'aaaaaaaa-0000-0000-0000-000000000001' in frata_speed).
 import { describe, expect, it } from 'vitest'
 
@@ -59,16 +61,19 @@ describe.skipIf(!host)('Analytics credits and restocked, once per shop', () => {
       await note(noCost, 'return', 2000, 25, 1) // restocked, its line has no cost: puts nothing back
       const future = await order({ shipped: 30, delivered: 26 })
       await note(future, 'return', 1500, -3) // issued after `now`: not yet returned for the fee
+      const twice = await order({ shipped: 40, delivered: 35, returnDays: 30 }) // two returns on one order: both summed
+      await note(twice, 'return', 6000, 30, 1); await note(twice, 'return', 2500, 20, 1)
       const back = await order({ shipped: 30, rto: 10 }); await cameBack(back, true)
       const backKept = await order({ shipped: 30, rto: 10 }); await cameBack(backKept, false)
       const backUndone = await order({ shipped: 30, rto: 10 }); await cameBack(backUndone, true, true)
       const notStarted = await order({ shipped: 30 }); await cameBack(notStarted, true) // a restocked event but no return started
 
+      const all = { from: new Date('2000-01-01T00:00:00Z'), to: new Date('2100-01-01T00:00:00Z') }
       const rows = await tx.execute<{ id: string; c1: string; c2: string; r1: string; r2: string; s1: string; s2: string; k1: boolean; k2: boolean; g1: string | null; g2: string | null; f1: string; f2: string }>(sql`
         select o.id, ${p.creditedSql('o')} c1, coalesce(cr.credited, 0) c2, ${p.returnedSql('o', now)} r1, coalesce(cr.returned, 0) r2,
-               ${p.restockedCostSql('o')} s1, coalesce(cr.restocked, 0) s2, ${p.rtoRestockedSql('o')} k1, (o.rto_initiated_at is not null and rs.order_id is not null) k2,
+               ${p.restockedCostSql('o')} s1, coalesce(cr.restocked, 0) s2, ${p.rtoRestockedSql('o')} k1, ${p.restockedFlagSql('o', 'rs')} k2,
                ${p.cogsSql('o')} g1, ${p.cogsSql('o', sql`coalesce(cr.restocked, 0)`)} g2, ${p.feeBaseSql('o', now)} f1, ${p.feeBaseSql('o', now, sql`coalesce(cr.returned, 0)`)} f2
-          from orders o left join ${p.creditsByOrderSql(A, now)} cr on cr.order_id = o.id left join ${p.restockedOrdersSql(A)} rs on rs.order_id = o.id
+          from orders o left join ${p.creditsByOrderSql(A, now, all)} cr on cr.order_id = o.id left join ${p.restockedOrdersSql(A)} rs on rs.order_id = o.id
          where o.tenant_id = ${A}`)
       const [{ count }] = await tx.execute<{ count: string }>(sql`select count(*) from orders where tenant_id = ${A}`) as unknown as [{ count: string }]
       expect(rows.length).toBe(Number(count)) // one row per order: neither set fans out
@@ -80,6 +85,15 @@ describe.skipIf(!host)('Analytics credits and restocked, once per shop', () => {
       expect([Number(of(d).c2), Number(of(d).r2), Number(of(d).s2)]).toEqual([10000 + 7000 + 3000 + 500, 10000, 3 * 20000])
       expect([Number(of(shippedOnly).r2), Number(of(noCost).s2), Number(of(future).r2), Number(of(future).c2)]).toEqual([4000, 0, 0, 1500])
       expect([of(back).k2, of(backKept).k2, of(backUndone).k2, of(notStarted).k2]).toEqual([true, false, false, false])
+      expect([Number(of(twice).c2), Number(of(twice).r2), Number(of(twice).s2)]).toEqual([8500, 8500, 2 * 20000])
+
+      // Credits are bounded by the order's own placement (60 days ago), not the note's: a range that ends before it reads
+      // none of these orders; one around it reads both, though their notes came weeks later.
+      const inRange = async (from: string, to: string) => {
+        const [x] = await tx.execute<{ n: number }>(sql`select count(*)::int n from ${p.creditsByOrderSql(A, now, { from: new Date(from), to: new Date(to) })} c where c.order_id in (${d.id}, ${twice.id})`)
+        return x!.n
+      }
+      expect([await inRange(day(200), day(61)), await inRange(day(61), day(59))]).toEqual([0, 2])
       throw ROLLBACK
     }).catch((e) => { if (e !== ROLLBACK) throw e })
   })

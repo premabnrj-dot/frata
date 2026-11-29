@@ -161,7 +161,9 @@ export const orders = pgTable('orders', {
   check('orders_cancel_reason', sql`${t.cancelReason} is null or (${t.cancelledAt} is not null and ${t.cancelReason} in ('fake','customer_cancelled','unreachable','out_of_stock','cant_deliver','other'))`),
 ])
 
-/** One line of an order, as sold: a snapshot, so a later edit to the product never changes an order. */
+/** One line of an order, as sold: a snapshot, so a later edit to the product never changes an order.
+ * Partial indexes live only in SQL (drizzle/0044 order_lines_preorder_owed, 0192 order_lines_untaken): none is declared
+ * here, so `db:generate` never sees them and never drops them. */
 export const orderLines = pgTable('order_lines', {
   id: id(),
   tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'restrict' }),
@@ -246,6 +248,8 @@ export const paymentKeys = pgTable('payment_keys', {
  * where it is; these say who did what, and survive an undo. FIELD NAMES ONLY —
  * never an address, a phone or a note's text, so nothing here outlives an
  * erasure. The actor's email is a snapshot from sign-in (as support_sessions).
+ * Partial indexes live only in SQL (drizzle/0194 order_events_restocked, 0195 order_events_undoes): none is declared
+ * here, so `db:generate` never sees them and never drops them.
  */
 export const orderEvents = pgTable('order_events', {
   id: id(),
