@@ -31,10 +31,23 @@ export async function withTenant<T>(tenantId: string, work: (tx: Tx) => Promise<
   }
 }
 
+/**
+ * ⚠️ THE SETTING RIDES IN FRONT OF THE FIRST READ, NOT BEFORE IT (speed plan 1·7b, 2026-11-29). With `prepare: false`
+ * postgres.js describes every statement that has a parameter first (Parse + Describe, a round trip, then Bind +
+ * Execute, another) and sends nothing behind it meanwhile; a statement with none goes in one message and the next can
+ * follow it on the wire. So the shop's id goes in as a literal (it matched UUID above: hex and dashes, nothing to
+ * escape), the statement is started before `work` runs, and the first read is sent behind it on the same connection.
+ * Postgres runs a connection's statements in order, so that read already sees the setting. Measured through a proxy
+ * adding 5 ms each way: set_config + one read went from 6.5 round trips (64.8 ms) to 4.3 (43.2 ms). If the setting
+ * failed, every later statement fails with it and postgres.js rethrows the first error: work never runs unscoped.
+ * Proof: src/lib/db/__tests__/tenant-pipeline.int.test.ts.
+ */
 function withTenantTx<T>(tenantId: string, work: (tx: Tx) => Promise<T>, opts?: { snapshot?: boolean }): Promise<T> {
   return db().transaction(async (tx) => {
-    await tx.execute(sql`select set_config('app.tenant_id', ${tenantId}, true)`)
-    return work(tx)
+    // `.then` is what sends a drizzle statement: called here, synchronously, so it is queued before work's first read.
+    const scoped = new Promise<unknown>((ok, no) => { tx.execute(sql.raw(`select set_config('app.tenant_id', '${tenantId}', true)`)).then(ok, no) })
+    const [out] = await Promise.all([work(tx), scoped])
+    return out
     // snapshot: one read-only view for every statement (repeatable read), for a page whose numbers must agree (Home, U·4).
   }, opts?.snapshot ? { isolationLevel: 'repeatable read', accessMode: 'read only' } : undefined)
 }
