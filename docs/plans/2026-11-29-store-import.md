@@ -45,3 +45,4 @@ Each task ends with `npm test`, `npm run typecheck` and `impact-reviewer` on its
 | Mockup element | Built | Reason | Owner seen |
 |---|---|---|---|
 | Entry points (Home's setup list, Settings) not drawn | Both link to the page | The spec names them; the mockup shows the page only | Told in the plan, 2026-11-29 |
+| WooCommerce Files drew three files (customers and orders through the export extension) | Two files: products, and customers from Analytics › Customers; past orders wait for Connect (SI·3) | WooCommerce's docs (2026-11-13): the Orders report CSV carries no phone | Mockup updated and told in the build report, 2026-11-29 |

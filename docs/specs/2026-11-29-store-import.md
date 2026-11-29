@@ -26,6 +26,11 @@ Status: active · Date: 2026-11-29 · Mockup: https://claude.ai/artifact/Pykb3hF
 - Per-kind allow-lists of columns (unmapped columns never leave the browser) and cell caps; formula escaping keeps the
   product importer's, and the phone reader strips a leading `'`. Phones read through `cleanMobile`.
 
+## WooCommerce, checked 2026-11-29 (woocommerce.com, pages modified 2026-10 to 2026-11)
+Products: the built-in CSV exporter. Customers: Analytics › Customers › Download (CSV with Billing phone; emailed when large).
+Orders: the Orders report CSV has no phone, so WooCommerce past orders cannot feed risk from a file and wait for SI·3
+(Connect with a read-only REST key). The WooCommerce Files view shows two files, not three (a Deviation the owner is told).
+
 ## DPDP (owner's call 2026-11-29: decide by the standard, no wait for the CA)
 The shop stays the data fiduciary; Frrata is its processor (DPDP Act s.8(2): a fiduciary may engage a processor under a
 contract). Moving a shop's own customers and their orders to a new processor for the same purpose (selling to and
