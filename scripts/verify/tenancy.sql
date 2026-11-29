@@ -4118,6 +4118,15 @@ begin
   if (app_partner_credits_overview(G, proof.sess(G), proof.h(G), false)->>'balance')::int <> 96 then raise exception 'FAIL: G''s balance after use'; end if;
   begin perform app_partner_set_budget(G, proof.sess(G), proof.h(G), l1, 10); raise exception 'FAIL: a budget below what is used';
   exception when sqlstate 'P0001' then if sqlerrm <> 'below_used' then raise; end if; end;
+  -- V3b K5 (drizzle/0183): a turn asking 9 with 6 of the client's 30 left takes 6 (p_least 4) and answers the rate it
+  -- stored; then nothing is left, so the next refuses as budget; a preview never takes less than it asks.
+  select * into u from app_pc_reserve(G, proof.sess(G), proof.h(G), l1, 'turn', 'edit', 9, false, 4);
+  if u.reserved <> 6 or coalesce(u.rate_e4, 0) <= 0 then raise exception 'FAIL: 107 a turn took % of the 6 left', u.reserved; end if;
+  if not app_pc_return(u.use_id, 'frrata') then raise exception 'FAIL: 107 a return'; end if;
+  begin perform app_pc_reserve(G, proof.sess(G), proof.h(G), l1, 'preview', 'edit', 9, false, 4); raise exception 'FAIL: 107 a preview took less than it asked';
+  exception when sqlstate 'P0001' then if sqlerrm <> 'budget' then raise; end if; end;
+  begin perform app_pc_reserve(G, proof.sess(G), proof.h(G), l1, 'turn', 'edit', 9, false, 7); raise exception 'FAIL: 107 a turn took less than its least';
+  exception when sqlstate 'P0001' then if sqlerrm <> 'budget' then raise; end if; end;
   begin perform app_pc_reserve(G, proof.sess(G), proof.h(G), l1, 'turn', 'nonsense', 1, false); raise exception 'FAIL: a use outside the vocabulary';
   exception when sqlstate 'P0001' then if sqlerrm <> 'bad_input' then raise; end if; end;
   perform set_config('proof.l1_89', l1::text, true); perform set_config('proof.l2_89', coalesce(l2::text, ''), true);
@@ -4631,7 +4640,7 @@ do $$ declare r text; f text; begin
     'app_pc_token_cancel_tried(uuid, text, text)',
     'app_pc_token_event(text, text)', 'app_pc_refunds_due(integer)', 'app_pc_refund_claim(uuid)', 'app_pc_refund_done(uuid, text)',
     'app_pc_dispute(text)', 'app_pc_notices_claim(integer, uuid[])', 'app_pc_notice_done(uuid, boolean, text)',
-    'app_fx_rate_latest()', 'app_pc_reserve(uuid, uuid, text, uuid, text, text, integer, boolean)', 'app_pc_settle(uuid, bigint)', 'app_pc_return(uuid, text)'] loop
+    'app_fx_rate_latest()', 'app_pc_reserve(uuid, uuid, text, uuid, text, text, integer, boolean, integer)', 'app_pc_settle(uuid, bigint)', 'app_pc_return(uuid, text)'] loop
     foreach r in array array['anon', 'authenticated', 'service_role', 'frata_builder', 'frata_admin'] loop
       if has_function_privilege(r, f, 'execute') then raise exception 'FAIL: % can run %', r, f; end if;
     end loop;
@@ -6425,6 +6434,11 @@ insert into partner_passkeys (partner_member_id, user_id, credential_id, public_
   select pm.id, pm.user_id, 'proof91p-' || pm.id, 'proof', 'Proof 91' from partner_members pm where pm.email like '%@p91.test';
 insert into partner_stepups (partner_member_id, user_id, session_id, passkey_id, token_hash, expires_at)
   select k.partner_member_id, k.user_id, 'c9100000-0000-0000-0000-00000000ee01', k.id, 'ph91-' || k.user_id, now() + interval '1 hour' from partner_passkeys k where k.credential_id like 'proof91p-%';
+-- V3b K5: the Lead's two turn uses on A (a turn opens only holding one; 9 credits buy $0.5498, 40 buy $2.4435 at ₹94.1997).
+insert into partner_credit_uses (id, partner_id, link_id, member_id, kind, what, reserved, real_money, rate_e4)
+  select v.id, 'c9100000-0000-0000-0000-0000000000f1', k.id, 'c9100000-0000-0000-0000-0000000000a2', 'turn', 'edit', v.n, false, 941997
+    from partner_links k, (values ('c9100000-0000-0000-0000-0000000000c1'::uuid, 9), ('c9100000-0000-0000-0000-0000000000c2'::uuid, 40)) v(id, n)
+   where k.tenant_id = 'c9100000-0000-0000-0000-000000000001' and k.partner_id = 'c9100000-0000-0000-0000-0000000000f1';
 set local role frata_app;
 do $$ declare a constant uuid := 'c9100000-0000-0000-0000-000000000001'; b constant uuid := 'c9100000-0000-0000-0000-000000000002';
   p constant uuid := 'c9100000-0000-0000-0000-0000000000f1'; q constant uuid := 'c9100000-0000-0000-0000-0000000000f2';
@@ -6471,8 +6485,15 @@ begin
   exception when sqlstate 'P0001' then if sqlerrm <> 'platform_day' then raise; end if; end;
   begin perform app_studio_open_turn(s, 500000, 3000000, 10000000, 1); raise exception 'FAIL: 91 a new session over the open cap (the owner''s is open)';
   exception when sqlstate 'P0001' then if sqlerrm <> 'sessions' then raise; end if; end;
-  t := app_studio_open_turn(s, 500000, 3000000, 10000000, 3);
-  begin perform app_studio_open_turn(s, 500000, 3000000, 10000000, 3); raise exception 'FAIL: 91 two open turns';
+  -- V3b K5 (security L3): no turn without its credit use, nor one whose ceiling is more than the use's credits buy.
+  begin perform app_studio_open_turn(s, 500000, 3000000, 10000000, 3); raise exception 'FAIL: 107 a turn opened holding no credits';
+  exception when sqlstate 'P0001' then if sqlerrm <> 'no_credits' then raise; end if; end;
+  begin perform app_studio_open_turn(s, 560000, 3000000, 10000000, 3, 'c9100000-0000-0000-0000-0000000000c1'); raise exception 'FAIL: 107 a ceiling above what 9 credits buy';
+  exception when sqlstate 'P0001' then if sqlerrm <> 'no_credits' then raise; end if; end;
+  begin perform app_studio_open_turn(s, 500000, 3000000, 10000000, 3, gen_random_uuid()); raise exception 'FAIL: 107 a turn on a use that is no use';
+  exception when sqlstate 'P0001' then if sqlerrm <> 'no_credits' then raise; end if; end;
+  t := app_studio_open_turn(s, 500000, 3000000, 10000000, 3, 'c9100000-0000-0000-0000-0000000000c1');
+  begin perform app_studio_open_turn(s, 500000, 3000000, 10000000, 3, 'c9100000-0000-0000-0000-0000000000c2'); raise exception 'FAIL: 91 two open turns';
   exception when sqlstate 'P0001' then if sqlerrm <> 'turn_open' then raise; end if; end;
   -- Vendor ids and the build key: once, and only a session build key of this store by this person.
   if not app_studio_set_vendor(s, 'runtime', 'sesn_proof91') or app_studio_set_vendor(s, 'runtime', 'sesn_other') then raise exception 'FAIL: 91 a runtime id written not once'; end if;
@@ -6504,7 +6525,7 @@ begin
   if exists (select 1 from app_turn_actor(t)) then raise exception 'FAIL: 91 a closed turn still has an actor'; end if;
   select spent_micro, largest_micro into r from app_studio_spend_of(s);
   if r.spent_micro <> 700000 or r.largest_micro <> 90000 then raise exception 'FAIL: 91 the session spend is % / %', r.spent_micro, r.largest_micro; end if;
-  t2 := app_studio_open_turn(s, 2300000, 3000000, 10000000, 3);
+  t2 := app_studio_open_turn(s, 2300000, 3000000, 10000000, 3, 'c9100000-0000-0000-0000-0000000000c2');
   if t2 is null then raise exception 'FAIL: 91 a turn within the cap refused'; end if;
   -- 'stopped' needs the person; the owner bound cannot stop the Lead's session.
   if app_studio_partner(po, ss, 'sh91-' || po, 'ph91-' || po) is distinct from p then raise exception 'FAIL: 91 rebind'; end if;
@@ -6644,6 +6665,8 @@ delete from partner_stepups where token_hash like 'ph91-%'; delete from partner_
 delete from staff_stepups where token_hash like 'sh91-%'; delete from staff_passkeys where credential_id like 'proof91-%';
 delete from members where tenant_id in ('c9100000-0000-0000-0000-000000000001', 'c9100000-0000-0000-0000-000000000002');
 delete from partner_assignments where tenant_id = 'c9100000-0000-0000-0000-000000000001';
+delete from partner_credit_entries where partner_id in (select id from partners where email like '%@p91.test');
+delete from partner_credit_uses where partner_id in (select id from partners where email like '%@p91.test');
 delete from partner_links where tenant_id = 'c9100000-0000-0000-0000-000000000001';
 -- An approved partner gets lane C's billing row and its free credits (drizzle/0164's trigger): those go first.
 delete from partner_credit_entries where partner_id in (select id from partners where email like '%@p91.test');
@@ -6675,7 +6698,7 @@ do $$ declare r text; tb text; fn text; begin
     if has_sequence_privilege(r, 'public.studio_messages_seq_seq', 'usage') then raise exception 'FAIL: 91 % holds the lines sequence', r; end if;
   end loop;
   foreach fn in array array['app_current_partner()', 'app_studio_sweep_binds()', 'app_studio_partner(uuid, uuid, text, text)', 'app_studio_bind_turn(uuid)', 'app_turn_actor(uuid)',
-    'app_studio_new_session()', 'app_studio_set_vendor(uuid, text, text)', 'app_studio_set_key(uuid, uuid)', 'app_studio_open_turn(uuid, bigint, bigint, bigint, integer)',
+    'app_studio_new_session()', 'app_studio_set_vendor(uuid, text, text)', 'app_studio_set_key(uuid, uuid)', 'app_studio_open_turn(uuid, bigint, bigint, bigint, integer, uuid)',
     'app_studio_spend_of(uuid)', 'app_studio_close_turn(uuid, text, text, bigint, bigint)', 'app_studio_end_session(uuid, text, bigint)',
     'app_studio_settle_ended(uuid, bigint)', 'app_studio_session_facts(uuid)', 'app_studio_cleanup_of(uuid)', 'app_studio_delete_of(uuid)', 'app_studio_mark(uuid, text)', 'app_studio_due(integer)',
     'app_studio_bound()', 'app_studio_write_bind(uuid, uuid, uuid, uuid, uuid, uuid)', 'app_studio_person(uuid, uuid)', 'app_studio_proved(uuid, uuid, uuid, uuid)',
@@ -7137,6 +7160,9 @@ begin
   if 'c1050000-0000-0000-0000-0000000000f1'::uuid in (select id from app_pc_stale_uses(interval '1 hour', 200)) then raise exception 'FAIL: 105 the sweep took a running turn''s use'; end if;
   if 'c1050000-0000-0000-0000-0000000000f2'::uuid not in (select id from app_pc_stale_uses(interval '1 hour', 200)) then raise exception 'FAIL: 105 the sweep left an ended turn''s use'; end if;
   if 'c1050000-0000-0000-0000-0000000000f3'::uuid not in (select id from app_pc_stale_uses(interval '1 hour', 200)) then raise exception 'FAIL: 105 the sweep left an untied use'; end if;
+  -- V3b K5: the ended turn's use names its session (and store), so the run settles it from the runtime first; an untied one none.
+  if (select x.session_id is distinct from s or x.tenant_id is distinct from pt from app_pc_stale_uses(interval '1 hour', 200) x where x.id = 'c1050000-0000-0000-0000-0000000000f2') then raise exception 'FAIL: 107 the sweep did not name the ended session'; end if;
+  if (select x.session_id is not null from app_pc_stale_uses(interval '1 hour', 200) x where x.id = 'c1050000-0000-0000-0000-0000000000f3') then raise exception 'FAIL: 107 an untied use named a session'; end if;
 end $$;
 rollback;
 -- § 105 (cont.) · K2 (drizzle/0178): the last days' rates are Frrata Admin's to read, never the app's or a builder's.
@@ -7145,8 +7171,51 @@ do $$ begin
   if has_function_privilege('frata_builder', 'admin_fx_rates_recent(integer)', 'execute') then raise exception 'FAIL: 105 frata_builder may read the rate list'; end if;
   if not has_function_privilege('frata_admin', 'admin_fx_rates_recent(integer)', 'execute') then raise exception 'FAIL: 105 frata_admin can''t read the rate list'; end if;
 end $$;
+-- § 107 · V3b K5 (drizzle/0182–0183; docs/plans/2026-11-24-v3b-first.md § K5). The test lot: a master admin's, for a live
+-- partner whose owner is Frrata staff, no app role's to run; audited; a lot beside the free 20, which stays one a partner.
+-- (The reserve's least is proved in § 89, the turn's credit use in § 91, the sweep's session in § 105.)
+begin;
+do $$ declare adm uuid; sup uuid; p uuid; other uuid; lot uuid; before int; r text; begin
+  foreach r in array array['anon', 'authenticated', 'service_role', 'frata_app', 'frata_admin', 'frata_builder'] loop
+    if has_function_privilege(r, 'public.app_admin_credit_lot(uuid, uuid, integer, integer, text)', 'execute') then raise exception 'FAIL: 107 % can grant a lot', r; end if;
+  end loop;
+  insert into platform_staff (user_id, email, role) values (gen_random_uuid(), 'adm@p107.test', 'admin') returning user_id into adm;
+  insert into platform_staff (user_id, email, role) values (gen_random_uuid(), 'sup@p107.test', 'support') returning user_id into sup;
+  -- A staff partner (its owner is Frrata staff); another live partner whose owner isn't staff.
+  p := gen_random_uuid();
+  insert into partners (id, user_id, email, name, phone, city, brands_now, terms_version, agreed_at, approved_at)
+    values (p, sup, 'po@p107.test', 'P107', '919800000107', 'Pune', '0', 1, now(), now());
+  insert into partner_members (partner_id, user_id, email, role, accepted_at) values (p, sup, 'po@p107.test', 'owner', now());
+  select pa.id into other from partners pa join partner_members pm on pm.partner_id = pa.id and pm.role = 'owner' and pm.removed_at is null
+   where pa.approved_at is not null and pa.declined_at is null and pa.suspended_at is null and not exists (select 1 from platform_staff s where s.user_id = pm.user_id) limit 1;
+  if other is null then raise exception 'FAIL: 107 the seed has no partner whose owner is not staff'; end if;
+  begin perform app_admin_credit_lot(sup, p, 300, 30, 'Staff test'); raise exception 'FAIL: 107 Support staff granted a lot';
+  exception when insufficient_privilege then null; end;
+  begin perform app_admin_credit_lot(adm, other, 300, 30, 'Staff test'); raise exception 'FAIL: 107 a lot for a partner whose owner is not staff';
+  exception when check_violation then null; end;
+  begin perform app_admin_credit_lot(adm, p, 1001, 30, 'Staff test'); raise exception 'FAIL: 107 a lot over 1,000'; exception when check_violation then null; end;
+  begin perform app_admin_credit_lot(adm, p, 300, 91, 'Staff test'); raise exception 'FAIL: 107 a lot over 90 days'; exception when check_violation then null; end;
+  begin perform app_admin_credit_lot(adm, p, 300, 30, ' '); raise exception 'FAIL: 107 a lot with no reason'; exception when check_violation then null; end;
+  before := app_pc_balance(p, true);
+  lot := app_admin_credit_lot(adm, p, 300, 30, 'Staff test');
+  if not exists (select 1 from partner_credit_entries e where e.id = lot and e.partner_id = p and e.kind = 'grant' and e.credits = 300 and not e.test
+      and e.granted_by = adm and e.expires_at between now() + interval '29 days 23 hours' and now() + interval '30 days 1 hour') then raise exception 'FAIL: 107 the lot'; end if;
+  if app_pc_balance(p, true) <> before + 300 then raise exception 'FAIL: 107 the lot does not pay where money is real'; end if;
+  if not exists (select 1 from audit_events a where a.action = 'credits.lot.grant' and a.target = p::text and a.actor_user_id = adm and a.actor_kind = 'staff'
+      and (a.detail->>'credits')::int = 300 and (a.detail->>'lot')::uuid = lot) then raise exception 'FAIL: 107 no audit row'; end if;
+  perform app_admin_credit_lot(adm, p, 10, 1, 'A second lot');
+  begin perform app_admin_credit_lot(adm, p, 691, 30, 'Over the stack'); raise exception 'FAIL: 107 live test lots past 1,000';
+  exception when check_violation then null; end;
+  if exists (select 1 from partner_credit_entries where partner_id = p and kind = 'grant' and granted_by is null) then
+    begin insert into partner_credit_entries (partner_id, kind, credits, expires_at) values (p, 'grant', 20, now() + interval '90 days');
+      raise exception 'FAIL: 107 a second free 20'; exception when unique_violation then null; end;
+  end if;
+  begin insert into partner_credit_entries (partner_id, kind, credits, expires_at, granted_by, test) values (p, 'grant', 20, now() + interval '9 days', adm, true);
+    raise exception 'FAIL: 107 a test-money admin lot'; exception when check_violation then null; end;
+end $$;
+rollback;
 
--- § 107 · Customers CM·1 (drizzle/0182; docs/plans/2026-11-29-customers.md). A customer is one row per phone in a shop; two shops
+-- § 108 · Customers CM·1 (drizzle/0184; docs/plans/2026-11-29-customers.md). A customer is one row per phone in a shop; two shops
 -- may hold the same phone; `source` takes only its four values; checkout's conflict clause (do nothing) leaves an EkCode
 -- row's name, pairwise and source as they were; frata_app still cannot delete a customer.
 insert into shop_customers (id, tenant_id, phone, name, pairwise, source) values
@@ -7155,15 +7224,15 @@ begin; set local role frata_app;
 select set_config('app.tenant_id', '11111111-1111-1111-1111-111111111111', true);
 do $$ begin
   -- B holds the same phone (above); A's row is A's own.
-  if (select count(*) from shop_customers where phone = '9845012345') <> 1 then raise exception 'FAIL: 107 A sees a customer count other than its own for one phone'; end if;
+  if (select count(*) from shop_customers where phone = '9845012345') <> 1 then raise exception 'FAIL: 108 A sees a customer count other than its own for one phone'; end if;
   insert into shop_customers (tenant_id, phone, name, source) values ('11111111-1111-1111-1111-111111111111', '9845012345', 'A guest typed this', 'checkout')
     on conflict (tenant_id, phone) do nothing;
   if not exists (select 1 from shop_customers where id = 'cececece-0000-0000-0000-0000000000a7' and name = 'A verified' and source = 'ekcode' and pairwise = 'cececece-0000-0000-0000-0000000000f7')
-  then raise exception 'FAIL: 107 checkout changed an EkCode customer'; end if;
+  then raise exception 'FAIL: 108 checkout changed an EkCode customer'; end if;
   begin insert into shop_customers (tenant_id, phone, name, source) values ('11111111-1111-1111-1111-111111111111', '9845099999', 'x', 'facebook');
-    raise exception 'FAIL: 107 a customer took an unknown source'; exception when check_violation then null; end;
-  if has_table_privilege('frata_app', 'shop_customers', 'delete') then raise exception 'FAIL: 107 frata_app may delete a customer'; end if;
+    raise exception 'FAIL: 108 a customer took an unknown source'; exception when check_violation then null; end;
+  if has_table_privilege('frata_app', 'shop_customers', 'delete') then raise exception 'FAIL: 108 frata_app may delete a customer'; end if;
 end $$;
 rollback;
 delete from shop_customers where id = 'cececece-0000-0000-0000-0000000000a7';
-\echo 'tenancy proof — all checks passed (through § 107)'
+\echo 'tenancy proof — all checks passed (through § 108)'

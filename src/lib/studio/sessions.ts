@@ -10,7 +10,8 @@ import { buildKeyLimitOk, buildKeyUncount, mintBuildKey } from '@/lib/storefront
 import { withTenant } from '@/lib/db/tenant'
 import { partnerLinks } from '@/lib/db/schema-partners'
 import { system } from '@/lib/db/partner-credits'
-import { creditsFor, rateUsable } from '@/domains/studio/credits'
+import { creditsFor, LIMITS as CREDIT_LIMITS, microUsdFor, rateUsable } from '@/domains/studio/credits'
+import type { MicroUsd } from '@/domains/money/usd'
 import { reserveCredits, returnCredits, type ReserveRefusal } from './credits'
 import { advance } from './advance'
 import { listCostOf, measuredOf, spendOf } from './measure'
@@ -42,7 +43,7 @@ const DEFAULT: Deps = { runtime: managedRuntime, starter: starterArchive, follow
 /** A text the person sends, as stored and sent: no NUL, trimmed, at most a line (drizzle/0166 checks LINE_MAX). */
 export const sendText = (t: string) => t.replace(/\u0000/g, '').trim().slice(0, LINE_MAX)
 
-const REFUSALS = new Set<SendWhy>(['person_day', 'platform_day', 'sessions', 'turn_open'])
+const REFUSALS = new Set<SendWhy>(['person_day', 'platform_day', 'sessions', 'turn_open', 'balance'])
 /** A definer's refusal code (raised as P0001 with our own word) or a lock wait, as a SendWhy; anything else rethrows. */
 function refusalOf(err: unknown): SendWhy {
   if (err instanceof StudioUnbound) return 'closed'
@@ -68,16 +69,23 @@ const creditWhy = (e: string): SendWhy => CREDIT_WHY[e as ReserveRefusal] ?? (e 
  *  the 1.10 loading, in whole credits. The turn can't cost more: Anthropic pauses the session at that ceiling. */
 export const turnEstimate = (ceilingMicroUsd: number, rateE4: number) => creditsFor(BigInt(ceilingMicroUsd), rateE4)
 
-/** Holds the turn's credits before anything opens (the person's own call: their partner, step-up and store's link). */
-async function holdCredits(auth: StudioOk, ceiling: number): Promise<{ ok: true; useId: string } | { ok: false; why: SendWhy }> {
+/** The turn's USD ceiling for what it holds (V3b K5): the full ceiling for its estimate, else what the credits buy at the
+ *  use's own rate (microUsdFor rounds down, so the turn never costs more than it holds). */
+export const turnCeilingFor = (ceilingMicroUsd: MicroUsd, reserved: number, rateE4: number): MicroUsd =>
+  reserved >= turnEstimate(ceilingMicroUsd, rateE4) ? ceilingMicroUsd : Math.min(ceilingMicroUsd, Number(microUsdFor(reserved, rateE4))) as MicroUsd
+
+/** Holds the turn's credits before anything opens (the person's own call: their partner, step-up and store's link): its
+ *  estimate, or down to CREDIT_LIMITS.turnLeast when that is all the day, the budget or the balance holds (V3b K5). Answers the
+ *  turn's ceiling for what it holds. */
+async function holdCredits(auth: StudioOk, ceiling: MicroUsd): Promise<{ ok: true; useId: string; ceiling: MicroUsd } | { ok: false; why: SendWhy }> {
   const rate = await system.rateLatest().catch((e) => { console.error('[studio] rate', errName(e)); return null })
   if (!rate || !rateUsable(rate.day, new Date())) return { ok: false, why: 'rate' }
   const [link] = await withTenant(auth.tenantId, (tx) => tx.select({ id: partnerLinks.id }).from(partnerLinks)
     .where(and(eq(partnerLinks.tenantId, auth.tenantId), isNull(partnerLinks.removedAt)))).catch((e) => { console.error('[studio] link', errName(e)); return [] })
   if (!link) return { ok: false, why: 'closed' }
   const r = await reserveCredits({ userId: auth.userId, sessionId: auth.authSession, stepup: auth.partnerHash },
-    { linkId: link.id, kind: 'turn', what: 'edit', estimate: turnEstimate(ceiling, rate.rateE4) })
-  return r.ok ? { ok: true, useId: r.value.useId } : { ok: false, why: creditWhy(r.error) }
+    { linkId: link.id, kind: 'turn', what: 'edit', estimate: turnEstimate(ceiling, rate.rateE4), least: CREDIT_LIMITS.turnLeast })
+  return r.ok ? { ok: true, useId: r.value.useId, ceiling: turnCeilingFor(ceiling, r.value.reserved, r.value.rateE4) } : { ok: false, why: creditWhy(r.error) }
 }
 
 
@@ -114,6 +122,7 @@ export async function send(auth: StudioOk, raw: string, deps: Deps = DEFAULT): P
   // in the database (app_studio_settle). The USD caps below stay the outer guard.
   const held = await holdCredits(auth, caps.turnCeiling)
   if (!held.ok) return { ok: false, why: held.why }
+  const ceiling = held.ceiling
   let opened: Opened
   try {
     opened = await withStudio(auth, async (tx, partnerId) => {
@@ -128,27 +137,29 @@ export async function send(auth: StudioOk, raw: string, deps: Deps = DEFAULT): P
         pausedBefore = !!last?.pausedAt
         // The margin gone (the largest request reaches the ceiling): this session ends and a new one starts (F8).
         const s = await spendOf(tx, sessionId)
-        if (!budgetFor({ ...s, ceiling: caps.turnCeiling, floor: caps.floor }).ok) {
+        if (!budgetFor({ ...s, ceiling, floor: caps.floor }).ok) {
+          // Only the smaller ceiling of a short reserve (V3b K5) leaves no margin: not enough credits, rather than a cold
+          // restart the partner pays for (unit economics review 2026-11-29, 2).
+          if (ceiling < caps.turnCeiling && budgetFor({ ...s, ceiling: caps.turnCeiling, floor: caps.floor }).ok) throw Object.assign(new Error('balance'), { cause: { code: 'P0001', message: 'balance' } })
           await tx.execute(sql`select app_studio_end_session(${sessionId}::uuid, 'restart', 0::bigint)`)
           sessionId = null; runtimeId = null; pausedBefore = false
         }
       }
       const fresh = !sessionId
       if (!sessionId) sessionId = one<{ id: string }>(await tx.execute(sql`select app_studio_new_session() as id`))!.id
-      const turnId = one<{ id: string }>(await tx.execute(sql`select app_studio_open_turn(${sessionId}::uuid, ${caps.turnCeiling}::bigint,
-        ${caps.personDay}::bigint, ${caps.platformDay}::bigint, ${caps.openSessions}::integer) as id`))!.id
-      const tied = one<{ ok: boolean }>(await tx.execute(sql`select app_studio_turn_use(${turnId}::uuid, ${held.useId}::uuid) as ok`))?.ok === true
-      if (!tied) throw new Error('studio: credits not tied')
+      // The turn opens holding its credit use, or not at all (V3b K5, security L3: the database refuses 'no_credits').
+      const turnId = one<{ id: string }>(await tx.execute(sql`select app_studio_open_turn(${sessionId}::uuid, ${ceiling}::bigint,
+        ${caps.personDay}::bigint, ${caps.platformDay}::bigint, ${caps.openSessions}::integer, ${held.useId}::uuid) as id`))!.id
       await tx.insert(studioMessages).values({ tenantId: auth.tenantId, partnerId, sessionId, kind: 'person', text })
       const s = await spendOf(tx, sessionId)
-      const b = budgetFor({ ...s, ceiling: caps.turnCeiling, floor: caps.floor })
+      const b = budgetFor({ ...s, ceiling, floor: caps.floor })
       return { sessionId, turnId, runtimeId, budgetCents: b.ok ? b.cents : 0, pausedBefore, fresh }
     })
   } catch (err) {
     // Nothing opened (the transaction rolled back): every credit back. A refusal at the person's own limit (a turn still
     // open, a Send at the same moment, their day, three sessions) is a cancel; anything else is ours.
     const why = refusalOf(err)
-    await returnCredits(held.useId, why === 'turn_open' || why === 'busy' || why === 'person_day' || why === 'sessions' ? 'cancelled' : 'frrata').catch((e) => console.error('[studio] credits back', errName(e)))
+    await returnCredits(held.useId, why === 'turn_open' || why === 'busy' || why === 'person_day' || why === 'sessions' || why === 'balance' ? 'cancelled' : 'frrata').catch((e) => console.error('[studio] credits back', errName(e)))
     return { ok: false, why }
   }
   const rt = deps.runtime

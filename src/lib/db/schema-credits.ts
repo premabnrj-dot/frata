@@ -240,17 +240,20 @@ export const partnerCreditEntries = pgTable('partner_credit_entries', {
   purchaseId: uuid('purchase_id'),
   expiresAt: at('expires_at'),
   test: boolean('test').notNull().default(false),
+  /** A lot a master admin granted (V3b K5: the staff test lot, app_admin_credit_lot): the staff member. Null for the free 20. */
+  grantedBy: uuid('granted_by'),
   createdAt: createdAt(),
 }, (t) => [
   unique('partner_credit_entries_partner_id_key').on(t.partnerId, t.id),
   index('partner_credit_entries_lots').on(t.partnerId, t.expiresAt, t.id).where(sql`${t.kind} in (${list(LOT_KINDS)})`),
   index('partner_credit_entries_use').on(t.useId).where(sql`${t.useId} is not null`),
-  uniqueIndex('partner_credit_entries_one_grant').on(t.partnerId).where(sql`${t.kind} = 'grant'`),
+  uniqueIndex('partner_credit_entries_one_grant').on(t.partnerId).where(sql`${t.kind} = 'grant' and ${t.grantedBy} is null`),
   uniqueIndex('partner_credit_entries_one_lot_a_purchase').on(t.purchaseId).where(sql`${t.kind} in (${list(BOUGHT_LOTS)})`),
   foreignKey({ name: 'partner_credit_entries_lot_fk', columns: [t.partnerId, t.lotId], foreignColumns: [t.partnerId, t.id] }).onDelete('restrict'),
   foreignKey({ name: 'partner_credit_entries_use_fk', columns: [t.partnerId, t.useId], foreignColumns: [partnerCreditUses.partnerId, partnerCreditUses.id] }).onDelete('restrict'),
   foreignKey({ name: 'partner_credit_entries_purchase_fk', columns: [t.partnerId, t.purchaseId], foreignColumns: [partnerCreditPurchases.partnerId, partnerCreditPurchases.id] }).onDelete('restrict'),
   check('partner_credit_entries_kind', sql`${t.kind} in (${list(ENTRY_KINDS)})`),
+  check('partner_credit_entries_granted', sql`${t.grantedBy} is null or (${t.kind} = 'grant' and not ${t.test})`),
   check('partner_credit_entries_lot', sql`(${t.kind} in (${list(LOT_KINDS)})) = (${t.lotId} is null)
     and (${t.kind} in (${list(LOT_KINDS)})) = (${t.expiresAt} is not null)`),
   check('partner_credit_entries_sign', sql`case when ${t.kind} in (${list(LOT_KINDS)}) or ${t.kind} = 'release' then ${t.credits} > 0 else ${t.credits} < 0 end`),

@@ -1,5 +1,5 @@
 {
-  "id": "ec50a85b-128d-4a4f-8931-0c85d54e1e49",
+  "id": "f7f6faa8-ce7f-4999-8185-20804191c6e3",
   "prevId": "de8a7993-4efd-43ff-92ab-1309437b2dd2",
   "version": "7",
   "dialect": "postgresql",
@@ -16371,10 +16371,6 @@
         "shop_customers_name": {
           "name": "shop_customers_name",
           "value": "length(\"shop_customers\".\"name\") between 1 and 80"
-        },
-        "shop_customers_source": {
-          "name": "shop_customers_source",
-          "value": "\"shop_customers\".\"source\" is null or \"shop_customers\".\"source\" in ('ekcode', 'email', 'checkout', 'import')"
         }
       },
       "isRLSEnabled": false
@@ -21998,6 +21994,12 @@
           "notNull": true,
           "default": false
         },
+        "granted_by": {
+          "name": "granted_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -22062,7 +22064,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"partner_credit_entries\".\"kind\" = 'grant'",
+          "where": "\"partner_credit_entries\".\"kind\" = 'grant' and \"partner_credit_entries\".\"granted_by\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -22160,6 +22162,10 @@
         "partner_credit_entries_kind": {
           "name": "partner_credit_entries_kind",
           "value": "\"partner_credit_entries\".\"kind\" in ('grant','pack','credits','seat','return','reserve','release','void','clawback')"
+        },
+        "partner_credit_entries_granted": {
+          "name": "partner_credit_entries_granted",
+          "value": "\"partner_credit_entries\".\"granted_by\" is null or (\"partner_credit_entries\".\"kind\" = 'grant' and not \"partner_credit_entries\".\"test\")"
         },
         "partner_credit_entries_lot": {
           "name": "partner_credit_entries_lot",

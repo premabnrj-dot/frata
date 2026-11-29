@@ -229,7 +229,7 @@ through `asModule('gst', …)`, the Accountant's invite too (removing one works 
 - A customer is one `shop_customers` row per `(tenant_id, phone)`. A **placed** order joins it (`src/lib/customers/link.ts`):
   COD at placement, online when paid or switched to COD, in a savepoint so a failed link never fails the order. Existing
   orders join through `scripts/backfill-customers.mjs` (re-runnable; `--check` counts any left). The row is never changed
-  by a later writer (`on conflict do nothing`): EkCode's name and `pairwise` stay. `source` (CHECK, drizzle/0182) records
+  by a later writer (`on conflict do nothing`): EkCode's name and `pairwise` stay. `source` (CHECK, drizzle/0184) records
   the first writer and proves nothing about the phone.
 - Console › Customers reads `src/lib/queries/customers-list.ts` only (a gate keeps it off shop, Storefront API and preview
   code). Every figure is worked out from orders when read; the first page and the chip counts are a 60 s per-shop cache of
