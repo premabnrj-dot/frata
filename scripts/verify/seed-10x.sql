@@ -2,6 +2,8 @@
 -- (peak day ~7.5k), attribution of every kind, creator codes, shipments; a second small shop. Throwaway database only:
 --   createdb frata_speed; ADMIN_URL=postgres://postgres@localhost:54330/frata_speed bash scripts/verify/apply-migrations.sh
 --   psql .../frata_speed -f scripts/verify/seed-10x.sql; SPEED=1 INT_DB_HOST=localhost:54330 npx vitest run analytics-speed
+-- Then scripts/verify/seed-10x-more.sql (speed plan 0·0): 500 shops, catalogue, order events, linked customers, outbox,
+-- webhooks and returns. The speed tests' numbers are measured on both together.
 \set ON_ERROR_STOP 1
 select setseed(0.42);
 insert into tenants (id, slug, name) values ('aaaaaaaa-0000-0000-0000-000000000001','big','Big festive shop'), ('bbbbbbbb-0000-0000-0000-000000000002','small','Small shop');

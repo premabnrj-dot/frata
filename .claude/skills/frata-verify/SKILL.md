@@ -2,7 +2,7 @@
 name: frata-verify
 description: Use before saying a Frata change works - to run the gates, typecheck, tests and production build, run the end-to-end browser flows (npm run e2e), check a mockup, prove tenant isolation on a real Postgres, run the built app locally against that database with storefront and console Host headers, and exercise webhooks and cron with curl.
 metadata:
-  version: 1.14.1
+  version: 1.15.0
   owner: owner
   verified: 2026-11-23
   covers: ["scripts/verify/**", "e2e/run.mjs", "e2e/stack.mjs", "scripts/check-mockup.mjs"]
@@ -157,6 +157,8 @@ stock taken once), a price change mid-checkout, a double submit. Then
    lines) in the throwaway Postgres: `scripts/verify/seed-10x.sql` into a fresh `frata_speed` database (apply the
    migrations, `alter role frata_app password 'x'`). A page that reads a window of orders also runs its timing test
    there (`SPEED=1 INT_DB_HOST=localhost:54330 npx vitest run analytics-speed --silent=false`) and EXPLAINs its reads.
+   Then `scripts/verify/seed-10x-more.sql` on top (speed plan 0·0): 500 shops, order events, linked customers, outbox,
+   webhooks, credit notes and restocked returns; a read that walks any of them is judged only with it.
 2. `ALTER SYSTEM SET log_statement='all'; select pg_reload_conf();`
 3. Kill the server (`pkill -f next-server`; a pkill on "next start" misses it),
    then clear `.next/cache/fetch-cache` and `.next/server/route-cache`.
