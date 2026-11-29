@@ -3,7 +3,8 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { SAMPLE_PIECES } from '@/domains/themes/catalogue/samples'
 import { isListed } from '@/domains/storefront/listing'
-import { SAMPLE_SCENES, SAMPLES_BELOW, isSampleHandle, samplePieces, sampleProduct, withSampleImages, withSamples } from '../sample'
+import { SAMPLE_SCENES, SAMPLES_BELOW, isSampleHandle, sampleSetFor, samplePieces, sampleProduct, withSampleImages, withSamples } from '../sample'
+import { TODAY } from '@/domains/catalogue/__tests__/sells-today.rows'
 
 // The customizer's sample pieces (plan 2026-11-09-themes-three, task 5; architecture review finding 4).
 const now = new Date('2026-11-09T06:00:00Z')
@@ -102,5 +103,19 @@ describe('withSampleImages fills the story sections (Signal S2, preview only)', 
   it('a statement with no photo borrows the scene', () => {
     const t = withSampleImages({ home: [{ id: 's', key: 'statement' as const, hidden: false, scheme: 'ink' as const, eyebrow: '', wordmark: 'w', image: null }] }, 'signal', 'accessories')
     expect((t.home[0] as unknown as { image: { base: string } }).image.base).toBe(SAMPLE_SCENES.signal.base)
+  })
+})
+
+// S7a·18: the sampleSetFor assertions of C1's sells-today.test.ts and add-a-pack.test.ts, moved here byte for byte (the
+// orchestrator agreed for C1 on 2026-11-29), over the same rows: theme code may import a non-theme fixture, and those two
+// files then import no theme code. The rows are sells-today.rows.ts's, so a pack's sample set is still pinned in one place.
+describe('what a sell list derives: the sample set', () => {
+  it.each(TODAY)('%j', (sells, _hsn, _sized, _presets, _label, sample) => {
+    expect(sampleSetFor(sells)).toBe(sample)
+  })
+  it('no existing store changes', () => {
+    for (const [sells, , , , , sample] of TODAY) {
+      expect(sampleSetFor(sells), String(sells)).toBe(sample)
+    }
   })
 })

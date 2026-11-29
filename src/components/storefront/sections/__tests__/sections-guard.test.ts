@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { Guarded, type SectionCtx } from '../sections'
+import { Guarded, type SectionCtx } from '..'
 import { SectionSchema } from '@/domains/themes/sections'
 
 // A section that throws while it reads its data is left out of the shop and named in the customizer's preview

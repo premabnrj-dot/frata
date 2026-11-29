@@ -25,7 +25,6 @@ const { SELL_KEYS, SELL_TILES, labelAsked, sellsSized, startingHsn } = await imp
 const { presetsFor } = await import('@/domains/catalogue/starting-charts')
 const { renderPolicy } = await import('@/domains/policies/render')
 const { SELLS, shopSettings } = await import('@/lib/db/schema')
-const { sampleSetFor } = await import('@/lib/themes/sample')
 
 const lead = (sells: readonly string[]) =>
   renderPolicy('returns', factsFor(sells), (p) => `₹${p / 100}`)[0]!.paragraphs[0]!.map((p) => ('text' in p ? p.text : p.value ?? '')).join('')
@@ -56,12 +55,11 @@ describe('a new pack flows through every reader', () => {
     expect(lead(['pet_supplies', 'women'])).toBe(`${LEAD}${F} ${pet_supplies.returns.text}`)
   })
   it('no existing store changes', () => {
-    for (const [sells, hsn, sized, presets, label, sample, returns] of TODAY) {
+    for (const [sells, hsn, sized, presets, label, , returns] of TODAY) {
       expect(startingHsn(sells), String(sells)).toBe(hsn)
       expect(sellsSized(sells), String(sells)).toBe(sized)
       expect(presetsFor(sells).map((p) => p.name), String(sells)).toEqual(presets)
       expect(labelAsked(sells), String(sells)).toBe(label)
-      expect(sampleSetFor(sells), String(sells)).toBe(sample)
       expect(lead(sells), String(sells)).toBe(LEAD + lines(returns))
     }
   })
