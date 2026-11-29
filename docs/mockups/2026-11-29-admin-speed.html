@@ -285,7 +285,7 @@ code { font-size:12px; background:var(--sunk); border-radius:4px; padding:0 4px;
       <div class="sp-body">
         <div class="figs" style="grid-template-columns:1fr 1fr"><div class="fig"><small>Click to content p75</small><b class="num">1,180 ms</b><span>target 500 ms</span></div><div class="fig"><small>Server p95</small><b class="num">1,329 ms</b><span>125 calls</span></div></div>
         <div class="split">
-          <h4 style="font:600 14px/20px var(--font)">Where a slow request went (p95)</h4>
+          <h4 style="font:600 14px/20px var(--font)">Where the time went · lab, 10× data</h4>
           <div class="ln"><span>Sign-in check</span><span class="tr"><i class="w" style="width:14%"></i></span><span class="r num">96 ms</span></div>
           <div class="ln"><span>Access check</span><span class="tr"><i class="w" style="width:7%"></i></span><span class="r num">48 ms</span></div>
           <div class="ln"><span>New connection</span><span class="tr"><i class="w" style="width:20%"></i></span><span class="r num">140 ms</span></div>
@@ -388,11 +388,12 @@ code { font-size:12px; background:var(--sunk); border-radius:4px; padding:0 4px;
 <section class="sec" id="calls">
   <h2>Your calls</h2>
   <div class="call"><b>1 · A skeleton the moment a page is clicked</b><span>Today the design language forbids <code>loading.tsx</code> in the Console, after an Ekatan failure with search-param links. We first prove in an e2e flow that Next 15.5 no longer fails, then add a skeleton per page. If it still fails, pages stream inside Suspense instead.</span><span class="rec">Recommended: allow it, behind that proof.</span></div>
-  <div class="call"><b>2 · Check the sign-in on our side</b><span>Verify the token locally (<code>getClaims</code>) and confirm the session is still live in the same database read as the access check. This removes a Supabase round trip from every click and save. A revoked session ends at once, as now. Needs security-reviewer, and your check that JWT Keys shows ES256 as current.</span><span class="rec">Recommended: yes.</span></div>
+  <div class="call"><b>2 · Check the sign-in on our side</b><span>Verify the token locally (<code>getClaims</code>) and confirm the session is still live in the same database read as the access check. This removes a Supabase round trip from every click and save. A signed-out or banned session ends at once on every sign-in path, as now. Needs your check that JWT Keys shows ES256 as current.</span><span class="rec">Recommended: yes.</span></div>
   <div class="call"><b>3 · Where real-user numbers come from</b><span>Our own reporter into the visits database: no new vendor, split by merchant. Or Speed Insights Plus: $10 a month plus $0.65 per 10,000 events, no split by merchant.</span><span class="rec">Recommended: our own. Speed Insights later as a cross-check, if wanted.</span></div>
   <div class="call"><b>4 · Show a change before the server answers</b><span>Confirm, hold, deliver, toggles and status changes show at once. If the server refuses, the row goes back and the toast says why.</span><span class="rec">Recommended: yes.</span></div>
   <div class="call"><b>5 · The targets above</b><span>They become the budgets in <code>frata-architecture</code> § Speed and the thresholds on this page.</span><span class="rec">Recommended: approve as drawn.</span></div>
   <div class="call"><b>6 · Spend</b><span>No Supabase compute change yet. Try the dedicated pooler (Pro, on the database machine) and keep it if it measures faster. Vercel Performance CPU (2 vCPU) only if render time leads after SP·1. Next 16 as its own plan after SP·2.</span><span class="rec">Recommended: as written.</span></div>
+  <div class="call"><b>Fixed first, without waiting</b><span>Two bugs found by the review. Under load the database pool closes healthy transactions, an order being placed included. The visits database's shop check can be redirected by a planted function.</span></div>
   <div class="call"><b>7 · The REST API service</b><span>PostgREST 14.18 is running and is the largest user of database time (59,920 calls). CLAUDE.md says the Data API is off. Confirm it in Supabase › API settings.</span><span class="rec">Recommended: confirm it is off.</span></div>
   <div class="call"><b>Not built</b><span>Alerts by email or WhatsApp, per-shopper traces, session replay, a public status page.</span></div>
 </section>
