@@ -34,8 +34,9 @@ shop can have or not (Messages, RTO Shield, Reviews…).
   app's page read `appsPage()`: facts, add-on prices and the member's "Tell me when it's ready" rows in ONE
   transaction. `app_interest` is the member's own (session user id, never a support visit); Admin reads it only
   through `app_admin_interest`.
-- **Facts**: `shopModules(tenantId, atIso)` (`src/lib/queries/modules.ts`),
-  cached per request. Admin reads the same facts through `merchantModules()`
+- **Facts**: `shopModules(tenantId, atIso?)` (`src/lib/queries/modules.ts`), read once a request per shop
+  (keyed by the shop alone, `src/lib/modules/facts.ts`; `atIso` is the first reader's clock); in the console the
+  shell's one read (`consoleShell`, `src/lib/queries/trial-pause.ts`) fills the same entry. Admin reads the same facts through `merchantModules()`
   (`src/lib/admin/modules.ts`) and still derives through `moduleAccess()`.
 - **Tables**: `tenant_modules` (the merchant's switch; app inserts and closes; turning off a `defaultOn` module with no row inserts
   one closed row, so the default never comes back on its own; Admin's EkCode definers take the default as `p_default`

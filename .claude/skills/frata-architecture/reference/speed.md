@@ -45,9 +45,15 @@ Rules:
   callback; pass `tx` (`*In(tx, …)`). A second connection inside a
   transaction deadlocks a full pool until the 30 s idle-in-transaction
   timeout (P4).
-- A page opens one `withTenant` and runs independent reads with `Promise.all`
-  inside it (postgres-js pipelines them). One transaction per helper, one
-  after another, is the slow shape (P8).
+- **Inside one transaction, reads take turns; they do not pipeline** (measured 2026-11-29, speed plan 1·7b). With
+  `prepare: false` postgres.js describes every statement that has a parameter first (Parse + Describe, one round
+  trip, then Bind + Execute, another) and sends nothing behind it meanwhile, `Promise.all` or not. Through a proxy
+  adding 5 ms each way: 4 parameterised reads in one transaction took 12.9 round trips, the same 4 as 4 parallel
+  transactions 6.6. `withTenant` costs BEGIN + COMMIT around them (its `set_config` rides in front of the first read,
+  `src/lib/db/tenant.ts`). So: fold a page's reads into one `withTenant` when they are few or must agree (one
+  snapshot), which saves statements and pool slots; keep up to about 4 independent heavy reads as parallel
+  transactions when folding would make them wait for each other. Never one transaction per helper, one after another
+  (P8), and never more than a page's share of the pool's 10 slots. Choose by the page's measured round-trip time.
 - `cache()`d functions take no array or object argument; `cache` keys on
   identity, so `requireMember(CAN_BUILD)` misses the layout's entry (P7).
 - A shopper's write invalidates the narrowest tag it can: the product, not

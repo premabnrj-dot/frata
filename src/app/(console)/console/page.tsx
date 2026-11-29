@@ -6,8 +6,7 @@ import { redirect } from 'next/navigation'
 import { ANY_MEMBER, requireMember } from '@/lib/auth/require-member'
 import { todayLongIN } from '@/lib/format-date'
 import { requireCapability } from '@/lib/auth/require-capability'
-import { setupFor } from '@/lib/queries/settings'
-import { todaySummary } from '@/lib/queries/today'
+import { homeFor } from '@/lib/queries/today'
 import { SetupCard } from './_components/setup/setup-card'
 import { OpenMoment } from './_components/open-moment'
 import { Today } from './_components/today'
@@ -41,14 +40,14 @@ export default async function ConsoleHome() {
   if (!auth.ok) return <Panel title={auth.message} />
   const tenantId = auth.membership.tenantId
   const now = new Date()
-  const setup = await setupFor(tenantId).catch((err) => { console.error('[console home]', err instanceof Error ? err.name : 'error'); return null })
+  // The setup card and Today in ONE snapshot transaction (speed plan 1·7). A failed summary is a page of "Couldn't
+  // count", never of zeros. The share card's cached loaders run after the transaction closes, never inside it (speed
+  // rule P4), and only once the store is open; a failed share read only hides the button.
+  const home = await homeFor(tenantId, now).catch((err) => { console.error('[console home]', err instanceof Error ? err.name : 'error'); return null })
+  const setup = home?.setup
   if (!setup) return <Panel title="We couldn’t load this screen">Nothing was changed. Try again in a minute.</Panel>
-  // A failed summary is a page of "Couldn't count", never of zeros. The summary and the share card do not wait for each
-  // other (speed review 2026-11-13); a failed share read only hides the button.
-  const [s, share] = setup.open ? await Promise.all([
-    todaySummary(tenantId, now).catch((err) => { console.error('[today]', err instanceof Error ? err.name : 'error'); return null }),
-    shareFor(tenantId, { kind: 'shop' }, now).catch(() => null),
-  ]) : [null, null]
+  const s = home.today
+  const share = setup.open ? await shareFor(tenantId, { kind: 'shop' }, now).catch(() => null) : null
   // Neel § Screens · Home: "Today" and the day; Store open (a link to Setup, where the store closes for now) and Share
   // store at the right. The store's name and address live in the sidebar now.
   // Before opening: "Home" with Opening soon beside it, no meta line (mockup § 2).

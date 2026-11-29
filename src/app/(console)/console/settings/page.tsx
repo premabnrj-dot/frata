@@ -12,13 +12,10 @@ import { estimateOf } from '@/domains/settings/ship-costs'
 import { CAN_BUILD, CAN_MANAGE, CAN_SET_COSTS, requireMember } from '@/lib/auth/require-member'
 import { formatInr } from '@/lib/format'
 import { SHOP_DOMAIN, shopHost } from '@/lib/public-env'
-import { liveNamesFor, mainHostFor } from '@/lib/queries/addresses'
-import { policyOverrides, shipCostsSeenBy, shopWithSettings } from '@/lib/queries/settings'
+import { settingsOverview } from '@/lib/queries/settings'
 import { shopModules } from '@/lib/queries/modules'
 import { ekcodeOffered } from '@/lib/ekcode/offered'
-import { paymentStatusFor } from '@/lib/queries/payments'
 import { planLine } from '@/lib/queries/billing'
-import { takesLivePayments } from '@/lib/payments/keys'
 import { shopFacts } from './_components/facts'
 import { Section } from '@/components/layout/section'
 import { errName } from '@/lib/log'
@@ -42,24 +39,25 @@ const inr = (p: number) => formatInr(paise(p))
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ group?: string }> }) {
   const auth = await requireMember(CAN_BUILD)
   if (!auth.ok) return <Panel title={auth.reason === 'no_access' ? 'You can’t change this store’s settings' : auth.message} />
-  const shop = await shopWithSettings(auth.membership.tenantId).catch((err) => { console.error('[settings]', errName(err)); return null })
-  if (!shop) return <Panel title="We couldn’t load this screen">Nothing was changed. Try again in a minute.</Panel>
   const manages = (CAN_MANAGE as readonly string[]).includes(auth.membership.role)
-  // Policies' row also counts a rewritten privacy page that doesn't say the checkout offers EkCode (default-on
-  // precondition c). Best effort: without them the row counts as before.
-  const [pay, plan, mods, overrides] = await Promise.all([
-    paymentStatusFor(auth.membership.tenantId).catch(() => null),
+  // Shipping costs: whoever seesCosts (owners and admins; a partner before handover). Staff never read them.
+  const setsCosts = (CAN_SET_COSTS as readonly string[]).includes(auth.membership.role)
+  // One transaction for the page's own reads (speed plan 1·7); the plan's row and the apps come from the shell's reads
+  // the layout already started (shared per request). Policies' row also counts a rewritten privacy page that doesn't
+  // say the checkout offers EkCode (default-on precondition c); without the apps the row counts as before.
+  const [read, plan, mods] = await Promise.all([
+    settingsOverview(auth.membership.tenantId, auth.membership.role, setsCosts).catch((err) => { console.error('[settings]', errName(err)); return null }),
     manages ? planLine(auth.membership).catch(() => undefined) : null,
-    shopModules(auth.membership.tenantId, new Date().toISOString()).catch((err) => { console.error('[settings modules]', errName(err)); return null }),
-    policyOverrides(auth.membership.tenantId).catch((err) => { console.error('[settings policies]', errName(err)); return {} as Record<string, string> }),
+    shopModules(auth.membership.tenantId).catch((err) => { console.error('[settings modules]', errName(err)); return null }),
   ])
+  if (!read) return <Panel title="We couldn’t load this screen">Nothing was changed. Try again in a minute.</Panel>
+  const { shop, pay, overrides, names, seen } = read
   const f = shopFacts(shop, SHOP_DOMAIN, !!mods && ekcodeOffered(mods.access))
-  const mainHost = f.slug ? await mainHostFor(auth.membership.tenantId, f.slug).catch(() => shopHost(f.slug)) : ''
+  const mainHost = f.slug ? read.mainHost : ''
   const online = !pay ? 'Couldn’t load' : !pay.connected ? 'Not connected' : pay.problem ? 'Needs attention' : !pay.webhookSeenAt ? 'Connected · one step left in Razorpay' : pay.mode === 'test' ? 'Test mode' : 'Live · UPI, cards, netbanking'
   const onlineNeeds = !!pay && (!pay.connected || !!pay.problem || !pay.webhookSeenAt)
   // D1·8: Razorpay fails live payments from an address not registered on the shop's account — the main one must be
-  // approved (the merchant's word; checkout offers online payment only on an approved address).
-  const names = takesLivePayments(pay) ? await liveNamesFor(auth.membership.tenantId).catch(() => []) : []
+  // approved (the merchant's word; checkout offers online payment only on an approved address). Read only when live.
   const current = names.find((n) => !n.added)
   const missing: { label: string; section: PageKey }[] = [...missingForLivePayments(f),
     ...(current && !current.razorpayOk ? [{ label: `Add ${shopHost(current.name)} in Razorpay`, section: 'web-address' as const }] : [])]
@@ -76,12 +74,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     business: missing.some((m) => m.section === 'business') ? missing.filter((m) => m.section === 'business').map((m) => m.label).join(' and ') + ' missing' : parts(f.legalName, f.gstin || 'Not registered for GST'),
     invoices: parts(`${f.invoiceSeries} series`, f.slipSize === 'label' ? '4×6 slips' : 'A4 slips', f.docSignatory ? `signed ${f.docSignatory}` : 'no signatory yet'),
   }
-  // Shipping costs: whoever seesCosts (owners and admins; a partner before handover). Staff never read them.
-  const seen = (CAN_SET_COSTS as readonly string[]).includes(auth.membership.role) ? await shipCostsSeenBy(auth.membership.tenantId, auth.membership.role).catch(() => undefined) : null
-  const ship = seen?.visible ? seen.costs : seen === undefined ? undefined : null
-  const est = ship === undefined ? null : estimateOf(ship)
-  const shipSummary = ship === undefined ? 'Couldn’t load' : est ? `Delivery ${inr(est.delivery)} · return ${inr(est.ret)} · COD fee ${inr(est.codFee)}` : 'Not confirmed'
-  const shipNeeds = ship !== undefined && !est
+  const ship = seen?.visible ? seen.costs : null
+  const est = estimateOf(ship)
+  const shipSummary = est ? `Delivery ${inr(est.delivery)} · return ${inr(est.ret)} · COD fee ${inr(est.codFee)}` : 'Not confirmed'
+  const shipNeeds = !est
   const sectionNeeds = (k: SectionKey) => missing.some((m) => m.section === k) || (k === 'policies' && policyGaps > 0)
   const role = auth.membership.role
   // Each page this person may open: its value, and whether it has something to fix (the group counts those).
@@ -91,7 +87,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       // V1 Storefront API: the brand's own website's address, or where it runs today.
       case 'website': { const o = shop?.settings.siteOrigin; return o ? { summary: o.replace(/^https:\/\//, ''), needs: false, mono: true } : { summary: 'Runs on Frrata', needs: false } }
       case 'online-payments': return { summary: online, needs: onlineNeeds }
-      case 'shipping-costs': return seen === null || (seen !== undefined && !seen.visible) ? null : { summary: shipSummary, needs: shipNeeds }
+      case 'shipping-costs': return seen === null || !seen.visible ? null : { summary: shipSummary, needs: shipNeeds }
       case 'emails': return { summary: 'Order emails in your store’s name', needs: false }
       case 'notifications': return { summary: 'What Frrata emails you', needs: false }
       case 'people': return { summary: 'Who works on this store', needs: false }

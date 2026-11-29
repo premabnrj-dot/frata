@@ -17,7 +17,10 @@ import { orderEditLines, orderEdits, orderRefunds } from '@/lib/db/schema-edits'
 import { products, variants } from '@/lib/db/schema-catalogue'
 import { withTenant } from '@/lib/db/tenant'
 import type { Tx } from '@/lib/db'
-import { riskFactsFor } from './order-risk'
+import { riskFactsWith, riskMedianFor } from './order-risk'
+import { errName } from '@/lib/log'
+import { orderPrefix } from '@/domains/signup/slug'
+import { shopSettings, tenants } from '@/lib/db/schema'
 import { backIn, outcomeIn, pinIn, since } from './pin-returns'
 import type { RecordLine } from '@/domains/orders/edit'
 
@@ -51,7 +54,9 @@ export async function orderSourceIn(tx: Tx, tenantId: string, orderId: string, n
 
 export async function orderDetail(tenantId: string, number: number, now = new Date(), role: MemberRole | null = null) {
   if (!Number.isSafeInteger(number) || number < 1) return null
-  const data = await withTenant(tenantId, async (tx) => {
+  // The shop's median, cached an hour (speed plan 3·5): read before the transaction, never inside it (speed rule P4).
+  const median = await riskMedianFor(tenantId, now)
+  return withTenant(tenantId, async (tx) => {
     const [o] = await tx.select({
       ...momentColumns, id: orders.id, number: orders.number,
       onlineTotal: onlineTotalCol, subtotal: orders.subtotal, discount: orders.discount, shipping: orders.shipping, codCharge: orders.codCharge, gstTotal: orders.gstTotal, total: orders.total, pricesIncludeGst: orders.pricesIncludeGst,
@@ -60,8 +65,9 @@ export async function orderDetail(tenantId: string, number: number, now = new Da
       invoiceNumber: orders.invoiceNumber, cancelReason: orders.cancelReason, cancelNote: orders.cancelNote, erasedAt: orders.erasedAt, customerId: orders.customerId, razorpayOrderId: orders.razorpayOrderId,
     }).from(orders).where(and(eq(orders.tenantId, tenantId), eq(orders.number, number))).limit(1)
     if (!o) return null
-    // Seven reads at once in the one transaction (speed review P8: postgres-js pipelines them; they ran in turn).
-    const [lines, events, notes, offerRows, [shipment], creditRows, source, emails, editRows, refunds, ledger, [waiting], keep, couriers, pin] = await Promise.all([tx.select({
+    // The order's reads in the one transaction: they take turns on its connection (frata-architecture § Speed), and save
+    // a transaction each.
+    const [lines, events, notes, offerRows, [shipment], creditRows, source, emails, editRows, refunds, ledger, [waiting], keep, couriers, pin, [shop]] = await Promise.all([tx.select({
       id: orderLines.id, title: orderLines.title, optionValues: orderLines.optionValues, sku: orderLines.sku, qty: orderLines.qty, unitPrice: orderLines.unitPrice,
       imageBase: orderLines.imageBase, imageWidths: orderLines.imageWidths, kind: orderLines.kind, shipsBy: orderLines.shipsBy,
       leadMinDays: orderLines.leadMinDays, leadMaxDays: orderLines.leadMaxDays, stockTakenAt: orderLines.stockTakenAt, variantId: orderLines.variantId,
@@ -117,7 +123,15 @@ export async function orderDetail(tenantId: string, number: number, now = new Da
     // Courier cards show only on a packed order still to ship (ShipPanel's to_ship): no window aggregate for any other.
     o.packedAt && !o.shippedAt && !o.ndrAt && !o.deliveredAt && !o.lostAt && !o.cancelledAt && !o.rtoInitiatedAt && !o.rtoDeliveredAt ? couriersIn(tx, tenantId, now) : Promise.resolve([]),
     pinIn(tx, tenantId, o.pincode ?? '', now),
+    // The order number's letters (KS-1001), from Settings or the shop's name: the page read them in a transaction of its own.
+    tx.select({ prefix: shopSettings.orderPrefix, name: tenants.name }).from(tenants).innerJoin(shopSettings, eq(shopSettings.tenantId, tenants.id)).where(eq(tenants.id, tenantId)),
     ])
+    // Risk in the same transaction, last, in a savepoint (speed plan 1·7, F13: it was a second transaction after this
+    // one): unreadable → null, and the page says "Risk unavailable" (fails closed); the rest of the page still draws.
+    const facts = await tx.transaction((sp) => riskFactsWith(sp, tenantId, { ids: [o.id] }, now, median)).then((m) => m.get(o.id) ?? null).catch((err) => {
+      console.error('[order] risk', errName(err)); return null
+    })
+    const prefix = orderPrefix(shop?.prefix ?? '', shop?.name ?? '')
     const offers = offerRows.map((d) => ({ ...d, amount: Number(d.amount) }))
     const credits = creditRows.map((c) => ({ number: c.number, issuedAt: c.issuedAt, kind: c.kind, total: Number(c.total), lines: c.lines }))
     // The whole invoice credited: a reversal with no lines (before 0071), or nothing left on any line (GST phase 2).
@@ -129,14 +143,10 @@ export async function orderDetail(tenantId: string, number: number, now = new Da
       e[r.side === 'before' ? 'before' : 'after'].push({ lineId: r.lineId, title: r.title, values: r.values, qty: r.qty, replaces: r.replaces })
       edits.set(r.eventId, e)
     }
-    return { o, lines, events, notes, offers, shipment: shipment ?? null, credit, credits, source, emails, edits, ledger, keep, couriers, pin,
+    return { o, lines, events, notes, offers, shipment: shipment ?? null, credit, credits, source, emails, edits, ledger, keep, couriers, pin, facts, prefix,
       refunds: refunds.map((r) => ({ ...r, amount: Number(r.amount), gatewayFee: r.gatewayFee === null ? null : Number(r.gatewayFee) })),
       waiting: waiting ? { eventId: waiting.eventId, asked: Number(waiting.asked), totalAfter: Number(waiting.totalAfter) } : null }
   })
-  if (!data) return null
-  // Risk: null when its facts cannot be read (the page then says "Risk unavailable" and fails closed).
-  const facts = await riskFactsFor(tenantId, [data.o.id], now).then((m) => m.get(data.o.id) ?? null).catch(() => null)
-  return { ...data, facts }
 }
 
 // =============================================================================

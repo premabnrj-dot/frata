@@ -29,10 +29,10 @@ export default async function Preview({ params }: { params: Promise<{ path?: str
   if (!cap.ok) return <Panel title={cap.message} />
   const tenantId = cap.kind === 'builder' ? previewTenantOf(cap.actor) : cap.auth.membership.tenantId
   const path = (await params).path ?? []
-  const shop = await previewShop(tenantId)
+  // The shop, its look, the manifests and its content together (speed review F20: the shop was a stage of its own).
+  const [shop, look, src, content] = await Promise.all([previewShop(tenantId), previewLook(tenantId), manifestsFor(tenantId), previewContent(tenantId)])
   if (!shop) notFound()
   const now = new Date()
-  const [look, src, content] = await Promise.all([previewLook(tenantId), manifestsFor(tenantId), previewContent(tenantId)])
   const theme = themeOf(shop, look, src)
   const { circles, strip } = shellPictures(theme, shellNeedsCatalogue(theme) ? await previewCatalogue(tenantId) : null, now)
   const { body, note } = await previewPage({ tenantId, shop, path, href, now, theme, contact: content.contact ?? undefined })

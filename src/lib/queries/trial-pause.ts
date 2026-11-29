@@ -1,50 +1,83 @@
 import 'server-only'
-import { and, asc, eq, gte, isNotNull, sql } from 'drizzle-orm'
-import { cache } from 'react'
-import { autopayStoppedPause, FEE_EXPOSURE_PAISE, pauseWindow } from '@/domains/plans/trial'
-import { CAN_MANAGE } from '@/lib/auth/require-member'
 import type { Membership } from '@/lib/db/platform'
-import type { Tx } from '@/lib/db'
-import { billingAccounts, frrataInvoices } from '@/lib/db/schema-billing'
-import { shopTrials } from '@/lib/db/schema-trials'
+import { cache } from 'react'
+import { and, eq, isNotNull, isNull } from 'drizzle-orm'
+import { moduleAccess } from '@/domains/modules/access'
+import { bannerDue } from '@/domains/addresses/domain-state'
+import { CAN_MANAGE } from '@/domains/tenancy/roles'
+import { tenants } from '@/lib/db/schema'
+import { shopDomains } from '@/lib/db/schema-addresses'
 import { withTenant } from '@/lib/db/tenant'
+import { shopHost } from '@/lib/public-env'
+import { heldModules, holdModules, readFactsIn, type ShopModules } from '@/lib/modules/facts'
+import { shopPauseIn, trialFactsIn, type TrialRead } from '@/lib/billing/trial-facts'
 
-/**
- * Trials TR1·9: when a shop is paused for no autopay after its trial, or 7 days after autopay stopped (any shop) (no NEW orders; orders already placed carry on).
- * The one read of the rule (pauseWindow, src/domains/plans/trial.ts): the cached shop read carries only this window
- * (no amounts, ADR-0003) and checkout checks it again inside the order transaction. Null: never paused.
- */
-export async function shopPauseIn(tx: Tx, tenantId: string): Promise<{ from: Date; to: Date | null } | null> {
-  const f = await trialFactsIn(tx, tenantId)
-  if (f) return pauseWindow(f.facts, f.mandateAt, f.revokedAt, f.exposedAt)
-  // No trial: paused only when autopay stopped, 7 days on (owner, 2026-11-08: as a trial shop).
-  const [a] = await tx.select({ revokedAt: billingAccounts.mandateRevokedAt }).from(billingAccounts).where(eq(billingAccounts.tenantId, tenantId))
-  return autopayStoppedPause(a?.revokedAt ?? null)
-}
 
-/**
- * A shop's trial facts, its autopay, and when its trial fees passed ₹2,000 before GST without autopay (owner,
- * 2026-11-08: the grace then starts early). Exposure: the unpaid, issued (non-test) invoices since sign-up, summed in
- * issue order; the moment is the issue of the one that crossed the line. Null: no trial.
- */
-export async function trialFactsIn(tx: Tx, tenantId: string) {
-  const [t] = await tx.select({ days: shopTrials.days, openWindowDays: shopTrials.openWindowDays, signedUpAt: shopTrials.signedUpAt, startedAt: shopTrials.startedAt, extendedAt: shopTrials.extendedAt, endedAt: shopTrials.endedAt })
-    .from(shopTrials).where(eq(shopTrials.tenantId, tenantId))
-  if (!t) return null
-  const [[a], unpaid] = await Promise.all([
-    tx.select({ mandateAt: billingAccounts.mandateAt, revokedAt: billingAccounts.mandateRevokedAt }).from(billingAccounts).where(eq(billingAccounts.tenantId, tenantId)),
-    tx.select({ issuedAt: frrataInvoices.issuedAt, taxable: frrataInvoices.taxable }).from(frrataInvoices)
-      .where(and(eq(frrataInvoices.tenantId, tenantId), isNotNull(frrataInvoices.number), eq(frrataInvoices.testMode, false), gte(frrataInvoices.issuedAt, t.signedUpAt),
-        sql`${frrataInvoices.total} > coalesce((select sum(p.amount) from frrata_payments p where p.invoice_id = "frrata_invoices"."id" and p.captured_at is not null), 0)`))
-      .orderBy(asc(frrataInvoices.issuedAt)),
-  ])
-  let sum = 0, exposedAt: Date | null = null
-  for (const i of unpaid) { sum += Number(i.taxable); if (sum > FEE_EXPOSURE_PAISE && i.issuedAt) { exposedAt = i.issuedAt; break } }
-  return { facts: t, mandateAt: a?.mandateAt ?? null, revokedAt: a?.revokedAt ?? null, exposedAt }
-}
+// Trials TR1·9. The pause window's reads live in src/lib/billing/trial-facts.ts (inside a caller's transaction),
+// re-exported here for the storefront, checkout and billing callers that import them from this file.
+export { shopPauseIn, trialFactsIn, type TrialRead } from '@/lib/billing/trial-facts'
 export { pausedAt } from '@/domains/plans/pause'
 
+// =============================================================================
+// THE CONSOLE SHELL'S READ (in this file since the pause is its main reader) — WHAT THE CONSOLE'S SHELL READS ON EVERY PAGE, IN ONE TRANSACTION (speed plan 1·7b).
+//
+// The layout opened six tenant transactions on every page: the shop's modules (the nav's Apps), the billing banner,
+// the trial, the pause (shop_trials again) and the failing main domain, beside the nav counts. The shop's modules and,
+// for owners and admins, the trial facts, the pause and a failing main domain are now one read, once a request
+// (keyed by the shop and whether the member manages it: plain values, never an object, speed rule P7). Each banner's
+// reader (shopPauseFor, shopTrial, failingMainFor) takes its part; the billing banner's money reads stay in billing.ts.
+//
+// The shop's modules go into the request's one entry (src/lib/modules/facts.ts): a page that asks shopModules after the shell
+// shares this read, and a shell read after a page's shopModules skips the four module reads and hands back the page's
+// entry, never awaited inside its own transaction (no second connection waited on in a transaction, speed rule P4).
+// =============================================================================
 
-/** The pause window for the console's banner: owners and admins only, once per request. */
-export const shopPauseFor = cache(async (m: Pick<Membership, 'tenantId' | 'role'>) =>
-  (CAN_MANAGE as readonly string[]).includes(m.role) ? withTenant(m.tenantId, (tx) => shopPauseIn(tx, m.tenantId)) : null)
+export type FailingMain = { host: string; since: Date; nameHost: string }
+export type ShellFacts = {
+  /** The request's one module read (a failure there fails only this, never the banners). */
+  modules: Promise<ShopModules>
+  /** Owners and admins only (null for every other role, and when the shop has no trial). */
+  trial: TrialRead | null
+  pause: { from: Date; to: Date | null } | null
+  /** The main own domain failing its checks for 24 h (design rule 76); owners and admins only. */
+  failing: (now: Date) => FailingMain | null
+}
+
+/** The member's role decides the key: `consoleShell(tenantId, managesShop(role))`. */
+export const managesShop = (role: string) => (CAN_MANAGE as readonly string[]).includes(role)
+
+export const consoleShell = cache(async (tenantId: string, manages: boolean): Promise<ShellFacts> => {
+  const now = new Date()
+  const held = heldModules(tenantId)
+  // The nav needs the modules first: handed over as soon as they are read, before the trial's reads run.
+  let factsRead!: (f: ShopModules) => void
+  const mine = new Promise<ShopModules>((ok) => { factsRead = ok })
+  const read = withTenant(tenantId, async (tx) => {
+    if (!held) { const f = await readFactsIn(tx, tenantId, now); factsRead({ facts: f, access: moduleAccess(f, now) }) }
+    if (!manages) return { trial: null, pause: null, failing: null }
+    const trial = await trialFactsIn(tx, tenantId)
+    const [pause, [failing]] = await Promise.all([
+      shopPauseIn(tx, tenantId, trial),
+      tx.select({ host: shopDomains.host, since: shopDomains.failingSince, slug: tenants.slug }).from(shopDomains)
+        .innerJoin(tenants, eq(tenants.id, shopDomains.tenantId))
+        .where(and(eq(shopDomains.tenantId, tenantId), isNotNull(shopDomains.mainAt), isNull(shopDomains.removedAt), isNotNull(shopDomains.failingSince))).limit(1),
+    ])
+    return { trial, pause, failing: failing ?? null }
+  })
+  // A failed read before the facts fails the modules too.
+  const modules = held ?? holdModules(tenantId, Promise.race([mine, read.then(() => mine)]))
+  modules.catch(() => undefined) // awaited by whoever needs it; never an unhandled rejection here
+  const r = await read
+  const f = r.failing
+  return {
+    modules, trial: r.trial, pause: r.pause,
+    failing: (at) => f?.since && bannerDue(f.since, at) ? { host: f.host, since: f.since, nameHost: shopHost(f.slug) } : null,
+  }
+})
+
+/** The pause window for the console's banner: owners and admins only, from the shell's one read per request
+ *  (shop_trials is read once a request, not once for the trial and again for the pause; speed plan 1·7b). */
+export async function shopPauseFor(m: Pick<Membership, 'tenantId' | 'role'>) {
+  if (!managesShop(m.role)) return null
+  return (await consoleShell(m.tenantId, true)).pause
+}

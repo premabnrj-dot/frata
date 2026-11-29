@@ -6,6 +6,7 @@ import { DATABASE_URL } from '@/lib/env'
 import * as schema from './schema'
 import { parseDatabaseUrl } from './url'
 import { onePerConnection, slotWatch, type SlotWatch } from './one-per-connection'
+import { withArrayTypes } from './pg-arrays'
 
 // =============================================================================
 // FILE: src/lib/db/index.ts
@@ -58,10 +59,17 @@ export const releaseOnQuery = { logQuery: () => poolReleased() }
 
 let raw: ReturnType<typeof postgres> | null = null
 
+/**
+ * The app's pool asks the server nothing on connect (speed plan 1·9): postgres.js's `fetch_types` costs one round trip
+ * on every new connection, before its first query; the built-in array types are registered instead (./pg-arrays.ts,
+ * proved by pg-arrays.int.test.ts over every array column).
+ */
+export const APP_POOL = { ...POOL, fetch_types: false } as const
+
 export function db() {
   if (!client) {
     attachPool()
-    raw = onePerConnection(postgres(parseDatabaseUrl(DATABASE_URL, 'frata_app'), POOL), POOL.max)
+    raw = onePerConnection(withArrayTypes(postgres(parseDatabaseUrl(DATABASE_URL, 'frata_app'), APP_POOL)), POOL.max)
     client = drizzle(raw, { schema, logger: releaseOnQuery })
   }
   return client

@@ -48,6 +48,13 @@ describe.skipIf(!host)('Console › Customers reads', () => {
     expect((await customersPage(A, { chip: 'all', q: 'ritu sharma', page: 1, now })).rows.some((x) => x.id === r.id)).toBe(true)
     expect(found.counts.all).toBeGreaterThanOrEqual(1)
 
+    // "All" with no chip or search takes the page's ids first, then their figures (speed plan 3·4): each row equals the
+    // same customer's row as the search path (every customer's figures, then filtered) works it out, newest first.
+    const plain = await customersPage(A, { chip: 'all', page: 1, now })
+    expect(plain.rows.find((x) => x.id === r.id)).toEqual(r)
+    for (const row of plain.rows.slice(0, 5)) expect((await customersPage(A, { chip: 'all', q: row.phone, page: 1, now })).rows.find((x) => x.id === row.id)).toEqual(row)
+    expect(plain.rows.map((x) => x.lastAt)).toEqual([...plain.rows.map((x) => x.lastAt)].sort().reverse())
+
     const v = await customerView(A, r.id, now)
     expect(v).toMatchObject({ orders: 4, cod: 4, online: 0, ekcode: false })
     expect(v!.orderList.map((o) => o.state)).toEqual(['unconfirmed', 'cancelled', 'rto_received', 'rto', 'delivered'])

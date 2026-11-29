@@ -7,6 +7,8 @@ import { pincodes } from '@/lib/db/schema'
 import { orders } from '@/lib/db/schema-orders'
 import type { Tx } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant'
+import { shopCached } from './storefront'
+import { errName } from '@/lib/log'
 
 // =============================================================================
 // FILE: src/lib/queries/order-risk.ts
@@ -20,19 +22,50 @@ import { withTenant } from '@/lib/db/tenant'
 
 export async function riskFactsFor(tenantId: string, orderIds: string[], now = new Date()): Promise<Map<string, RiskFacts>> {
   if (!orderIds.length) return new Map()
-  return withTenant(tenantId, (tx) => riskFactsWith(tx, tenantId, { ids: orderIds }, now))
+  const median = await riskMedianFor(tenantId, now)
+  return withTenant(tenantId, (tx) => riskFactsWith(tx, tenantId, { ids: orderIds }, now, median))
+}
+
+const HOUR = 3_600_000
+
+/** The shop's median COD order total (paise) over the 90 days before `now`, or null below MIN_FOR_MEDIAN orders. */
+async function medianIn(tx: Tx, tenantId: string, now: Date): Promise<number | null> {
+  const since = new Date(now.getTime() - 90 * 86_400_000).toISOString()
+  const [m] = await tx.execute<{ median: string | null; n: number }>(sql`select percentile_cont(0.5) within group (order by total) as median, count(*)::int as n
+    from orders where tenant_id = ${tenantId} and payment_method = 'cod' and cancelled_at is null and placed_at >= ${since}::timestamptz`)
+  return m && m.n >= MIN_FOR_MEDIAN && m.median !== null ? Number(m.median) : null
+}
+
+/**
+ * The median, one figure a shop an hour (speed plan 3·5, database review M3: it sorted 72,656 COD orders, 57–83 ms
+ * at the 10× seed, on every Orders, order and Home view). Cached through shopCached under the shop's id and the hour
+ * (the shop first in the key and its tag `shop:<id>`, so a shop only ever reads its own figure and a purge of the shop
+ * clears it), over the 90 days before the hour began. A number, never a row; read on the server only (the risk rules), never sent to a shopper.
+ *
+ * ⚠️ A CACHED LOADER: NEVER CALL IT INSIDE A TRANSACTION (speed rule P4). On a miss it opens its own withTenant; inside
+ * another transaction's callback that is a second connection waited on while the first is held. Read it first and pass
+ * the figure in (`riskFactsWith(…, median)`). Undefined when the cache is unavailable (a test, a script): the caller's
+ * transaction then reads the median itself, as before.
+ */
+const cachedMedian = shopCached('risk-median-v1', 'shop', (tenantId, hour: number) => withTenant(tenantId, (tx) => medianIn(tx, tenantId, new Date(hour))), 3600)
+
+export async function riskMedianFor(tenantId: string, now = new Date()): Promise<number | null | undefined> {
+  try {
+    return await cachedMedian(tenantId, Math.floor(now.getTime() / HOUR) * HOUR)
+  } catch (err) {
+    console.error('[risk median]', errName(err))
+    return undefined
+  }
 }
 
 /**
  * The same facts inside a caller's transaction, for a list of ids or for a whole queue tab (Home's "N high risk",
  * U·4: one statement over every waiting order, no id list). Ids from another shop drop out (the where and the policy).
  */
-export async function riskFactsWith(tx: Tx, tenantId: string, scope: { ids: string[] } | { tab: QueueTab }, now = new Date()): Promise<Map<string, RiskFacts>> {
+export async function riskFactsWith(tx: Tx, tenantId: string, scope: { ids: string[] } | { tab: QueueTab }, now = new Date(), median?: number | null): Promise<Map<string, RiskFacts>> {
   if ('ids' in scope && !scope.ids.length) return new Map()
-  const since = new Date(now.getTime() - 90 * 86_400_000).toISOString()
-  const [m] = await tx.execute<{ median: string | null; n: number }>(sql`select percentile_cont(0.5) within group (order by total) as median, count(*)::int as n
-    from orders where tenant_id = ${tenantId} and payment_method = 'cod' and cancelled_at is null and placed_at >= ${since}::timestamptz`)
-  const medianCod = m && m.n >= MIN_FOR_MEDIAN && m.median !== null ? Number(m.median) : null
+  // `median`: the cached figure (riskMedianFor, read before the transaction); undefined reads it here.
+  const medianCod = median === undefined ? await medianIn(tx, tenantId, now) : median
   const same = (a: string) => sql.raw(`(select array_agg(l.variant_id order by l.variant_id) from order_lines l where l.tenant_id = ${a}.tenant_id and l.order_id = ${a}.id and l.removed_at is null)`)
   // An erased order (phone '') has no history; without this its subqueries would scan every other erased order.
   const hasPhone = sql`"orders"."phone" <> ''`
