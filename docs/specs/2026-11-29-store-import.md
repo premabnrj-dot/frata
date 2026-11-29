@@ -1,6 +1,31 @@
 # Bring your store (Shopify and WooCommerce)
 Status: active · Date: 2026-11-29 · Mockup: https://claude.ai/artifact/Pykb3hFhoeNMJBvrRjwszz (`docs/mockups/2026-11-29-store-import.html`) · Approved: owner, 2026-11-29 (the five recommended calls)
 
+## Owner's calls after the reviews (2026-11-29)
+| Question | Decision |
+|---|---|
+| Import customers in SI·1? | **Plan a Customers module first.** Customers import waits for it; SI·1 brings products, photos and past orders |
+| What counts as "came back" | Only a past COD order whose export shows a refused or returned parcel, proven against a real dated Shopify export; otherwise an earlier order only |
+| Who imports customers and past orders | Owner, admin, a partner before handover (new capability `shop.import`); never staff, a handed-over partner or a support visit. Products stay any member |
+| Photo links | **Fetched in SI·1**: outbox, `fetchWithTimeout`, https only, size and type caps, no private hosts, sharp once, stored like uploads; a dead link leaves "Needs photos" |
+
+## Review findings folded in (architecture, tenancy, security, speed; 2026-11-29)
+- Past orders are **one table, no lines**: `tenant_id`, `job_id`, `source`, order name, `phone`, `placed_at`, `cod`, `outcome`.
+  Unique `(tenant_id, source, order_name)`, `on conflict do nothing`. No name, address, pincode, email or totals.
+  Grant `select, insert, delete` to `frata_app` only; RLS and a `tenant_rows` policy; nothing for `frata_builder`, `frata_admin`
+  or analytics. A gate keeps the module out of shop, Storefront API and preview code. Deleted after two years in the daily
+  erase run through an ids-only definer; deleted with the shop.
+- **One job module for every kind**: `import_jobs` gains `kind` and `run_id` (Undo deletes one run, re-read and locked);
+  limits, the daily cap and every reader filter by kind; the lease and chunks move to a kind-free module with a writer per kind.
+- `import_rows` for orders keys by order name, never a phone; errors never quote a cell; cells cleared at the end, on Undo,
+  and by a daily sweep of jobs idle over 24 h. The page remembers file names, sizes, hashes and counts only, per shop and user,
+  in session storage, cleared on sign-out and shop switch.
+- Risk reads one lateral count behind `hasPhone` on index `(tenant_id, phone, placed_at) include (outcome)`, with
+  `cameBackSql`'s meaning; the order page says which counts came from the old store. An order's risk can now change after an
+  import: `risk.ts`'s comment says so.
+- Per-kind allow-lists of columns (unmapped columns never leave the browser) and cell caps; formula escaping keeps the
+  product importer's, and the phone reader strips a leading `'`. Phones read through `cleanMobile`.
+
 ## Goal
 North star (3) catalogue operations and (1) COD/RTO losses. A brand moving from Shopify or WooCommerce brings three files
 (products, customers, orders); today only products have a door, under Products. Measure: share of new shops from those
