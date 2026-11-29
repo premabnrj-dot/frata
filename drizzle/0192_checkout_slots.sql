@@ -7,7 +7,7 @@ ALTER TABLE "checkout_design" ADD COLUMN "placed_photo" uuid;--> statement-break
 ALTER TABLE "checkout_design" ADD COLUMN "site_links_approved" jsonb;--> statement-breakpoint
 ALTER TABLE "shop_settings" ADD CONSTRAINT "shop_settings_refund_days" CHECK (1 <= "shop_settings"."refund_days_min" and "shop_settings"."refund_days_min" <= "shop_settings"."refund_days_max" and "shop_settings"."refund_days_max" <= 30);--> statement-breakpoint
 ALTER TABLE "brand_proposals" ADD CONSTRAINT "brand_proposals_kind" CHECK ("brand_proposals"."kind" in ('brand','checkout','menus'));--> statement-breakpoint
-ALTER TABLE "checkout_design" ADD CONSTRAINT "checkout_design_links_approved" CHECK ("checkout_design"."site_links_approved" is null or (jsonb_typeof("checkout_design"."site_links_approved") = 'object' and pg_column_size("checkout_design"."site_links_approved") <= 4096));--> statement-breakpoint
+ALTER TABLE "checkout_design" ADD CONSTRAINT "checkout_design_links_approved" CHECK ("checkout_design"."site_links_approved" is null or (jsonb_typeof("checkout_design"."site_links_approved") = 'object' and octet_length("checkout_design"."site_links_approved"::text) <= 4096));--> statement-breakpoint
 ALTER TABLE "checkout_design" ADD CONSTRAINT "checkout_design_trust" CHECK (cardinality("checkout_design"."trust") <= 4 and "checkout_design"."trust" <@ array['delivery','returns','cod','secure','gst','freeship']::text[] and array_position("checkout_design"."trust", null) is null);--> statement-breakpoint
 -- =============================================================================
 -- S5a·1 — ACCESS (plan docs/plans/2026-11-29-s5a-policies-and-checkout.md § S5a·1; tenancy review 2026-11-29). Hand-written

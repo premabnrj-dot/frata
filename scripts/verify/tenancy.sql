@@ -8034,6 +8034,11 @@ begin
     raise exception 'FAIL: 113 approved menus over 4096 bytes'; exception when check_violation then null; end;
   begin update checkout_design set site_links_approved = jsonb_build_object('main', repeat('a', 5000));
     raise exception 'FAIL: 113 approved menus over 4096 bytes (one that compresses)'; exception when check_violation then null; end;
+  -- a value copied from a stored jsonb keeps its compression; the bound reads the text, so it still refuses
+  create temp table big_113 (j jsonb) on commit drop;
+  insert into big_113 values (jsonb_build_object('main', repeat('a', 60000)));
+  begin update checkout_design set site_links_approved = (select j from big_113);
+    raise exception 'FAIL: 113 approved menus over 4096 bytes (copied from a stored row)'; exception when check_violation then null; end;
   -- a menus change waits beside a checkout change, one open of each kind; its line points at Brand › Checkout
   insert into brand_proposals (tenant_id, kind, record, summary, base_version, proposed_by) values (a, 'checkout', '{}', 'The website links.', 1, 'a1130000-0000-0000-0000-0000000000a1');
   insert into brand_proposals (tenant_id, kind, record, summary, base_version, proposed_by)

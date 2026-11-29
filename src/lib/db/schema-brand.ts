@@ -143,7 +143,7 @@ export const checkoutDesign = pgTable('checkout_design', {
   updatedBy: uuid('updated_by'),
 }, (t) => [
   unique('checkout_design_tenant').on(t.tenantId),
-  check('checkout_design_links_approved', sql`${t.siteLinksApproved} is null or (jsonb_typeof(${t.siteLinksApproved}) = 'object' and pg_column_size(${t.siteLinksApproved}) <= 4096)`),
+  check('checkout_design_links_approved', sql`${t.siteLinksApproved} is null or (jsonb_typeof(${t.siteLinksApproved}) = 'object' and octet_length(${t.siteLinksApproved}::text) <= 4096)`),
   check('checkout_design_header', sql`${t.header} in (${sql.raw(sqlList(HEADERS))})`),
   check('checkout_design_rows', sql`${t.policyRows} in (${sql.raw(POLICY_ROWS.join(','))})`),
   check('checkout_design_trust', sql`cardinality(${t.trust}) <= ${sql.raw(String(MAX_TRUST))} and ${t.trust} <@ array[${sql.raw(sqlList(STORED_TRUST_KEYS))}]::text[] and array_position(${t.trust}, null) is null`),

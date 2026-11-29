@@ -20506,7 +20506,7 @@
       "checkConstraints": {
         "checkout_design_links_approved": {
           "name": "checkout_design_links_approved",
-          "value": "\"checkout_design\".\"site_links_approved\" is null or (jsonb_typeof(\"checkout_design\".\"site_links_approved\") = 'object' and pg_column_size(\"checkout_design\".\"site_links_approved\") <= 4096)"
+          "value": "\"checkout_design\".\"site_links_approved\" is null or (jsonb_typeof(\"checkout_design\".\"site_links_approved\") = 'object' and octet_length(\"checkout_design\".\"site_links_approved\"::text) <= 4096)"
         },
         "checkout_design_header": {
           "name": "checkout_design_header",
