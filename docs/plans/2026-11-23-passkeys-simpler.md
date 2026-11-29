@@ -62,7 +62,7 @@ definers, `mockup-parity-reviewer` against the mockup, and the docs in spec § P
 | Screen 12's Device / Where / Asked list | one facts line ("Chrome on Mac · Bengaluru · Today, 10:42 am") | One RequestCard for Team, Frrata Admin › Partners and Staff (the mockup's own line: "One card in Team, Frrata Admin › Partners and Frrata Admin › Staff") | no — in P2's report |
 | Frrata Admin › Staff's card: device and city | the time only | Staff requests store no device or city | no — in P2's report |
 | Screen 9's chip "Allowed by Pia" | after the code is typed the passkey is saved at once; a Lead's self path shows "Waited 24 hours" | Typing the code and pressing Save passkey is one step, so there is no screen between | no — in P2's report |
-| The approver card's "Ends 9:07 am" | "Ends 9:07 am · On WhatsApp or in person, never by email" | Security review P2 M2: the code is worth only as much as the channel it travels by; the request email may sit in a stolen inbox | no — in P2's report |
+| The approver card's "Ends 9:07 am" | "Ends 9:07 am", then "Send it on WhatsApp or in person. Never by email." | Security review P2 M2: the code is worth only as much as the channel it travels by; the request email may sit in a stolen inbox | no — in P2's report |
 
 ## Recorded
 | Date | What | Owner of the fix |

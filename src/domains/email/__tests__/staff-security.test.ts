@@ -4,7 +4,7 @@ import { staffSecurityWords } from '../staff-security'
 describe('staff security emails', () => {
   it('names who did what to whom, for every kind', () => {
     expect(staffSecurityWords({ kind: 'request_approved', about: 'ravi@frrata.com', by: 'asha@frrata.com', detail: null }))
-      .toEqual({ subject: 'A new passkey was allowed for ravi@frrata.com', body: 'asha@frrata.com allowed a new passkey for ravi@frrata.com. They type the code they were sent, on the browser that asked, within 15 minutes.' })
+      .toEqual({ subject: 'A new passkey was allowed for ravi@frrata.com', body: 'asha@frrata.com allowed a new passkey for ravi@frrata.com. They have 15 minutes to type the code, on the browser that asked.' })
     // Passkeys, simpler P2b: no call in any request email.
     for (const kind of ['partner_request_made', 'partner_request_approved', 'passkey_request_closed', 'request_approved'] as const) {
       expect(JSON.stringify(staffSecurityWords({ kind, about: 'a@p.in', by: 'o@p.in', detail: null }))).not.toMatch(/call|phone|read/i)

@@ -35,13 +35,13 @@ export async function sendStaffNotices(limit = 20): Promise<number> {
       // where the approver allows it. A closed request: the person, to ask again.
       button: r.kind === 'store_invite' ? { label: `Sign in to ${r.about}`.slice(0, 80), href: `https://${CONSOLE_HOST}/login` }
         : r.kind === 'store_partner_invite' ? { label: 'Open invitation', href: `https://${CONSOLE_HOST}/partner` }
-        : r.kind === 'partner_request_made' ? { label: 'Allow or stop it', href: r.detail === 'owner' ? `https://${CONSOLE_HOST}/admin/partners?view=approved` : `https://${CONSOLE_HOST}/partner/team` }
+        : r.kind === 'partner_request_made' ? { label: 'Review request', href: r.detail === 'owner' ? `https://${CONSOLE_HOST}/admin/partners?view=approved` : `https://${CONSOLE_HOST}/partner/team` }
         : r.kind === 'passkey_request_closed' ? { label: 'Sign in', href: `https://${CONSOLE_HOST}/choose` }
         : partner ? { label: 'Open the partner workspace', href: `https://${CONSOLE_HOST}/partner` } : { label: 'Open Frrata Admin › Staff', href: `https://${CONSOLE_HOST}/admin/staff` },
       footer: r.kind === 'store_invite' || r.kind === 'store_partner_invite' ? 'Not expecting this? Ignore it. Nothing happens until you sign in and accept.'
-        : r.kind === 'partner_request_made' ? 'Sent to the person, their partner owner, and for an owner every master admin. Not expected? Stop it.'
+        : r.kind === 'partner_request_made' ? 'Sent to the person, their partner owner and, for an owner, every master admin. Not expected? Stop the request.'
         : r.kind === 'passkey_request_closed' ? 'Not expecting this? Ignore it. Nothing changes until you sign in.'
-        : partner ? 'Sent to you and your partner owner. Not expected? Tell them or Frrata now.'
+        : partner ? 'Sent to you and your partner owner. Not expected? Tell your partner owner or Frrata now.'
         : 'Security emails about Frrata staff always reach every master admin. Not expected? Check Frrata Admin › Staff now.' })
     const s = await sendEmail({ from: EMAIL_NOTICES_FROM, to: r.to_email, replyTo: null, subject: w.subject.slice(0, 150), html: mail.html, text: mail.text,
       configurationSet: SES_CONFIG_NOTICES, tenant: 'frrata', messageId: randomUUID(), tenantTag: partner ? 'partner' : 'staff' }, new Date())
