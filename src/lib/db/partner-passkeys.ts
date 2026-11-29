@@ -100,11 +100,12 @@ export async function requestPasskey(p: PartnerIdentity | PartnerOk, device: str
 
 /** Allow passkey (Team, screen 11): the owner allows a Lead's or Builder's request and gets the 6-digit code to send them
  *  (shown once; the database keeps its hash, 15 minutes). A check in the last 5 minutes. */
-export async function allowRequest(p: PartnerOk, memberId: string): Promise<Result<{ code: string; email: string }>> {
+/** Allow names the request the owner saw (security review P2 L1): one asked since from another browser is not it. */
+export async function allowRequest(p: PartnerOk, memberId: string, requestId: string): Promise<Result<{ code: string; email: string }>> {
   const again = fresh(p)
   if (again) return again
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0')
-  return run('allow', async () => ({ code, email: await one<string>(sql`select app_partner_pk_allow(${p.userId}::uuid, ${p.sessionId}::uuid, ${p.stepup}, ${memberId}::uuid, ${codeHash(code)}) as r`) }))
+  return run('allow', async () => ({ code, email: await one<string>(sql`select app_partner_pk_allow(${p.userId}::uuid, ${p.sessionId}::uuid, ${p.stepup}, ${memberId}::uuid, ${codeHash(code)}, ${requestId}::uuid) as r`) }))
 }
 
 /** The person types the approver's code on the browser that asked (screen 8). False: not that code, or it ended. */

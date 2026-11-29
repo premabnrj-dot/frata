@@ -64,6 +64,6 @@ export const confirmPasskey = staff.confirmPasskey
 export const addPasskey = staff.addPasskey
 export const requestCode = staff.requestCode
 /** Confirms first (allowing needs a check in the last 5 minutes), then allows: the value is the code to send. */
-export const allowRequest = (email: string) => staff.confirmThen<{ code: string }>('allow', { email })
+export const allowRequest = (email: string, requestId: string) => staff.confirmThen<{ code: string }>('allow', { email, requestId })
 export const stopRequest = (email: string) => staff.confirmThen('stop', { email })
 export const removeOne = (passkeyId: string) => staff.confirmThen('remove', { passkeyId })

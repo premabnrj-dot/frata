@@ -21,11 +21,11 @@ import { confirmWhenAsked } from '../_components/form-dialog'
 // =============================================================================
 
 /** Allow a person's request and send them the code, or stop it (the shared approver card). */
-export function ApproveRequest({ email, createdAt, allowedUntil }: { email: string; createdAt: string; allowedUntil: string | null }) {
+export function ApproveRequest({ email, requestId, createdAt, allowedUntil }: { email: string; requestId: string; createdAt: string; allowedUntil: string | null }) {
   const router = useRouter()
   return (
     <RequestCard who={email} first={email.split('@')[0] ?? email} createdAt={createdAt} allowedUntil={allowedUntil}
-      allow={() => allowRequest(email)} stop={() => stopRequest(email)} onDone={() => router.refresh()} />
+      allow={() => allowRequest(email, requestId)} stop={() => stopRequest(email)} onDone={() => router.refresh()} />
   )
 }
 

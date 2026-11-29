@@ -237,7 +237,10 @@ create or replace function app_partner_pk_state(p_uid uuid, p_session uuid) retu
                where k.partner_member_id = me.member_id and k.created_at > now() - interval '15 minutes'
                  and (select count(*) from public.partner_passkeys k2 where k2.partner_member_id = me.member_id) = 1
                  and exists (select 1 from public.audit_events a where a.action = 'partner.passkey.add' and a.target = me.member_id::text
-                               and a.detail->>'via' = 'first' and a.detail->>'passkey' = k.id::text and a.detail->>'session' <> p_session::text)),
+                               and a.detail->>'via' = 'first' and a.detail->>'passkey' = k.id::text and a.detail->>'session' <> p_session::text)
+     -- Only a browser that raced: it took an 'add' challenge before this passkey was saved (security review P2 M1).
+     and exists (select 1 from public.partner_webauthn_challenges c where c.user_id = p_uid and c.session_id = p_session and c.purpose = 'add'
+                   and c.expires_at - interval '5 minutes' <= k.created_at)),
     'request', (select jsonb_build_object('expiresAt', r.expires_at, 'approved', r.approved_at is not null, 'declined', r.declined_at is not null,
                          'approvedUntil', r.approved_at + interval '10 minutes', 'opensAt', r.opens_at,
                          'approvedBy', case when r.approved_kind = 'staff' then 'Frrata' else (select o.email from public.partner_members o where o.user_id = r.approved_by and o.partner_id = me.partner_id and o.removed_at is null limit 1) end)
@@ -263,7 +266,10 @@ begin
    where k.partner_member_id = me.member_id and k.created_at > now() - interval '15 minutes'
      and (select count(*) from public.partner_passkeys k2 where k2.partner_member_id = me.member_id) = 1
      and exists (select 1 from public.audit_events a where a.action = 'partner.passkey.add' and a.target = me.member_id::text
-                   and a.detail->>'via' = 'first' and a.detail->>'passkey' = k.id::text and a.detail->>'session' <> p_session::text);
+                   and a.detail->>'via' = 'first' and a.detail->>'passkey' = k.id::text and a.detail->>'session' <> p_session::text)
+     -- Only a browser that raced: it took an 'add' challenge before this passkey was saved (security review P2 M1).
+     and exists (select 1 from public.partner_webauthn_challenges c where c.user_id = p_uid and c.session_id = p_session and c.purpose = 'add'
+                   and c.expires_at - interval '5 minutes' <= k.created_at);
   if v_id is null then raise exception 'not_found' using errcode = 'P0001'; end if;
   delete from public.partner_passkeys where id = v_id;
   delete from public.partner_stepups where partner_member_id = me.member_id;
@@ -369,7 +375,7 @@ end $$;--> statement-breakpoint
 
 -- Allow passkey (Team, screen 11): the owner allows a Lead's or Builder's open request; the code's hash is stored, the code
 -- shown to the owner once (15 minutes). A real check in the last 5 minutes. Returns the person's email.
-create or replace function app_partner_pk_allow(p_uid uuid, p_session uuid, p_stepup text, p_member uuid, p_code_hash text) returns text
+create or replace function app_partner_pk_allow(p_uid uuid, p_session uuid, p_stepup text, p_member uuid, p_code_hash text, p_request uuid default null) returns text
   language plpgsql security definer set search_path = '' as $$
 declare me record; t record; v_req uuid; v_by text;
 begin
@@ -383,7 +389,8 @@ begin
   if t.user_id = p_uid then raise exception 'own_request' using errcode = 'P0001'; end if;
   update public.partner_passkey_requests r set code_hash = p_code_hash, allowed_at = now(), allowed_by = p_uid, approved_kind = 'owner'
    where r.id = (select r2.id from public.partner_passkey_requests r2 where r2.partner_member_id = t.id and r2.used_at is null
-                   and r2.approved_at is null and r2.declined_at is null and r2.expires_at > now() order by r2.created_at desc limit 1)
+                   and r2.approved_at is null and r2.declined_at is null and r2.expires_at > now() and (p_request is null or r2.id = p_request)
+                 order by r2.created_at desc limit 1)
   returning r.id into v_req;
   if v_req is null then raise exception 'no_request' using errcode = 'P0001'; end if;
   select pm.email into v_by from public.partner_members pm where pm.id = me.member_id;
@@ -401,6 +408,10 @@ declare me record; v_req uuid;
 begin
   select x.* into me from public.app_pm_live(p_uid) x;
   if me.member_id is null then raise exception 'not_partner' using errcode = 'P0001'; end if;
+  -- No allowed request on this browser: nothing to guess, and no try spent (another session can't lock the person out).
+  if not exists (select 1 from public.partner_passkey_requests r2 where r2.partner_member_id = me.member_id and r2.session_id = p_session
+                   and r2.used_at is null and r2.approved_at is null and r2.declined_at is null and r2.expires_at > now()
+                   and r2.allowed_at > now() - interval '15 minutes') then return false; end if;
   perform public.app_partner_try(p_uid, p_session, 'approve');
   update public.partner_passkey_requests r set approved_at = now(), approved_by = r.allowed_by
    where r.id = (select r2.id from public.partner_passkey_requests r2 where r2.partner_member_id = me.member_id and r2.session_id = p_session
@@ -431,7 +442,7 @@ end $$;--> statement-breakpoint
 
 -- Frrata Admin › Partners › Passkeys (screen 12): a master admin allows or stops a partner OWNER's request. A real staff
 -- check (in the last 5 minutes to allow); never their own.
-create or replace function admin_partner_pk_allow(p_staff uuid, p_session uuid, p_stepup text, p_partner uuid, p_code_hash text) returns text
+create or replace function admin_partner_pk_allow(p_staff uuid, p_session uuid, p_stepup text, p_partner uuid, p_code_hash text, p_request uuid default null) returns text
   language plpgsql security definer set search_path = '' as $$
 declare v_email text; v_role text; v_conf timestamptz; o record; v_req uuid;
 begin
@@ -446,7 +457,8 @@ begin
   if o.user_id = p_staff then raise exception 'own_request' using errcode = 'P0001'; end if;
   update public.partner_passkey_requests r set code_hash = p_code_hash, allowed_at = now(), allowed_by = p_staff, approved_kind = 'staff'
    where r.id = (select r2.id from public.partner_passkey_requests r2 where r2.partner_member_id = o.id and r2.used_at is null
-                   and r2.approved_at is null and r2.declined_at is null and r2.expires_at > now() order by r2.created_at desc limit 1)
+                   and r2.approved_at is null and r2.declined_at is null and r2.expires_at > now() and (p_request is null or r2.id = p_request)
+                 order by r2.created_at desc limit 1)
   returning r.id into v_req;
   if v_req is null then raise exception 'no_request' using errcode = 'P0001'; end if;
   insert into public.audit_events (tenant_id, actor_user_id, actor_email, actor_kind, action, target, detail)
@@ -563,7 +575,10 @@ create or replace function app_partner_pk_state(p_uid uuid, p_session uuid) retu
                where k.partner_member_id = me.member_id and k.created_at > now() - interval '15 minutes'
                  and (select count(*) from public.partner_passkeys k2 where k2.partner_member_id = me.member_id) = 1
                  and exists (select 1 from public.audit_events a where a.action = 'partner.passkey.add' and a.target = me.member_id::text
-                               and a.detail->>'via' = 'first' and a.detail->>'passkey' = k.id::text and a.detail->>'session' <> p_session::text)),
+                               and a.detail->>'via' = 'first' and a.detail->>'passkey' = k.id::text and a.detail->>'session' <> p_session::text)
+     -- Only a browser that raced: it took an 'add' challenge before this passkey was saved (security review P2 M1).
+     and exists (select 1 from public.partner_webauthn_challenges c where c.user_id = p_uid and c.session_id = p_session and c.purpose = 'add'
+                   and c.expires_at - interval '5 minutes' <= k.created_at)),
     'request', (select jsonb_build_object('expiresAt', r.expires_at, 'approved', r.approved_at is not null, 'declined', r.declined_at is not null,
                          'approvedUntil', r.approved_at + interval '10 minutes', 'opensAt', r.opens_at, 'ended', r.ended_reason,
                          'allowed', r.allowed_at > now() - interval '15 minutes', 'createdAt', r.created_at,
@@ -680,7 +695,7 @@ begin
 end $$;--> statement-breakpoint
 
 -- Allow passkey (Frrata Admin › Staff): another master admin, a real check in the last 5 minutes, never their own.
-create or replace function app_staff_allow(p_admin uuid, p_session uuid, p_stepup text, p_email text, p_code_hash text) returns text
+create or replace function app_staff_allow(p_admin uuid, p_session uuid, p_stepup text, p_email text, p_code_hash text, p_request uuid default null) returns text
   language plpgsql security definer set search_path = '' as $$
 declare v_admin_email text; v_role text; v_conf timestamptz; v_target uuid; v_req uuid;
 begin
@@ -694,7 +709,8 @@ begin
   if v_target = p_admin then raise exception 'own_request' using errcode = 'P0001'; end if;
   update public.staff_enrolment_requests r set code_hash = p_code_hash, allowed_at = now(), allowed_by = p_admin
    where r.id = (select r2.id from public.staff_enrolment_requests r2 where r2.user_id = v_target and r2.used_at is null
-                   and r2.approved_at is null and r2.declined_at is null and r2.expires_at > now() order by r2.created_at desc limit 1)
+                   and r2.approved_at is null and r2.declined_at is null and r2.expires_at > now() and (p_request is null or r2.id = p_request)
+                 order by r2.created_at desc limit 1)
   returning r.id into v_req;
   if v_req is null then raise exception 'no_request' using errcode = 'P0001'; end if;
   insert into public.audit_events (tenant_id, actor_user_id, actor_email, actor_kind, action, target, detail)
@@ -708,6 +724,9 @@ create or replace function app_staff_redeem(p_uid uuid, p_session uuid, p_code_h
 declare v_req uuid;
 begin
   if not exists (select 1 from public.platform_staff ps where ps.user_id = p_uid) then raise exception 'not_staff' using errcode = 'P0001'; end if;
+  if not exists (select 1 from public.staff_enrolment_requests r2 where r2.user_id = p_uid and r2.session_id = p_session
+                   and r2.used_at is null and r2.approved_at is null and r2.declined_at is null and r2.expires_at > now()
+                   and r2.allowed_at > now() - interval '15 minutes') then return false; end if;
   perform public.app_staff_try(p_uid, p_session, 'approve');
   update public.staff_enrolment_requests r set approved_at = now(), approved_by = r.allowed_by
    where r.id = (select r2.id from public.staff_enrolment_requests r2 where r2.user_id = p_uid and r2.session_id = p_session
@@ -818,11 +837,11 @@ begin
 end $$;--> statement-breakpoint
 
 -- ── The release: every open request ends; its person is told to ask again ──────────────────────────────────────────
-insert into staff_notices (to_email, kind, about)
-  select distinct lower(pm.email), 'passkey_request_closed', lower(pm.email) from partner_passkey_requests r join partner_members pm on pm.id = r.partner_member_id
-   where r.used_at is null and r.declined_at is null and r.expires_at > now()
+insert into staff_notices (to_email, kind, about, detail)
+  select distinct lower(pm.email), 'passkey_request_closed', lower(pm.email), 'partner' from partner_passkey_requests r join partner_members pm on pm.id = r.partner_member_id
+   where pm.removed_at is null and r.used_at is null and r.declined_at is null and r.expires_at > now()
   union
-  select distinct lower(ps.email), 'passkey_request_closed', lower(ps.email) from staff_enrolment_requests r join platform_staff ps on ps.user_id = r.user_id
+  select distinct lower(ps.email), 'passkey_request_closed', lower(ps.email), null from staff_enrolment_requests r join platform_staff ps on ps.user_id = r.user_id
    where r.used_at is null and r.declined_at is null and r.expires_at > now();--> statement-breakpoint
 update partner_passkey_requests set declined_at = now(), ended_reason = 'release', device = null, city = null
  where used_at is null and declined_at is null and expires_at > now();--> statement-breakpoint
@@ -832,13 +851,13 @@ update staff_enrolment_requests set declined_at = now(), ended_reason = 'release
 -- ── Grants: the read-aloud approvals retire; the new calls to their own side only ────────────────────────────────────
 revoke all on function app_partner_pk_approve(uuid, uuid, text, uuid, text), admin_partner_pk_approve(uuid, uuid, text, uuid, text),
   app_staff_approve(uuid, uuid, text, text, text), app_partner_self_at(uuid), app_partner_self_ready(uuid, uuid),
-  app_partner_pk_allow(uuid, uuid, text, uuid, text), app_partner_pk_redeem(uuid, uuid, text), admin_partner_pk_allow(uuid, uuid, text, uuid, text),
-  admin_partner_pk_stop(uuid, uuid, text, uuid), app_staff_allow(uuid, uuid, text, text, text), app_staff_redeem(uuid, uuid, text),
+  app_partner_pk_allow(uuid, uuid, text, uuid, text, uuid), app_partner_pk_redeem(uuid, uuid, text), admin_partner_pk_allow(uuid, uuid, text, uuid, text, uuid),
+  admin_partner_pk_stop(uuid, uuid, text, uuid), app_staff_allow(uuid, uuid, text, text, text, uuid), app_staff_redeem(uuid, uuid, text),
   app_staff_stop(uuid, uuid, text, text), app_staff_bootstrap(text, text)
   from public, anon, authenticated, service_role, frata_app, frata_admin, frata_builder;--> statement-breakpoint
-grant execute on function app_partner_pk_allow(uuid, uuid, text, uuid, text), app_partner_pk_redeem(uuid, uuid, text) to frata_app;--> statement-breakpoint
-grant execute on function admin_partner_pk_allow(uuid, uuid, text, uuid, text), admin_partner_pk_stop(uuid, uuid, text, uuid),
-  app_staff_allow(uuid, uuid, text, text, text), app_staff_redeem(uuid, uuid, text), app_staff_stop(uuid, uuid, text, text) to frata_admin;
+grant execute on function app_partner_pk_allow(uuid, uuid, text, uuid, text, uuid), app_partner_pk_redeem(uuid, uuid, text) to frata_app;--> statement-breakpoint
+grant execute on function admin_partner_pk_allow(uuid, uuid, text, uuid, text, uuid), admin_partner_pk_stop(uuid, uuid, text, uuid),
+  app_staff_allow(uuid, uuid, text, text, text, uuid), app_staff_redeem(uuid, uuid, text), app_staff_stop(uuid, uuid, text, text) to frata_admin;
 --> statement-breakpoint
 
 -- ── Tenancy review of P2 (2026-11-29): an ended request ('twice', 'release', 'stopped') never adds, even approved; one

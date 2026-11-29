@@ -154,7 +154,7 @@ do $$ declare t text; r text; begin
   foreach r in array array['frata_app','frata_admin','frata_builder'] loop
     if has_function_privilege(r, 'public.app_staff_approve(uuid,uuid,text,text,text)', 'execute') then raise exception 'FAIL: % may still run the retired app_staff_approve', r; end if;
   end loop;
-  foreach t in array array['app_staff_allow(uuid,uuid,text,text,text)','app_staff_redeem(uuid,uuid,text)','app_staff_stop(uuid,uuid,text,text)'] loop
+  foreach t in array array['app_staff_allow(uuid,uuid,text,text,text,uuid)','app_staff_redeem(uuid,uuid,text)','app_staff_stop(uuid,uuid,text,text)'] loop
     if not has_function_privilege('frata_admin', 'public.' || t, 'execute') or has_function_privilege('frata_app', 'public.' || t, 'execute')
        or has_function_privilege('frata_builder', 'public.' || t, 'execute') or has_function_privilege('anon', 'public.' || t, 'execute') then raise exception 'FAIL: wrong role may run %', t; end if;
   end loop;
@@ -209,7 +209,8 @@ begin
   begin perform app_staff_allow(A, sA, 'hash-a', 'pk-a@proof.test', cS); raise exception 'FAIL: an admin allowed their own request'; exception when raise_exception then if sqlerrm <> 'own_request' then raise; end if; end;
   begin perform app_staff_allow(A, sA, 'hash-a', 'pk-s@proof.test', '246810'); raise exception 'FAIL: a code stored in the clear'; exception when raise_exception then if sqlerrm <> 'bad_input' then raise; end if; end;
   begin perform app_staff_allow(A, sA, 'hash-a', 'nobody@proof.test', cS); raise exception 'FAIL: allowed someone who is not staff'; exception when raise_exception then if sqlerrm <> 'not_staff' then raise; end if; end;
-  e := app_staff_allow(A, sA, 'hash-a', 'pk-s@proof.test', cS);
+  begin perform app_staff_allow(A, sA, 'hash-a', 'pk-s@proof.test', cS, gen_random_uuid()); raise exception 'FAIL: allowed a request the admin never saw'; exception when raise_exception then if sqlerrm <> 'no_request' then raise; end if; end;
+  e := app_staff_allow(A, sA, 'hash-a', 'pk-s@proof.test', cS, (select (x->'request'->>'id')::uuid from jsonb_array_elements(app_staff_list(A, sA, 'hash-a')) x where x->>'email' = 'pk-s@proof.test'));
   if e is distinct from 'pk-s@proof.test' then raise exception 'FAIL: the admin did not allow (%)', e; end if;
   if (app_staff_state(S, sS)->'request'->>'allowed')::boolean is not true or (app_staff_state(S, sS)->'request'->>'approved')::boolean then raise exception 'FAIL: state after allow (%)', app_staff_state(S, sS); end if;
   if app_staff_state(S, sS)::text ~ '(code|246810)' or app_staff_list(A, sA, 'hash-a')::text ~ ('(codeHash|code_hash|246810|' || cS || ')') then raise exception 'FAIL: the code leaks'; end if;
@@ -3532,9 +3533,9 @@ do $$ declare r text; f text; begin
   -- EXECUTE: helpers nobody; Admin's to frata_admin only; the partner side to frata_app only
   if has_function_privilege('frata_app', 'app_partner_live_stepup(uuid, uuid, text)', 'execute') or has_function_privilege('frata_app', 'app_partner_need(uuid, uuid, text, boolean)', 'execute')
      or has_function_privilege('frata_app', 'app_partner_try(uuid, uuid, text)', 'execute') or has_function_privilege('frata_app', 'app_partner_notify(uuid, text, text, text, boolean)', 'execute')
-     or not has_function_privilege('frata_app', 'app_partner_pk_allow(uuid, uuid, text, uuid, text)', 'execute') or has_function_privilege('frata_admin', 'app_partner_pk_allow(uuid, uuid, text, uuid, text)', 'execute')
+     or not has_function_privilege('frata_app', 'app_partner_pk_allow(uuid, uuid, text, uuid, text, uuid)', 'execute') or has_function_privilege('frata_admin', 'app_partner_pk_allow(uuid, uuid, text, uuid, text, uuid)', 'execute')
      or not has_function_privilege('frata_app', 'app_partner_pk_redeem(uuid, uuid, text)', 'execute') or has_function_privilege('frata_admin', 'app_partner_pk_redeem(uuid, uuid, text)', 'execute')
-     or not has_function_privilege('frata_admin', 'admin_partner_pk_allow(uuid, uuid, text, uuid, text)', 'execute') or has_function_privilege('frata_app', 'admin_partner_pk_allow(uuid, uuid, text, uuid, text)', 'execute')
+     or not has_function_privilege('frata_admin', 'admin_partner_pk_allow(uuid, uuid, text, uuid, text, uuid)', 'execute') or has_function_privilege('frata_app', 'admin_partner_pk_allow(uuid, uuid, text, uuid, text, uuid)', 'execute')
      or not has_function_privilege('frata_admin', 'admin_partner_pk_stop(uuid, uuid, text, uuid)', 'execute') or has_function_privilege('frata_app', 'admin_partner_pk_stop(uuid, uuid, text, uuid)', 'execute')
      or has_function_privilege('anon', 'app_partner_pk_state(uuid, uuid)', 'execute') or not has_function_privilege('frata_app', 'app_partner_pk_state(uuid, uuid)', 'execute')
      or not has_function_privilege('frata_admin', 'admin_partner_pk_state(uuid, uuid, text, uuid)', 'execute')
@@ -3550,7 +3551,7 @@ do $$ declare r text; f text; begin
       if has_function_privilege(r, f, 'execute') then raise exception 'FAIL: % may run %', r, f; end if;
     end loop;
   end loop;
-  foreach f in array array['app_partner_pk_allow(uuid, uuid, text, uuid, text)', 'app_partner_pk_redeem(uuid, uuid, text)', 'admin_partner_pk_allow(uuid, uuid, text, uuid, text)',
+  foreach f in array array['app_partner_pk_allow(uuid, uuid, text, uuid, text, uuid)', 'app_partner_pk_redeem(uuid, uuid, text)', 'admin_partner_pk_allow(uuid, uuid, text, uuid, text, uuid)',
                            'admin_partner_pk_stop(uuid, uuid, text, uuid)', 'app_partner_pk_request(uuid, uuid, text, text, text)'] loop
     if has_function_privilege('frata_builder', f, 'execute') or has_function_privilege('anon', f, 'execute') or has_function_privilege('authenticated', f, 'execute') then raise exception 'FAIL: a wrong role may run %', f; end if;
   end loop;
@@ -3664,7 +3665,10 @@ begin
   exception when sqlstate 'P0001' then if sqlerrm <> 'confirm_first' then raise; end if; end;
   begin perform app_partner_pk_allow(Q, proof.sess(Q), proof.h(Q), mid, '482913'); raise exception 'FAIL: a code stored in the clear';
   exception when sqlstate 'P0001' then if sqlerrm <> 'bad_input' then raise; end if; end;
-  e := app_partner_pk_allow(Q, proof.sess(Q), proof.h(Q), mid, code);
+  -- Allow names the request the owner saw (security review P2 L1): another id allows nothing.
+  begin perform app_partner_pk_allow(Q, proof.sess(Q), proof.h(Q), mid, code, gen_random_uuid()); raise exception 'FAIL: allowed a request the owner never saw';
+  exception when sqlstate 'P0001' then if sqlerrm <> 'no_request' then raise; end if; end;
+  e := app_partner_pk_allow(Q, proof.sess(Q), proof.h(Q), mid, code, (select (x.request->>'id')::uuid from app_partner_team(Q, proof.sess(Q), proof.h(Q)) x where x.email = 'm@kiln.test'));
   if e is distinct from 'm@kiln.test' then raise exception 'FAIL: the owner allowed (%)', e; end if;
   st := app_partner_pk_state(M, proof.sess(M));
   if (st->'request'->>'allowed')::boolean is not true or (st->'request'->>'approved')::boolean or st::text ~ ('(code|482913|' || code || ')') then raise exception 'FAIL: state after allow (%)', st; end if;
@@ -7667,6 +7671,43 @@ do $$ declare ok boolean; begin
   begin perform app_partner_pk_challenge('a1080000-0000-0000-0000-000000000002', 'c1080000-0000-0000-0000-00000000ee02', 'add', null, repeat('p', 43)); ok := true;
   exception when others then ok := sqlerrm <> 'not_allowed'; end;
   if ok then raise exception 'FAIL: 108 an ended partner request (approved) still adds'; end if;
+end $$;
+rollback;
+-- § 108 (cont.) · Passkeys, simpler P2 (security review 2026-11-29). M1: "That wasn't me" (screen 6a) only on a browser
+-- that raced — it took an 'add' challenge before the first passkey was saved; a session opened after sees no screen and
+-- deletes nothing. L2: typing a code on a browser holding no allowed request spends no try, so another session can't
+-- lock the person out of their own window. Undone at the end.
+begin;
+insert into partners (id, user_id, email, name, phone, city, brands_now, terms_version, agreed_at, approved_at) values
+  ('c1080000-0000-0000-0000-0000000001f1', 'a1080000-0000-0000-0000-000000000012', 'po2@p108.test', 'P2', '919800000110', 'Pune', '0', 1, now() - interval '1 day', now() - interval '1 day');
+insert into partner_members (id, partner_id, user_id, email, role, accepted_at) values
+  ('c1080000-0000-0000-0000-0000000001a1', 'c1080000-0000-0000-0000-0000000001f1', 'a1080000-0000-0000-0000-000000000012', 'po2@p108.test', 'owner', now() - interval '1 day');
+insert into partner_passkeys (id, partner_member_id, user_id, credential_id, public_key, name) values
+  ('c1080000-0000-0000-0000-0000000001b1', 'c1080000-0000-0000-0000-0000000001a1', 'a1080000-0000-0000-0000-000000000012', 'p108-first', 'x', 'Winner');
+insert into audit_events (tenant_id, actor_user_id, actor_kind, action, target, detail) values (null, 'a1080000-0000-0000-0000-000000000012', 'member',
+  'partner.passkey.add', 'c1080000-0000-0000-0000-0000000001a1',
+  jsonb_build_object('via', 'first', 'session', 'c1080000-0000-0000-0000-00000000ff01', 'passkey', 'c1080000-0000-0000-0000-0000000001b1'));
+do $$ declare U uuid := 'a1080000-0000-0000-0000-000000000012'; late uuid := 'c1080000-0000-0000-0000-00000000ff02';
+  raced uuid := 'c1080000-0000-0000-0000-00000000ff03'; ok boolean; i int; begin
+  -- M1: a session opened after the save
+  if app_partner_pk_state(U, late)->'fresh' <> 'null'::jsonb then raise exception 'FAIL: 108 a later session is shown "A passkey was saved for you"'; end if;
+  begin perform app_partner_pk_disown(U, late); ok := true; exception when sqlstate 'P0001' then ok := sqlerrm <> 'not_found'; end;
+  if ok then raise exception 'FAIL: 108 a later session disowned the first passkey'; end if;
+  if (select count(*) from partner_passkeys where partner_member_id = 'c1080000-0000-0000-0000-0000000001a1') <> 1 then raise exception 'FAIL: 108 the passkey went'; end if;
+  -- the browser that raced: its 'add' challenge came before the save
+  insert into partner_webauthn_challenges (partner_member_id, user_id, session_id, purpose, challenge, expires_at)
+    values ('c1080000-0000-0000-0000-0000000001a1', U, raced, 'add', repeat('r', 43), now() + interval '5 minutes');
+  if app_partner_pk_state(U, raced)->'fresh'->>'name' is distinct from 'Winner' then raise exception 'FAIL: 108 the raced browser is not shown screen 6a'; end if;
+  perform app_partner_pk_disown(U, raced);
+  if (select count(*) from partner_passkeys where partner_member_id = 'c1080000-0000-0000-0000-0000000001a1') <> 0 then raise exception 'FAIL: 108 the raced browser could not disown'; end if;
+  -- L2: eleven codes from a browser with nothing allowed: all false, none counted, the person's own window still open
+  for i in 1..11 loop
+    if app_partner_pk_redeem(U, late, repeat('a', 64)) then raise exception 'FAIL: 108 a code worked with nothing allowed'; end if;
+  end loop;
+  if (select count(*) from partner_passkey_tries where user_id = U and kind = 'approve') <> 0 then raise exception 'FAIL: 108 a browser with nothing allowed spent tries'; end if;
+  insert into partner_passkey_requests (partner_member_id, user_id, session_id, expires_at, code_hash, allowed_at, allowed_by, approved_kind)
+    values ('c1080000-0000-0000-0000-0000000001a1', U, raced, now() + interval '1 day', repeat('b', 64), now(), 'a1080000-0000-0000-0000-000000000099', 'staff');
+  if not app_partner_pk_redeem(U, raced, repeat('b', 64)) then raise exception 'FAIL: 108 the right code on the browser that asked was refused'; end if;
 end $$;
 rollback;
 \echo 'tenancy proof — all checks passed (through § 108)'

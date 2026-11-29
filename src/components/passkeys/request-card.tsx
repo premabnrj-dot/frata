@@ -75,7 +75,8 @@ export function RequestCard({ who, role, first, createdAt, device, city, allowed
         <div className="grid gap-2 rounded-mid border border-border px-3 py-2.5">
           <span className="font-medium">Send {first} this code</span>
           <ReadCode code={sent.code} />
-          <span className="text-small text-muted-foreground">Ends {timeIN(sent.ends)}</span>
+          {/* The code's whole worth is the channel (security review P2 M2): never the inbox that asked. A deviation, in the plan. */}
+          <span className="text-small text-muted-foreground">Ends {timeIN(sent.ends)} · On WhatsApp or in person, never by email</span>
         </div>
       ) : (
         <div className="flex flex-wrap gap-2">

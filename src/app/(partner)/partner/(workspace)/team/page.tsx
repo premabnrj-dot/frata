@@ -77,7 +77,7 @@ export default async function TeamPage() {
               </div>
               {state === 'active' && p.request && !p.isYou && (
                 <div className="md:col-span-full"><ApprovePasskey w={{ memberId: p.memberId, email: p.email, role: PARTNER_ROLE_LABEL[p.role], name: firstName(p.email), device: p.request.device, city: p.request.city,
-                  createdAt: p.request.createdAt.toISOString(), allowedUntil: p.request.allowedUntil, selfAt: p.request.selfAt }} /></div>
+                  requestId: p.request.id, createdAt: p.request.createdAt.toISOString(), allowedUntil: p.request.allowedUntil, selfAt: p.request.selfAt }} /></div>
               )}
             </li>
           )

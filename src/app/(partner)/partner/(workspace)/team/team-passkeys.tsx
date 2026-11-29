@@ -13,11 +13,11 @@ import { settle } from '@/lib/settle'
 // =============================================================================
 // Team's passkey actions (passkeys-simpler mockup screens 11, 11a). The owner allows a Lead's or Builder's new passkey
 // on the shared approver card and sends them the code it shows; approving and deleting ask for the owner's passkey
-// first. Context comes from the request itself: the device and the city it was asked from.
+// first when the last check is over 5 minutes old (freshly; stopping needs none). Context comes from the request itself: the device and the city it was asked from.
 // =============================================================================
 
 export type Waiting = {
-  memberId: string; email: string; role: string; name: string; device: string | null; city: string | null
+  memberId: string; requestId: string; email: string; role: string; name: string; device: string | null; city: string | null
   createdAt: string; allowedUntil: string | null; selfAt: string | null
 }
 
@@ -26,8 +26,8 @@ export function ApprovePasskey({ w }: { w: Waiting }) {
   return (
     <RequestCard who={w.email} role={w.role} first={w.name} createdAt={w.createdAt} device={w.device} city={w.city}
       allowedUntil={w.allowedUntil} selfAt={w.selfAt}
-      allow={() => partnerPasskeys.confirmThen<{ code: string; email: string }>('allow', { memberId: w.memberId })}
-      stop={() => partnerPasskeys.confirmThen('decline', { memberId: w.memberId })}
+      allow={() => freshly(() => partnerPasskeys.call<{ code: string; email: string }>('allow', { memberId: w.memberId, requestId: w.requestId }))}
+      stop={() => partnerPasskeys.call('decline', { memberId: w.memberId })}
       onDone={() => settle(router)} />
   )
 }

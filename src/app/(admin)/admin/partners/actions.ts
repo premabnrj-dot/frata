@@ -72,14 +72,14 @@ export async function reinstatePartnerAction(form: FormData): Promise<ActionResu
 const Owner = z.object({ id: z.uuid(), code: z.string().regex(/^\d{6}$/).optional() })
 
 /** Allow passkey (passkeys, simpler screen 12): the code comes back once, for the admin to send the partner owner. */
-export async function allowOwnerPasskeyAction(input: { id: string }): Promise<{ ok: true; code: string } | { ok: false; error: string }> {
+export async function allowOwnerPasskeyAction(input: { id: string; requestId: string }): Promise<{ ok: true; code: string } | { ok: false; error: string }> {
   const staff = await requireStaff(ADMIN_ONLY)
   if (!staff.ok) return { ok: false, error: 'Only a master admin can allow this.' }
-  const p = Owner.safeParse(input)
+  const p = Owner.extend({ requestId: z.uuid() }).safeParse(input)
   if (!p.success) return { ok: false, error: 'We couldn’t save that. Nothing changed. Try again.' }
   const proof = await staffProof(staff.userId)
   if (!proof) return { ok: false, error: 'Confirm with your passkey first.' }
-  const r = await allowOwnerRequest(staff, proof, p.data.id)
+  const r = await allowOwnerRequest(staff, proof, p.data.id, p.data.requestId)
   if (!r.ok) return r
   revalidatePath('/admin/partners')
   return { ok: true, code: r.code }

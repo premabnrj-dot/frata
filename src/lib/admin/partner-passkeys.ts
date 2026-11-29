@@ -40,12 +40,12 @@ export async function ownerPasskeys(staff: StaffOk, proof: Proof, partnerId: str
 }
 
 /** Allow passkey (screen 12): a master admin allows a partner owner's request and gets the code to send them (15 minutes). */
-export async function allowOwnerRequest(staff: StaffOk, proof: Proof, partnerId: string): Promise<{ ok: true; code: string; email: string } | { ok: false; error: string }> {
+export async function allowOwnerRequest(staff: StaffOk, proof: Proof, partnerId: string, requestId: string): Promise<{ ok: true; code: string; email: string } | { ok: false; error: string }> {
   if (staff.role !== 'admin') return { ok: false, error: SAYS.not_admin! }
   if (!confirmedRecently(staff)) return { ok: false, error: SAYS.confirm_first! }
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0')
   try {
-    const rows = await adminDb().execute<{ r: string }>(sql`select admin_partner_pk_allow(${staff.userId}::uuid, ${proof.sessionId}::uuid, ${proof.hash}, ${partnerId}::uuid, ${enrolCodeHash('partner-enrol', code)}) as r`)
+    const rows = await adminDb().execute<{ r: string }>(sql`select admin_partner_pk_allow(${staff.userId}::uuid, ${proof.sessionId}::uuid, ${proof.hash}, ${partnerId}::uuid, ${enrolCodeHash('partner-enrol', code)}, ${requestId}::uuid) as r`)
     return { ok: true, code, email: rows[0]!.r }
   } catch (err) { return fail(err, 'allow') }
 }

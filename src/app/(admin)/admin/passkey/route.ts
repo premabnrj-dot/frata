@@ -29,6 +29,7 @@ const Body = z.object({
   email: z.string().trim().toLowerCase().email().max(200).optional(),
   code: z.string().regex(/^[0-9 ]{6,8}$/).optional(),
   passkeyId: z.string().uuid().optional(),
+  requestId: z.uuid().optional(),
 })
 const MAX = PASSKEY_BODY_MAX
 const no = (error: string, status = 400) => NextResponse.json({ error }, { status, headers: { 'cache-control': 'no-store' } })
@@ -75,8 +76,8 @@ export async function POST(request: Request) {
       return send(await redeemCode(identity, parsed.code))
     }
     case 'allow': {
-      if (!staff.ok || !proof || !parsed.email) return no(staff.ok ? 'Bad request' : 'Confirm it\'s you first', staff.ok ? 400 : 403)
-      return send(await allowRequest(staff, proof, parsed.email))
+      if (!staff.ok || !proof || !parsed.email || !parsed.requestId) return no(staff.ok ? 'Bad request' : 'Confirm it\'s you first', staff.ok ? 400 : 403)
+      return send(await allowRequest(staff, proof, parsed.email, parsed.requestId))
     }
     case 'stop': {
       if (!staff.ok || !proof || !parsed.email) return no(staff.ok ? 'Bad request' : 'Confirm it\'s you first', staff.ok ? 400 : 403)

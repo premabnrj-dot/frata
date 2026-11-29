@@ -27,6 +27,7 @@ const Body = z.object({
   name: z.string().trim().min(1).max(40).optional(),
   code: z.string().regex(/^[0-9 ]{6,8}$/).optional(),
   memberId: z.uuid().optional(),
+  requestId: z.uuid().optional(),
   passkeyId: z.uuid().optional(),
 })
 const H = { 'cache-control': 'no-store' }
@@ -69,8 +70,8 @@ export async function POST(request: Request) {
       return send(await redeemCode(caller, parsed.code))
     case 'allow':
       if (!ok) return no(CONFIRM_FIRST, 403)
-      if (!parsed.memberId) return no('Bad request')
-      return send(await allowRequest(ok, parsed.memberId))
+      if (!parsed.memberId || !parsed.requestId) return no('Bad request')
+      return send(await allowRequest(ok, parsed.memberId, parsed.requestId))
     case 'decline':
       if (!ok) return no(CONFIRM_FIRST, 403)
       if (!parsed.memberId) return no('Bad request')

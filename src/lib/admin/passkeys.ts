@@ -111,10 +111,10 @@ export async function requestPasskey(identity: StaffIdentity | StaffOk): Promise
 }
 
 /** Allow passkey (Frrata Admin › Staff): another master admin allows a request and gets the code to send (15 minutes). */
-export async function allowRequest(staff: StaffOk, proof: Proof, email: string): Promise<Result<{ code: string }>> {
+export async function allowRequest(staff: StaffOk, proof: Proof, email: string, requestId: string): Promise<Result<{ code: string }>> {
   if (!confirmedRecently(staff)) return { ok: false, error: SAYS.confirm_first! }
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0')
-  return run('allow', async () => { await one<string>(sql`select app_staff_allow(${staff.userId}::uuid, ${proof.sessionId}::uuid, ${proof.hash}, ${email}, ${codeHash(code)}) as r`); return { code } })
+  return run('allow', async () => { await one<string>(sql`select app_staff_allow(${staff.userId}::uuid, ${proof.sessionId}::uuid, ${proof.hash}, ${email}, ${codeHash(code)}, ${requestId}::uuid) as r`); return { code } })
 }
 
 /** The person types the code on the browser that asked. False: not that code, or it ended. */
