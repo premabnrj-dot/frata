@@ -8,7 +8,7 @@ import { FRESH_MS } from './require-staff'
 // =============================================================================
 // FILE: src/lib/auth/require-partner.ts — THE FIRST LINE OF EVERY /partner PAGE
 // AND ACTION. An APPROVED partner (approved_at set, not declined), read through
-// app_my_partner(getUser().id): the caller's own team membership (owner or lead, T1a). Never throws. The workspace reads only the
+// app_my_partner(the live session's user id, requireUser first): the caller's own team membership (owner or lead, T1a). Never throws. The workspace reads only the
 // partner's own rows; a client store is opened through the store switcher,
 // where requireMember decides as everywhere else.
 //

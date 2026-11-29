@@ -44,7 +44,7 @@ describe.skipIf(!host)('Admin library on a real database', () => {
     expect(list.rows.find((r) => r.id === id)?.pendingInvite).toBe('owner@int.test')
   })
 
-  it('starts a support visit that app_access_for honours, and ends it', async () => {
+  it('starts a support visit that app_access_for_v2 honours on a live session, and ends it', async () => {
     const { rows } = await admin.listMerchants(staff, { page: 1, q: 'Int Store', now: new Date() })
     const tenantId = rows[0]!.id
     // The staffer must be in platform_staff for the visit to count.
@@ -60,18 +60,25 @@ describe.skipIf(!host)('Admin library on a real database', () => {
     const su = postgres(process.env.ADMIN_URL ?? `postgresql://postgres@${host}/${dbName}`, { max: 1, onnotice: () => {} })
     const [k] = await su<{ id: string }[]>`insert into staff_passkeys (user_id, credential_id, public_key, name) values (${staff.userId}, ${'int-' + Date.now()}, 'int', 'int') returning id`
     await su`insert into staff_stepups (user_id, session_id, passkey_id, token_hash, expires_at) values (${staff.userId}, ${staff.sessionId}, ${k!.id}, 'int-hash', now() + interval '1 hour')`
-    await su.end()
-    const none = await platform.accessFor(staff.userId)
-    expect(none.staffConfirmedAt).toBeNull()
-    expect(none.memberships.find((m) => m.tenantId === tenantId)).toBeUndefined() // no step-up: no visit
-    const a = await platform.accessFor(staff.userId, staff.sessionId, 'int-hash')
-    expect(a.staffRole).toBe('admin')
-    expect(a.staffConfirmedAt).not.toBeNull()
-    expect(a.memberships.find((m) => m.tenantId === tenantId)?.supportSessionId).toBeTruthy()
+    // The browser's Supabase session, live (app_access_for_v2 answers only for one: speed plan 1·3, drizzle/0192).
+    await su`insert into auth.users (id, email, email_confirmed_at) values (${staff.userId}, ${staff.email}, now()) on conflict (id) do nothing`
+    await su`insert into auth.sessions (id, user_id) values (${staff.sessionId}, ${staff.userId})`
+    const none = await platform.accessFor(staff.userId, staff.sessionId, null, null)
+    expect(none?.staffConfirmedAt).toBeNull()
+    expect(none?.memberships.find((m) => m.tenantId === tenantId)).toBeUndefined() // no step-up: no visit
+    const a = await platform.accessFor(staff.userId, staff.sessionId, 'int-hash', null)
+    expect(a?.staffRole).toBe('admin')
+    expect(a?.email).toBe(staff.email)
+    expect(a?.staffConfirmedAt).not.toBeNull()
+    expect(a?.memberships.find((m) => m.tenantId === tenantId)?.supportSessionId).toBeTruthy()
 
     expect(await support.endSupport(staff, new Date())).toBe(tenantId)
-    const after = await platform.accessFor(staff.userId, staff.sessionId, 'int-hash')
-    expect(after.memberships.find((m) => m.tenantId === tenantId)).toBeUndefined()
+    const after = await platform.accessFor(staff.userId, staff.sessionId, 'int-hash', null)
+    expect(after?.memberships.find((m) => m.tenantId === tenantId)).toBeUndefined()
+    // Signed out (the session row gone): nothing at all, the staff role included.
+    await su`delete from auth.sessions where id = ${staff.sessionId}`
+    expect(await platform.accessFor(staff.userId, staff.sessionId, 'int-hash', null)).toBeNull()
+    await su.end()
   })
 
   it('makes a new plan version without touching the old one, and moves a store to it', async () => {

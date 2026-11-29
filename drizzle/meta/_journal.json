@@ -1345,6 +1345,13 @@
       "when": 1795942508636,
       "tag": "0191_ask_owner_store",
       "breakpoints": true
+    },
+    {
+      "idx": 192,
+      "version": "7",
+      "when": 1795970657207,
+      "tag": "0192_session_live_access",
+      "breakpoints": true
     }
   ]
 }

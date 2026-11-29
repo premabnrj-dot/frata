@@ -9,7 +9,7 @@ import { LIMITS, withinLimit } from '@/lib/db/rate-limit'
 import { clientIp } from '@/lib/http/client-ip'
 
 // Apply to be a partner (approved mockup screen 2). Asks only what review uses; PAN and bank wait for the first
-// share. The uid is getUser()'s; app_partner_apply writes the caller's own row and refuses a decided one.
+// share. The uid is the live session's (signedInUser); app_partner_apply writes the caller's own row and refuses a decided one.
 
 const SERVICES = PARTNER_SERVICES.map(([k]) => k) as [string, ...string[]]
 const BRANDS = BRANDS_NOW.map(([k]) => k) as [string, ...string[]]

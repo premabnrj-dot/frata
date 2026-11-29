@@ -10,7 +10,7 @@ import { partnerRoleOf, type GivenRole, type PartnerRole } from '@/domains/partn
 // =============================================================================
 // FILE: src/lib/db/partners.ts — the partner questions, each a SECURITY DEFINER
 // function in drizzle/0023_partners_access.sql that re-checks who is asking.
-// `uid` is ALWAYS from getUser() (requireUser / requireMember), never input;
+// `uid` is ALWAYS the live session's (requireUser / requireMember), never input;
 // `tenantId` is ALWAYS from requireMember. The partners table itself is not
 // readable by frata_app at all. Sibling of platform.ts (architecture review).
 // =============================================================================

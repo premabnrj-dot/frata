@@ -43,6 +43,12 @@ export const DATABASE_URL_BUILDER = secret(process.env.DATABASE_URL_BUILDER)
  *  404 before reading a byte (security review 2026-11-11 HIGH-1). Production only, set by the owner after the Firewall
  *  rate rule on /api/shop/e and the privacy sentence. */
 export const ANALYTICS_INGEST_ON = secret(process.env.ANALYTICS_INGEST_ON) === '1'
+/** The sign-in checked on our side (speed plan 1·3, owner call 2): ON unless set to `off`. On, the session token is
+ *  verified locally (getClaims, against the project's published ES256 key; the owner confirmed it is the current one,
+ *  2026-11-29) and Supabase Auth is not asked. `off` is the rollback, kept one release: Supabase's getUser() is asked as
+ *  well, the path before 1·3. Whether the session is live is the database's answer either way (app_access_for_v2).
+ *  Production only (elsewhere on Vercel it reads as unset: on). */
+export const AUTH_LOCAL_CLAIMS = secret(process.env.AUTH_LOCAL_CLAIMS) !== 'off'
 /** Encrypts each shop's Razorpay secrets and signs order links (src/lib/crypto/secret-box.ts). Production only.
  *  Changing it makes saved Razorpay secrets unreadable: those shops must reconnect. */
 export const PAYMENT_KEYS_SECRET = secret(process.env.PAYMENT_KEYS_SECRET)
