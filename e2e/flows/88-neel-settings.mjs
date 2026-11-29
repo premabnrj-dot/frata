@@ -124,7 +124,7 @@ export default {
         const [{ n }] = await db`select count(*)::int n from products pr join product_types ty on ty.tenant_id = pr.tenant_id and ty.id = pr.type_id where pr.tenant_id = ${T} and ty.name = 'Kurta set · Women'`
         assert.ok(n > 0, 'the seed has products on the kurta chart')
         await tile('Ethnic wear').click()
-        await card.getByText(`${n} ${n === 1 ? 'product uses' : 'products use'} Ethnic wear’s size charts. They keep them.`, { exact: true }).waitFor()
+        await card.getByText(`${n} ${n === 1 ? 'product uses' : 'products use'} Ethnic wear’s size charts. ${n === 1 ? 'It keeps' : 'They keep'} them.`, { exact: true }).waitFor()
         await p.screenshot({ path: t.out('sell-remove-1280'), fullPage: true })
         await tile('Women').click()
         await card.getByText('None chosen. We set up your store for clothing.', { exact: true }).waitFor()
@@ -133,7 +133,7 @@ export default {
         await tile('Women').click(); await tile('Beauty and personal care').click()
         await p.getByRole('textbox', { name: /^One line about your brand/ }).fill('Typed, not saved')
         await card.getByRole('button', { name: 'Save what you sell' }).click()
-        await expectToast(p, 'Saved. Your store shows it now.', 'ok')
+        await expectToast(p, 'Saved. Live in a minute.', 'ok')
         const [after] = await db`select sells, default_hsn, tagline from shop_settings where tenant_id = ${T}`
         assert.deepEqual(after.sells, ['women', 'beauty'])
         assert.equal(after.default_hsn, hsnBefore === '6211' ? '6204' : hsnBefore, 'the untouched starting HSN follows the list')

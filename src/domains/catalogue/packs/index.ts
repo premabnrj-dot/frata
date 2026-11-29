@@ -21,7 +21,7 @@ export const startingHsn = (sells: readonly string[]) => R.startingHsn(sells)
 export const sellsSized = (sells: readonly string[]) => R.sized(sells)
 /** The starting chart keys, in the store's order, then One size (../starting-charts.ts makes them charts). */
 export const chartKeys = (sells: readonly string[]) => R.chartKeys(sells)
-/** Whether the editor asks what the pack says (label.ts) and Active needs it: set by what sign-up said. */
+/** Whether the editor asks what the pack says (label.ts) and Active needs it: set by what sign-up or Settings › Store details said. */
 export const labelAsked = (sells: readonly string[]) => R.labelAsked(sells)
 /** The returns page's condition sentences (policies/render.ts). */
 export const returnLines = (sells: readonly string[]) => R.returnLines(sells)

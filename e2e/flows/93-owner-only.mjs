@@ -169,7 +169,9 @@ export default {
         await p.reload()
         await card.getByText(CHIP, { exact: true }).waitFor()
         assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= 390), 'no sideways scroll on a phone')
-        await p.screenshot({ path: t.out('owner-only-sell-390'), fullPage: true })
+        // The fixed bottom bar covers a full-page shot's card header: scroll the chip clear of it and shoot the viewport.
+        await card.getByText(CHIP, { exact: true }).evaluate((el) => el.scrollIntoView({ block: 'center' }))
+        await p.screenshot({ path: t.out('owner-only-sell-390') })
         await p.setViewportSize({ width: 1280, height: 900 })
         await p.reload()
         await p.locator('header').getByRole('button', { name: 'Ask the owner' }).click()

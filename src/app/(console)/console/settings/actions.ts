@@ -65,7 +65,7 @@ export async function saveSection(sectionKey: string, values: Values, version: n
   const part = only === undefined ? null : Object.hasOwn(SAVED_ALONE, only) && SAVED_ALONE[only].section === section.key ? SAVED_ALONE[only].keys : undefined
   if (part === undefined || (part && Object.keys(values ?? {}).some((k) => !(part as readonly string[]).includes(k)))) return { ok: false, error: 'This page is out of date. Reload it.' }
   const parsed = part ? null : parseSection(section, values)
-  if (parsed && !parsed.ok) return { ok: false, error: 'Some fields need a look before saving.', errors: parsed.errors }
+  if (parsed && !parsed.ok) return { ok: false, error: 'Fix the marked fields, then save.', errors: parsed.errors }
   // Only a PIN code this save really adds to the list counts as taken (checked against the row below, in the transaction).
   const blocked = (parsed?.patch as Record<string, unknown> | undefined)?.codBlockedPincodes
   const candidate = section.key === 'payments' && typeof took === 'string' && /^[1-9]\d{5}$/.test(took) && Array.isArray(blocked) && blocked.includes(took) ? took : null
@@ -123,9 +123,9 @@ export async function saveSection(sectionKey: string, values: Values, version: n
     revalidatePath('/console', 'layout')
     return { ok: true, version: r.value.version, ...(r.value.unrated ? { unrated: r.value.unrated } : {}) }
   } catch (err) {
-    if (err instanceof FieldErrors) return { ok: false, error: 'Some fields need a look before saving.', errors: err.errors }
-    if (err instanceof StaleRest) return { ok: false, error: 'Another field on this page needs fixing first. Nothing was changed.' }
-    if (err instanceof NeededWhenOpen) return { ok: false, error: 'Some fields need a look before saving.', errors: err.errors }
+    if (err instanceof FieldErrors) return { ok: false, error: 'Fix the marked fields, then save.', errors: err.errors }
+    if (err instanceof StaleRest) return { ok: false, error: 'Fix the field marked above, then save again. Nothing was changed.' }
+    if (err instanceof NeededWhenOpen) return { ok: false, error: 'Fix the marked fields, then save.', errors: err.errors }
     if (err instanceof OwnerOnly) return { ok: false, locked: true, error: refusalFor(err.page) }
     if (err instanceof VersionConflict) return { ok: false, conflict: true, error: 'Someone saved this page while you were editing. Reload to see their changes, then make yours again.' }
     console.error('[saveSection]', section.key, dbReason(err))
@@ -239,7 +239,7 @@ export async function changeAddress(slug: string): Promise<{ ok: true } | { ok: 
  */
 export async function saveShipCosts(input: ShipCostsInput): Promise<{ ok: true; confirmedOn: string } | { ok: false; error: string; errors?: Record<string, string> }> {
   const p = parseShipCosts(input)
-  if (!p.ok) return { ok: false, error: 'Some fields need a look before saving.', errors: p.errors as Record<string, string> }
+  if (!p.ok) return { ok: false, error: 'Fix the marked fields, then save.', errors: p.errors as Record<string, string> }
   const v = p.paise
   try {
     // Owners, admins, and a partner before handover (CAN_SET_COSTS, then seesCosts in the same transaction).

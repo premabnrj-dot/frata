@@ -459,8 +459,8 @@ Verify: `npm run verify:tenancy` passed (its last line); `npx vitest run src/dom
   read is gated on `ASK_PAGES`; every page in `OWNER_ONLY_SECTIONS` is in it). The store page also reads, in the one
   `pickupPlace` transaction, how many products use each type (one grouped statement), and passes `tiles={SELL_TILES}` and
   the per-pack counts (`inUse`) from the server.
-- `_components/sell-field.tsx` (new, client): the tiles, the warn lines and the "Save what you sell" button as drawn; the
-  chip and Ask the owner in the card's header when locked (PP1's block rule).
+- `_components/sell-field.tsx` (new, client): the tiles, the warn lines and the "Save what you sell" button as drawn; when
+  locked, the chip sits beside the card's title (PP1's block rule) and Ask the owner stays in the page header, as drawn.
 - `_components/settings-form.tsx`: the `'packs'` block renders `SellField` instead of the generic inputs and `LockedFacts`.
 
 Test first: `src/app/(console)/console/settings/__tests__/` asserts the lock is computed for 'store'.
@@ -481,7 +481,7 @@ Verify: `npm run e2e -- --only neel-settings,owner-only,signup,products-pr0` pas
 difference is fixed or goes into § Deviations, shown to the owner. Verify: the reviewers' verdicts.
 As built 2026-11-29: no Agent tool in the build session, so the comparison was done by hand from paired screenshots (the
 mockup's four states and the e2e flows' at 390 and 1280); the tiles, icons, order, pressed look, both warn lines, the save
-button and the locked state match; four differences are in § Deviations (owner seen: no). The three reviewer agents are
+button and the locked state match; five differences are in § Deviations (owner accepted 2026-11-29). The three reviewer agents are
 still owed before the release.
 
 ### C1c · Adding a category (the proof; no new category ships)
@@ -547,10 +547,13 @@ Version 3.11.0 → 3.12.0. Verify: `node scripts/check-skills.mjs` clean.
 ## Deviations
 | Mockup element | What was built | Reason | Owner seen |
 |---|---|---|---|
-| What you sell, locked: the chip "Only the owner or a Manager can edit" beside the page title "Store details" | the chip beside the card's title "What you sell"; Ask the owner in the page header, as drawn | the rest of Store details stays the partner's after handover; PP1's rule puts a block's chip by the block, so the page title would claim the whole page is locked | no |
-| The card's header: a hairline under "What you sell" | the `Section` card every Settings page uses, no hairline under the title | one card primitive across Settings (frata-design-language § Neel primitives); the mockup's generic card draws the rule on every card | no |
-| The chip: outlined words, no dot | PP1's `Badge` (a dot and the words), as on Policies, Business and GST, Contact and Invoices | the same chip on every owner-only page | no |
-| Tiles four across at 1280 | three across at 1280 (the same 140 px auto-fill rule) | the store preview takes the right column of every Settings page, which the mockup's frame leaves out; at 390 two across, as drawn | no |
+| What you sell, locked: the chip "Only the owner or a Manager can edit" beside the page title "Store details" | the chip beside the card's title "What you sell"; Ask the owner in the page header, as drawn | the rest of Store details stays the partner's after handover; PP1's rule puts a block's chip by the block, so the page title would claim the whole page is locked | yes, accepted 2026-11-29 |
+| The chip: outlined words, no dot | PP1's `Badge` (a dot and the words), as on Policies, Business and GST, Contact and Invoices | the same chip on every owner-only page | yes, accepted 2026-11-29 |
+| Tiles four across at 1280 | three across at 1280 (the same 140 px auto-fill rule) | the store preview takes the right column of every Settings page, which the mockup's frame leaves out; at 390 two across, as drawn | yes, accepted 2026-11-29 |
+| Ask the owner a small button (`btn sm`) | full size, the header's one action | PP1's approved mockup draws it full size in a page header (`2026-11-16-pp1-owner-only.html:489`) | yes, accepted 2026-11-29 |
+| The in-use line's apostrophe: straight `'` | the curly `’` | the console's words use the curly mark everywhere | yes, accepted 2026-11-29 |
+
+The hairline under the card title was not accepted (owner, 2026-11-29): it is built as drawn, on this card only.
 
 ## Debt
 - ~~`SELL_LABELS` (`sell-keys.ts`) has a test as its only reader once C1a·6 hands sign-up `SELL_TILES` (finding 8).~~ Paid

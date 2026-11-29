@@ -36,7 +36,10 @@ import type { Tile } from '@/domains/catalogue/packs'
 // Store details only: the Pickup PIN code field and its city lookup (O1·5), kept out of every other page's first load.
 const PincodeField = dynamic(() => import('./pincode-field').then((m) => m.PincodeField))
 // Store details only: What you sell's tiles and its own save (C1b·4); the tiles themselves come from the server.
-const SellField = dynamic(() => import('./sell-field').then((m) => m.SellField))
+const SellField = dynamic(() => import('./sell-field').then((m) => m.SellField), {
+  // The card's height while its script loads, so the page below does not jump.
+  loading: () => <Section flush className="h-[22rem] max-md:h-[26rem]" />,
+})
 // Only a partner of a store with an owner sees locked fields (PP1): drawn on the server, its script loads when shown.
 const LockedFacts = dynamic(() => import('./locked-facts').then((m) => m.LockedFacts))
 const PolicyPages = dynamic(() => import('./policy-pages').then((m) => m.PolicyPages))
@@ -113,7 +116,9 @@ export function SettingsForm({ sectionKey, head, initial, version: startVersion,
     return { ...facts, ...p, shopName: typeof p.name === 'string' && p.name ? p.name : facts.shopName }
   }, [section, values, facts])
 
-  const guard = useLeaveGuard(dirty)
+  // What you sell has its own save: its unsaved tiles are the page's to guard too.
+  const [sellDirty, setSellDirty] = useState(false)
+  const guard = useLeaveGuard(dirty || sellDirty)
 
   const set = (k: string, v: string | boolean) => { setValues((x) => ({ ...x, [k]: v })); setErrors((e) => { const { [k]: _, ...rest } = e; return rest }) }
 
@@ -160,8 +165,8 @@ export function SettingsForm({ sectionKey, head, initial, version: startVersion,
             // What you sell is its own card with its own save, as drawn (C1b·4): the page's save bar keeps its saved list.
             const packs = all.find((f) => f.kind === 'packs')
             if (packs) return sell ? (
-              <Section key={b.title} ariaLabel={b.title}>
-                <SellField tiles={sell.tiles} saved={(saved[packs.key] as string[] | undefined) ?? []} inUse={sell.inUse} locked={locked.includes(packs)} version={version}
+              <Section key={b.title} flush labelledBy="sell-h">
+                <SellField tiles={sell.tiles} saved={(saved[packs.key] as string[] | undefined) ?? []} inUse={sell.inUse} locked={locked.includes(packs)} version={version} onDirty={setSellDirty}
                   onSaved={(v, list) => { setVersion(v); setSaved((x) => ({ ...x, [packs.key]: list })); setValues((x) => ({ ...x, [packs.key]: list })) }} />
               </Section>
             ) : null
