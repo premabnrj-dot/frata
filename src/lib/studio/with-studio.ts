@@ -18,7 +18,7 @@ import { gateState } from '@/lib/admin/passkeys'
 //   the switcher chose (requireMember: never a URL) one where they are the partner (role `partner`), not a support visit.
 //   STUDIO_OPEN=partners (V3b K6): a live partner person (an owner, or a Lead assigned to the store) with their partner
 //   check, staff or not; the database admits them only while its own switch is on too (platform_switches
-//   'studio_partners', drizzle/0188). A Builder is never a `partner` member, so never here.
+//   'studio_partners', drizzle/0186). A Builder is never a `partner` member, so never here.
 // withStudio opens that store's transaction and asks the database to bind the person (app_studio_partner: the REAL step-
 // ups, the membership, the link, the assignment). Without a bind nothing is read: the partner lock is the database's.
 // =============================================================================

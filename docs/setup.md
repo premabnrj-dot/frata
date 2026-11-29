@@ -96,8 +96,8 @@ read-only) through `execute_sql` and paste its result in the release report: Sup
    password. Type **Sensitive**, **Production only**. Without it a Builder's pages say "Builder access isn’t set up yet"
    and read nothing.
 
-**Studio's runner login (V3b K6, `drizzle/0188`):** `frata_studio_cron` runs the Studio cron's ids-only lists and its
-unbound ends. With 0188: SQL Editor `alter role frata_studio_cron with password '<hex>';` (a NEW value), then Vercel
+**Studio's runner login (V3b K6, `drizzle/0186`):** `frata_studio_cron` runs the Studio cron's ids-only lists and its
+unbound ends. With 0186: SQL Editor `alter role frata_studio_cron with password '<hex>';` (a NEW value), then Vercel
 `DATABASE_URL_STUDIO_CRON` = the Transaction pooler URI with user `frata_studio_cron.szqwveysvbbxpjhjlnwl`, **Sensitive**,
 **Production only**. Without it Studio counts as not configured (closed) and the cron lists nothing. Opening Studio to
 partners: `docs/plans/2026-11-24-v3b-first.md` § K6, the owner's steps.

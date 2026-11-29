@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 
-/** A filter or period choice as a link, as drawn (mockup § All costs, § Payments): one place for its look. */
+/** A filter or period choice as a link (Admin › Costs, Cashflow; Console › Customers): one place for its look. */
 export function ChipLink({ href, current, children }: { href: string; current: boolean; children: ReactNode }) {
   return (
     <Link href={href} aria-current={current ? 'page' : undefined}

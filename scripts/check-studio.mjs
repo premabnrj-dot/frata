@@ -62,7 +62,7 @@ const DEFINERS = {
   app_studio_close_turn: ['src/lib/studio/advance.ts', 'src/lib/studio/sessions.ts'],
   app_studio_end_session: ['src/lib/studio/sessions.ts'],
   app_studio_settle_ended: ['src/lib/studio/sessions.ts'],
-  // V3b K6: the cron's ends and settles, the runner's login only (drizzle/0188).
+  // V3b K6: the cron's ends and settles, the runner's login only (drizzle/0186).
   app_studio_end_unbound: ['src/lib/studio/cron.ts'],
   app_studio_settle_ended_unbound: ['src/lib/studio/cron.ts'],
   app_studio_session_facts: ['src/lib/studio/cron.ts'],

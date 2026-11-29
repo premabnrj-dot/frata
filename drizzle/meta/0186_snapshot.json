@@ -1,6 +1,6 @@
 {
-  "id": "a70d7c47-e2e8-4c5e-a9f6-31efaa4d9f25",
-  "prevId": "fbb9c770-3489-4006-8887-656383552b48",
+  "id": "bb4946a0-56c9-4fef-8add-97e8fe5d928d",
+  "prevId": "3b5bd8b7-dda1-4562-8cc8-5d937444dc55",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -16371,6 +16371,10 @@
         "shop_customers_name": {
           "name": "shop_customers_name",
           "value": "length(\"shop_customers\".\"name\") between 1 and 80"
+        },
+        "shop_customers_source": {
+          "name": "shop_customers_source",
+          "value": "\"shop_customers\".\"source\" is null or \"shop_customers\".\"source\" in ('ekcode', 'email', 'checkout', 'import')"
         }
       },
       "isRLSEnabled": false

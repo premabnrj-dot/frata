@@ -5,7 +5,7 @@ import { NoMatch } from '@/components/ui/empty'
 import { KIND_WORDS, type CashKind } from '@/domains/admin/cash'
 import { monthKey } from '@/domains/time/month'
 import type { Line, Movements } from '@/lib/admin/cash'
-import { ChipLink } from '../../_components/chip-link'
+import { ChipLink } from '@/components/data/chip-link'
 import { dayText, inrText, monthShortName } from '../format'
 import { EntryMore, MarkReceivedButton } from './forms'
 

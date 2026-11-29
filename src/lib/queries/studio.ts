@@ -7,6 +7,10 @@ import { isToolName } from '@/domains/studio/tools'
 import { WORK_WORDS } from '@/domains/studio/words'
 import { studioMessages, studioProposals, studioSessions, studioToolCalls, studioTurns } from '@/lib/db/schema-studio'
 import { withStudio, type StudioOk } from '@/lib/studio/with-studio'
+import { partnerCan } from '@/domains/partners/team'
+import { partnerLinks } from '@/lib/db/schema-partners'
+import { withTenant } from '@/lib/db/tenant'
+import type { PartnerOk } from '@/lib/auth/require-partner'
 
 // =============================================================================
 // FILE: src/lib/queries/studio.ts — WHAT STUDIO'S CHAT READS (plan docs/plans/2026-11-22-v3a-runtime.md R7, § The first
@@ -73,4 +77,14 @@ export function studioChat(auth: StudioOk, after: number | null): Promise<Chat> 
       } : null,
     }
   })
+}
+
+/** What the composer needs beside a credit refusal (V3b § 3): whether this person may buy and raise (the owner and a
+ *  Manager, `partnerCan`), the owner's first name for a Lead's "Ask Kabir …", and the store's link for Raise by 50.
+ *  The link is read here by the store's host tenant, never taken from the client; the action re-checks it. */
+export type StudioCredits = { owner: boolean; ownerFirst: string; linkId: string | null }
+export async function studioCredits(auth: StudioOk, partner: PartnerOk): Promise<StudioCredits> {
+  const [link] = await withTenant(auth.tenantId, (tx) => tx.select({ id: partnerLinks.id }).from(partnerLinks)
+    .where(and(eq(partnerLinks.tenantId, auth.tenantId), isNull(partnerLinks.removedAt)))).catch(() => [])
+  return { owner: partnerCan(partner.partner.memberRole, 'credits'), ownerFirst: (partner.partner.name || 'the owner').split(' ')[0] ?? 'the owner', linkId: link?.id ?? null }
 }

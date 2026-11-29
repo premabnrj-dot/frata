@@ -1,0 +1,1 @@
+ALTER TABLE "shop_customers" ADD CONSTRAINT "shop_customers_source" CHECK ("shop_customers"."source" is null or "shop_customers"."source" in ('ekcode', 'email', 'checkout', 'import'));

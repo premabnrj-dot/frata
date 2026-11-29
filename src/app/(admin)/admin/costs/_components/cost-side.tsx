@@ -5,7 +5,7 @@ import { paise } from '@/domains/money/paise'
 import { formatInr } from '@/lib/format'
 import { amountText, dayText, inputOf, whenOf } from '../format'
 import type { VendorFigure } from '@/lib/admin/costs'
-import { CostFrame } from './cost-frame'
+import { RecordFrame as CostFrame } from '@/components/data/record-frame'
 import { CostFooter, CostHeaderMenu, UndoPaymentButton, type CostFacts } from './forms'
 import { paidTarget } from './overview'
 

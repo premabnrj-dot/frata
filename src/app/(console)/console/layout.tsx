@@ -122,6 +122,8 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
   const rail = railFrom((await cookies()).get('rail')?.value)
   const home: NavItem = { href: '/console', label: 'Home', icon: 'home', exact: true }
   const orders: NavItem = { href: '/console/orders', label: 'Orders', icon: 'orders', badge: pill }
+  // Customers CM·1: everyone with a placed order (shop.work, as Orders; the accountant's console is GST alone).
+  const customers: NavItem = { href: '/console/customers', label: 'Customers', icon: 'staff' }
   const products: NavItem = { href: '/console/products', label: 'Products', icon: 'products' }
   const collections: NavItem = { href: '/console/collections', label: 'Collections', icon: 'collections' }
   const settings: NavItem = { href: '/console/settings', label: 'Settings', icon: 'settings' }
@@ -151,11 +153,11 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
   // page), so the layout reads nothing more per page. The accountant's console is GST alone.
   const accountant = accountantRole(role)
   const groups: NavGroup[] = accountant ? [{ label: 'Taxes', items: [gst] }]
-    : [{ label: 'Today', items: [home, orders, noticesItem, analytics] }, { label: 'Catalogue', items: [products, collections] }, { label: 'Store', items: [offers, content, look, search, apps, settings, activity] }]
+    : [{ label: 'Today', items: [home, orders, customers, noticesItem, analytics] }, { label: 'Catalogue', items: [products, collections] }, { label: 'Store', items: [offers, content, look, search, apps, settings, activity] }]
   const foot: NavItem[] = [{ href: '/console/preview', label: 'Preview store', icon: 'external' }]
   if (auth.staffRole !== null && !supportSessionId) foot.push({ href: '/admin', label: 'Frrata Admin', icon: 'admin' })
   return (
-    <AppShell title={tenantName} navLabel="Console" groups={groups} tabs={accountant ? [gst] : [home, orders, products]} more={accountant ? [] : [noticesItem, analytics, collections, offers, content, look, search, apps, settings, activity]} foot={accountant ? [] : foot}
+    <AppShell title={tenantName} navLabel="Console" groups={groups} tabs={accountant ? [gst] : [home, orders, products]} more={accountant ? [] : [customers, noticesItem, analytics, collections, offers, content, look, search, apps, settings, activity]} foot={accountant ? [] : foot}
       email={auth.email} tenantId={tenantId} places={places} subtitle={address} rail={rail}
       banner={visit ? <SupportBanner storeName={tenantName} visit={visit} now={now} />
         : building ? <BuildingBanner shop={tenantName} tenantId={tenantId} inviteEmail={building.inviteEmail} /> : undefined}>

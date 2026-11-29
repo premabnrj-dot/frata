@@ -1,5 +1,5 @@
 {
-  "id": "fbb9c770-3489-4006-8887-656383552b48",
+  "id": "28ccd51b-6196-4806-9369-3a2b50763591",
   "prevId": "c16fe605-8b65-4c97-a86f-6b0b7278da6f",
   "version": "7",
   "dialect": "postgresql",
@@ -16371,6 +16371,10 @@
         "shop_customers_name": {
           "name": "shop_customers_name",
           "value": "length(\"shop_customers\".\"name\") between 1 and 80"
+        },
+        "shop_customers_source": {
+          "name": "shop_customers_source",
+          "value": "\"shop_customers\".\"source\" is null or \"shop_customers\".\"source\" in ('ekcode', 'email', 'checkout', 'import')"
         }
       },
       "isRLSEnabled": false
@@ -17478,7 +17482,7 @@
       "checkConstraints": {
         "platform_switches_key": {
           "name": "platform_switches_key",
-          "value": "\"platform_switches\".\"key\" in ('passkeys_off', 'studio_partners')"
+          "value": "\"platform_switches\".\"key\" in ('passkeys_off')"
         },
         "platform_switches_reason": {
           "name": "platform_switches_reason",

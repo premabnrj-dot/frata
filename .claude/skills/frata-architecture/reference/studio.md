@@ -24,10 +24,10 @@ Read with `SKILL.md` § Studio's agent (the rules) and `docs/plans/2026-11-22-v3
   with room for its longest step; an end holds the turn's reserve, and its final cost settles once the runtime has stopped
   (`app_studio_settle_ended`: Stop after its interrupt, bound and uncapped; the clean-up after archive, capped at the
   reserve; `measure.ts` is the one settle delta). A fresh start checks `agentMatches()` first. Migrations 0166–0167.
-  The cron runs as its own login, `frata_studio_cron` (`src/lib/db/studio-cron.ts`, V3b K6, 0188): the ids-only lists and
+  The cron runs as its own login, `frata_studio_cron` (`src/lib/db/studio-cron.ts`, V3b K6, 0186): the ids-only lists and
   the unbound ends and settles (`app_studio_end_unbound`, `app_studio_settle_ended_unbound`) are its alone; the app's
   login ends or settles only the bound person's own session. Without `DATABASE_URL_STUDIO_CRON` Studio is not configured.
-- **The door for partners (V3b K6, 0187–0188)**: `STUDIO_OPEN` is `off`, `staff` or `partners`; `partners` needs
+- **The door for partners (V3b K6, 0185–0186)**: `STUDIO_OPEN` is `off`, `staff` or `partners`; `partners` needs
   `STUDIO_ANTHROPIC_WORKSPACE=studio` and the runner's login, and the database's own switch (`platform_switches`
   `studio_partners`). Then an owner or an assigned Lead who is not staff binds on their live partner step-up (never on
   passkeys-off alone); staff as before. The bind refuses a Supabase session not live in `auth.sessions`; a store's partner
