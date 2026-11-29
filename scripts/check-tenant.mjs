@@ -150,6 +150,8 @@ for (const file of walk('src')) {
   // 6f. Customers CM·1: a shop's customer list (names, phones, what they spent) is console-only. Shopper code, the Storefront API,
   // modules' API files and a Builder's preview never import it (docs/plans/2026-11-29-customers.md task 5).
   if ((shopper || apiFile0(file)) && /queries\/customers-list['"]/.test(text)) failures.push(`${file}  shopper or API code imports the console's customer list — it is the merchant's own`)
+  // Bring your store's past orders are history for the merchant and COD risk only (SI·1 task 3): never a shopper's or the API's.
+  if ((shopper || apiFile0(file)) && /\bpastOrders\b|\bpast_orders\b|lib\/import\/store['"]/.test(text)) failures.push(`${file}  shopper or API code reads past orders — they are the merchant's history, read by COD risk and the console only`)
   // 6b. Shopper reads name their columns: a bare select() or returning() would carry unit_cost along (storefront review 2026-11-07).
   if ((shopperRead || file.startsWith('src/app/api/shop/')) && (/\.select\(\s*\)/.test(text) || /\.selectDistinct\(\s*\)/.test(text) || /\.returning\(\s*\)/.test(text) || /getTableColumns/.test(text))) {
     failures.push(`${file}  shopper read with a bare select() or returning() — name the columns a shopper sees`)

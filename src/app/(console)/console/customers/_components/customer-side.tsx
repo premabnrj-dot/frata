@@ -34,6 +34,7 @@ export function CustomerSide({ c, now, closeHref, prevHref, nextHref, prefix }: 
         <dt className="text-muted-foreground">Pays</dt><dd>{paysWords(c.cod, c.online)}</dd>
         <dt className="text-muted-foreground">Order updates</dt><dd>{c.updates ? `Agreed at checkout, ${dayWords(c.updates.at, now).replace(/^(Today|Yesterday)$/, (w) => w.toLowerCase())}` : 'Not asked'}</dd>
         <dt className="text-muted-foreground">EkCode</dt><dd>{c.ekcode ? 'Signs in with EkCode' : 'Not signed in'}</dd>
+        {c.oldStore ? <><dt className="text-muted-foreground">Old store</dt><dd>{c.oldStore} {c.oldStore === 1 ? 'order' : 'orders'}</dd></> : null}
       </dl>
       <ul className="divide-y divide-line-soft" aria-label={`Orders from ${c.name}`}>
         {c.orderList.map((o) => (
