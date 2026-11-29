@@ -6,9 +6,7 @@ import { orderEdits } from '@/lib/db/schema-edits'
 import { emailMessages, emailShops, emailSuppressions, shopEmails } from '@/lib/db/schema-email'
 import { enqueue, GiveUp, Later, type OutboxRow } from '@/lib/outbox'
 import { shopSettingsFor } from '@/lib/queries/storefront'
-import { shopLook } from '@/lib/queries/shop-look'
-import { themeOf } from '@/lib/themes/page-look'
-import { manifestsFor } from '@/lib/themes/manifests'
+import { emailLookAccent } from '@/lib/theme-seam/colours'
 import { EMAIL_SHOP_DOMAIN, SES_CONFIG_SHOPS } from '@/lib/env'
 import { paperAccent } from '@/domains/documents/paper'
 import { ORDER_MESSAGES, type OrderMessage } from '@/domains/messaging/events'
@@ -70,8 +68,7 @@ export async function sendOrderEmail(row: OutboxRow): Promise<void> {
   }
   const shop = await shopSettingsFor(tenantId)
   if (!shop) throw new GiveUp('no store')
-  const [look, src] = await Promise.all([shopLook(tenantId).catch(() => null), manifestsFor(tenantId)])
-  const look$ = await emailBrand(tenantId, paperAccent(themeOf(shop, look, src).schemes.paper.accent), shop.logoUrl, now)
+  const look$ = await emailBrand(tenantId, paperAccent(await emailLookAccent(tenantId, shop)), shop.logoUrl, now)
   const accent = look$.accent
 
   const job = await withTenant(tenantId, async (tx) => {

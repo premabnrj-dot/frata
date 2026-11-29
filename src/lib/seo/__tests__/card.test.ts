@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { cardHash, cardOf, collectionCard, parseCardPath, productCard, shopCard } from '../card'
-import type { ResolvedTheme } from '@/domains/themes/types'
+import type { Tint } from '@/lib/theme-seam/colours'
 import type { StoreCard, StoreCatalogue, StoreCollection, StoreShop } from '@/lib/queries/storefront'
 
 const now = new Date('2026-11-09T10:00:00+05:30')
-const theme = { schemes: { tint: { bg: '#f3e7d7', text: '#1c1917', sub: '#57534e' } } } as unknown as ResolvedTheme
+const theme: Tint = { bg: '#f3e7d7', text: '#1c1917', sub: '#57534e' }
 const shop = { shopName: 'Kesar Studio', codOn: true, returnKind: 'exchange_or_refund', returnDays: 7 } as unknown as StoreShop
 const v = (price: number, stock: number, compareAt: number | null = null) => ({ id: `v${price}${stock}`, values: ['M'], sku: null, price, compareAt, mrp: null, stock, whenOut: 'stop', shipsBy: null, leadMinDays: null, leadMaxDays: null, preorderFull: false, restockedAt: null }) as unknown as StoreCard['variants'][number]
 const img = (n: string) => ({ id: n, base: `https://s.public.blob.vercel-storage.com/tenants/t/products/${n}`, widths: [400, 800, 1200], width: 1200, height: 1500, optionValue: null, alt: '' })

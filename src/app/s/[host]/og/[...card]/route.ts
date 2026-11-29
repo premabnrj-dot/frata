@@ -67,7 +67,7 @@ export async function GET(req: Request, { params }: { params: Params }) {
   if (!src) return NOT_FOUND()
 
   const [theme, brand] = await Promise.all([shopTheme(shop), shopBrand(shop.id).catch((e: unknown) => { console.error('[shop brand]', e instanceof Error ? e.name : 'error'); return null })])
-  const content = cardOf(shop, src, theme, now, brand?.record ?? null)
+  const content = cardOf(shop, src, theme.schemes.tint, now, brand?.record ?? null)
   const hash = cardHash(content)
   const currentPath = p.kind === 'shop' ? `/og/shop/${hash}.jpg` : `/og/${p.kind}/${p.id}/${hash}.jpg`
 

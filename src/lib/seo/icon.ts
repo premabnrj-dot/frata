@@ -1,6 +1,6 @@
 import 'server-only'
 import { createHash } from 'node:crypto'
-import type { ResolvedTheme } from '@/domains/themes/types'
+import type { Tint } from '@/lib/theme-seam/colours'
 import type { StoreShop } from '@/lib/queries/storefront'
 import type { ShopBrand } from '@/lib/queries/brand'
 import { rasterLogo } from '@/lib/media/brand-files'
@@ -23,14 +23,14 @@ export type IconContent = { logo: string | null; initial: string; bg: string; fg
  * logo as its PNG rendition, which the icon route can draw), or, with no logo, the first letter on the accent (spec § 5).
  * A theme shop's is unchanged.
  */
-export function iconContent(shop: StoreShop, theme: ResolvedTheme, brand: ShopBrand | null = null): IconContent {
+export function iconContent(shop: StoreShop, tint: Tint, brand: ShopBrand | null = null): IconContent {
   const initial = [...shop.shopName.trim()][0]?.toUpperCase() ?? 'S'
   if (brand) {
     const main = brand.record.logos.main, p = brand.record.palette
     const logo = rasterLogo(shop.id, main)
     return logo ? { logo, initial, bg: p.bg, fg: p.text } : { logo: null, initial, bg: p.accent, fg: p.on }
   }
-  return { logo: shop.logoUrl, initial, bg: theme.schemes.tint.bg, fg: theme.schemes.tint.text }
+  return { logo: shop.logoUrl, initial, bg: tint.bg, fg: tint.text }
 }
 
 export const iconHash = (c: IconContent) => createHash('sha256').update(JSON.stringify([ICON_VERSION, c])).digest('hex').slice(0, 16)

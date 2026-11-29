@@ -33,13 +33,11 @@ vi.mock('@/lib/payments/razorpay', async (orig) => ({ ...(await orig<typeof impo
   orderPayments: async () => ({ ok: true as const, items: [] }) }))
 vi.mock('@/lib/payments/keys', async (orig) => ({ ...(await orig<typeof import('@/lib/payments/keys')>()), canTakeOnline: (k: unknown) => !!k }))
 vi.mock('@/lib/queries/addresses', async (orig) => ({ ...(await orig<typeof import('@/lib/queries/addresses')>()), hostApprovedIn: async () => true }))
-// The edited email's sender, with SES and the shop's cached look stubbed (Next's cache is not there in a test).
+// The edited email's sender, with SES and the seam's colours stubbed (Next's cache is not there in a test).
 process.env.EMAIL_SHOP_DOMAIN ??= 'mail.frata.test'
 const sent: string[] = []
 vi.mock('@/lib/email/ses', async (orig) => ({ ...(await orig<typeof import('@/lib/email/ses')>()), sendEmail: async (m: { subject: string }) => { sent.push(m.subject); return { ok: true as const, providerId: `p-${sent.length}` } } }))
-vi.mock('@/lib/themes/page-look', async (orig) => ({ ...(await orig<typeof import('@/lib/themes/page-look')>()), themeOf: () => ({ schemes: { paper: { accent: '#1C1917' } } }) }))
-vi.mock('@/lib/themes/manifests', async (orig) => ({ ...(await orig<typeof import('@/lib/themes/manifests')>()), manifestsFor: async () => ({}) }))
-vi.mock('@/lib/queries/shop-look', async (orig) => ({ ...(await orig<typeof import('@/lib/queries/shop-look')>()), shopLook: async () => null }))
+vi.mock('@/lib/theme-seam/colours', () => ({ emailLookAccent: async () => '#1C1917' }))
 vi.mock('@/lib/queries/storefront', async (orig) => ({ ...(await orig<typeof import('@/lib/queries/storefront')>()), refreshSoldOut: async () => 'now' as const,
   shopSettingsFor: async () => ({ publishedAt: new Date(), supportEmail: 'help@kesar.test', shopName: 'Int order edit', slug: 'int-ed', host: 'int-ed.frata.test' }),
   collectionMembers: async (t: string) => (await import('@/lib/db/tenant')).withTenant(t, async (tx) => (await import('@/lib/catalogue/collection-members')).collectionMembersIn(tx, t)) }))
