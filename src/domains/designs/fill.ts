@@ -15,7 +15,7 @@ import { ALL_SECTION_SCHEMES, BLOCK_ID, MAX_TILES } from './fill-facts'
 // The ids and caps live in fill-facts.ts, which a browser may load (no zod).
 export * from './fill-facts'
 
-const id = z.string().regex(/^[a-z0-9-]{1,40}$/)
+const id = z.string().regex(BLOCK_ID)
 const text = (max: number) => z.string().max(max)
 const scheme = z.enum(ALL_SECTION_SCHEMES).default('paper')
 /** A short label above a section's heading (theme Signal: shown as a pill or plain where the theme offers labels). */

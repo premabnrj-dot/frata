@@ -28,7 +28,7 @@ import * as saysOnline from '../checkout/says-online'
 // server its original, which re-exports the half. They must be ONE value, never a copy that drifts: each name a half
 // exports is the very same object in the original. (check:layers keeps each half zod-free.)
 const pairs: [string, Record<string, unknown>, Record<string, unknown>][] = [
-  ['content/kinds', kinds, kindsFacts], ['content/menus', menus, menusFacts], ['pages/templates', templates, templatesFacts], ['designs/fill', fill, fillFacts],['themes/sections', sections, sectionsFacts],
+  ['content/kinds', kinds, kindsFacts], ['content/menus', menus, menusFacts], ['pages/templates', templates, templatesFacts], ['designs/fill', fill, fillFacts], ['themes/sections', sections, sectionsFacts],
   ['themes/site', site, siteFacts], ['themes/layer', layer, layerFacts], ['catalogue/stories', stories, storiesFacts],
   ['catalogue/product-form', productForm, readiness], ['orders/documents', documents, printCap],
   ['checkout/discounts', discounts, discountStyles], ['checkout/offer-text', offerText, saysOnline],
