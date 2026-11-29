@@ -21,6 +21,10 @@ export type PolicyRows = (typeof POLICY_ROWS)[number]
 /** The closed set, in the order the console lists blocks that are off (mockup screen 8). */
 export const TRUST_KEYS = ['delivery', 'returns', 'cod', 'secure', 'gst'] as const
 export type TrustKey = (typeof TRUST_KEYS)[number]
+/** What the `trust` column may hold (its CHECK, schema-brand.ts): the closed set plus `freeship`, which the column takes
+ *  first (S5a·1, an additive migration applied before the code that writes it) and S5a·7 moves into TRUST_KEYS. Until
+ *  then no save writes it (`checkoutProblems` refuses it) and a read drops it (`isTrustKey`). */
+export const STORED_TRUST_KEYS = [...TRUST_KEYS, 'freeship'] as const
 export const MAX_TRUST = 4
 /** A block's name where the store's settings give it no words (its fact is off): the console lists it, a page never draws it. */
 export const TRUST_NAMES: Record<TrustKey, string> = { delivery: 'Delivery days', returns: 'Returns', cod: 'Pay on delivery', secure: 'Secure payment by Razorpay', gst: 'GST invoice on every order' }

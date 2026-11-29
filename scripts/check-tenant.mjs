@@ -353,9 +353,15 @@ const BUILDER_COLUMNS = {
   brand_tokens: 'tenant_id logo_mark_url logo_stacked_url logo_reversed_url color_bg color_panel color_text color_muted color_accent color_on color_edge color_line color_good color_warn color_bad font_display font_body radius density',
   // Checkout design (one-address P2·1, drizzle/*_checkout_design.sql): the live design a Builder previews beside the
   // record. Never `previous` or `updated_by`.
-  checkout_design: 'tenant_id header back_link policy_rows trust heading thanks',
+  checkout_design: 'tenant_id header back_link policy_rows trust heading thanks'
+    // + S5a·1 (2026-11-29, drizzle/0192_checkout_slots.sql): the links flag, the order-placed photo's media id and the
+    // menus the owner approved (labels and store paths the live pages already show).
+    + ' site_links placed_photo site_links_approved',
   // + one-address P2·6: the public delivery, returns and Pay on delivery facts a checkout preview's trust blocks name.
-  shop_settings: 'tenant_id logo_url dispatch_days metro_days rest_days return_kind return_days cod_on cod_max',
+  shop_settings: 'tenant_id logo_url dispatch_days metro_days rest_days return_kind return_days cod_on cod_max'
+    // + S5a·1 (2026-11-29, drizzle/0192_checkout_slots.sql): the store's refund time, which the policy, the returns block
+    // and the trust line state. Never a ship_cost_* column (ADR-0003, ADR-0015).
+    + ' refund_days_min refund_days_max',
   // + V3b K7 (owner 2026-11-29, "builders yes"; drizzle/*_studio_builders.sql): what became of a Studio card's waiting
   // change, its decision only. Never the change's record, summary or who proposed or decided it.
   brand_proposals: 'id tenant_id decision',
@@ -383,7 +389,10 @@ for (const f of readdirSync('drizzle').filter(f => f.endsWith('.sql'))) {
   const body = readFileSync(join('drizzle', f), 'utf8').split(/\r?\n/).filter(l => !l.trim().startsWith('--')).join('\n').toLowerCase()
   for (const m of body.matchAll(/grant\s+([^;]*?)\bto\s+([^;]*\bfrata_builder\b[^;]*);/g)) {
     const what = m[1].trim()
-    const ok = (f === '0187_studio_builders.sql' && (BUILDER_STUDIO.some((r) => r.test(what)) || builderSelectOk(what))) || /_builders_access\.sql$|_brand_record\.sql$|_checkout_design\.sql$/.test(f) && (
+    const ok = (f === '0187_studio_builders.sql' && (BUILDER_STUDIO.some((r) => r.test(what)) || builderSelectOk(what)))
+      // S5a·1 (2026-11-29): its own file by its exact name, never a looser pattern (tenancy review HIGH).
+      || (f === '0192_checkout_slots.sql' && builderSelectOk(what))
+      || /_builders_access\.sql$|_brand_record\.sql$|_checkout_design\.sql$/.test(f) && (
       /^usage on schema public$/.test(what)
       || /^execute on function (app_member_role\(\)|app_current_tenant\(\))$/.test(what)
       || builderSelectOk(what))

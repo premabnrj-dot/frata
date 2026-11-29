@@ -4084,8 +4084,8 @@ do $$ declare r record; allowed jsonb := '{
   "collection_products": ["tenant_id","collection_id","product_id"],
   "product_attributes": ["tenant_id","product_id","attribute","values"],
   "brand_tokens": ["tenant_id","logo_mark_url","logo_stacked_url","logo_reversed_url","color_bg","color_panel","color_text","color_muted","color_accent","color_on","color_edge","color_line","color_good","color_warn","color_bad","font_display","font_body","radius","density"],
-  "checkout_design": ["tenant_id","header","back_link","policy_rows","trust","heading","thanks"],
-  "shop_settings": ["tenant_id","logo_url","dispatch_days","metro_days","rest_days","return_kind","return_days","cod_on","cod_max"],
+  "checkout_design": ["tenant_id","header","back_link","policy_rows","trust","heading","thanks","site_links","placed_photo","site_links_approved"],
+  "shop_settings": ["tenant_id","logo_url","dispatch_days","metro_days","rest_days","return_kind","return_days","cod_on","cod_max","refund_days_min","refund_days_max"],
   "brand_proposals": ["id","tenant_id","decision"],
   "studio_sessions": ["id","tenant_id","partner_id","user_id","created_at","ended_at","runtime_id"],
   "studio_turns": ["id","tenant_id","partner_id","session_id","sent_at","started_at","ended_at","paused_at","failed_at","failed_reason"],
@@ -7997,4 +7997,104 @@ do $$ declare U uuid := 'a1080000-0000-0000-0000-000000000012'; late uuid := 'c1
   if not app_partner_pk_redeem(U, raced, repeat('b', 64)) then raise exception 'FAIL: 112 the right code on the browser that asked was refused'; end if;
 end $$;
 rollback;
-\echo 'tenancy proof — all checks passed (through § 112)'
+-- § 113 · S5a·1 (drizzle/0192_checkout_slots.sql; docs/plans/2026-11-29-s5a-policies-and-checkout.md § S5a·1, tenancy
+-- review 2026-11-29). The store's refund time is a setting (1 ≤ min ≤ max ≤ 30) a Builder reads only in its own store and
+-- Admin reads under its table read; checkout_design's links flag, order-placed photo and approved menus are written by
+-- frata_app only (in its own store), read by a Builder only in its own store, never by Admin; the trust set takes
+-- freeship; a menus change waits like a checkout change, only its store sees it, and its owner's line points at Brand ›
+-- Checkout; Admin holds nothing on brand_proposals.
+begin;
+insert into tenants (id, slug, name) values
+  ('c1130000-0000-0000-0000-000000000001', 'proof-113-a', 'Proof 113 A'), ('c1130000-0000-0000-0000-000000000002', 'proof-113-b', 'Proof 113 B');
+insert into shop_settings (tenant_id, refund_days_min, refund_days_max) values
+  ('c1130000-0000-0000-0000-000000000001', 3, 4), ('c1130000-0000-0000-0000-000000000002', 10, 14);
+insert into members (tenant_id, user_id, role) values ('c1130000-0000-0000-0000-000000000001', 'a1130000-0000-0000-0000-0000000000b1', 'owner');
+insert into checkout_design (tenant_id) values ('c1130000-0000-0000-0000-000000000001'), ('c1130000-0000-0000-0000-000000000002');
+set local role frata_app;
+do $$ declare a constant uuid := 'c1130000-0000-0000-0000-000000000001'; b constant uuid := 'c1130000-0000-0000-0000-000000000002'; n int; m uuid; nid uuid;
+begin
+  perform set_config('app.tenant_id', a::text, true);
+  -- the refund time's CHECK
+  if (select (refund_days_min, refund_days_max) from shop_settings) is distinct from (3::smallint, 4::smallint) then raise exception 'FAIL: 113 A reads another refund time'; end if;
+  begin update shop_settings set refund_days_min = 8, refund_days_max = 7; raise exception 'FAIL: 113 a refund time of 8 to 7'; exception when check_violation then null; end;
+  begin update shop_settings set refund_days_max = 31; raise exception 'FAIL: 113 a refund time past 30 days'; exception when check_violation then null; end;
+  begin update shop_settings set refund_days_min = 0; raise exception 'FAIL: 113 a refund time of 0 days'; exception when check_violation then null; end;
+  update shop_settings set refund_days_min = 5, refund_days_max = 7;
+  update shop_settings set refund_days_min = 1, refund_days_max = 30 where tenant_id = b; get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL: 113 A changed B''s refund time'; end if;
+  -- the new design columns: A's own row only; the CHECKs hold
+  if (select (site_links, placed_photo, site_links_approved) from checkout_design) is distinct from (false, null::uuid, null::jsonb) then raise exception 'FAIL: 113 the new columns'' defaults'; end if;
+  update checkout_design set site_links = true, placed_photo = gen_random_uuid(), trust = array['freeship','returns'],
+    site_links_approved = '{"main":{"version":3,"links":[{"label":"Sale","path":"/collections/sale"}]},"footer":null}';
+  update checkout_design set site_links = true, placed_photo = gen_random_uuid(), site_links_approved = '{}' where tenant_id = b; get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL: 113 A changed B''s links or photo'; end if;
+  begin update checkout_design set trust = array['foo']; raise exception 'FAIL: 113 a trust block off the set'; exception when check_violation then null; end;
+  begin update checkout_design set site_links_approved = '[]'; raise exception 'FAIL: 113 approved menus that are not an object'; exception when check_violation then null; end;
+  begin update checkout_design set site_links_approved = jsonb_build_object('main', (select string_agg(md5(i::text), '') from generate_series(1, 140) i));
+    raise exception 'FAIL: 113 approved menus over 4096 bytes'; exception when check_violation then null; end;
+  begin update checkout_design set site_links_approved = jsonb_build_object('main', repeat('a', 5000));
+    raise exception 'FAIL: 113 approved menus over 4096 bytes (one that compresses)'; exception when check_violation then null; end;
+  -- a menus change waits beside a checkout change, one open of each kind; its line points at Brand › Checkout
+  insert into brand_proposals (tenant_id, kind, record, summary, base_version, proposed_by) values (a, 'checkout', '{}', 'The website links.', 1, 'a1130000-0000-0000-0000-0000000000a1');
+  insert into brand_proposals (tenant_id, kind, record, summary, base_version, proposed_by)
+    values (a, 'menus', '[{"key":"main","version":4}]', 'The website’s menus on checkout and policy pages.', 1, 'a1130000-0000-0000-0000-0000000000a1') returning id into m;
+  begin insert into brand_proposals (tenant_id, kind, record, summary, base_version, proposed_by) values (a, 'menus', '[]', 'x', 1, gen_random_uuid());
+    raise exception 'FAIL: 113 two open menus changes'; exception when unique_violation then null; end;
+  nid := app_brand_notice(m);
+  if nid is null or not exists (select 1 from notices where id = nid and href = '/console/brand/checkout' and source_kind = 'brand' and source_id = m)
+    then raise exception 'FAIL: 113 the menus line points elsewhere'; end if;
+  perform set_config('app.tenant_id', b::text, true);
+  if exists (select 1 from brand_proposals) then raise exception 'FAIL: 113 B sees A''s menus change'; end if;
+  if (select (site_links, placed_photo) from checkout_design) is distinct from (false, null::uuid) then raise exception 'FAIL: 113 B''s design moved'; end if;
+  if (select refund_days_max from shop_settings) <> 14 then raise exception 'FAIL: 113 B''s refund time moved'; end if;
+end $$;
+reset role;
+-- The Builder: the refund time and the new design columns, its own store only, with its role set; never a ship cost.
+set local role frata_builder;
+do $$ declare n int; begin
+  perform set_config('app.tenant_id', 'c1130000-0000-0000-0000-000000000001', true);
+  select count(*) into n from (select refund_days_min, refund_days_max from shop_settings) x;
+  if n <> 0 then raise exception 'FAIL: 113 a Builder read the refund time with no role set'; end if;
+  perform set_config('app.member_role', 'builder', true);
+  select count(*) into n from (select tenant_id, refund_days_min, refund_days_max from shop_settings) x;
+  if n <> 1 then raise exception 'FAIL: 113 the Builder sees % refund times', n; end if;
+  if (select refund_days_max from shop_settings) <> 7 then raise exception 'FAIL: 113 the Builder read another store''s refund time'; end if;
+  select count(*) into n from (select site_links, placed_photo, site_links_approved from checkout_design where site_links) x;
+  if n <> 1 then raise exception 'FAIL: 113 the Builder sees % designs with links', n; end if;
+  begin perform ship_cost_return from shop_settings; raise exception 'FAIL: 113 the Builder read a ship cost'; exception when insufficient_privilege then null; end;
+  begin perform previous from checkout_design; raise exception 'FAIL: 113 the Builder read previous'; exception when insufficient_privilege then null; end;
+  begin update checkout_design set site_links = false; raise exception 'FAIL: 113 the Builder wrote the links flag'; exception when insufficient_privilege then null; end;
+  begin update shop_settings set refund_days_max = 9; raise exception 'FAIL: 113 the Builder wrote the refund time'; exception when insufficient_privilege then null; end;
+  perform set_config('app.tenant_id', 'c1130000-0000-0000-0000-000000000002', true);
+  select count(*) into n from (select site_links, placed_photo, site_links_approved from checkout_design where site_links) x;
+  if n <> 0 then raise exception 'FAIL: 113 the Builder in B sees A''s links'; end if;
+end $$;
+reset role;
+-- Admin: the refund time under 0008's table read; nothing of checkout_design or brand_proposals.
+set local role frata_admin;
+do $$ declare n int; begin
+  select count(*) into n from (select refund_days_min, refund_days_max from shop_settings where tenant_id in ('c1130000-0000-0000-0000-000000000001', 'c1130000-0000-0000-0000-000000000002')) x;
+  if n <> 2 then raise exception 'FAIL: 113 Admin reads % refund times', n; end if;
+  begin perform site_links from checkout_design; raise exception 'FAIL: 113 Admin read the links flag'; exception when insufficient_privilege then null; end;
+  begin perform placed_photo from checkout_design; raise exception 'FAIL: 113 Admin read the photo'; exception when insufficient_privilege then null; end;
+  begin perform site_links_approved from checkout_design; raise exception 'FAIL: 113 Admin read the approved menus'; exception when insufficient_privilege then null; end;
+  begin perform kind from brand_proposals; raise exception 'FAIL: 113 Admin read a waiting change'; exception when insufficient_privilege then null; end;
+end $$;
+rollback;
+do $$ declare r text; c text; begin
+  -- frata_app updates the new columns; no other role writes them; no API role or Admin reads them
+  foreach c in array array['site_links', 'placed_photo', 'site_links_approved'] loop
+    if not has_column_privilege('frata_app', 'public.checkout_design', c, 'update') then raise exception 'FAIL: 113 frata_app can''t update %', c; end if;
+    if has_column_privilege('frata_builder', 'public.checkout_design', c, 'update') then raise exception 'FAIL: 113 frata_builder may update %', c; end if;
+    foreach r in array array['anon', 'authenticated', 'service_role', 'frata_admin'] loop
+      if has_column_privilege(r, 'public.checkout_design', c, 'select') or has_column_privilege(r, 'public.checkout_design', c, 'update') then raise exception 'FAIL: 113 % holds %', r, c; end if;
+    end loop;
+  end loop;
+  -- (service_role keeps Supabase's default grants on shop_settings, CLAUDE.md § Things deliberately absent; the Data API is off)
+  foreach c in array array['refund_days_min', 'refund_days_max'] loop
+    foreach r in array array['anon', 'authenticated'] loop
+      if has_column_privilege(r, 'public.shop_settings', c, 'select') then raise exception 'FAIL: 113 % reads %', r, c; end if;
+    end loop;
+  end loop;
+end $$;
+\echo 'tenancy proof — all checks passed (through § 113)'
