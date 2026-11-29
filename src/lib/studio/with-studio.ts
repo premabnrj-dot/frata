@@ -23,7 +23,8 @@ import type { BrandRecord } from '@/domains/brand/record'
 //   the switcher chose (requireMember: never a URL) one where they are the partner (role `partner`), not a support visit.
 //   STUDIO_OPEN=partners (V3b K6): a live partner person (an owner, or a Lead assigned to the store) with their partner
 //   check, staff or not; the database admits them only while its own switch is on too (platform_switches
-//   'studio_partners', drizzle/0186). A Builder is never a `partner` member, so never here.
+//   'studio_partners', drizzle/0186), and a partner's Builder on a store they are assigned to, through requireCapability
+//   ('studio.use'), every read as frata_builder (V3b K7, drizzle/0189).
 // withStudio opens that store's transaction and asks the database to bind the person (app_studio_partner: the REAL step-
 // ups, the membership, the link, the assignment). Without a bind nothing is read: the partner lock is the database's.
 // =============================================================================
@@ -149,12 +150,13 @@ async function theSamePerson() {
 }
 
 /** The person's own stores where they are the partner, never a support visit (app_access_for's list; a Lead's only
- *  while assigned, a Builder's are never here). The one list the entry's store step and the Clients buttons read. */
+ *  while assigned; a Builder's assigned stores under partners, V3b K7). The one list the entry's store step and the Clients buttons read. */
 async function partnerStoresOf(userId: string) {
   // Under partners (V3b K7) a Builder's assigned stores too; under staff, the partner's own stores only.
-  const roles: readonly string[] = STUDIO_OPEN === 'partners' ? [...STUDIO_ROLES, 'builder'] : STUDIO_ROLES
-  return ((await accessOf(userId).catch(() => null))?.memberships ?? [])
-    .filter((m) => roles.includes(m.role) && !m.supportSessionId).map((m) => ({ tenantId: m.tenantId, name: m.tenantName }))
+  const access = await accessOf(userId).catch(() => null)
+  const own = (access?.memberships ?? []).filter((m) => (STUDIO_ROLES as readonly string[]).includes(m.role) && !m.supportSessionId).map((m) => ({ tenantId: m.tenantId, name: m.tenantName }))
+  // A Builder's stores are the access list's builds (security review 2026-11-29: never in memberships).
+  return STUDIO_OPEN === 'partners' ? [...own, ...(access?.builds ?? []).map((b) => ({ tenantId: b.tenantId, name: b.tenantName }))] : own
 }
 
 /** The store ids Studio's door would let this person into after the step it asks (Partner workspace › Clients shows

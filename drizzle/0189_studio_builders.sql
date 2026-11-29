@@ -17,6 +17,20 @@ create or replace function app_studio_person(p_uid uuid, p_tenant uuid) returns 
      and (me.role <> 'builder' or public.app_studio_partners_open())
 $$;--> statement-breakpoint
 
+-- ── The person proved (as 0186): a Builder, staff or not, always with their live partner step-up, never on passkeys-off
+--    alone (security review 2026-11-29, LOW-1). ──
+create or replace function app_studio_proved(p_uid uuid, p_tenant uuid, p_staff uuid, p_partner_stepup uuid) returns table (member_id uuid, partner_id uuid)
+  language sql stable security definer set search_path = '' as $$
+  select p.member_id, p.partner_id from public.app_studio_person(p_uid, p_tenant) p
+   where (exists (select 1 from public.platform_staff ps where ps.user_id = p_uid) or public.app_studio_partners_open())
+     and ((p_staff is null and p_partner_stepup is null and public.app_passkeys_off() and exists (select 1 from public.platform_staff ps where ps.user_id = p_uid)
+            and not exists (select 1 from public.partner_members pm where pm.id = p.member_id and pm.role = 'builder'))
+       or (exists (select 1 from public.partner_stepups s where s.id = p_partner_stepup and s.user_id = p_uid and s.partner_member_id = p.member_id and s.expires_at > now())
+           and ((p_staff is null and public.app_studio_partners_open())
+             or exists (select 1 from public.staff_stepups s where s.id = p_staff and s.user_id = p_uid and s.expires_at > now()
+                          and exists (select 1 from public.platform_staff ps where ps.user_id = p_uid)))))
+$$;--> statement-breakpoint
+
 -- ── The bound partner's live link on this store (the reserve names it): read in the person's own bind, so neither login
 --    reads partner_links for it (V3b K3 tenancy LOW, moved here). ──
 create function app_studio_link() returns uuid
@@ -66,7 +80,8 @@ create policy builder_rows on studio_tool_calls for select to frata_builder usin
   and session_id in (select s.id from studio_sessions s where s.user_id = app_current_studio_user()));--> statement-breakpoint
 -- A card's waiting change: its decision only (a Builder sees what became of a card, never the change's record or who).
 grant select (id, tenant_id, decision) on brand_proposals to frata_builder;--> statement-breakpoint
-create policy builder_rows on brand_proposals for select to frata_builder using (tenant_id = app_current_tenant() and app_member_role() = 'builder');--> statement-breakpoint
+create policy builder_rows on brand_proposals for select to frata_builder using (tenant_id = app_current_tenant() and app_member_role() = 'builder'
+  and id in (select p.brand_proposal_id from studio_proposals p));--> statement-breakpoint
 grant execute on function app_current_partner(), app_studio_partner(uuid, uuid, text, text), app_studio_new_session(),
   app_studio_open_turn(uuid, bigint, bigint, bigint, integer, uuid), app_studio_spend_of(uuid), app_studio_close_turn(uuid, text, text, bigint, bigint),
   app_studio_end_session(uuid, text, bigint), app_studio_settle_ended(uuid, bigint), app_studio_set_vendor(uuid, text, text),

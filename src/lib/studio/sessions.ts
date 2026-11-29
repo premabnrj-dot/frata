@@ -210,6 +210,9 @@ async function start(auth: StudioOk, o: Opened, deps: Deps, deadline: number): P
   // 1. The build key, minted and recorded on the session in one transaction (its row before any vault call).
   const limited = await buildKeyLimitOk(auth.tenantId)
   const maker = { tenantId: auth.tenantId, userId: auth.userId, email: auth.email, role: 'partner' as const, support: false }
+  // A Builder is bound first (tenancy audit 2026-11-29, LOW: never a key minted for a person the database won't bind).
+  const builderBound = auth.builder ? await withStudio(auth, async () => true).catch(() => false) : true
+  if (!builderBound) return { ok: false, runtimeId: null }
   const minted = auth.builder
     // A Builder's session key is minted as the partner (orchestrator 2026-11-29, K7 call 2; draft-read only), on the app's
     // login, then recorded in the Builder's own bind; a key not recorded is revoked at once.

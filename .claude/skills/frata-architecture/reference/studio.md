@@ -33,7 +33,10 @@ Read with `SKILL.md` § Studio's agent (the rules) and `docs/plans/2026-11-22-v3
   passkeys-off alone); staff as before. The bind refuses a Supabase session not live in `auth.sessions`; a store's partner
   row names a membership of the same person (composite key). The poll reads the person from verified claims
   (`withClaimsOnly`) and advances the turn its one bind read; Anthropic event reads are 100 every 10 s across Frrata.
-  A Builder is not admitted (Studio's reads are `frata_app`'s).
+  A partner's Builder (V3b K7, 0189) is admitted on an assigned store through `requireCapability('studio.use')`: every
+  Studio read and write as `frata_builder` (`withStudioActor`, the one read-write Builder transaction; named columns of
+  their OWN sessions; writes only by definers), cards read-only, the session key minted as the partner. A Builder's
+  `StudioOk.tenantId` reaches the app's login only in Studio's sessions and door (check:capabilities).
 - **Credits (V3b K3, 0177)**: Send reserves the turn's ceiling in credits as the person (`reserveCredits`; $0.50 at the
   day's rate × 1.10, 9 credits at ₹94.20; from 4 up it takes what is left, K5, and the turn's ceiling is what those buy),
   then opens the turn holding the use (`app_studio_open_turn` refuses `no_credits` without the bound person's own turn use,

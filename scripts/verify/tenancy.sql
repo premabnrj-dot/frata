@@ -6829,9 +6829,26 @@ do $$ declare bd constant uuid := 'a9100000-0000-0000-0000-000000000007'; bx con
   begin perform app_studio_open_turn(s, 500000, 3000000, 10000000, 3); raise exception 'FAIL: 110 a Builder''s turn opened holding no credits';
   exception when sqlstate 'P0001' then if sqlerrm <> 'no_credits' then raise; end if; end;
   begin perform app_studio_mark(s, 'cleaned'); raise exception 'FAIL: 110 the Builder ran the cron''s mark'; exception when insufficient_privilege then null; end;
-  -- With the role unset, nothing.
+  -- § 91's Lead and owner have sessions on this store too: the Builder's count of 1 above is its own only.
   perform set_config('app.member_role', '', true);
   select count(*) into n from studio_sessions; if n <> 0 then raise exception 'FAIL: 110 the Builder read with no role set'; end if;
+end $$;
+reset role;
+do $$ begin
+  if (select count(*) from studio_sessions where tenant_id = 'c9100000-0000-0000-0000-000000000001' and user_id <> 'a9100000-0000-0000-0000-000000000007') = 0
+    then raise exception 'FAIL: 110 no other person''s session to prove the Builder''s own'; end if;
+  -- Unassigned, the Builder is nobody to Studio (its turns' actor, the cron's facts, its next bind).
+  delete from partner_assignments where partner_member_id = 'c9100000-0000-0000-0000-0000000000b7';
+  if exists (select 1 from app_studio_person('a9100000-0000-0000-0000-000000000007', 'c9100000-0000-0000-0000-000000000001')) then raise exception 'FAIL: 110 an unassigned Builder is still a person'; end if;
+  insert into partner_assignments (partner_member_id, tenant_id) values ('c9100000-0000-0000-0000-0000000000b7', 'c9100000-0000-0000-0000-000000000001');
+  -- Passkeys off: a Builder, even one who is Frrata staff, never binds on sign-in alone (security review 2026-11-29, LOW-1).
+  insert into platform_switches (key, until, set_by, reason) values ('passkeys_off', null, 'proof@p110.test', 'Proof 110');
+  insert into platform_staff (user_id, email, role) values ('a9100000-0000-0000-0000-000000000007', 'bd@p110.test', 'support');
+end $$;
+set local role frata_builder;
+do $$ begin
+  perform set_config('app.tenant_id', 'c9100000-0000-0000-0000-000000000001', true), set_config('app.member_role', 'builder', true);
+  if app_studio_partner('a9100000-0000-0000-0000-000000000007', 'c9100000-0000-0000-0000-00000000ee01', '', '') is not null then raise exception 'FAIL: 110 passkeys off bound a Builder on sign-in alone'; end if;
 end $$;
 rollback;
 -- Undo the committed fixtures.
