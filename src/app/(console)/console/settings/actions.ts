@@ -1,9 +1,12 @@
 'use server'
 
 import { saveBrand } from '@/lib/content/save'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, getTableColumns, sql } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { parseSection, sectionFor, editorsOf, type Patch, type Values } from '@/domains/settings/sections'
+import { parseFields } from '@/domains/settings/fields'
+import { packChange } from '@/domains/catalogue/packs'
+import { packTypesIn } from '@/lib/catalogue/handles'
 import { ASK_PAGES, lockedFor, refusalFor } from '@/domains/settings/owner-only'
 import { z } from 'zod'
 import { POLICY_PAGES } from '@/domains/policies/render'
@@ -44,32 +47,72 @@ const dbReason = errName
 
 export type { SaveResult }
 
-/** `took`: the PIN code Settings › Pay on delivery suggested and the merchant added (recorded so the suggestion is measured). */
-export async function saveSection(sectionKey: string, values: Values, version: number, took?: string): Promise<SaveResult> {
+/** The parts a page saves alone, by section (C1b: "Save what you sell"), named here and never by the client. */
+const SAVED_ALONE = { sells: { section: 'store', keys: ['sells'] } } as const
+export type SavedAlone = keyof typeof SAVED_ALONE
+class FieldErrors extends Error { constructor(readonly errors: Record<string, string>) { super('fields') } }
+class StaleRest extends Error {}
+
+/**
+ * `took`: the PIN code Settings › Pay on delivery suggested and the merchant added (recorded so the suggestion is measured).
+ * `only`: a part the page saves on its own button ("Save what you sell"): only its keys are read from `values`, merged
+ * over the stored row (parseFields), so the rest of the page is never parsed from the request or written (security review
+ * 2026-11-29 MED-2).
+ */
+export async function saveSection(sectionKey: string, values: Values, version: number, took?: string, only?: SavedAlone): Promise<SaveResult> {
   const section = sectionFor(sectionKey)
   if (!section || !Number.isInteger(version)) return { ok: false, error: 'This page is out of date. Reload it.' }
-  const parsed = parseSection(section, values)
-  if (!parsed.ok) return { ok: false, error: 'Some fields need a look before saving.', errors: parsed.errors }
-  const { name, ...columns } = parsed.patch
+  const part = only === undefined ? null : Object.hasOwn(SAVED_ALONE, only) && SAVED_ALONE[only].section === section.key ? SAVED_ALONE[only].keys : undefined
+  if (part === undefined || (part && Object.keys(values ?? {}).some((k) => !(part as readonly string[]).includes(k)))) return { ok: false, error: 'This page is out of date. Reload it.' }
+  const parsed = part ? null : parseSection(section, values)
+  if (parsed && !parsed.ok) return { ok: false, error: 'Some fields need a look before saving.', errors: parsed.errors }
   // Only a PIN code this save really adds to the list counts as taken (checked against the row below, in the transaction).
-  const blocked = (parsed.patch as Record<string, unknown>).codBlockedPincodes
+  const blocked = (parsed?.patch as Record<string, unknown> | undefined)?.codBlockedPincodes
   const candidate = section.key === 'payments' && typeof took === 'string' && /^[1-9]\d{5}$/.test(took) && Array.isArray(blocked) && blocked.includes(took) ? took : null
   // The fields a support visit's audit row names: what is written (locked fields dropped below leave it).
-  const detail = { fields: Object.keys(parsed.patch) }
+  const detail = { fields: parsed ? Object.keys(parsed.patch) : [] as string[] }
   try {
     const r = await asMember(section.editors, { action: `settings.${section.key}`, detail }, async (tx, auth) => {
       const tenantId = auth.membership.tenantId
-      await columnsIn(tx, auth, section, parsed.patch, values, columns as Patch, detail)
+      let patch: Patch
+      if (part) {
+        // saveSetupFields' lock order: the store's row (FOR KEY SHARE, as hasOwnerHeldIn takes it), then its settings row.
+        await tx.select({ id: tenants.id }).from(tenants).where(eq(tenants.id, tenantId)).for('key share')
+        const [row] = await tx.select({ name: tenants.name, settings: getTableColumns(shopSettings) }).from(tenants)
+          .innerJoin(shopSettings, eq(shopSettings.tenantId, tenants.id)).where(eq(tenants.id, tenantId)).for('update', { of: shopSettings })
+        if (!row) throw new VersionConflict()
+        const p = parseFields(section, part, values, { ...row.settings, name: row.name })
+        // A field outside the part that its stored value no longer passes (stale): the rest of the page needs its own save.
+        if (!p.ok) throw 'errors' in p ? new FieldErrors(p.errors) : new StaleRest()
+        patch = p.patch
+        detail.fields = Object.keys(patch)
+      } else patch = parsed!.patch
+      const { name, ...columns } = patch
+      await columnsIn(tx, auth, section, patch, values, columns as Patch, detail)
       const [was] = candidate ? await tx.select({ blocked: shopSettings.codBlockedPincodes }).from(shopSettings).where(eq(shopSettings.tenantId, tenantId)).for('update') : []
       const suggested = candidate && was && !was.blocked.includes(candidate) ? candidate : null
+      // C1b·3: what the store sells, read locked after columnsIn (which drops a locked one), so the store's row is held
+      // before its settings row; the change is the stored list's, never the page's.
+      const [sold] = section.key === 'store' && Array.isArray(columns.sells)
+        ? await tx.select({ sells: shopSettings.sells, defaultHsn: shopSettings.defaultHsn }).from(shopSettings).where(eq(shopSettings.tenantId, tenantId)).for('update')
+        : []
+      const change = sold ? packChange(sold.sells, columns.sells as string[], sold.defaultHsn) : null
       const [row] = await tx.update(shopSettings)
-        .set({ ...(columns as Partial<typeof shopSettings.$inferInsert>), version: sql`${shopSettings.version} + 1`, updatedAt: new Date() })
+        .set({
+          ...(columns as Partial<typeof shopSettings.$inferInsert>),
+          // The starting HSN follows only while it is still the old list's (a merchant's own code is never replaced).
+          ...(change?.hsn ? { defaultHsn: sql`case when ${shopSettings.defaultHsn} = ${sold!.defaultHsn} then ${change.hsn} else ${shopSettings.defaultHsn} end` } : {}),
+          version: sql`${shopSettings.version} + 1`, updatedAt: new Date(),
+        })
         .where(and(eq(shopSettings.tenantId, tenantId), eq(shopSettings.version, version)))
         .returning({ version: shopSettings.version })
       if (!row) throw new VersionConflict()
+      if (sold) await packTypesIn(tx, tenantId, sold.sells, columns.sells as string[])
       if (typeof name === 'string') await tx.update(tenants).set({ name }).where(eq(tenants.id, tenantId))
       if (!auth.membership.supportSessionId) {
-        await tx.insert(auditEvents).values({ tenantId, actorUserId: auth.userId, actorEmail: auth.email, actorKind: 'member', action: `settings.${section.key}`, detail: { fields: detail.fields, ...(suggested ? { suggestedPin: suggested } : {}) } })
+        const packs = change && (change.added.length || change.removed.length) ? { sells: { added: change.added, removed: change.removed } } : {}
+        const hsn = change?.hsn ? { hsn: { from: sold!.defaultHsn, to: change.hsn } } : {}
+        await tx.insert(auditEvents).values({ tenantId, actorUserId: auth.userId, actorEmail: auth.email, actorKind: 'member', action: `settings.${section.key}`, detail: { fields: detail.fields, ...(suggested ? { suggestedPin: suggested } : {}), ...packs, ...hsn } })
       }
       // A GSTIN saved: every live product without a rate is now 'gone' at checkout (quote). Said in the reply, not refused.
       const registered = section.key === 'business' && chargesGst({ gstin: (columns.gstin as string | null) ?? null, scheme: columns.gstScheme as Scheme })
@@ -80,6 +123,8 @@ export async function saveSection(sectionKey: string, values: Values, version: n
     revalidatePath('/console', 'layout')
     return { ok: true, version: r.value.version, ...(r.value.unrated ? { unrated: r.value.unrated } : {}) }
   } catch (err) {
+    if (err instanceof FieldErrors) return { ok: false, error: 'Some fields need a look before saving.', errors: err.errors }
+    if (err instanceof StaleRest) return { ok: false, error: 'Another field on this page needs fixing first. Nothing was changed.' }
     if (err instanceof NeededWhenOpen) return { ok: false, error: 'Some fields need a look before saving.', errors: err.errors }
     if (err instanceof OwnerOnly) return { ok: false, locked: true, error: refusalFor(err.page) }
     if (err instanceof VersionConflict) return { ok: false, conflict: true, error: 'Someone saved this page while you were editing. Reload to see their changes, then make yours again.' }

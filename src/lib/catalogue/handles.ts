@@ -14,9 +14,29 @@ import { productHandleHistory, products, productTypes } from '@/lib/db/schema-ca
 export async function ensureTypes(tx: Tx, tenantId: string) {
   const existing = await tx.select({ id: productTypes.id }).from(productTypes).where(eq(productTypes.tenantId, tenantId)).limit(1)
   if (existing.length) return
-  const [s] = await tx.select({ sells: shopSettings.sells }).from(shopSettings).where(eq(shopSettings.tenantId, tenantId))
+  // FOR SHARE: a first product made while Settings changes what the store sells waits for that save, then reads its list
+  // (tenancy review 2026-11-29), so the charts it adds aren't missed.
+  const [s] = await tx.select({ sells: shopSettings.sells }).from(shopSettings).where(eq(shopSettings.tenantId, tenantId)).for('share')
   const presets = presetsFor(s?.sells ?? [])
   await tx.insert(productTypes).values(presets.map((p) => ({ tenantId, name: p.name, sizeChart: p.chart }))).onConflictDoNothing()
+}
+
+/**
+ * What a change of "what you sell" (Settings › Store details, C1b·3) does to the store's product types: the starting
+ * charts `after` has and `before` lacks, by name, in one insert that skips a name the store already has. Nothing when
+ * the two lists hold the same keys (a tagline save: `presetsFor([])` is clothing's, so comparing charts alone would add
+ * them), nothing for a store with no types yet (ensureTypes makes them at the first product), never a delete or a
+ * rename: products keep their types and charts. Inside the save's transaction.
+ */
+export async function packTypesIn(tx: Tx, tenantId: string, before: readonly string[], after: readonly string[]) {
+  const a = new Set(after), b = new Set(before)
+  if (a.size === b.size && [...a].every((k) => b.has(k))) return
+  const had = new Set(presetsFor(before).map((p) => p.name))
+  const add = presetsFor(after).filter((p) => !had.has(p.name))
+  if (!add.length) return
+  const existing = await tx.select({ id: productTypes.id }).from(productTypes).where(eq(productTypes.tenantId, tenantId)).limit(1)
+  if (!existing.length) return
+  await tx.insert(productTypes).values(add.map((p) => ({ tenantId, name: p.name, sizeChart: p.chart }))).onConflictDoNothing()
 }
 
 /** A free handle: "linen-kurta-set", else "-2", "-3"… within this shop. */
