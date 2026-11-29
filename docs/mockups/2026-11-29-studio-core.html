@@ -258,10 +258,10 @@ textarea.inp { padding:8px 10px; min-height:72px; resize:vertical }
   <h2>In short</h2>
   <div class="cards">
     <div class="card"><h3>Studio is the one place a website is made</h3><p>Plan, design, build, check, publish and roll back, in one screen, by a partner with Frrata's agent. The merchant never opens Studio.</p></div>
-    <div class="card"><h3>Frrata is the house partner</h3><p>A store with no partner gets Frrata as its partner. Frrata's team builds in Studio exactly as a partner would. No new tenancy model.</p></div>
+    <div class="card"><h3>Frrata is the house partner</h3><p>A store with no partner gets Frrata as its partner. Frrata's team builds in Studio exactly as a partner would. No new kind of account.</p></div>
     <div class="card"><h3>The merchant runs everything else</h3><p>Words, photos, sections, menus, policies and the brand, from the console, live in a minute, with Undo. No build, no developer, no credits.</p></div>
-    <div class="card"><h3>A version is a deployment</h3><p>Publish moves the live pointer. Roll back moves it back in seconds. Take the website down puts up a page in the brand while checkout keeps working.</p></div>
-    <div class="card"><h3>Policies and checkout wear the brand</h3><p>Policies come from store data and are drawn by the website in its own design, words unaltered. Checkout, bag and order pages take the brand and a few named slots.</p></div>
+    <div class="card"><h3>Every version is kept</h3><p>Publish makes a version live. Roll back brings an earlier one back in seconds. Take the website down shows a page in the brand. Checkout keeps working.</p></div>
+    <div class="card"><h3>Policies and checkout use the brand</h3><p>Policies come from store data and are drawn by the website in its own design, words unaltered. Checkout, bag and order pages take the brand and a few named slots.</p></div>
     <div class="card"><h3>Themes end, in order</h3><p>Brand for every store, a website for each of the 5 stores on a theme, then about 8,400 lines and 4 tables go.</p></div>
     <div class="card"><h3>Categories run beside it</h3><p>What you sell in Settings, then words by category, then typed product fields and wave 1 after a CA reads the tax codes.</p></div>
     <div class="card"><h3>Needed from you</h3><p>Twelve calls at the end. Two things can start this week without any accounts: Brand everywhere with policies as data, and What you sell.</p></div>
@@ -278,7 +278,7 @@ textarea.inp { padding:8px 10px; min-height:72px; resize:vertical }
   </div>
   <div class="tw"><table><tr><th>Area</th><th>Live today</th><th>Missing</th><th>Proposed</th></tr>
     <tr><td><b>Studio</b></td><td>Staff-only chat. The agent proposes brand colours and logos; Apply; credits.</td><td>Code written in a session is lost when it ends. No repository, preview, checks, publish or versions.</td><td>A repository per website; every turn a commit and a preview; Plan, Versions, Checks, Editable.</td></tr>
-    <tr><td><b>Hosting</b></td><td>—</td><td>The sites tables and the host door. The plan for them waits on your accounts and 8 answers.</td><td>Phase S0 and S1 first.</td></tr>
+    <tr><td><b>Hosting</b></td><td>—</td><td>The sites tables and hosting. Their plan waits on your accounts and 8 answers.</td><td>Phase S0 and S1 first.</td></tr>
     <tr><td><b>Merchant's website controls</b></td><td>Settings › Website: keys and where the site runs.</td><td>Live version, preview, publish, roll back, take down.</td><td>Console › Website.</td></tr>
     <tr><td><b>Content</b></td><td>Bars, menus, contact line, About, FAQ. Live in a minute.</td><td>Sections a website declares for the merchant to fill. The starter ignores menus and bars.</td><td>Content › Sections, drawn from the website's code.</td></tr>
     <tr><td><b>Policies</b></td><td>Generated from Settings; the merchant may rewrite one.</td><td>A website gets links only, never the words, so it cannot design them.</td><td>Policies served as data; drawn by the website; words checked on publish.</td></tr>
@@ -350,7 +350,7 @@ textarea.inp { padding:8px 10px; min-height:72px; resize:vertical }
         <div class="work">
           <div class="pane chat">
             <div class="feed" id="st-feed"></div>
-            <div class="composer"><label class="sr" for="st-ask" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Message the agent</label><input id="st-ask" placeholder="Ask for a change"><button class="btn sm pri">Send</button></div>
+            <div class="composer"><label class="sr" for="st-ask" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Message the agent</label><input id="st-ask" placeholder="Ask for a change"><button class="btn sm pri">Send message</button></div>
           </div>
           <div class="canvas">
             <div class="cbar"><span class="url" id="st-url">v12.kesar-studio.frratapreview.online</span><span class="chip" id="st-chip" style="margin-left:auto">Version 12</span></div>
@@ -365,7 +365,7 @@ textarea.inp { padding:8px 10px; min-height:72px; resize:vertical }
             </div></div>
           </div>
           <div class="pane insp">
-            <div class="tabs" role="tablist" id="st-tabs"><button role="tab" aria-selected="true" data-tab="plan">Plan</button><button role="tab" aria-selected="false" data-tab="versions">Versions</button><button role="tab" aria-selected="false" data-tab="checks">Checks</button><button role="tab" aria-selected="false" data-tab="editable">Editable</button></div>
+            <div class="tabs" role="tablist" id="st-tabs"><button role="tab" aria-selected="true" data-tab="plan">Plan</button><button role="tab" aria-selected="false" data-tab="versions">Versions</button><button role="tab" aria-selected="false" data-tab="checks">Checks</button><button role="tab" aria-selected="false" data-tab="editable">Editable fields</button></div>
             <div class="pbody" id="st-body"></div>
           </div>
         </div>
@@ -382,7 +382,7 @@ textarea.inp { padding:8px 10px; min-height:72px; resize:vertical }
         <li><b>Publish</b>, or <b>Send to the owner</b> when the store asks to approve first. Roll back sits on every earlier live version.</li>
       </ol>
       <h3>For Claude in the cloud</h3>
-      <p class="note">Each website is a repository in Frrata's GitHub organisation, made from a starter that carries its own instructions for agents. A session works on a branch; every turn ends in a commit and a preview. A partner can also work in the repository with their own tools; the same checks gate what goes live.</p>
+      <p class="note">Each website is a repository in Frrata's GitHub organisation, made from a starter. The starter carries instructions for agents. A session works on a branch, and every turn ends in a commit and a preview. A partner can also work in the repository with their own tools. The same checks decide what goes live.</p>
       <h3>States</h3>
       <p class="note">Plan ready, building, new version, a check failed, published, rolled back, out of credits (today's refusal card), a Builder (no Publish), a support visit (read only), phone (one column; Publish stays on desktop).</p>
     </div>
@@ -404,18 +404,18 @@ textarea.inp { padding:8px 10px; min-height:72px; resize:vertical }
       </div>
       <div class="ov" id="ov-roll"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="t-roll">
         <div class="dh"><h4 id="t-roll">Put version 11 back?</h4><button class="x" data-close aria-label="Close"><svg class="i" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
-        <div class="db"><p>New versions wait for a publish after this.</p></div>
+        <div class="db"><p>New versions stay unpublished until you publish.</p></div>
         <div class="df"><button class="btn" data-close>Keep version 12</button><button class="btn pri" id="wb-doroll">Put version 11 back</button></div>
       </div></div>
       <div class="ov" id="ov-down"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="t-down">
         <div class="dh"><h4 id="t-down">Take the website down?</h4><button class="x" data-close aria-label="Close"><svg class="i" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
         <div class="db"><p>Shoppers see your logo, a line and how to reach you. Checkout and order pages keep working.</p><div class="f"><label for="wb-line">Line on the page</label><input class="inp" id="wb-line" maxlength="120" value="We are updating our store. Back soon."></div></div>
-        <div class="df"><button class="btn" data-close>Keep it up</button><button class="btn pri" id="wb-dodown">Take it down</button></div>
+        <div class="df"><button class="btn" data-close>Keep website up</button><button class="btn pri" id="wb-dodown">Take website down</button></div>
       </div></div>
       <div class="ov" id="ov-ask"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="t-ask">
         <div class="dh"><h4 id="t-ask">Ask for a change</h4><button class="x" data-close aria-label="Close"><svg class="i" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
         <div class="db"><div class="f"><label for="wb-req">What should change?</label><textarea class="inp" id="wb-req" maxlength="1000">Show customer reviews under the best sellers on the home page.</textarea></div><button class="btn sm" style="justify-self:start">Add photos</button></div>
-        <div class="df"><button class="btn" data-close>Not now</button><button class="btn pri" id="wb-dosend">Send to Frrata</button></div>
+        <div class="df"><button class="btn" data-close>Close</button><button class="btn pri" id="wb-dosend">Send request</button></div>
       </div></div>
       <div class="toast" id="wb-toast" role="status"><i></i><span></span></div>
     </div>
@@ -471,7 +471,7 @@ textarea.inp { padding:8px 10px; min-height:72px; resize:vertical }
           <div class="f"><label for="sc-f2">Heading</label><input class="inp" id="sc-f2" maxlength="60" value="Hand block prints from Jaipur"></div>
           <div class="row2"><div class="f"><span class="l">Photo</span><button class="btn sm" style="justify-self:start">Change photo</button></div><div class="f"><label for="sc-f3">Button goes to</label><select class="inp" id="sc-f3"><option>New arrivals</option><option>Kurtas</option></select></div></div>
         </div>
-        <div class="df"><button class="btn" data-close>Not now</button><button class="btn pri" id="sc-save">Save banner</button></div>
+        <div class="df"><button class="btn" data-close>Close</button><button class="btn pri" id="sc-save">Save section</button></div>
       </div></div>
       <div class="toast" id="sc-toast" role="status"><i></i><span></span></div>
     </div>
@@ -505,7 +505,7 @@ textarea.inp { padding:8px 10px; min-height:72px; resize:vertical }
           <div class="split">
             <div class="sec">
               <div class="sec-h"><h4>From your settings</h4><button class="btn sm ghost">Change</button></div>
-              <div class="sec-b"><dl class="facts"><dt>Returns</dt><dd>Within <span class="num">7</span> days of delivery</dd><dt>Return pickup</dt><dd class="num">₹80, taken from the refund</dd><dt>Refund to</dt><dd>The way they paid, in 5–7 days</dd><dt>Not returnable</dt><dd>Sale items</dd><dt>Grievance officer</dt><dd>Meera Rathore</dd></dl></div>
+              <div class="sec-b"><dl class="facts"><dt>Returns</dt><dd>Within <span class="num">7</span> days of delivery</dd><dt>Return pickup</dt><dd class="num">₹80, taken from the refund</dd><dt>Refund to</dt><dd>The way they paid, in 5–7 days</dd><dt>Not returnable</dt><dd>Sale items</dd><dt>Grievance officer<button class="x" style="width:24px;height:24px;display:inline-grid;vertical-align:middle" aria-label="About grievance officer"><svg class="i" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5h.01"/></svg></button></dt><dd>Meera Rathore</dd></dl></div>
               <div class="sec-b" id="po-own" hidden style="border-top:1px solid var(--line-soft)"><div class="f"><label for="po-text">Your words</label><textarea class="inp" id="po-text" rows="5">We take back unworn pieces within 10 days. Write to care@kesarstudio.in with your order number.</textarea></div><div class="warnline">These words stop following your settings.</div></div>
               <div class="df" style="justify-content:flex-start"><button class="btn" id="po-switch">Write your own words</button></div>
             </div>
@@ -529,7 +529,7 @@ textarea.inp { padding:8px 10px; min-height:72px; resize:vertical }
         <li><b>Your own words</b> stay possible, as today; they then stop following the facts.</li>
       </ol>
       <h3>Also</h3>
-      <p class="note">Returns and refunds also show in checkout's trust block and on the order page, before purchase, as the 2027 rules expect (scope for a brand's own store to be confirmed by counsel).</p>
+      <p class="note">Returns and refunds also show at checkout and on the order page, before purchase. The 2027 rules expect this. Counsel confirms whether they apply to a brand's own store.</p>
     </div>
   </div>
 </section>
@@ -538,7 +538,7 @@ textarea.inp { padding:8px 10px; min-height:72px; resize:vertical }
   <h2>Checkout, bag and order pages in the brand</h2>
   <div class="ctrl" data-for="fco">
     <span class="lab">Width</span><button data-view="desk" aria-pressed="true">Desktop</button><button data-view="phone" aria-pressed="false">Phone</button>
-    <span class="lab" style="margin-left:8px">Page</span><button data-co="checkout" aria-pressed="true">Checkout</button><button data-co="done" aria-pressed="false">Order confirmed</button><button data-co="email" aria-pressed="false">Email</button>
+    <span class="lab" style="margin-left:8px">Page</span><button data-co="checkout" aria-pressed="true">Checkout</button><button data-co="done" aria-pressed="false">Order placed</button><button data-co="email" aria-pressed="false">Email</button>
   </div>
   <div class="two">
     <div class="frame" id="fco" data-view="desk">
@@ -552,9 +552,9 @@ textarea.inp { padding:8px 10px; min-height:72px; resize:vertical }
                 <div class="f"><span class="l" id="l-acc">Button colour</span><div class="sw-c" role="group" aria-labelledby="l-acc" id="co-acc"></div></div>
                 <div class="f"><span class="l">Logo</span><div class="seg" role="group" aria-label="Logo position"><button aria-pressed="true" data-logo="l">Left</button><button aria-pressed="false" data-logo="c">Centred</button></div></div>
                 <div class="f"><span class="l">Corners</span><div class="seg" role="group" aria-label="Corners"><button aria-pressed="false" data-r="0">Square</button><button aria-pressed="true" data-r="8">Soft</button><button aria-pressed="false" data-r="16">Round</button></div></div>
-                <div class="rowi" style="padding:0"><span class="grow">Links back to the website<small>From Content › Menus › Main, up to 4</small></span><button class="sw" role="switch" aria-checked="true" aria-label="Links back to the website" id="co-links"></button></div>
-                <div class="f"><label for="co-msg">Order confirmed message</label><input class="inp" id="co-msg" maxlength="120" value="Thank you. Your kurta is being hand-finished in Jaipur."></div>
-                <div class="f"><span class="l">Order confirmed photo</span><button class="btn sm" style="justify-self:start">Change photo</button></div>
+                <div class="rowi" style="padding:0"><span class="grow">Links back to the website<small>Main menu, up to 4 links</small></span><button class="sw" role="switch" aria-checked="true" aria-label="Links back to the website" id="co-links"></button></div>
+                <div class="f"><label for="co-msg">Order placed message</label><input class="inp" id="co-msg" maxlength="120" value="Thank you. Your kurta is being hand-finished in Jaipur."></div>
+                <div class="f"><span class="l">Order placed photo</span><button class="btn sm" style="justify-self:start">Change photo</button></div>
               </div>
             </div>
             <div id="co-prev"></div>
@@ -609,7 +609,7 @@ textarea.inp { padding:8px 10px; min-height:72px; resize:vertical }
         <li><b>Rewrites the returns policy</b> if it follows the settings, which is why only the owner or a Manager may change it after handover.</li>
       </ul>
       <h3>Then the waves</h3>
-      <p class="note">C1d puts each category's words and photo shape on the store ("piece", "model" and 4:5 leave shared code). C2a adds typed product fields a category can require. Wave 1 (home and living, handicrafts, stationery and books) follows a CA's read of the tax codes; wave 2 (food, supplements, toys, electronics accessories) a lawyer's read of each list.</p>
+      <p class="note">C1d gives each category its own words and photo shape. C2a adds product fields a category can require. Wave 1 (home, handicrafts, stationery and books) follows a CA's read of the tax codes. Wave 2 (food, supplements, toys, electronics accessories) follows a lawyer's read of each list.</p>
     </div>
   </div>
 </section>
@@ -619,7 +619,7 @@ textarea.inp { padding:8px 10px; min-height:72px; resize:vertical }
   <div class="tl">
     <div><span class="when">Now · no accounts needed</span><h3>Brand for every store</h3><p>Every store gets a Brand record from its look. Emails, invoices, share images and checkout read it. Shared parts move out of theme code.</p></div>
     <div><span class="when">After S2 and S4</span><h3>A website for each</h3><p>New stores get one from a starter at setup. Frrata builds the 5 theme stores' websites in Studio from their looks, by hand.</p></div>
-    <div><span class="when">As each goes live</span><h3>The owner publishes</h3><p>The owner reviews it on the Website page and publishes. Look closes for that store.</p></div>
+    <div><span class="when">As each goes live</span><h3>The owner publishes</h3><p>The owner reviews it on the Website page and publishes. The Look page closes for that store.</p></div>
     <div><span class="when">When all 5 are live</span><h3>Delete</h3><p>Themes, the customizer, Theme Studio, 4 tables, 6 flows, 3 build checks: about 8,400 lines.</p></div>
   </div>
   <div class="ctrl" data-for="fth"><span class="lab">Width</span><button data-view="desk" aria-pressed="true">Desktop</button><button data-view="phone" aria-pressed="false">Phone</button></div>
@@ -631,7 +631,7 @@ textarea.inp { padding:8px 10px; min-height:72px; resize:vertical }
           <div class="ph"><h3>Home</h3><span class="chip ok">Open</span></div>
           <div class="sec"><div class="sec-b" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
             <div class="picto"><svg viewBox="0 0 48 48"><path d="M6 10h36v28H6zM6 18h36"/><rect class="h" x="11" y="23" width="12" height="10" rx="1"/></svg></div>
-            <div style="display:grid;gap:6px;flex:1;min-width:200px"><h4 style="font:600 16px/24px var(--font)">Your new website is ready to review</h4><span style="color:var(--text-2);font-size:13px">Built by Frrata from your current look.</span></div>
+            <div style="display:grid;gap:6px;flex:1;min-width:200px"><h4 style="font:600 16px/24px var(--font)">Your new website is ready to review</h4></div>
             <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn">See it</button><button class="btn pri">Review and publish</button></div>
           </div></div>
         </div>
@@ -654,7 +654,7 @@ textarea.inp { padding:8px 10px; min-height:72px; resize:vertical }
   <h2>Phases</h2>
   <div class="tw"><table><tr><th>Phase</th><th>A store can…</th><th>Depends on</th><th>Built with</th></tr>
     <tr><td><b>S0 Accounts and answers</b></td><td>(Frrata) GitHub Team and app keys, the sites Vercel team, the preview domain, the Studio workspace; your answers on hosting and domains</td><td>You</td><td>—</td></tr>
-    <tr><td><b>S5 Brand everywhere</b></td><td>Have one Brand that colours checkout, emails, invoices and share images; policies served as data; checkout slots</td><td>Nothing — can start now</td><td>Sonnet for the moves, Opus for the API version</td></tr>
+    <tr><td><b>S5 Brand everywhere</b></td><td>Have one Brand that colours checkout, emails, invoices and share images; policies served as data; checkout slots</td><td>Nothing. Can start now.</td><td>Sonnet for the moves, Opus for the API version</td></tr>
     <tr><td><b>C1b What you sell</b></td><td>Change its categories in Settings</td><td>This mockup</td><td>Sonnet, Opus reviews</td></tr>
     <tr><td><b>S1 Sites</b></td><td>(Partner) keep a website in a repository, see a preview per version, see checks</td><td>S0</td><td>Opus</td></tr>
     <tr><td><b>S2 Live</b></td><td>Publish, roll back and take down; the Website page</td><td>S1; one address</td><td>Opus</td></tr>
@@ -670,15 +670,15 @@ textarea.inp { padding:8px 10px; min-height:72px; resize:vertical }
 <section class="s" id="calls">
   <h2>Your calls</h2>
   <div class="tw"><table><tr><th style="width:36px">#</th><th>Decision</th><th>Recommendation</th></tr>
-    <tr><td class="num">1</td><td>Frrata is the house partner for stores with no partner</td><td><b>Yes.</b> No new tenancy model; Frrata's team works in Studio like any partner.</td></tr>
+    <tr><td class="num">1</td><td>Frrata is the house partner for stores with no partner</td><td><b>Yes.</b> No new kind of account. Frrata's team works in Studio like any partner.</td></tr>
     <tr><td class="num">2</td><td>Studio is the only way a website is made; Look closes once a store's website is live</td><td><b>Yes.</b></td></tr>
     <tr><td class="num">3</td><td>The merchant's Website page: roll back and take down (owner, Manager), approve publishes when the store asks to</td><td><b>Yes.</b></td></tr>
     <tr><td class="num">4</td><td>Taking the website down shows a page in the brand; checkout and orders keep working</td><td><b>Yes.</b></td></tr>
-    <tr><td class="num">5</td><td>Policies: the website may redesign them; the words come from the API unaltered; publishing checks it</td><td><b>Yes.</b></td></tr>
+    <tr><td class="num">5</td><td>The website may redesign policies. The words come from the API unaltered. Publishing checks it.</td><td><b>Yes.</b></td></tr>
     <tr><td class="num">6</td><td>Brand becomes every store's one design source</td><td><b>Yes.</b> Theme stores' emails and invoices change to their Brand colours.</td></tr>
-    <tr><td class="num">7</td><td>Sections: fill, show, hide, reorder what the code declares; a new kind is a Studio change</td><td><b>Yes.</b> No drag and drop.</td></tr>
-    <tr><td class="num">8</td><td>Checkout stays bounded: tokens and named slots, no partner code</td><td><b>Yes.</b></td></tr>
-    <tr><td class="num">9</td><td>Themes end in order: Brand for all, a website for each of the 5 stores by hand, then delete</td><td><b>Yes.</b></td></tr>
+    <tr><td class="num">7</td><td>The owner fills, shows, hides and reorders what the code declares. A new kind of section is a Studio change.</td><td><b>Yes.</b> No drag and drop.</td></tr>
+    <tr><td class="num">8</td><td>Checkout stays bounded. Brand colours and named slots, no partner code.</td><td><b>Yes.</b></td></tr>
+    <tr><td class="num">9</td><td>Themes end in order. Brand for all, a website for each of the 5 stores by hand, then delete.</td><td><b>Yes.</b></td></tr>
     <tr><td class="num">10</td><td>Answer the hosting plan's 8 open questions as recommended there and approve its first two phases</td><td><b>Yes.</b> It unblocks S1.</td></tr>
     <tr><td class="num">11</td><td>Category order: C1b, C1d, C2a, then wave 1 after a CA, wave 2 after a lawyer</td><td><b>Yes.</b></td></tr>
     <tr><td class="num">12</td><td>Start S5 and C1b now, without accounts</td><td><b>Yes.</b></td></tr>
@@ -708,29 +708,29 @@ const ST = {
   feed: {
     plan: `<div class="me">Show customer reviews under the best sellers on Home.</div>
       <div class="who"><i>F</i>Frrata agent</div>
-      <div class="prop"><b style="font-weight:500">Plan</b><ul><li>Add a Reviews section to Home, under Best sellers</li><li>It reads the store's review summary</li><li>The merchant can show, hide and move it</li></ul><div style="display:flex;justify-content:space-between" class="num"><span>About 4 credits</span><span>₹80</span></div><div style="display:flex;gap:6px"><button class="btn sm" data-st-go="plan">Change the plan</button><button class="btn sm pri" data-st-go="build">Build</button></div></div>`,
+      <div class="prop"><b style="font-weight:500">Plan</b><ul><li>Add a Reviews section to Home, under Best sellers</li><li>It reads the store's review summary</li><li>The owner can show, hide and move it</li></ul><div style="display:flex;justify-content:space-between" class="num"><span>About 4 credits</span><span>₹80</span></div><div style="display:flex;gap:6px"><button class="btn sm" data-st-go="plan">Change the plan</button><button class="btn sm pri" data-st-go="build">Build version 13</button></div></div>`,
     build: `<div class="me">Show customer reviews under the best sellers on Home.</div><div class="who"><i>F</i>Frrata agent</div>
-      <div class="prog" aria-live="polite"><span>Plan approved</span><span class="run">Writing the Reviews section</span><span class="wait">Declaring it editable</span><span class="wait">Building version 13</span><span class="wait">Running checks</span></div>`,
+      <div class="prog" aria-live="polite"><span>Plan approved</span><span class="run">Writing the Reviews section</span><span class="wait">Making it editable</span><span class="wait">Building version 13</span><span class="wait">Running checks</span></div>`,
     built: `<div class="me">Show customer reviews under the best sellers on Home.</div><div class="who"><i>F</i>Frrata agent</div>
-      <div class="prog"><span>Plan approved</span><span>Wrote the Reviews section</span><span>Declared it editable</span><span>Built version 13</span><span>Checks passed</span></div>
-      <div class="prop"><b style="font-weight:500">Version 13 is ready</b><span style="color:var(--text-2);font-size:13px">3 files changed · 4 credits</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" data-st-tab="checks">See checks</button><button class="btn sm pri" data-st-go="live">Publish</button></div></div>`,
+      <div class="prog"><span>Plan approved</span><span>Wrote the Reviews section</span><span>Made it editable</span><span>Built version 13</span><span>Checks passed</span></div>
+      <div class="prop"><b style="font-weight:500">Version 13 is ready</b><span style="color:var(--text-2);font-size:13px">3 files changed · 4 credits</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" data-st-tab="checks">See checks</button><button class="btn sm pri" data-st-go="live">Publish version 13</button></div></div>`,
     fail: `<div class="me">Add our Instagram feed to the footer.</div><div class="who"><i>F</i>Frrata agent</div>
       <div class="prog"><span>Built version 13</span><span style="color:var(--bad-fg)">1 check failed</span></div>
-      <div class="prop"><b style="font-weight:500">Version 13 can't be published</b><span style="color:var(--text-2);font-size:13px">It loads a script from instagram.com.</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" data-st-go="plan">Use photos instead</button><button class="btn sm">Ask the owner</button></div></div>`,
+      <div class="prop"><b style="font-weight:500">Version 13 can't be published</b><span style="color:var(--text-2);font-size:13px">It loads a script from instagram.com.</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" data-st-go="plan">Use photos</button><button class="btn sm">Ask the owner</button></div></div>`,
     live: `<div class="me">Show customer reviews under the best sellers on Home.</div><div class="who"><i>F</i>Frrata agent</div>
       <div class="prog"><span>Version 13 is live</span></div>`,
   },
   versions: (s) => `
-    ${s === 'built' || s === 'fail' ? `<div class="ver"><div class="top"><b>Version 13</b><span class="chip ${s === 'fail' ? 'bad' : 'info'}">${s === 'fail' ? 'Check failed' : 'Ready'}</span></div><small>Reviews under best sellers · Frrata agent · Today, 4:12 pm</small><div class="acts"><button class="btn sm">Preview</button>${s === 'fail' ? '' : '<button class="btn sm pri" data-st-go="live">Publish</button>'}</div></div>` : ''}
+    ${s === 'built' || s === 'fail' ? `<div class="ver"><div class="top"><b>Version 13</b><span class="chip ${s === 'fail' ? 'bad' : 'info'}">${s === 'fail' ? 'Check failed' : 'Ready'}</span></div><small>Reviews under best sellers · Frrata agent · Today, 4:12 pm</small><div class="acts"><button class="btn sm">Preview</button>${s === 'fail' ? '' : '<button class="btn sm pri" data-st-go="live">Publish version 13</button>'}</div></div>` : ''}
     ${s === 'live' ? `<div class="ver"><div class="top"><b>Version 13</b><span class="chip ok">Live</span></div><small>Reviews under best sellers · Published by Arjun · Today, 4:14 pm</small><div class="acts"><button class="btn sm">Preview</button></div></div>` : ''}
-    <div class="ver"><div class="top"><b>Version 12</b><span class="chip ${s === 'live' ? '' : 'ok'}">${s === 'live' ? 'Previous' : 'Live'}</span></div><small>Festive banner · Published by Arjun · 20 Nov</small><div class="acts"><button class="btn sm">Preview</button>${s === 'live' ? '<button class="btn sm" data-st-go="roll">Roll back to this</button>' : ''}</div></div>
-    <div class="ver"><div class="top"><b>Version 11</b><span class="chip">Previous</span></div><small>New collection page · Published by Arjun · 12 Nov</small><div class="acts"><button class="btn sm">Preview</button><button class="btn sm" data-st-go="roll">Roll back to this</button></div></div>`,
+    <div class="ver"><div class="top"><b>Version 12</b><span class="chip ${s === 'live' ? '' : 'ok'}">${s === 'live' ? 'Previous' : 'Live'}</span></div><small>Festive banner · Published by Arjun · 20 Nov</small><div class="acts"><button class="btn sm">Preview</button>${s === 'live' ? '<button class="btn sm" data-st-go="roll">Roll back to version 12</button>' : ''}</div></div>
+    <div class="ver"><div class="top"><b>Version 11</b><span class="chip">Previous</span></div><small>New collection page · Published by Arjun · 12 Nov</small><div class="acts"><button class="btn sm">Preview</button><button class="btn sm" data-st-go="roll">Roll back to version 11</button></div></div>`,
   checks: (s) => `
     <div class="chk">Every page loads<small>Home, a product, a collection, policies</small></div>
     <div class="chk">The bag reaches checkout</div>
     <div class="chk">Legal block on every page</div>
     <div class="chk">Policy words unchanged<small>Returns, shipping, privacy, terms</small></div>
-    <div class="chk ${s === 'fail' ? 'bad' : ''}">${s === 'fail' ? 'Loads a script from instagram.com<small>Outside scripts need the owner\'s yes</small>' : 'No outside scripts'}</div>
+    <div class="chk ${s === 'fail' ? 'bad' : ''}">${s === 'fail' ? 'Loads a script from instagram.com<small>The owner must approve outside scripts.</small>' : 'No outside scripts'}</div>
     <div class="chk">First load 96 kB of 120 kB</div>
     <div class="chk">Every editable field is drawn<small>6 sections on Home</small></div>`,
   editable: () => `
@@ -739,7 +739,7 @@ const ST = {
     <div class="edt"><b style="font-weight:500">Our story</b><small>Heading · Text · Photo</small></div>
     <div class="edt"><b style="font-weight:500">Reviews</b><small>Heading · How many · New in version 13</small></div>
     <div class="edt"><b style="font-weight:500">Banner</b><small>Repeatable, up to 4</small></div>`,
-  plan: (s) => s === 'plan' ? `<div class="prop"><b style="font-weight:500">Will change</b><ul><li class="mono">app/(store)/page.tsx</li><li class="mono">components/reviews.tsx</li><li class="mono">frrata/fields.json</li></ul></div><div class="prop"><b style="font-weight:500">The merchant will be able to</b><ul><li>Show or hide Reviews</li><li>Move it</li><li>Change its heading and how many show</li></ul></div>` : `<p style="color:var(--text-2)">No plan waiting.</p>`,
+  plan: (s) => s === 'plan' ? `<div class="prop"><b style="font-weight:500">Will change</b><ul><li class="mono">app/(store)/page.tsx</li><li class="mono">components/reviews.tsx</li><li class="mono">frrata/fields.json</li></ul></div><div class="prop"><b style="font-weight:500">The owner will be able to</b><ul><li>Show or hide Reviews</li><li>Move it</li><li>Change its heading and how many show</li></ul></div>` : `<p style="color:var(--text-2)">No plan waiting.</p>`,
 }
 let stState = 'plan', stTab = 'plan'
 const stRender = () => {
@@ -764,13 +764,13 @@ stRender()
 const WB = (s) => {
   const live = s === 'rolled' ? 11 : 12
   const head = `<div class="ph"><h3>Website</h3>${s === 'down' ? '<span class="chip warn">Taken down</span>' : s === 'building' ? '<span class="chip info">Being built</span>' : '<span class="chip ok">Live</span>'}<button class="btn sm" data-ov="ov-ask">Ask for a change</button></div>`
-  if (s === 'building') return head + `<div class="sec"><div class="sec-b" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div class="picto"><svg viewBox="0 0 48 48"><path d="M6 10h36v28H6zM6 18h36"/><rect class="h" x="11" y="23" width="12" height="10" rx="1"/></svg></div><div style="display:grid;gap:4px;flex:1;min-width:180px"><b style="font-weight:600">Frrata is building your website</b><span style="color:var(--text-2);font-size:13px">From the Quiet starter, in your brand.</span></div><button class="btn">See the preview</button></div></div>`
-  const waiting = s === 'waiting' ? `<div class="sec" style="border-color:var(--n200)"><div class="sec-h"><h4>Waiting for you</h4><span class="chip info">Version 13</span></div><div class="sec-b"><dl class="facts"><dt>What changed</dt><dd>Reviews under best sellers on Home</dd><dt>From</dt><dd>Frrata · Today, 4:12 pm</dd></dl><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn">Preview</button><button class="btn" data-wb-act="decline">Decline</button><button class="btn pri" data-wb-act="publish">Publish version 13</button></div></div></div>` : ''
+  if (s === 'building') return head + `<div class="sec"><div class="sec-b" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div class="picto"><svg viewBox="0 0 48 48"><path d="M6 10h36v28H6zM6 18h36"/><rect class="h" x="11" y="23" width="12" height="10" rx="1"/></svg></div><div style="display:grid;gap:4px;flex:1;min-width:180px"><b style="font-weight:600">Frrata is building your website</b></div><button class="btn">See the preview</button></div></div>`
+  const waiting = s === 'waiting' ? `<div class="sec" style="border-color:var(--n200)"><div class="sec-h"><h4>Waiting for you</h4><span class="chip info">Version 13</span></div><div class="sec-b"><dl class="facts"><dt>What changed</dt><dd>Reviews under best sellers on Home</dd><dt>From</dt><dd>Frrata · Today, 4:12 pm</dd></dl><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn">Preview</button><button class="btn" data-wb-act="decline">Decline version 13</button><button class="btn pri" data-wb-act="publish">Publish version 13</button></div></div></div>` : ''
   const liveCard = s === 'down'
     ? `<div class="sec"><div class="sec-h"><h4>Your website is down</h4></div><div class="sec-b"><dl class="facts"><dt>Shoppers see</dt><dd>"We are updating our store. Back soon."</dd><dt>Still working</dt><dd>Checkout, orders, product links</dd></dl><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" data-wb-act="up">Put version 12 back</button></div></div></div>`
-    : `<div class="sec"><div class="sec-h"><h4>Live now</h4><span class="chip ok">Version ${live}</span></div><div class="sec-b"><dl class="facts"><dt>Address</dt><dd class="mono">kesarstudio.in</dd><dt>Published</dt><dd>${s === 'rolled' ? 'Put back by you · Today, 4:20 pm' : 'By Frrata · 20 Nov'}</dd></dl>${s === 'rolled' ? '<div class="warnline">New versions wait for a publish.</div>' : ''}<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn">See it</button><button class="btn danger" data-ov="ov-down">Take it down</button></div></div></div>`
+    : `<div class="sec"><div class="sec-h"><h4>Live now</h4><span class="chip ok">Version ${live}</span></div><div class="sec-b"><dl class="facts"><dt>Address</dt><dd class="mono">kesarstudio.in</dd><dt>Published</dt><dd>${s === 'rolled' ? 'Put back by you · Today, 4:20 pm' : 'By Frrata · 20 Nov'}</dd></dl>${s === 'rolled' ? '<div class="warnline">New versions stay unpublished until you publish.</div>' : ''}<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn">See website</button><button class="btn danger" data-ov="ov-down">Take website down</button></div></div></div>`
   const hist = `<div class="sec"><div class="sec-h"><h4>History</h4></div>
-    ${[[12, 'Festive banner', '20 Nov'], [11, 'New collection page', '12 Nov'], [10, 'First website', '2 Nov']].map(([v, w, d]) => `<div class="rowi"><span class="grow"><b style="font-weight:500">Version ${v}</b><small>${w} · ${d}</small></span>${v === live && s !== 'down' ? '<span class="chip ok">Live</span>' : `<button class="btn sm" data-ov="ov-roll" data-v="${v}">Put back</button>`}</div>`).join('')}</div>`
+    ${[[12, 'Festive banner', '20 Nov'], [11, 'New collection page', '12 Nov'], [10, 'First website', '2 Nov']].map(([v, w, d]) => `<div class="rowi"><span class="grow"><b style="font-weight:500">Version ${v}</b><small>${w} · ${d}</small></span>${v === live && s !== 'down' ? '<span class="chip ok">Live</span>' : `<button class="btn sm" data-ov="ov-roll" data-v="${v}">Put back version ${v}</button>`}</div>`).join('')}</div>`
   return head + waiting + liveCard + hist
 }
 let wbState = 'live'
@@ -779,11 +779,11 @@ const wbGo = (s) => { wbState = s; wbRender(); press('[data-wb]', $(`[data-wb="$
 $('#fwb').addEventListener('click', (e) => { const o = e.target.closest('[data-ov]'); if (o) { if (o.dataset.v) { $('#t-roll').textContent = `Put version ${o.dataset.v} back?`; $('#wb-doroll').textContent = `Put version ${o.dataset.v} back` } openOv(o.dataset.ov) }
   const a = e.target.closest('[data-wb-act]'); if (a) { const k = a.dataset.wbAct
     if (k === 'publish') { wbGo('live'); toast($('#wb-toast'), 'Version 13 is live. <a href="#website">Undo</a>') }
-    if (k === 'decline') { wbGo('live'); toast($('#wb-toast'), 'Declined. Frrata is told.') }
+    if (k === 'decline') { wbGo('live'); toast($('#wb-toast'), 'Declined. The builder will see it.') }
     if (k === 'up') { wbGo('live'); toast($('#wb-toast'), 'Your website is back.') } } })
 $('#wb-doroll').onclick = () => { closeOv(); wbGo('rolled'); toast($('#wb-toast'), 'Version 11 is live again.') }
 $('#wb-dodown').onclick = () => { closeOv(); wbGo('down'); toast($('#wb-toast'), 'Your website is down. Checkout still works.') }
-$('#wb-dosend').onclick = () => { closeOv(); toast($('#wb-toast'), 'Sent to Frrata.') }
+$('#wb-dosend').onclick = () => { closeOv(); toast($('#wb-toast'), 'Request sent.') }
 $$('[data-wb]').forEach((b) => b.onclick = () => wbGo(b.dataset.wb))
 wbRender()
 
@@ -795,21 +795,21 @@ const scRender = () => {
     <button class="x" aria-label="Move ${s[1]} up" data-mv="-1" ${i === 0 ? 'disabled' : ''}><svg class="i" viewBox="0 0 16 16"><path d="M8 12V4M4 8l4-4 4 4"/></svg></button>
     <button class="x" aria-label="Move ${s[1]} down" data-mv="1" ${i === order.length - 1 ? 'disabled' : ''}><svg class="i" viewBox="0 0 16 16"><path d="M8 4v8M4 8l4 4 4-4"/></svg></button>
     <button class="sw" role="switch" aria-checked="${shown.has(k)}" aria-label="Show ${s[1]}" data-show></button>
-    <button class="btn sm" data-edit>Edit</button></div>` }).join('')
+    <button class="btn sm" data-edit aria-label="Edit ${s[1]}">Edit</button></div>` }).join('')
   const site = $('#sc-site'); order.forEach((k) => { const el = $(`[data-sec="${k}"]`, site); site.appendChild(el); el.style.display = shown.has(k) ? '' : 'none' })
 }
 $('#sc-list').addEventListener('click', (e) => { const row = e.target.closest('[data-k]'); if (!row) return; const k = row.dataset.k, i = order.indexOf(k)
   const mv = e.target.closest('[data-mv]'); if (mv && !mv.disabled) { const j = i + Number(mv.dataset.mv); [order[i], order[j]] = [order[j], order[i]]; scRender(); toast($('#sc-toast'), 'Moved. Live in a minute. <a href="#sections">Undo</a>') }
-  if (e.target.closest('[data-show]')) { shown.has(k) ? shown.delete(k) : shown.add(k); scRender(); toast($('#sc-toast'), (shown.has(k) ? 'Shown' : 'Hidden') + '. Live in a minute. <a href="#sections">Undo</a>') }
+  if (e.target.closest('[data-show]')) { shown.has(k) ? shown.delete(k) : shown.add(k); scRender(); toast($('#sc-toast'), SECS.find((x) => x[0] === k)[1] + (shown.has(k) ? ' shown' : ' hidden') + '. Live in a minute. <a href="#sections">Undo</a>') }
   if (e.target.closest('[data-edit]')) { $('#t-sec').textContent = SECS.find((x) => x[0] === k)[1]; openOv('ov-sec'); $$('#fsc .site .pick').forEach((p) => p.classList.remove('pick')); $(`#sc-site [data-sec="${k}"]`).classList.add('pick') } })
 $('#sc-save').onclick = () => { $('#sc-hero-em').textContent = $('#sc-f1').value; $('#sc-hero-b').textContent = $('#sc-f2').value; closeOv(); $$('#fsc .site .pick').forEach((p) => p.classList.remove('pick')); toast($('#sc-toast'), 'Saved. Live in a minute. <a href="#sections">Undo</a>') }
-$('#sc-add').onclick = (e) => { if (banners >= 4) return; banners++; e.target.closest('.rowi').querySelector('small').textContent = `${banners} of 4 banners`; if (banners >= 4) e.target.disabled = true; toast($('#sc-toast'), 'Banner added. Fill it to show it.') }
+$('#sc-add').onclick = (e) => { if (banners >= 4) return; banners++; e.target.closest('.rowi').querySelector('small').textContent = `${banners} of 4 banners`; if (banners >= 4) e.target.disabled = true; toast($('#sc-toast'), 'Banner added. Add its words to show it.') }
 scRender()
 
 // ---------- Policies ----------
 const PO = { ours: `<h6>Returns and refunds</h6><p>You can return an item within <mark>7 days</mark> of delivery.</p><p>We pick it up from your address. <mark>₹80</mark> is taken from your refund for the pickup.</p><p>We refund <mark>the way you paid, in 5–7 days</mark> after the item reaches us.</p><h6>What can't be returned</h6><p><mark>Sale items.</mark></p><h6>Questions</h6><p>Write to our grievance officer, <mark>Meera Rathore</mark>, at care@kesarstudio.in.</p>`,
   own: `<h6>Returns and refunds</h6><p>We take back unworn pieces within 10 days. Write to care@kesarstudio.in with your order number.</p>` }
-const poGo = (k) => { $('#po-page').innerHTML = `<div class="in">${PO[k]}</div>`; $('#po-own').hidden = k !== 'own'; $('#po-chip').className = 'chip ' + (k === 'own' ? 'warn' : 'ok'); $('#po-chip').textContent = k === 'own' ? 'Your own words' : 'Follows your settings'; $('#po-switch').textContent = k === 'own' ? 'Follow my settings again' : 'Write your own words'; press('[data-po]', $(`[data-po="${k}"]`)) }
+const poGo = (k) => { $('#po-page').innerHTML = `<div class="in">${PO[k]}</div>`; $('#po-own').hidden = k !== 'own'; $('#po-chip').className = 'chip ' + (k === 'own' ? 'warn' : 'ok'); $('#po-chip').textContent = k === 'own' ? 'Your own words' : 'Follows your settings'; $('#po-switch').textContent = k === 'own' ? 'Use my settings again' : 'Write your own words'; press('[data-po]', $(`[data-po="${k}"]`)) }
 $$('[data-po]').forEach((b) => b.onclick = () => poGo(b.dataset.po))
 $('#po-switch').onclick = () => poGo($('#po-own').hidden ? 'own' : 'ours')
 poGo('ours')
@@ -822,10 +822,10 @@ const coRender = () => {
   const head = `<header class="${co.logo === 'c' && !co.links ? 'c' : ''}"><span class="logo">Kesar</span>${co.links ? '<nav><span>New</span><span>Kurtas</span><span>Sets</span><span>About</span></nav>' : ''}</header>`
   const foot = `<footer><span>Returns</span><span>Shipping</span><span>Privacy</span><span>Terms</span><span style="margin-left:auto">Kesar Studio LLP · Jaipur</span></footer>`
   const body = co.page === 'checkout'
-    ? `<div class="b"><b style="font:600 15px var(--serif)">Checkout</b><div class="fld">Mobile number</div><div class="fld">Delivery address</div><div class="trust"><span>Free delivery above ₹1,999</span><span>7-day returns · ₹80 pickup</span><span>Pay on delivery</span></div><div class="pay num">Pay ₹2,490</div></div>`
+    ? `<div class="b"><b style="font:600 15px var(--serif)">Checkout</b><div class="fld">Mobile number</div><div class="fld">Delivery address</div><div class="trust"><span>Free delivery above ₹1,999</span><span>7-day returns · ₹80 pickup</span><span>Pay on delivery</span></div><div class="pay num">Place order · ₹2,490</div></div>`
     : co.page === 'done'
     ? `<div class="b"><div class="img"></div><b style="font:600 16px var(--serif)">Order KS-5012 is placed</b><span>${$('#co-msg').value}</span><div class="trust"><span>7-day returns</span><span>Track on WhatsApp</span></div><div class="pay">Keep shopping</div></div>`
-    : `<div class="b"><span style="color:#6b5a50">From: Kesar Studio · Subject: Order KS-5012 is confirmed</span><div class="img" style="min-height:60px"></div><b style="font:600 15px var(--serif)">Thank you, Aanya</b><span>${$('#co-msg').value}</span><div class="pay" style="justify-self:start;padding:8px 16px">See your order</div></div>`
+    : `<div class="b"><span style="color:#6b5a50">From: Kesar Studio · Subject: Order KS-5012 is placed</span><div class="img" style="min-height:60px"></div><b style="font:600 15px var(--serif)">Thank you, Aanya</b><span>${$('#co-msg').value}</span><div class="pay" style="justify-self:start;padding:8px 16px">See your order</div></div>`
   $('#co-prev').innerHTML = `<div class="co in" style="--shop-accent:${co.acc};--r:${co.r}px">${head}${body}${co.page === 'email' ? '' : foot}</div>`
 }
 $('#fco').addEventListener('click', (e) => { const a = e.target.closest('[data-acc]'); if (a) { co.acc = a.dataset.acc; press('[data-acc]', a); coRender() }
@@ -846,7 +846,7 @@ const slRender = () => {
   $('#sl-tiles').innerHTML = SELL.map(([k, l, d]) => `<button class="tile" aria-pressed="${sells.has(k)}" data-k="${k}" ${locked ? 'disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${l}</button>`).join('')
   $('#sl-lock').hidden = !locked; $('#sl-ask').hidden = !locked; $('#sl-save').hidden = locked
   $('#sl-msg').innerHTML = slState === 'remove' ? '<div class="warnline">12 products use Ethnic wear\'s size charts. They keep them.</div>'
-    : slState === 'none' ? '<div class="warnline">None chosen. Your store starts as clothing.</div>' : ''
+    : slState === 'none' ? '<div class="warnline">None chosen. We set up your store for clothing.</div>' : ''
 }
 $('#sl-tiles').addEventListener('click', (e) => { const t = e.target.closest('.tile'); if (!t || t.disabled) return; const k = t.dataset.k; sells.has(k) ? sells.delete(k) : sells.add(k); slState = sells.size ? (k === 'ethnic' && !sells.has('ethnic') ? 'remove' : 'edit') : 'none'; slRender() })
 $$('[data-sl]').forEach((b) => b.onclick = () => { slState = b.dataset.sl; sells = new Set(slState === 'none' ? [] : slState === 'remove' ? ['women'] : ['women', 'ethnic']); press('[data-sl]', b); slRender() })
