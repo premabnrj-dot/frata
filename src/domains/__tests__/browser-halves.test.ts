@@ -5,6 +5,8 @@ import * as menus from '../content/menus'
 import * as menusFacts from '../content/menus-facts'
 import * as templates from '../pages/templates'
 import * as templatesFacts from '../pages/templates-facts'
+import * as fill from '../designs/fill'
+import * as fillFacts from '../designs/fill-facts'
 import * as sections from '../themes/sections'
 import * as sectionsFacts from '../themes/sections-facts'
 import * as site from '../themes/site'
@@ -26,7 +28,7 @@ import * as saysOnline from '../checkout/says-online'
 // server its original, which re-exports the half. They must be ONE value, never a copy that drifts: each name a half
 // exports is the very same object in the original. (check:layers keeps each half zod-free.)
 const pairs: [string, Record<string, unknown>, Record<string, unknown>][] = [
-  ['content/kinds', kinds, kindsFacts], ['content/menus', menus, menusFacts], ['pages/templates', templates, templatesFacts], ['themes/sections', sections, sectionsFacts],
+  ['content/kinds', kinds, kindsFacts], ['content/menus', menus, menusFacts], ['pages/templates', templates, templatesFacts], ['designs/fill', fill, fillFacts],['themes/sections', sections, sectionsFacts],
   ['themes/site', site, siteFacts], ['themes/layer', layer, layerFacts], ['catalogue/stories', stories, storiesFacts],
   ['catalogue/product-form', productForm, readiness], ['orders/documents', documents, printCap],
   ['checkout/discounts', discounts, discountStyles], ['checkout/offer-text', offerText, saysOnline],

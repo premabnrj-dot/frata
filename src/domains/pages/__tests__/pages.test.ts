@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { designsCheck } from '@/domains/themes/blocks'
+import { designsCheck } from '@/domains/designs/designs'
 import { boundAnswer } from '@/domains/policies/answers'
 import type { PolicyFacts } from '@/domains/policies/render'
 import { faqItems, pageDescription, pageIssues, prunePage, resolvePage, type PageNode } from '../page'

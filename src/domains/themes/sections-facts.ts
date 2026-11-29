@@ -6,11 +6,11 @@
 // =============================================================================
 
 import type { SectionKey } from './sections'
+import { MAX_DESIGNS_PER_PAGE, type SectionScheme } from '../designs/fill-facts'
 
-/** Every scheme a section can wear: `signal` (theme Signal) is drawn from the final accent (schemeVars), never stored
- *  in a style. SECTION_SCHEMES is what a theme offers unless it says (allowed.sectionSchemes). */
-export const ALL_SECTION_SCHEMES = ['paper', 'tint', 'ink', 'signal'] as const
-export type SectionScheme = (typeof ALL_SECTION_SCHEMES)[number]
+/** A design's ids, caps and the schemes a section wears: their one home is designs/fill-facts.ts (S7a·7); the section
+ *  library keeps the names. SECTION_SCHEMES is what a theme offers unless it says (allowed.sectionSchemes). */
+export { ALL_SECTION_SCHEMES, BLOCK_ID, GRID_PIECES, MAX_TILES, type SectionScheme } from '../designs/fill-facts'
 export const SECTION_SCHEMES: readonly SectionScheme[] = ['paper', 'tint', 'ink']
 /** A link inside the shop only: its one home is content/paths.ts (S7a·2); the section library keeps the name. */
 export { SHOP_PATH } from '../content/paths'
@@ -23,17 +23,13 @@ export const PRODUCT_LAYOUTS: readonly ProductLayout[] = ['grid', 'rail']
 export const MAX_TABS = 5, MAX_PER_TAB = 8
 export const PROMISES = ['cod', 'free_shipping', 'returns', 'dispatch'] as const
 export const MAX_CARDS = 7
-export const BLOCK_ID = /^[a-z0-9-]{1,40}$/
-/** TS1b: a design shows what the board draws, no more (architecture 2, 4; speed HIGH 2): a product grid 4 pieces,
- *  collection tiles up to 4, a featured product 1. */
-export const GRID_PIECES = 4, MAX_TILES = 4
 /** The sections that may carry a V1 loop (where a theme lists them in allowed.videoSections): one list, read everywhere. */
 export const VIDEO_KEYS = ['hero', 'image_text', 'design'] as const
 export type VideoKey = (typeof VIDEO_KEYS)[number]
 export const SECTION_KEYS: SectionKey[] = ['hero', 'collection_tiles', 'products', 'price_tiles', 'promises', 'image_text', 'drop_teaser', 'rich_text', 'logos', 'shop_the_look', 'story_fan', 'statement', 'design']
 
 /** How many of each a page may hold (spec § Sections). */
-export const MAX_PER_PAGE: Record<SectionKey, number> = { hero: 3, collection_tiles: 3, products: 8, price_tiles: 1, promises: 1, image_text: 4, drop_teaser: 1, rich_text: 4, logos: 1, shop_the_look: 2, story_fan: 2, statement: 2, design: 4 }
+export const MAX_PER_PAGE: Record<SectionKey, number> = { hero: 3, collection_tiles: 3, products: 8, price_tiles: 1, promises: 1, image_text: 4, drop_teaser: 1, rich_text: 4, logos: 1, shop_the_look: 2, story_fan: 2, statement: 2, design: MAX_DESIGNS_PER_PAGE }
 export const MAX_SECTIONS = 20
 /** TS1b: at most this many designs drawing pieces or collections on a page (the board's), and loops a Home plays
  *  (owner 2026-11-11: Frrata pays Mux per minute played; a look already past it keeps its loops). Here, not in blocks.ts,

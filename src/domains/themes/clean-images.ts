@@ -1,5 +1,6 @@
 import { acceptedBase } from '@/domains/media/sizes'
-import { SectionSchema, type Fill } from './sections'
+import { cleanFill } from '../designs/clean-fill'
+import { SectionSchema } from './sections'
 
 /**
  * Every photo a look's sections name, rebuilt by acceptedBase for THIS shop's theme folder — or its product photos
@@ -34,26 +35,5 @@ export function cleanImages<L extends { home?: unknown[] }>(layer: L, tenantId: 
   } catch { return null }
 }
 
-/** A design's or a page's fill with every photo rebuilt for this shop (null: one came from elsewhere). Exhaustive by
- *  kind (security review M3: one rule for the look's designs and the shop's pages). A page's FAQ holds no photo. */
-export function cleanFill<F extends { kind: string }>(fill: Record<string, F>, tenantId: string, host: string | null): Record<string, F> | null {
-  try {
-    return Object.fromEntries(Object.entries(fill).map(([k, raw]): [string, F] => {
-      const f = raw as unknown as Fill | { kind: 'faq' }
-      const own = <I extends { base: string }>(img: I): I => {
-        const base = host ? acceptedBase(img.base, host, tenantId, 'theme') ?? acceptedBase(img.base, host, tenantId, 'products') : null
-        if (!base) throw new Error('image')
-        return { ...img, base }
-      }
-      switch (f.kind) {
-        case 'image': return f.image ? [k, { ...f, image: own(f.image) } as unknown as F] : [k, raw]
-        // TS1b: a video block's poster is a photo like any other (security MED-2).
-        case 'video': return f.poster ? [k, { ...f, poster: own(f.poster) } as unknown as F] : [k, raw]
-        case 'heading': case 'text': case 'button': case 'accordion': case 'faq':
-        case 'product_grid': case 'featured_product': case 'collection_tiles': case 'date': return [k, raw]
-        default: return f satisfies never
-      }
-    }))
-  } catch { return null }
-}
-
+/** A fill's photo rule: its one home is designs/clean-fill.ts (S7a·7); the look's designs and Content's pages share it. */
+export { cleanFill }

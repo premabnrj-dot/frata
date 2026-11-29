@@ -12,8 +12,8 @@ import { Switch } from '@/components/ui/switch'
 import { useToast } from '@/components/ui/toast'
 import { handleOf, type PageTemplate } from '@/domains/pages/templates-facts'
 import type { PageDraft, PageFill } from '@/domains/pages/templates'
-import type { Design } from '@/domains/themes/blocks'
-import type { SectionOf } from '@/domains/themes/sections'
+import type { Design } from '@/domains/designs/designs'
+import type { DesignSection } from '@/domains/designs/fill'
 import { DesignForm } from '@/app/(lookeditor)/console/look/customize/design-form'
 import type { FormCtx } from '@/app/(lookeditor)/console/look/customize/section-form'
 import type { LibraryPhoto } from '@/app/(lookeditor)/console/look/customize/controls'
@@ -80,7 +80,7 @@ export function Pages({ pages, canSave, lock, ctx, templates, preview = null }: 
   }
   const close = () => { setEdit(null); setAdding(null); setError(null); setPv(null) }
   const err = (f: string) => (error?.field === f ? error.text : null)
-  const asSection = (p: PageRowView) => ({ id: p.id, key: 'design', hidden: false, scheme: 'paper', label: '', design: p.template, fill: p.draft.fill }) as unknown as SectionOf<'design'>
+  const asSection = (p: PageRowView) => ({ id: p.id, key: 'design', hidden: false, scheme: 'paper', label: '', design: p.template, fill: p.draft.fill }) as unknown as DesignSection
 
   return (
     <Section ariaLabel="Pages" title={!pages.length ? 'Pages' : <span className="flex items-center gap-2">Pages <Tag className="font-num">{pages.length} of {MAX_PAGES}</Tag></span>}

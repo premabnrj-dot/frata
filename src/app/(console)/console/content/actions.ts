@@ -28,7 +28,7 @@ import { BarSave, ContactSave, MAX_BARS, MENU_KEYS, menuForSave, type ContentKin
 import { datesProblem } from '@/domains/content/schedule'
 import { refusedChar } from '@/domains/content/plain-text'
 import { storeHost } from '@/domains/media/sizes'
-import { cleanFill } from '@/domains/themes/clean-images'
+import { cleanFill } from '@/domains/designs/clean-fill'
 import { prunePage } from '@/domains/pages/page'
 import { FAQ_ID, FaqItemSchema, MAX_FAQ, PageDraftSchema, type FaqItem, type PageDraft, type PageFill, type PageTemplate } from '@/domains/pages/templates'
 

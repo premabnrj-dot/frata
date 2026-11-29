@@ -542,3 +542,4 @@ Each task's figures against the latest ·0 baseline. Logs, shots and hashes in `
 | ·2 `SHOP_PATH` | `0d9d8027` | 324 · 2526 | 0 | 44 | check:layers follows `paths.ts` through `sections-facts.ts` (a planted zod import fails) |
 | ·3 contrast | `b22e937a` | 324 · 2526 | 0 | 41 | |
 | ·4 pairings | `1ec89680` | 324 · 2526 | 0 | 39 | build at ·4: storefront-build clean, no page grew (settings and Studio preview −0.1 kB); email and document hashes = ·0's |
+| ·7 design parts | this commit | 329 · 2545 | 0 | 32 | build: storefront-build clean; against a build of ·6's tree, Content 154.6 → 154.3 (pin 157.6 → 156.3, measured + 2), customizer 148.0 → 147.7, settings 149.7 → 149.5; the rest = ·4's; section snapshots unchanged; check:layers holds `designs/design-tree.ts` (a planted zod import fails); e2e pages, content, designs, look, shop-look: 27 passed, 1 failed (`console-preview-desktop` 6257 px, as at ·0) |

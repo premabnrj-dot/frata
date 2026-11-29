@@ -310,5 +310,89 @@
     "rule": "W2",
     "text": "More than 7 top items: shoppers find fewer faster.",
     "why": "moved unchanged (S7a): menuWarnings' sentence from themes/site-facts.ts; a refactor does not edit words"
+  },
+  {
+    "file": "src/domains/designs/designs.ts",
+    "rule": "W2",
+    "text": "X designs; at most X",
+    "why": "moved unchanged (S7a·7): designsCheck's sentence from themes/blocks.ts, which theme authors read (themeCheck); a refactor does not edit words"
+  },
+  {
+    "file": "src/domains/designs/designs.ts",
+    "rule": "W2",
+    "text": "X blocks; at most X",
+    "why": "moved unchanged (S7a·7): designsCheck's sentence from themes/blocks.ts, which theme authors read (themeCheck); a refactor does not edit words"
+  },
+  {
+    "file": "src/domains/designs/designs.ts",
+    "rule": "W2",
+    "text": "X photos; at most X (X can share a page)",
+    "why": "moved unchanged (S7a·7): designsCheck's sentence from themes/blocks.ts, which theme authors read (themeCheck); a refactor does not edit words"
+  },
+  {
+    "file": "src/domains/designs/designs.ts",
+    "rule": "W2",
+    "text": "two blocks share an id",
+    "why": "moved unchanged (S7a·7): designsCheck's sentence from themes/blocks.ts, which theme authors read (themeCheck); a refactor does not edit words"
+  },
+  {
+    "file": "src/domains/designs/designs.ts",
+    "rule": "W2",
+    "text": "its id isn't a-z",
+    "why": "moved unchanged (S7a·7): designsCheck's sentence from themes/blocks.ts, which theme authors read (themeCheck); a refactor does not edit words"
+  },
+  {
+    "file": "src/domains/designs/designs.ts",
+    "rule": "W2",
+    "text": "has no description",
+    "why": "moved unchanged (S7a·7): designsCheck's sentence from themes/blocks.ts, which theme authors read (themeCheck); a refactor does not edit words"
+  },
+  {
+    "file": "src/domains/designs/designs.ts",
+    "rule": "W2",
+    "text": "at most one video",
+    "why": "moved unchanged (S7a·7): designsCheck's sentence from themes/blocks.ts, which theme authors read (themeCheck); a refactor does not edit words"
+  },
+  {
+    "file": "src/domains/designs/designs.ts",
+    "rule": "W2",
+    "text": "was removed; a minor version only adds",
+    "why": "moved unchanged (S7a·7): designsCheck's sentence from themes/blocks.ts, which theme authors read (themeCheck); a refactor does not edit words"
+  },
+  {
+    "file": "src/domains/designs/designs.ts",
+    "rule": "W2",
+    "text": "a minor can't add pieces",
+    "why": "moved unchanged (S7a·7): designsCheck's sentence from themes/blocks.ts, which theme authors read (themeCheck); a refactor does not edit words"
+  },
+  {
+    "file": "src/domains/designs/designs.ts",
+    "rule": "W2",
+    "text": "changed from X to X",
+    "why": "moved unchanged (S7a·7): designsCheck's sentence from themes/blocks.ts, which theme authors read (themeCheck); a refactor does not edit words"
+  },
+  {
+    "file": "src/domains/designs/designs.ts",
+    "rule": "W2",
+    "text": "is no longer filled by the owner",
+    "why": "moved unchanged (S7a·7): designsCheck's sentence from themes/blocks.ts, which theme authors read (themeCheck); a refactor does not edit words"
+  },
+  {
+    "file": "src/domains/designs/designs.ts",
+    "rule": "W1",
+    "text": "a minor can't add pieces",
+    "why": "moved unchanged (S7a·7): designsCheck's sentence from themes/blocks.ts, which theme authors read (themeCheck); a refactor does not edit words"
+  },
+  {
+    "file": "src/domains/designs/designs.ts",
+    "rule": "W1",
+    "text": "is no longer filled by the owner",
+    "why": "moved unchanged (S7a·7): designsCheck's sentence from themes/blocks.ts, which theme authors read (themeCheck); a refactor does not edit words"
+  },
+  {
+    "file": "src/domains/designs/designs.ts",
+    "rule": "W4",
+    "text": "a minor can't add pieces",
+    "why": "moved unchanged (S7a·7): designsCheck's sentence from themes/blocks.ts, which theme authors read (themeCheck); a refactor does not edit words"
   }
 ]
