@@ -11,7 +11,7 @@ const st = {
   memberships: [] as { tenantId: string; tenantName: string; role: string; supportSessionId: string | null }[],
 }
 vi.mock('server-only', () => ({}))
-vi.mock('@/lib/env', () => ({ get STUDIO_OPEN() { return st.open }, isStudioConfigured: () => st.configured }))
+vi.mock('@/lib/env', () => ({ get STUDIO_OPEN() { return st.open }, studioOpen: () => st.open !== 'off', isStudioConfigured: () => st.configured }))
 vi.mock('@/lib/db', () => ({}))
 vi.mock('@/lib/db/tenant', () => ({ withTenant: vi.fn() }))
 vi.mock('@/lib/auth/require-member', () => ({ requireMember: vi.fn() }))

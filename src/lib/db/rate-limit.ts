@@ -181,6 +181,9 @@ export const LIMITS = {
   apiBuildKeyShop: { action: 'api_build_key:shop', max: 30, windowSeconds: 3600 },
   // Studio V3a: a person's Sends (each one a turn under the spend caps) and Stops, failing closed.
   studioSendUser: { action: 'studio_send:user', max: 60, windowSeconds: 3600 },
+  // V3b K6 row 3: Studio's reads of Anthropic's events across Frrata (one subject), 600 a minute, failing closed: past
+  // it an advance waits for its next trigger (70 sessions read about 910 a minute; speed review of V3a, MED-3).
+  studioAnthropicRead: { action: 'studio_anthropic:read', max: 600, windowSeconds: 60 },
   // G·3, a developer's device sign-in, all failing closed: starts per network (each is a row for 10 minutes), the CLI's
   // polls per network first (any 43-character string is a well-formed secret) then per device (one every 5 s for 10
   // minutes is 120). The page (four screens § 2: "Too many tries. Wait a minute."), per person a minute: Check code (a

@@ -1289,6 +1289,20 @@
       "when": 1795920499455,
       "tag": "0183_studio_credits_k5",
       "breakpoints": true
+    },
+    {
+      "idx": 184,
+      "version": "7",
+      "when": 1795921274240,
+      "tag": "0184_studio_partners_switch",
+      "breakpoints": true
+    },
+    {
+      "idx": 185,
+      "version": "7",
+      "when": 1795921277228,
+      "tag": "0185_studio_partners_door",
+      "breakpoints": true
     }
   ]
 }

@@ -330,6 +330,32 @@ export default {
     })
     await ctx.close()
 
+    // V3b K6: a partner person who is not Frrata staff. Under STUDIO_OPEN=staff: state 1, as before. On the same build
+    // with STUDIO_OPEN=partners: still state 1 until the database's own switch is on, then the chat, as any partner.
+    await t.step('K6: not staff, refused under staff; admitted under partners once the database switch is on', async () => {
+      await db`delete from platform_staff where user_id = ${P.id}`
+      const PARTNERS = `http://localhost:${PORTS.appPartners}/partner/studio`
+      try {
+        const c = await signedIn(t.browser, 'partner', { viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' })
+        await c.addCookies([{ name: 'frata_tenant', value: S, domain: 'localhost', path: '/' }])
+        const q = await c.newPage(); q.setDefaultTimeout(15_000); q.on('pageerror', (e) => t.errors.push(e.message))
+        await q.goto(URL)
+        await q.getByRole('heading', { name: 'Studio isn’t open yet' }).waitFor()
+        await q.goto(PARTNERS)
+        await q.getByRole('heading', { name: 'Studio isn’t open yet' }).waitFor() // the database's switch still off
+        await db`insert into platform_switches (key, until, set_by, reason) values ('studio_partners', null, 'e2e@frrata.test', 'e2e 99') on conflict (key) do nothing`
+        await q.goto(PARTNERS)
+        await q.getByRole('complementary', { name: 'Chat' }).getByRole('textbox', { name: 'Ask for a change' }).waitFor()
+        await q.screenshot({ path: 'e2e/.out/99-studio-agent-k6-partner.png' })
+        await q.goto(URL)
+        await q.getByRole('heading', { name: 'Studio isn’t open yet' }).waitFor()
+        await c.close()
+      } finally {
+        await db`delete from platform_switches where key = 'studio_partners'`
+        await db`insert into platform_staff (user_id, email, role) values (${P.id}, ${P.email}, 'support') on conflict (user_id) do nothing`
+      }
+    })
+
     await t.step('390: the chat on a phone, axe clean', async () => {
       const { ctx: c2, p: q } = await open({ width: 390, height: 844 })
       await q.getByRole('complementary', { name: 'Chat' }).getByRole('textbox', { name: 'Ask for a change' }).waitFor()

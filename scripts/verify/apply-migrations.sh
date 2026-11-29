@@ -17,7 +17,8 @@ end \$\$;"
 psql "$ADMIN_URL" -q -v ON_ERROR_STOP=1 -c "alter default privileges in schema public grant all on tables to service_role;
   alter default privileges in schema public grant all on functions to service_role;"
 psql "$ADMIN_URL" -q -v ON_ERROR_STOP=1 -c "create schema if not exists auth;
-  create table if not exists auth.users (id uuid primary key, email text, email_confirmed_at timestamptz, last_sign_in_at timestamptz);"
+  create table if not exists auth.users (id uuid primary key, email text, email_confirmed_at timestamptz, last_sign_in_at timestamptz);
+  create table if not exists auth.sessions (id uuid not null, user_id uuid not null, not_after timestamptz);"
 fi
 for f in drizzle/*.sql; do
   n=$(basename "$f" | cut -c1-4)

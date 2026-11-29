@@ -6,7 +6,8 @@ import { TOOL_ERRORS } from '@/domains/studio/tools'
 import type { MicroUsd } from '@/domains/money/usd'
 import type { Tx } from '@/lib/db'
 import { withBuilderScope } from '@/lib/db/actor'
-import { STUDIO_OPEN } from '@/lib/env'
+import { studioOpen } from '@/lib/env'
+import { LIMITS, withinLimit } from '@/lib/db/rate-limit'
 import { LINE_MAX, studioMessages, studioSessions, studioToolCalls, studioTurns } from '@/lib/db/schema-studio'
 import { asTurn, withTurnBound, type TurnRef } from './as-turn'
 import { CALL_MS } from './client'
@@ -234,7 +235,7 @@ export function advance(ref: AdvanceRef, opts: AdvanceOptions = {}): Promise<Adv
 
 async function advanceIn(ref: AdvanceRef, opts: AdvanceOptions): Promise<AdvanceOutcome> {
   // Switched off: nothing is read, stored or closed; the cron ends the sessions (security review of R5, LOW-2).
-  if (STUDIO_OPEN !== 'staff') return 'switch'
+  if (!studioOpen()) return 'switch'
   const rt = opts.runtime ?? managedRuntime
   const deadline = opts.deadline ?? Date.now() + 50_000
   const room = (ms: number) => Date.now() + ms < deadline
@@ -254,6 +255,8 @@ async function advanceIn(ref: AdvanceRef, opts: AdvanceOptions): Promise<Advance
   try {
     for (;;) {
       if (!room(CALL_MS.events)) return outcome
+      // Frrata's reads of Anthropic a minute (K6 row 3): past the limit this advance waits; the lease lets the next go.
+      if (!(await withinLimit(LIMITS.studioAnthropicRead, 'studio', new Date(), true))) return outcome
       let events: StudioEvent[]
       try { events = await rt.events(lease.runtimeId, lease.cursor, PAGE) } catch (err) {
         console.error('[studio] events', err instanceof RuntimeError ? err.code : 'error')

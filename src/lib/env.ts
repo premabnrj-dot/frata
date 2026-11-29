@@ -183,10 +183,20 @@ export const isVideoConfigured = () => MUX_TOKEN_ID !== '' && MUX_TOKEN_SECRET !
 // Studio's agent (V3a, plan docs/plans/2026-11-22-v3a-runtime.md R3; owner, 2026-11-22): the app's one Anthropic key,
 // Production only, Sensitive; never ANTHROPIC_API_KEY (the SDK would read that on its own). Read here, used only by
 // src/lib/studio/client.ts. Unset, isStudioConfigured() is false and every turn refuses. STUDIO_OPEN is the switch
-// (`staff`, or anything else: off), read through secret() so a preview never opens Studio. The agent and environment ids
-// come from `ant apply` (frata-studio-eval or the owner). STUDIO_ANTHROPIC_BASE is the local fake only: refused on Vercel.
+// (`staff`, `partners`, or anything else: off), read through secret() so a preview never opens Studio. The agent and
+// environment ids come from `ant apply` (frata-studio-eval or the owner). STUDIO_ANTHROPIC_BASE is the local fake only:
+// refused on Vercel. `partners` (V3b K6: partner people who are not Frrata staff, behind the database's own switch too)
+// is refused, so Studio is off, unless STUDIO_ANTHROPIC_WORKSPACE says the key is the `studio` workspace's (the owner
+// sets it with that key; a marker, never the key) and the runner's own login (DATABASE_URL_STUDIO_CRON) is set.
 export const STUDIO_ANTHROPIC_KEY = secret(process.env.STUDIO_ANTHROPIC_KEY)
-export const STUDIO_OPEN = secret(process.env.STUDIO_OPEN) === 'staff' ? 'staff' : 'off'
+export const STUDIO_ANTHROPIC_WORKSPACE = secret(process.env.STUDIO_ANTHROPIC_WORKSPACE)
+/** Studio's runner (the cron's ids-only lists, V3b K6 row 2): its own login, frata_studio_cron. */
+export const DATABASE_URL_STUDIO_CRON = secret(process.env.DATABASE_URL_STUDIO_CRON)
+const studioAsked = secret(process.env.STUDIO_OPEN)
+export const STUDIO_OPEN: 'off' | 'staff' | 'partners' = studioAsked === 'staff' ? 'staff'
+  : studioAsked === 'partners' && STUDIO_ANTHROPIC_WORKSPACE === 'studio' && DATABASE_URL_STUDIO_CRON !== '' ? 'partners' : 'off'
+/** Studio is open (to staff, or to partners). */
+export const studioOpen = () => STUDIO_OPEN !== 'off'
 export const STUDIO_AGENT_ID = process.env.STUDIO_AGENT_ID ?? ''
 export const STUDIO_AGENT_VERSION = Number(process.env.STUDIO_AGENT_VERSION ?? '') || 0
 export const STUDIO_ENVIRONMENT_ID = process.env.STUDIO_ENVIRONMENT_ID ?? ''
