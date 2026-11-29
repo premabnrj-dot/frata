@@ -78,6 +78,22 @@ describe('policies (2027-01)', () => {
     const emoji = page(answer({ ...full, address: 'x' + '😀'.repeat(150) }), 'terms').sections.flatMap((s) => s.paragraphs.flat()).find((r) => r.kind === 'fact' && r.fact === 'registered_address')!
     expect(emoji.text).toBe('x' + '😀'.repeat(99))
   })
+  it('a heading is cut at 60 characters as own.ts counts them, an emoji one (S5a·6b; api-contract review MINOR 3)', () => {
+    const [h] = sectionsOut([{ heading: '😀'.repeat(70), paragraphs: [[{ text: 'x' }]] }])
+    expect([...h!.heading!]).toHaveLength(60)
+    expect(h!.heading).toBe('😀'.repeat(60))
+    expect(S.PolicySection.parse(h)).toEqual(h)
+    // Own words with a 60-emoji heading (own.ts allows it) come through whole, never cut in half.
+    const own = page(answer({ ...full, overrides: { terms: `Intro.\n\n# ${'😀'.repeat(60)}\n\nBody.` } }), 'terms')
+    expect(own.sections[1]!.heading).toBe('😀'.repeat(60))
+  })
+  it('strips format characters from a store’s facts, keeping ZWNJ and ZWJ (security review LOW-2)', () => {
+    const t = page(answer({ ...full, legalName: 'Kesar\u202E Studio\u200B LLP', address: 'क्\u200Dष 14\u200C Nagar\u2066' }), 'terms')
+    const runs = t.sections.flatMap((s) => s.paragraphs.flat())
+    const addr = runs.find((r) => r.kind === 'fact' && r.fact === 'registered_address')!
+    expect(addr.text).toBe('क्\u200Dष 14\u200C Nagar')
+    expect(runs.some((r) => /[\u202E\u200B\u2066]/.test(r.text))).toBe(false)
+  })
   it('no refund offered → refundWorkingDays null, never 0', () => {
     expect(answer({ ...full, returnKind: 'exchange_only' }).returns).toEqual({ kind: 'exchange_only', days: 7, refundWorkingDays: null })
     expect(answer({ ...full, returnKind: 'none' }).returns.refundWorkingDays).toBeNull()

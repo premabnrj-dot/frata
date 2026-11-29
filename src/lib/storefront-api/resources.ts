@@ -92,7 +92,7 @@ export const filterParam = (raw: Record<string, string | string[] | undefined>, 
   return 'bad' in q ? new BadParam(q.bad) : { ...n, filter: q }
 }
 
-export const RESOURCES = {
+export const RESOURCES_2026_12 = {
   shop: { schema: S.Shop, run: async (ctx: ApiCtx) => {
     // The site origin from the shop entry itself, read once, so this answer and the shop's move never disagree (SA1b).
     const [s, brand] = await Promise.all([loaders(ctx).shop(ctx.tenantId), loaders(ctx).brand(ctx.tenantId)])
@@ -174,14 +174,18 @@ export const RESOURCES = {
     searchOut(mapCtx(ctx), (await loaders(ctx).catalogue(ctx.tenantId)).products, p.q, ctx.now) },
 } as const
 
+/** 2026-12's map by its first name (the int tests and older callers); a version's routes read its own dated map. */
+export const RESOURCES = RESOURCES_2026_12
+
 /**
- * VERSION 2027-01's RESOURCES (S5a·5–6): 2026-12's, answering the same, plus `policies`. It reads the shop entry alone:
- * on the live tree `apiShop` (the API's hour, tags shop:<t> and shop:<t>:settings, so a Settings save and an own-words
+ * VERSION 2027-01's RESOURCES (S5a·5–6): every resource 2026-12's map answers, the same, plus `policies`; its generated
+ * routes read this map (scripts/api-version.mjs swaps RESOURCES_2026_12 for it), so a 2027-01-only field lands here.
+ * `policies` reads the shop entry alone: on the live tree `apiShop` (the API's hour, tags shop:<t> and shop:<t>:settings, so a Settings save and an own-words
  * save, `refreshShop(t, 'settings')`, make it fresh while the catalogue's copies stay warm; a delivery-zone save purges
  * shop:<t>); on test and build keys the 60 s settings entry those saves purge too. The mapper gets the named pick.
  */
 export const RESOURCES_2027_01 = {
-  ...RESOURCES,
+  ...RESOURCES_2026_12,
   policies: { schema: S2701.Policies, run: async (ctx: ApiCtx) => {
     const s = await loaders(ctx).shop(ctx.tenantId)
     return s ? policiesOut(policiesIn(s), { checkout: `https://${s.host}` }, (n) => formatInr(paise(n))) : null

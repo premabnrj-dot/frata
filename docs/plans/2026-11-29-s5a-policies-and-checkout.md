@@ -379,7 +379,7 @@ returns paragraphs as § Words with `fact` runs keyed; a missing grievance email
 → a heading and text runs; a `<b>` in own words is answered as the four characters; a planted 500-character
 `registered_address` → the run clipped to 200 and the parse passes; `exchange_only` → `refundWorkingDays` null; a page that follows the settings → `updatedAt` null; a planted `shipCostReturn` in the input is
 not answered (sentinels); `PoliciesIn`'s keys pinned. `storefront-api.int.test.ts`: `/2027-01/k/<pub>/policies` answers;
-`/2026-12/k/<pub>/policies` is the one 404 body; another store's key never reads this store's words.
+`/2026-12/k/<pub>/policies`: an address the version doesn't serve is refused at the edge (403), and is a plain 404 off it; another store's key never reads this store's words.
 **Verify:** `npx vitest run src/domains/storefront-api`; `npm run check:api`; under `next start`, `api-isr.mjs`:
 `/2027-01/k/<key>/policies` is a HIT on the second read; after `savePolicyText` (or a Settings save) the next read is a
 MISS with the new words; `PERIOD=1` still a HIT 65 s later without a write; `npm run e2e -- --only storefront-api`.
@@ -626,7 +626,10 @@ released-api` writes only `released/2027-01.json` (reviewed in the diff), `VERSI
 what 2027-01 adds (`policies`), 2026-12's earliest end (its release date plus 12 months), and that the starter kit stays
 on 2026-12 until S4. `ops/firewall.json`: the path regex `(2026-12|2027-01)` with its dated `_why` and `policies` for
 2027-01, and `waf.test.ts`'s case; `docs/setup.md:557` gains the second dashboard condition. **The owner's dashboard step
-is done just before this push** (§ Depends on). `release-agent`: merge main, gates, `npm run release:check`, push. After
+is done just before this push** (§ Depends on). The app's second lock (S5a·6b, `src/lib/storefront-api/released.ts`):
+on production (`VERCEL_ENV`), `apiRequest` and each version's `openapi.json` answer the one 404 for a version whose
+`VERSION_RELEASED` is null, so dating 2027-01 here is what opens it in the app; check after the push that both the edge
+and the app answer it (the curl below), and that a preview still reaches it before the date lands. `release-agent`: merge main, gates, `npm run release:check`, push. After
 the push: `curl -s https://api.frrata.shop/2027-01/openapi.json` answers 200 with `policies`, and a live key's
 `/2027-01/k/<key>/policies` answers. 8b: `get_runtime_errors` for `/policies/*`, checkout, `/orders`, Brand › Checkout,
 Settings › Policies and the API host within the hour and the next day.
@@ -784,6 +787,8 @@ Delivery, Pay on delivery and legal facts are in shop."
 | 16 | The store preview in the brand (header, footer) | Theme stores keep the old PolicyPreview (address bar, "Live preview", the theme's page) | § Scope: theme stores keep their look until they move (S5b); only code-site stores draw in the brand | yes, 2026-11-29 |
 | 17 | The preview header's menu links ("New", "Kurtas") | The header draws the store name and "Back to …" only, in Settings' preview and on the live page | The main menu arrives in S5a·9 with the approved menu copy | yes, 2026-11-29 |
 | 18 | The page title "Returns and refunds" at 22 px, its chip wrapping under it at phone width (`.ph` flex-wrap) | Below 768 px the title is the card size (`text-section`, 16/24); "Returns and exchanges" and its chip stay on one line at 390 (flow 88 asserts it) | The built title is longer than the drawn one (§ Words); at 20 px it and the chip need 388 px of the 358 a 390 screen has, and the brief was one line | no — show the owner |
+| 19 | (plan § S5a·6, not drawn) "Every run is clipped … with `plain(…, cap)`" | A text run keeps its spaces: control and format characters out and cut at its cap, never trimmed (`policies-map.ts` `clip`) | A broken flow: a text run sits between facts ("Write to " · email · " with your order number"), so `plain`'s trim would join the words | no — show the owner |
+| 20 | (plan § S5a·6, not drawn) the API's descriptions of `Policies`, `refundWorkingDays` and `returns` ("for a returns summary beside a product; delivery, Pay on delivery and the legal facts are in shop") | `Policies`: "The store's policy pages as data. Each follows its settings or the owner's own words. Show them as text. Link to url for the full page." `refundWorkingDays`: "Working days the store takes to send a refund once the item is back. Null when it offers no refunds." `returns`: "For a returns summary beside a product. Delivery, payOnDelivery and legal are in /k/{key}/shop." | The plan's words named fields as a person reads them, not as a partner's code finds them (the field names and the resource's path); `check:words` refuses a bare "shop" | no — show the owner |
 
 ## Open questions for the orchestrator
 All ten are answered in § Owner's answers and orchestrator's rulings below; the body above follows those answers. Kept

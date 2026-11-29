@@ -1,7 +1,7 @@
 import { apiRequest } from '@/lib/storefront-api/request'
-import { RESOURCES, handleParam } from '@/lib/storefront-api/resources'
+import { RESOURCES_2027_01, handleParam } from '@/lib/storefront-api/resources'
 
 // A hidden page under a signed preview token (ADR-0018 § 12; SA1b D·4): never cached, read from the Frrata-Preview header.
 export const maxDuration = 10
 export const dynamic = 'force-dynamic'
-export const GET = apiRequest({ version: '2027-01', tree: 'live', mode: 'preview', resource: 'preview_page', schema: RESOURCES.previewPage.schema, params: handleParam, entry: RESOURCES.previewPage.entry, run: RESOURCES.previewPage.run })
+export const GET = apiRequest({ version: '2027-01', tree: 'live', mode: 'preview', resource: 'preview_page', schema: RESOURCES_2027_01.previewPage.schema, params: handleParam, entry: RESOURCES_2027_01.previewPage.entry, run: RESOURCES_2027_01.previewPage.run })

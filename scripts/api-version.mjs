@@ -4,8 +4,10 @@
 // (S5a·5; frata-storefront-api rule 6).
 //
 // Fails (--check, in `npm run gates`): a version's route tree that differs from its predecessor's (the version before
-// it in API_VERSIONS, src/domains/storefront-api/versions.ts) by anything but the version literal, or a route file only
-// the new version has that is not one of the resources it adds (OWN below).
+// it in API_VERSIONS, src/domains/storefront-api/versions.ts) by anything but the version literal (2026-12, and its
+// map's name, RESOURCES_2026_12: each version's routes read their own dated map in src/lib/storefront-api/resources.ts),
+// a predecessor tree with no route files, or a route file only the new version has that is not one of the files it
+// adds (OWN below: the exact paths, so a stray preview/<resource> is never let through).
 //
 // ⚠️ WHY: a dated version answers everything its predecessor answers (released-api.test.ts holds the shapes); its ~41
 // route files are the same house shape with one literal changed, and a hand edit in one tree would make the two
@@ -19,8 +21,8 @@ import { pathToFileURL } from 'node:url'
 import { apiVersions } from './lib/api-versions.mjs'
 
 export const ROUTES = 'src/app/api/storefront'
-/** The resources a version adds over its predecessor: only these route files may exist in it alone. */
-export const OWN = { '2027-01': ['policies'] }
+/** The route files a version adds over its predecessor, exactly (relative to its tree): only these exist in it alone. */
+export const OWN = { '2027-01': ['h/policies/route.ts', 'k/[key]/policies/route.ts', 't/[key]/policies/route.ts'] }
 
 const VERSION = /^\d{4}-\d{2}$/
 
@@ -30,13 +32,8 @@ export const filesIn = (dir) => (existsSync(dir) ? readdirSync(dir).flatMap((n) 
   return statSync(p).isDirectory() ? filesIn(p).map((f) => `${n}/${f}`) : [n]
 }) : [])
 
-/** The resource a route file serves: the first path segment after its tree (and the key on the two key trees). */
-export const resourceOf = (rel) => {
-  const parts = rel.split('/')
-  if (parts[0] === 'h') return parts[1] ?? ''
-  if (parts[0] === 'k' || parts[0] === 't') return (parts[2] === 'preview' ? parts[3] : parts[2]) ?? ''
-  return parts[0] ?? ''
-}
+/** `text` from `from`'s tree as `to`'s: the version literal, and the dated map's name (RESOURCES_2026_12), changed. */
+export const asVersion = (text, from, to) => text.replaceAll(from, to).replaceAll(`RESOURCES_${from.replace('-', '_')}`, `RESOURCES_${to.replace('-', '_')}`)
 
 /** The versions in versions.ts, newest last (scripts/lib/api-versions.mjs: throws when it finds none). */
 export const versionsIn = (root = '.') => apiVersions(root)
@@ -48,9 +45,10 @@ export function copyVersion(root, from, to) {
   if (!existsSync(src)) throw new Error(`api-version: ${relative(root, src)} does not exist`)
   if (existsSync(dst)) throw new Error(`api-version: ${relative(root, dst)} exists already; --check keeps it equal`)
   const files = filesIn(src)
+  if (!files.length) throw new Error(`api-version: ${relative(root, src)} has no route files`)
   for (const f of files) {
     mkdirSync(dirname(join(dst, f)), { recursive: true })
-    writeFileSync(join(dst, f), readFileSync(join(src, f), 'utf8').replaceAll(from, to))
+    writeFileSync(join(dst, f), asVersion(readFileSync(join(src, f), 'utf8'), from, to))
   }
   return files
 }
@@ -62,12 +60,13 @@ export function checkVersions(root, versions, own = OWN) {
     const from = versions[i - 1], to = versions[i]
     const src = join(root, ROUTES, from), dst = join(root, ROUTES, to)
     const before = filesIn(src), after = new Set(filesIn(dst))
+    if (!before.length) { out.push(`${ROUTES}/${from}/  has no route files: ${to} must be made from (and kept equal to) a tree that exists`); continue }
     for (const f of before) {
       if (!after.has(f)) { out.push(`${ROUTES}/${to}/${f}  missing: ${from} serves it (node scripts/api-version.mjs made the tree; copy it again)`); continue }
-      if (readFileSync(join(dst, f), 'utf8') !== readFileSync(join(src, f), 'utf8').replaceAll(from, to)) out.push(`${ROUTES}/${to}/${f}  differs from ${from}'s by more than the version literal`)
+      if (readFileSync(join(dst, f), 'utf8') !== asVersion(readFileSync(join(src, f), 'utf8'), from, to)) out.push(`${ROUTES}/${to}/${f}  differs from ${from}'s by more than the version literal`)
     }
     const mine = own[to] ?? []
-    for (const f of after) if (!before.includes(f) && !mine.includes(resourceOf(f))) out.push(`${ROUTES}/${to}/${f}  only ${to} has it, and "${resourceOf(f)}" is not a resource ${to} adds (OWN in scripts/api-version.mjs)`)
+    for (const f of after) if (!before.includes(f) && !mine.includes(f)) out.push(`${ROUTES}/${to}/${f}  only ${to} has it, and it is not a file ${to} adds (OWN in scripts/api-version.mjs)`)
   }
   return out
 }

@@ -2,7 +2,7 @@
 name: frata-storefront-api
 description: Use when adding or changing anything the Storefront API answers (api.frrata.shop, src/app/api/storefront, src/lib/storefront-api, src/domains/storefront-api), a storefront key, a module's API resource, the API host's routing, caching or firewall, or a field a partner's website reads - to keep the one door, the two trees, closed schemas, no merchant cost, additive versions and purges by tag.
 metadata:
-  version: 2.8.1
+  version: 2.8.2
   owner: owner
   verified: 2026-11-22
   decisions: [ADR-0002, ADR-0003, ADR-0014, ADR-0018]
@@ -40,11 +40,15 @@ on Frrata's host (ADR-0014). Spec `docs/specs/2026-11-11-storefront-api.md`; pla
    `mintBuildKey` (`src/lib/storefront-api/build-keys.ts`, inside the store's tenant transaction, `api.manage`, audited,
    `apiBuildKeyShop` checked first by `buildKeyLimitOk`, outside the transaction, at most 50 live a store), deleted daily once ended (`app_delete_ended_build_keys`, the daily cron).
    The starter sends the header only with `FRRATA_KEY_MODE=header`.
-3. **Every refusal is one 404 body** (one exception: a filter's grammar error, `400 {"error":"bad_filter","param"}`,
+3. **Every refusal at an address the version serves is one 404 body** (one exception: a filter's grammar error, `400 {"error":"bad_filter","param"}`,
    after the key checks out, through `BadParam`) (`{"error":"not_found"}`): bad shape, unknown, deleted, expired, wrong tree, a
    product of another shop, a draft under a live key. Limits fail closed (`apiMissIp` and `apiMissKey`: misses per
    network and per key hash; `apiTestKey`: test and build keys per key only, never per network, G·1; `apiSearchIp`: a
    live key's search; `apiKeyCreateShop`), with the WAF path rule and rate rule in front (`ops/firewall.json`, held by `waf.test.ts`).
+   An address the version doesn't serve (an unknown resource, or one a later version adds) is refused at the edge (403),
+   and is a plain 404 off it (Next's, never a catch-all route: one would start a function, and a cached copy, per stray
+   path). On production a version not released yet (`VERSION_RELEASED` null) is the one 404 too, from `apiRequest` and
+   its `openapi.json` (`src/lib/storefront-api/released.ts`, the second lock behind the edge's rule); previews reach it.
 4. **Answers are closed.** Output schemas in `src/domains/storefront-api/<version>/schemas.ts` use `z.strictObject` and
    named fields only (no `object`, `record`, `unknown`, `any`, `passthrough`, `catchall`, `loose`: `check:api`). Pure
    mappers (`map.ts`) build each field from the shop's cached reads; nothing is spread from a row. The answer is
@@ -59,6 +63,9 @@ on Frrata's host (ADR-0014). Spec `docs/specs/2026-11-11-storefront-api.md`; pla
 6. **A released version only grows** (`released-api.test.ts` against `__tests__/released/<version>.json`): a new
    optional field or enum value passes; a removal, rename, narrowing or a field turning optional is a new dated version
    (`API_VERSIONS`, `src/domains/storefront-api/versions.ts`), kept ≥ 12 months after its successor.
+   A new version's routes are made by `node scripts/api-version.mjs <new> --from <old>` and held equal to its
+   predecessor's by `--check` (only the version literal and its dated map, `RESOURCES_<yyyy_mm>` in
+   `src/lib/storefront-api/resources.ts`, change; the files it adds are named exactly in `OWN`).
 7. **Freshness is by purge, not the clock.** The key lookup is cached and tagged by the key's sha256 hex
    (`skey:<hex>`: an `unstable_cache` tag must be known before the call), with the routes' own hour. **A cached route
    takes the shortest period of every cache it reads** (measured under `next start`, 2026-11-15): the live tree reads

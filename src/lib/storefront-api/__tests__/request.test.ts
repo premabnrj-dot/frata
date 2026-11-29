@@ -57,6 +57,24 @@ describe('apiRequest (ADR-0018 § 5)', () => {
     }
     expect([...bodies]).toEqual(['{"error":"not_found"}'])
   })
+  it('on production, a version not released yet is the one 404 before any read; previews and local runs reach it (S5a·6b)', async () => {
+    const next = apiRequest({ version: '2027-01', tree: 'live', mode: 'isr', resource: 'shop', schema: Shop, run: async () => ({ name: 'Kesar Studio' }) })
+    const nextTest = apiRequest({ version: '2027-01', tree: 'test', mode: 'dynamic', resource: 'shop', schema: Shop, run: async () => ({ name: 'Kesar Studio' }) })
+    try {
+      vi.stubEnv('VERCEL_ENV', 'production')
+      const lookups = vi.mocked((await import('@/lib/queries/storefront-keys')).storefrontKeyFor).mock.calls.length
+      const r = await next(untouchable(), at(LIVE))
+      expect(r.status).toBe(404)
+      expect(await r.text()).toBe('{"error":"not_found"}')
+      expect((await nextTest(req(), at(TEST))).status).toBe(404)
+      expect(vi.mocked((await import('@/lib/queries/storefront-keys')).storefrontKeyFor).mock.calls.length).toBe(lookups)
+      expect((await live(untouchable(), at(LIVE))).status).toBe(200) // 2026-12 is released
+      for (const env of ['preview', 'development', '']) {
+        vi.stubEnv('VERCEL_ENV', env)
+        expect((await next(untouchable(), at(LIVE))).status).toBe(200)
+      }
+    } finally { vi.unstubAllEnvs() }
+  })
   it('refuses a key whose definer row is of another kind', async () => {
     rows.set(LIVE, { keyId: 'k1', tenantId: A, kind: 'test', expiresAt: null })
     expect((await live(untouchable(), at(LIVE))).status).toBe(404)

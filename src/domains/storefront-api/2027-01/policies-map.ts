@@ -35,13 +35,18 @@ export function policiesIn(s: PoliciesIn): PoliciesIn {
 }
 
 const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g
-/** A run's text: control characters out and cut at its cap, as `plain` does, but its spaces kept: a text run sits
- *  between facts ("Write to " · email · " with your order number"), so trimming it would join the words. */
+// Format characters (bidi overrides, zero-width spaces) out of a store's typed facts too, as own words' cleanOwnWords
+// does; ZWNJ and ZWJ stay (Indic scripts need the two joiners). Security review LOW-2; 2026-12's plain() is unchanged.
+const FORMAT = /(?![\u200C\u200D])\p{Cf}/gu
+/** A run's text: control and format characters out and cut at its cap, as `plain` does, but its spaces kept: a text
+ *  run sits between facts ("Write to " · email · " with your order number"), so trimming it would join the words. */
 const clip = (s: string, max: number) => {
-  const out = s.replace(CONTROL, '').slice(0, max)
+  const out = s.replace(CONTROL, '').replace(FORMAT, '').slice(0, max)
   // A cut through an emoji's two halves would answer half a character: the cut moves before it.
   return /[\uD800-\uDBFF]$/.test(out) ? out.slice(0, -1) : out
 }
+/** A heading cut at its cap in characters (code points), as own.ts's headingOf counts them: an emoji is one. */
+const clipHeading = (s: string) => [...clip(s, POLICY_CAPS.headingUnits)].slice(0, POLICY_CAPS.heading).join('').trim()
 
 /** A paragraph's runs: a fact the store has not filled left out, neighbouring text joined, each run clipped, ≤ 20. */
 function runsOf(para: readonly Piece[]): RunOut[] {
@@ -62,7 +67,7 @@ export function sectionsOut(sections: readonly PolicySection[]): SectionOut[] {
   const out: SectionOut[] = []
   for (const s of sections) {
     const paragraphs = s.paragraphs.map(runsOf).filter((r) => r.length)
-    const heading = s.heading === null ? null : clip(s.heading, POLICY_CAPS.heading).trim() || null
+    const heading = s.heading === null ? null : clipHeading(s.heading) || null
     for (let i = 0; i === 0 || i < paragraphs.length; i += POLICY_CAPS.paragraphs)
       out.push({ heading: i === 0 ? heading : null, paragraphs: paragraphs.slice(i, i + POLICY_CAPS.paragraphs) })
   }
