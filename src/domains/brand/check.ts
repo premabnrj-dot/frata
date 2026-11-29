@@ -1,10 +1,10 @@
 // =============================================================================
 // FILE: src/domains/brand/check.ts — WHAT A BRAND RECORD MUST MEET before it is saved (one-address plan P1·1). Every
-// pair's contrast through src/domains/themes/contrast.ts (the one WCAG rule), fonts from the closed list, corners and
+// pair's contrast through src/domains/colour/contrast.ts (the one WCAG rule), fonts from the closed list, corners and
 // spacing from their steps, a logo file's kind and width. The words are the mockup's (§ Words). Pure.
 // =============================================================================
 
-import { contrast, luminance } from '@/domains/themes/contrast'
+import { contrast, luminance } from '@/domains/colour/contrast'
 import { COLOUR_ROLES, DENSITIES, FONTS, emptyRecord, isHex, LOGO_SLOTS, PAIRS, RADII, ROLE_NAMES, type BrandRecord, type ColourRole, type Palette } from './record'
 
 /** A pair's ratio, as the chip shows it ("16.05"). */

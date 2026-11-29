@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 // check:themes-imports (plan docs/plans/2026-11-29-s7a-theme-shared-parts.md, S7a·1): each rule's pass and fail, built on
 // the real tree so a pass case is today's code. Planted lines are built from parts, so this file's own text never names
 // a theme module the gate would read (CLAUDE.md: a gate must not match its own documentation).
-const { themeImportProblems, readTree } = await import('../check-themes-imports.mjs')
+const { themeImportProblems, readTree, ALLOW } = await import('../check-themes-imports.mjs')
 type Tree = { src: Record<string, string> }
 const real = (): Tree => readTree(process.cwd())
 const run = (edit: (t: Tree) => void) => { const t = real(); edit(t); return themeImportProblems(t) as string[] }
@@ -76,7 +76,9 @@ describe('check:themes-imports', () => {
   })
 
   it('rule 2: a stale ALLOW entry fails; a SHOP_FRAME entry that is gone fails', () => {
-    expect(run(plant('src/domains/brand/seasons.ts', 'export const a = 1\n')).join()).toMatch(/seasons\.ts {2}is in ALLOW but imports no theme code/)
+    // The last entry: the list shrinks task by task, its last ones last (S7a·19 makes it empty and this case its own).
+    const stale = (ALLOW as [string, string][]).at(-1)?.[0]
+    if (stale) expect(run(plant(stale, 'export const a = 1\n'))).toEqual([`${stale}  is in ALLOW but imports no theme code — remove it (scripts/check-themes-imports.mjs)`])
     expect(run((t) => { delete t.src['src/app/s/[host]/(order)/layout.tsx'] }).join()).toMatch(/\(order\)\/layout\.tsx {2}is in SHOP_FRAME but does not exist/)
   })
 

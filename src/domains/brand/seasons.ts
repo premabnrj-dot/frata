@@ -5,7 +5,7 @@
 // carries `until`. Pure: `now` is always passed.
 // =============================================================================
 
-import { contrast } from '@/domains/themes/contrast'
+import { contrast } from '@/domains/colour/contrast'
 import { isHex, PAIRS, type BrandRecord, type Hex } from './record'
 
 export type Season = { id: string; name: string; startsAt: string; endsAt: string | null; accent: Hex; on: Hex }
