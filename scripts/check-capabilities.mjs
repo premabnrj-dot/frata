@@ -40,7 +40,10 @@ const ROLE_EQ = new Set([
 const PREVIEW_FILES = ['src/app/(console)/console/preview/[[...path]]/page.tsx', 'src/components/storefront/preview-body.tsx', 'src/app/(lookpreview)/console/studio-preview/[[...path]]/page.tsx']
 // '@/lib/queries/content' (lane B, V1): previewContent reads site_content only — the bars, menus and Contact line
 // shoppers see; no shopper, order or cost column.
-const PREVIEW_DATA = new Set(['@/lib/queries/storefront', '@/lib/queries/pages', '@/lib/queries/content', '@/lib/queries/videos', '@/lib/themes/manifests', '@/lib/themes/page-look', '@/lib/themes/sample', '@/lib/auth/require-capability', '@/lib/db/actor', '@/lib/studio/with-studio'])
+// '@/lib/queries/shop-look' (S7a·13, the plan's security review as sign-off): the shop's look block moved out of
+// storefront.ts; previewLook reads the live look's revision body and the platform's withdrawn versions only — no
+// shopper, order or cost column, and no purge of every shop (refreshThemeVersions stays in storefront.ts).
+const PREVIEW_DATA = new Set(['@/lib/queries/storefront', '@/lib/queries/shop-look','@/lib/queries/pages', '@/lib/queries/content', '@/lib/queries/videos', '@/lib/themes/manifests', '@/lib/themes/page-look', '@/lib/themes/sample', '@/lib/auth/require-capability', '@/lib/db/actor', '@/lib/studio/with-studio'])
 const ACTOR_IMPORTERS = new Set(['src/lib/auth/require-capability.ts', 'src/lib/queries/builder.ts', 'src/lib/studio/as-turn.ts', 'src/lib/studio/advance.ts', 'src/lib/studio/with-studio.ts', ...DOORS])
 
 function walk(dir, out = []) {

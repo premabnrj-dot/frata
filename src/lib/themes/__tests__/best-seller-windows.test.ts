@@ -3,7 +3,7 @@ import { resolveTheme } from '@/domains/themes/resolve'
 import { signal_1_5_0 } from '@/domains/themes/catalogue/signal/1.5.0'
 
 // The shop's reads this module makes are not called here; only the pure walk is.
-vi.mock('@/lib/queries/storefront', () => ({ shopLook: vi.fn() }))
+vi.mock('@/lib/queries/shop-look', () => ({ shopLook: vi.fn() }))
 vi.mock('../manifests', () => ({ manifestsFor: vi.fn() }))
 const { bestSellerWindows } = await import('../page-look')
 

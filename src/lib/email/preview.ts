@@ -1,5 +1,6 @@
 import 'server-only'
-import { shopLook, shopSettingsFor } from '@/lib/queries/storefront'
+import { shopSettingsFor } from '@/lib/queries/storefront'
+import { shopLook } from '@/lib/queries/shop-look'
 import { themeOf } from '@/lib/themes/page-look'
 import { manifestsFor } from '@/lib/themes/manifests'
 import { paperAccent } from '@/domains/documents/paper'

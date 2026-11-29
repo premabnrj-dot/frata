@@ -72,7 +72,6 @@ export const ALLOW = [
   ['src/components/storefront/card.tsx', 'S7a·12 Href'],
   ['src/components/storefront/product-stories.tsx', 'S7a·12 Href'],
   ['src/components/storefront/pages.tsx', 'S7a·12 HomeView, CollectionTop, Href'],
-  ['src/lib/queries/storefront.ts', 'S7a·13 look block to shop-look'],
   ['src/app/(console)/console/settings/[section]/page.tsx', 'S7a·14 seam look reads'],
   ['src/app/(console)/console/content/page.tsx', 'S7a·9, ·14 page store, seam look reads'],
   ['src/lib/queries/catalogue.ts', 'S7a·14 seam extras'],
