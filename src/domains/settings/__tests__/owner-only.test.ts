@@ -4,7 +4,7 @@ import { SECTIONS } from '../sections'
 import { CAPABILITIES, MEMBER_ROLES } from '../../tenancy/roles'
 
 // PP1 (docs/specs/2026-11-16-partner-publishing.md § PP1 plan, owner decisions 1–5): every role × hasOwner × support visit.
-const ALL = { pages: ['policies', 'business'], fields: { contact: ['grievanceName', 'grievanceRole', 'grievanceEmail', 'grievancePhone'], invoices: ['docSignatory', 'invoiceSeries'] } }
+const ALL = { pages: ['policies', 'business'], fields: { contact: ['grievanceName', 'grievanceRole', 'grievanceEmail', 'grievancePhone'], invoices: ['docSignatory', 'invoiceSeries'], store: ['sells'] } }
 const NONE = { pages: [], fields: {} }
 
 describe('owner-only settings (PP1)', () => {
@@ -54,7 +54,7 @@ describe('owner-only settings (PP1)', () => {
     expect(lockOf(all, 'invoices', { invoiceSeries: 'AY/' })).toEqual({ whole: false, fields: OWNER_ONLY_FIELDS.invoices })
     // Saved values unknown: the prefix is locked too (fails closed).
     expect(lockOf(all, 'invoices')).toEqual({ whole: false, fields: [...OWNER_ONLY_FIELDS.invoices, 'orderPrefix'] })
-    for (const k of ['store', 'payments', 'shipping'] as const) expect(lockOf(all, k)).toBeNull()
+    for (const k of ['payments', 'shipping'] as const) expect(lockOf(all, k)).toBeNull()
     for (const k of ['policies', 'business', 'contact', 'invoices'] as const) expect(lockOf(lockedFor('owner', true, false), k)).toBeNull()
   })
   it('asks are seen by owners and Managers only', () => {
@@ -89,3 +89,16 @@ describe('owner-only settings (PP1)', () => {
   })
 })
 
+describe('What you sell (C1b·2)', () => {
+  it('a partner after handover: the field is locked, the rest of Store details stays theirs', () => {
+    expect(lockOf(lockedFor('partner', true, false), 'store')).toEqual({ whole: false, fields: ['sells'] })
+  })
+  it('before handover, and a Manager always: not locked', () => {
+    expect(lockOf(lockedFor('partner', false, false), 'store')).toBeNull()
+    expect(lockOf(lockedFor('admin', true, false), 'store')).toBeNull()
+  })
+  it('a support visit: locked, with no Ask the owner', () => {
+    expect(lockOf(lockedFor('owner', true, true), 'store')).toEqual({ whole: false, fields: ['sells'] })
+    expect(mayAskOwner('owner', true, true)).toBe(false)
+  })
+})

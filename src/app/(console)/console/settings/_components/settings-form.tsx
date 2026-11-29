@@ -145,7 +145,7 @@ export function SettingsForm({ sectionKey, head, initial, version: startVersion,
           {section.blocks.some((b) => b.fields.some((f) => held.includes(f.key))) && (
             <Section title="Set in Delivery Zones" action={<Link href="/console/apps/delivery_zones" className={button({ variant: 'secondary' })}>Open Delivery Zones</Link>} />
           )}
-          {section.blocks.map((b) => ({ b, all: b.fields.filter((f) => !held.includes(f.key)).filter((f) => !f.showIf || f.showIf.in.includes(String(values[f.showIf.key] ?? ''))) })).filter(({ all }) => all.length).map(({ b, all }) => {
+          {section.blocks.map((b) => ({ b, all: b.fields.filter((f) => !held.includes(f.key) && f.kind !== 'packs' /* C1b·4 draws What you sell */).filter((f) => !f.showIf || f.showIf.in.includes(String(values[f.showIf.key] ?? ''))) })).filter(({ all }) => all.length).map(({ b, all }) => {
             // PP1: what this person may not change reads as facts; a block locked whole carries the chip (and Ask the
             // owner) beside its title, unless the whole page is locked (the header says it once).
             const locked = !lock ? [] : lock.whole ? all : all.filter((f) => lock.fields.includes(f.key))

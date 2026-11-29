@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 // check:packs (plan docs/plans/2026-11-23-c1-category-packs.md, C1a·5): fixtures for each rule's pass and fail, built
 // from the real tree so a pass case is today's code.
 const { packProblems, readTree } = await import('../check-packs.mjs')
-type Tree = { packs: Record<string, string>; list: string; migrations: { tag: string; text: string }[]; schema: string; src: Record<string, string> }
+type Tree = { packs: Record<string, string>; list: string; keys: string; migrations: { tag: string; text: string }[]; schema: string; src: Record<string, string> }
 const real = (): Tree => readTree(process.cwd())
 const run = (edit: (t: Tree) => void) => { const t = real(); edit(t); return packProblems(t) as string[] }
 
@@ -13,6 +13,7 @@ const addPet = (t: Tree) => {
   t.packs['pet_supplies'] = PET
   t.list = t.list.replace("import { women } from './women'", "import { women } from './women'\nimport { pet_supplies } from './pet_supplies'")
     .replace('beauty, wellness]', 'beauty, wellness, pet_supplies]')
+  t.keys = t.keys.replace("'wellness']", "'wellness', 'pet_supplies']")
 }
 const NINE = `'women','men','kids','ethnic','accessories','footwear','jewellery','beauty','wellness'`
 const widen = (keys: string) => ({ tag: '0171_pets', text: `ALTER TABLE "shop_settings" DROP CONSTRAINT "shop_settings_sells";--> statement-breakpoint\nALTER TABLE "shop_settings" ADD CONSTRAINT "shop_settings_sells" CHECK ("shop_settings"."sells" <@ array[${keys}]::text[]);` })
@@ -70,6 +71,12 @@ describe('check:packs', () => {
       t.src['src/domains/themes/catalogue/samples.ts'] = "if (sells.includes('footwear')) return 'footwear'\n"
       t.src['src/lib/__tests__/x.test.ts'] = "expect(f(['women'])).toBe(1)\n"
     })).toEqual([])
+  })
+  it('rule 6: packs/keys.ts lists the registry’s keys, in PACKS order (C1b·2)', () => {
+    expect(run((t) => { t.keys = t.keys.replace("'wellness']", ']') }).join()).toMatch(/keys\.ts.*wellness/)
+    expect(run((t) => { t.keys = t.keys.replace("'women', 'men'", "'men', 'women'") }).join()).toMatch(/keys\.ts.*order/)
+    expect(run((t) => { t.keys = t.keys.replace("'wellness']", "'wellness', 'toys']") }).join()).toMatch(/keys\.ts.*toys/)
+    expect(run((t) => { t.keys = "import { PACKS } from './list'\n" + t.keys }).join()).toMatch(/keys\.ts.*imports/)
   })
   it('the gate does not match its own documentation', () => {
     const self = readFileSync('scripts/check-packs.mjs', 'utf8')

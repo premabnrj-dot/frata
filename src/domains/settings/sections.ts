@@ -12,8 +12,9 @@ import { EMAIL_SHAPE, PINCODE_SHAPE } from '../signup/slug'
 import { seriesFits } from '../orders/work'
 import { CAN_BUILD, type MemberRole } from '../tenancy/roles'
 import { STATE_CODE } from '../checkout/states'
+import { SELL_KEY_LIST } from '../catalogue/packs/keys'
 
-export type FieldKind = 'text' | 'textarea' | 'email' | 'phone' | 'rupees' | 'days' | 'select' | 'switch' | 'gstin' | 'hsn' | 'pincodes' | 'pincode' | 'radio' | 'segmented' | 'state'
+export type FieldKind = 'text' | 'textarea' | 'email' | 'phone' | 'rupees' | 'days' | 'select' | 'switch' | 'gstin' | 'hsn' | 'pincodes' | 'pincode' | 'radio' | 'segmented' | 'state' | 'packs'
 
 export type Field = {
   key: string
@@ -65,6 +66,11 @@ export const SECTIONS: readonly Section[] = [
         { key: 'tagline', label: 'One line about your brand', kind: 'text', max: 150, wide: true, tip: 'Under your logo, and when your link is shared.' },
         // O1: asked here, not at sign-up; Delivery Zones counts delivery days from it (its header links here).
         { key: 'pickupPincode', label: 'Pickup PIN code', kind: 'pincode' },
+      ] },
+      // C1b: the category packs. The tiles come from the page (SELL_TILES, server only): this file stays free of pack data.
+      // Only the owner or a Manager changes it after handover (owner-only.ts): it rewrites the returns page.
+      { title: 'What you sell', fields: [
+        { key: 'sells', label: 'What you sell', kind: 'packs' },
       ] },
       { title: 'Store words', hint: 'Menus, buttons, delivery and returns. What you type stays as you typed it. Checkout stays in English for now.', fields: [
         { key: 'shopLanguage', label: 'Show them in', kind: 'select', options: LANGUAGE_OPTIONS },
@@ -224,6 +230,15 @@ export function check(section: Section, values: Values): { patch: Patch; errors:
     if (f.showIf && !f.showIf.in.includes(String(values[f.showIf.key] ?? ''))) continue
     const raw = values[f.key]
     if (f.kind === 'switch') { patch[f.key] = raw === true; continue }
+    if (f.kind === 'packs') {
+      // Not sent: nothing written (never [], which would drop the jewellery and sealed-goods returns lines). Then, in this
+      // order: a list, no longer than the registry, of known keys (includes on the plain list: never an object lookup,
+      // which a prototype key would pass), deduplicated, in the registry's order (security review 2026-11-29 LOW-3).
+      if (!Object.hasOwn(values, f.key)) continue
+      if (!Array.isArray(raw) || raw.length > SELL_KEY_LIST.length || !raw.every((k) => typeof k === 'string' && SELL_KEY_LIST.includes(k))) errors[f.key] = 'Choose from the list.'
+      else patch[f.key] = SELL_KEY_LIST.filter((k) => raw.includes(k))
+      continue
+    }
     if (f.kind === 'pincodes') {
       const list = (Array.isArray(raw) ? raw.join(' ') : String(raw ?? '')).split(/[\s,]+/).filter(Boolean)
       const bad = list.find((p) => !PINCODE_SHAPE.test(p))
@@ -328,6 +343,8 @@ export function formValues(section: Section, stored: Record<string, unknown>): V
     else if (f.kind === 'switch') v[f.key] = x === true
     else if (f.kind === 'rupees') v[f.key] = Math.round(Number(x ?? 0) / 100).toLocaleString('en-IN') // "3,000", as drawn; the parse takes the commas off
     else if (f.kind === 'pincodes') v[f.key] = (Array.isArray(x) ? x : []).join(', ')
+    // A list stays a list, as stored (the lock compares the parse of it); none stored, none sent.
+    else if (f.kind === 'packs') { if (Array.isArray(x)) v[f.key] = x.map(String) }
     else v[f.key] = x == null ? '' : String(x)
   }
   return v

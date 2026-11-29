@@ -17,6 +17,8 @@ export const OWNER_ONLY_PAGES = ['policies', 'business'] as const satisfies read
 export const OWNER_ONLY_FIELDS = {
   contact: ['grievanceName', 'grievanceRole', 'grievanceEmail', 'grievancePhone'],
   invoices: ['docSignatory', 'invoiceSeries'],
+  // C1b: what the store sells writes its returns page's condition lines, which are the owner's after handover.
+  store: ['sells'],
 } as const satisfies Partial<Record<SectionKey, readonly string[]>>
 
 /** The pages a partner may ask the owner about: the Ask the owner action's input and the notice's page. */

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Fails: a category pack that is not one file named by its key, a pack missing from the registry's list, a registry whose keys differ from the shop_settings_sells CHECK the newest migration adds, or a sell key quoted outside the packs.
+// Fails: a category pack that is not one file named by its key, a pack missing from the registry's list, a registry whose keys differ from the shop_settings_sells CHECK the newest migration adds, a sell key quoted outside the packs, or a plain key list (packs/keys.ts) out of step with the registry.
 //
 // check:packs — the category packs (plan docs/plans/2026-11-23-c1-category-packs.md, C1a·5). A new category is one pack
 // file, one line in packs/list.ts and one generated migration; this gate holds that shape. Comment lines (//, /*, *, --)
@@ -10,6 +10,8 @@
 //      lists exactly the registry's keys, in PACKS order
 //   4  schema.ts's shop_settings_sells line names SELL_KEYS and quotes no key
 //   5  no src file outside packs/ and tests quotes a sell key, but the ALLOW list below, each with its reason
+//   6  packs/keys.ts (SELL_KEY_LIST, the plain list the Settings form checks against) imports nothing and lists exactly the
+//      registry's keys, in PACKS order (C1b·2: a client file reads it, so it can't read the registry)
 // =============================================================================
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
@@ -17,7 +19,7 @@ import { pathToFileURL } from 'node:url'
 
 const PACKS_DIR = 'src/domains/catalogue/packs'
 /** The registry's own files in packs/: everything else there is a pack. */
-const NOT_PACKS = new Set(['index', 'list', 'registry', 'types', 'shared', 'define'])
+const NOT_PACKS = new Set(['index', 'list', 'registry', 'types', 'shared', 'define', 'keys'])
 /** Files that may quote a sell key, each with its reason (rule 5). */
 export const ALLOW = [
   ['src/domains/catalogue/kind.ts', 'product kinds (footwear, kids), not sell keys'],
@@ -29,7 +31,7 @@ const isComment = (line) => /^\s*(\/\/|\/\*|\*|--)/.test(line)
 const codeLines = (text) => text.split(/\r?\n/).map((line, i) => [i + 1, line]).filter(([, l]) => !isComment(l))
 const quoted = (s) => [...s.matchAll(/'([^']*)'/g)].map((m) => m[1])
 
-/** @param {{ packs: Record<string, string>, list: string, migrations: { tag: string, text: string }[], schema: string, src: Record<string, string> }} t */
+/** @param {{ packs: Record<string, string>, list: string, keys: string, migrations: { tag: string, text: string }[], schema: string, src: Record<string, string> }} t */
 export function packProblems(t) {
   const out = []
   // 1: one key per pack file, its name.
@@ -76,6 +78,18 @@ export function packProblems(t) {
   const line = codeLines(t.schema).find(([, l]) => l.includes("'shop_settings_sells'"))
   if (!line) out.push('src/lib/db/schema.ts  has no shop_settings_sells check')
   else if (!line[1].includes('SELL_KEYS') || (keyRe && keyRe.test(line[1]))) out.push(`src/lib/db/schema.ts:${line[0]}  builds shop_settings_sells by hand — use sqlList(SELL_KEYS)`)
+  // 6: the plain key list is the registry's, in order, and imports nothing.
+  const plain = codeLines(t.keys ?? '').map(([, l]) => l).join('\n')
+  if (/^\s*import\b/m.test(plain)) out.push(`${PACKS_DIR}/keys.ts  imports — it is read by a client file, so it holds only the literal list`)
+  const lit = plain.match(/SELL_KEY_LIST[^=]*=\s*\[([^\]]*)\]/)
+  if (!lit) out.push(`${PACKS_DIR}/keys.ts  has no SELL_KEY_LIST = [ … ]`)
+  else {
+    const ks = quoted(lit[1])
+    for (const k of order) if (!ks.includes(k)) out.push(`${PACKS_DIR}/keys.ts  lacks ${k} — append it, in PACKS order`)
+    for (const k of ks) if (!order.includes(k)) out.push(`${PACKS_DIR}/keys.ts  lists ${k}, which is not a pack`)
+    const a = ks.filter((k) => order.includes(k)), b = order.filter((k) => ks.includes(k))
+    if (a.join() !== b.join()) out.push(`${PACKS_DIR}/keys.ts  lists the keys in another order than PACKS`)
+  }
   // 5: no quoted sell key outside the packs.
   if (keyRe) for (const [file, text] of Object.entries(t.src)) {
     if (file.startsWith(`${PACKS_DIR}/`) || /(^|\/)__tests__\/|\.test\.tsx?$/.test(file) || ALLOW.some(([a]) => file === a || (a.endsWith('/') && file.startsWith(a)))) continue
@@ -104,7 +118,7 @@ export function readTree(root) {
   const journal = JSON.parse(read('drizzle/meta/_journal.json'))
   const migrations = journal.entries.map((e) => ({ tag: e.tag, text: existsSync(join(root, `drizzle/${e.tag}.sql`)) ? read(`drizzle/${e.tag}.sql`) : '' }))
   const src = Object.fromEntries(walk(join(root, 'src')).map((p) => [relative(root, p).split('\\').join('/'), readFileSync(p, 'utf8')]))
-  return { packs, list: read(`${PACKS_DIR}/list.ts`), migrations, schema: read('src/lib/db/schema.ts'), src }
+  return { packs, list: read(`${PACKS_DIR}/list.ts`), keys: read(`${PACKS_DIR}/keys.ts`), migrations, schema: read('src/lib/db/schema.ts'), src }
 }
 
 function main() {

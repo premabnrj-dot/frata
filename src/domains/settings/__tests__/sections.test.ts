@@ -68,7 +68,7 @@ describe('parseSection', () => {
 
 describe('formValues', () => {
   it('is the inverse of parseSection for every section', () => {
-    const stored = { name: 'Kesar', orderPrefix: 'KS', legalName: 'Kesar LLP', originCountry: 'India', address: 'Indore', supportEmail: 'a@b.in', supportPhone: '9827041000', whatsapp: '', instagram: 'k', grievanceName: 'R', grievanceRole: '', grievanceEmail: 'g@b.in', grievancePhone: '9827041001', accent: 'oxide', displayFont: 'fraunces', tagline: '', pickupPincode: '452009', shopLanguage: 'hi', returnKind: 'exchange_or_refund', returnDays: 7, codOn: true, codMin: 0, codMax: 300000, codCharge: 4900, codBlockedPincodes: ['793001'], shippingFlat: 7900, freeShippingAbove: 199900, dispatchDays: 2, metroDays: 4, restDays: 7, pricesIncludeGst: true, gstin: null, gstScheme: 'regular', homeState: '23', turnoverBand: 'under_5cr', gstFiling: 'monthly', b2bInvoices: true, defaultHsn: '6211', invoiceSeries: 'KS/', docSignatory: 'R. Sharma', docNote: 'Exchanges within 7 days.', slipSize: 'label' }
+    const stored = { name: 'Kesar', orderPrefix: 'KS', legalName: 'Kesar LLP', originCountry: 'India', address: 'Indore', supportEmail: 'a@b.in', supportPhone: '9827041000', whatsapp: '', instagram: 'k', grievanceName: 'R', grievanceRole: '', grievanceEmail: 'g@b.in', grievancePhone: '9827041001', accent: 'oxide', displayFont: 'fraunces', tagline: '', pickupPincode: '452009', shopLanguage: 'hi', returnKind: 'exchange_or_refund', returnDays: 7, codOn: true, codMin: 0, codMax: 300000, codCharge: 4900, codBlockedPincodes: ['793001'], shippingFlat: 7900, freeShippingAbove: 199900, dispatchDays: 2, metroDays: 4, restDays: 7, pricesIncludeGst: true, gstin: null, gstScheme: 'regular', homeState: '23', turnoverBand: 'under_5cr', gstFiling: 'monthly', b2bInvoices: true, defaultHsn: '6211', invoiceSeries: 'KS/', docSignatory: 'R. Sharma', docNote: 'Exchanges within 7 days.', slipSize: 'label', sells: ['women', 'ethnic'] }
     for (const sec of SECTIONS) {
       const r = parseSection(sec, formValues(sec, stored))
       expect(r.ok, sec.key).toBe(true)
@@ -207,5 +207,36 @@ describe('parseFields (O2a·2: a setup popup saves only the fields it sent)', as
   })
   it('pickup: empty is null', () => {
     expect(parseFields(store, SETUP_FIELDS.pickup.store, { pickupPincode: '' }, stored)).toEqual({ ok: true, patch: { pickupPincode: null } })
+  })
+})
+
+describe('What you sell (C1b·2)', async () => {
+  const { parseFields } = await import('../fields')
+  const store = s('store')
+  const base = { name: 'Kesar', tagline: '', pickupPincode: '', shopLanguage: 'en' }
+  const sells = (v: unknown) => parseSection(store, { ...base, sells: v as string[] })
+  it('dedups and stores the keys in the registry’s order', () => {
+    expect(sells(['beauty', 'women', 'beauty', 'ethnic'])).toEqual({ ok: true, patch: expect.objectContaining({ sells: ['women', 'ethnic', 'beauty'] }) })
+  })
+  it('accepts none chosen', () => {
+    expect(sells([])).toEqual({ ok: true, patch: expect.objectContaining({ sells: [] }) })
+  })
+  it('refuses an unknown key, a prototype key, a non-list and a list longer than the registry', () => {
+    for (const bad of [['women', 'toys'], ['constructor'], ['__proto__'], ['toString'], 'women', { 0: 'women' }, [1], [null], Array(10).fill('women')]) {
+      expect(sells(bad), JSON.stringify(bad)).toEqual({ ok: false, errors: { sells: 'Choose from the list.' } })
+    }
+  })
+  it('a save that does not send it writes nothing to it (never [], which would drop returns lines)', () => {
+    const r = parseSection(store, base)
+    expect(r.ok && Object.hasOwn(r.patch, 'sells')).toBe(false)
+  })
+  it('formValues keeps the stored list as a list, as stored (the lock compares it after the parse)', () => {
+    expect(formValues(store, { ...base, sells: ['ethnic', 'women', 'women'] }).sells).toEqual(['ethnic', 'women', 'women'])
+    expect(Object.hasOwn(formValues(store, base), 'sells')).toBe(false)
+  })
+  it('a sells-only save (parseFields) writes sells alone: the name, tagline, PIN code and store words stay as stored', () => {
+    const stored = { name: 'Kesar', tagline: 'Hand block prints', pickupPincode: '452009', shopLanguage: 'hi', sells: ['women'] }
+    expect(parseFields(store, ['sells'], { sells: ['women', 'beauty'] }, stored)).toEqual({ ok: true, patch: { sells: ['women', 'beauty'] } })
+    expect(parseFields(store, ['sells'], { sells: ['toys'] }, stored)).toEqual({ ok: false, errors: { sells: 'Choose from the list.' } })
   })
 })
