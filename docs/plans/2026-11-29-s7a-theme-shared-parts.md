@@ -463,6 +463,7 @@ and speed-reviewer on the whole diff.
 | `(lookeditor)/…/section-form.tsx` | passes `Loop={LoopField}` to `DesignForm` (one line) | `LoopField` uploads through Look's own video actions; Content never offers a loop, so the form takes it as a prop rather than import theme code | no — with the plan |
 | `themes/types.ts` | `PageSettings.collectionTop` typed by `CollectionTop` | one type, defined outside theme code | no — with the plan |
 | `src/lib/themes/videos.ts`, `src/lib/themes/__tests__/` | theme code gains moved lines and tests | code that reads theme tables lives with theme code, so S7b deletes it with the folder | no — with the plan |
+| `src/lib/queries/videos.ts` (S7a·10) | exports `ROW` and `UUID`, which `src/lib/themes/videos.ts` imports | one definition of each, rather than a second `UUID` in the moved file | no — with the plan |
 | `scripts/check-tenant.mjs` 6d (S7a·13) | `src/lib/queries/shop-look.ts` may call `unstable_cache` | the look loaders move out of `storefront.ts` with their caches; tenancy-auditor reads it; S7b deletes the file and the entry | no — with the plan |
 | Mockup | none | nothing a person sees changes; § Regression net proves it (0 pixels) | — |
 
@@ -544,3 +545,7 @@ Each task's figures against the latest ·0 baseline. Logs, shots and hashes in `
 | ·3 contrast | `b22e937a` | 324 · 2526 | 0 | 41 | |
 | ·4 pairings | `1ec89680` | 324 · 2526 | 0 | 39 | build at ·4: storefront-build clean, no page grew (settings and Studio preview −0.1 kB); email and document hashes = ·0's |
 | ·7 design parts | this commit | 329 · 2545 | 0 | 32 | build: storefront-build clean; against a build of ·6's tree, Content 154.6 → 154.3 (pin 157.6 → 156.3, measured + 2), customizer 148.0 → 147.7, settings 149.7 → 149.5; the rest = ·4's; section snapshots unchanged; check:layers holds `designs/design-tree.ts` (a planted zod import fails); e2e pages, content, designs, look, shop-look: 27 passed, 1 failed (`console-preview-desktop` 6257 px, as at ·0) |
+| ·7b impact follow-ups | `8d3e47b6` | 330 · 2550 | 0 | 32 | |
+| ·8 tables | `abf92e65` | 330 · 2550 | 0 | 29 | |
+| ·9 page store | `79e57726` | 330 · 2550 | 0 | 27 | |
+| ·10 loop videos | `49f02d5e` | 330 · 2550 | 0 | 25 | |
