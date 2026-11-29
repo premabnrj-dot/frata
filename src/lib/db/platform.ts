@@ -248,6 +248,12 @@ export async function shopsToErase(before: Date): Promise<string[]> {
   return rows.map((r) => r.id)
 }
 
+/** Shops holding past orders (Bring your store) placed before `before`: ids only (drizzle/0185's definer). */
+export async function shopsWithOldPastOrders(before: Date): Promise<string[]> {
+  const rows = await db().execute<{ id: string }>(sql`select app_shops_with_old_past_orders(${before.toISOString()}::timestamptz) as id`)
+  return rows.map((r) => r.id)
+}
+
 // ── Messages (WhatsApp, drizzle/0030) ──────────────────────────────────────────
 /** Stores one verified WhatsApp item for the shop whose open connection has this id, under OUR key
  *  "whatsapp:<shop>:<tail>". The definer finds the shop; returns it when a new row landed (null: no shop, or a retry). */

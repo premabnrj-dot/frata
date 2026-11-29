@@ -5,9 +5,10 @@ import { processMux } from '@/lib/video/process'
 import { NextResponse } from 'next/server'
 import { isCronRequest } from '@/lib/auth/cron'
 import { drainOutbox, eachLimited } from '@/lib/outbox/drain'
-import { addonTrialNotices, deleteEndedBuildKeys, shopsToErase, shopsWithPendingEvents } from '@/lib/db/platform'
+import { addonTrialNotices, deleteEndedBuildKeys, shopsToErase, shopsWithOldPastOrders, shopsWithPendingEvents } from '@/lib/db/platform'
 import { processEvents } from '@/lib/orders/payment'
 import { ERASE_AFTER_DAYS, eraseAbandoned } from '@/lib/orders/erase'
+import { erasePastOrdersOf } from '@/lib/import/store'
 import { errName } from '@/lib/log'
 import { runDrafts } from '@/lib/billing/run'
 import { collectDue } from '@/lib/billing/collect'
@@ -34,6 +35,13 @@ export async function GET(request: Request) {
       erased += n // read after the await: four shops run at once
     })
   } catch (e) { console.error('[cron] erase list', errName(e)) }
+  // Bring your store's past orders go two years after they were placed (spec § DPDP), shop by shop, whatever happens below.
+  try {
+    const now = new Date()
+    await eachLimited(await shopsWithOldPastOrders(new Date(now.getTime() - 2 * 365.25 * 86_400_000)), SHOPS_AT_ONCE, async (tenantId) => {
+      await erasePastOrdersOf(tenantId, now).catch((e) => { console.error('[cron] past orders', tenantId, errName(e)) })
+    })
+  } catch (e) { console.error('[cron] past orders list', errName(e)) }
   // Billing B0: redraft each shop's invoice (this month until issued, and the month so far). Shadow only: nothing is
   // charged or sent; a failure is logged per shop and never stops the sweeps below.
   let billing = null, issue: Awaited<ReturnType<typeof issueMonthAuto>> | { skipped: 'drafts' } | null = null

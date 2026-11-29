@@ -85,6 +85,11 @@ describe('capabilities', () => {
           "admin",
           "partner",
         ],
+        "shop.import": [
+          "owner",
+          "admin",
+          "partner",
+        ],
         "shop.manage": [
           "owner",
           "admin",

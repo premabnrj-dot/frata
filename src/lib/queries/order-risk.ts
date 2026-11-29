@@ -47,6 +47,9 @@ export async function riskFactsWith(tx: Tx, tenantId: string, scope: { ids: stri
     fake: sql<number>`(select count(*)::int from orders o2 where ${hasPhone} and o2.tenant_id = ${tenantId} and o2.phone = "orders"."phone" and o2.cancel_reason = 'fake' and o2.placed_at < "orders"."placed_at")`,
     cameBack: sql<number>`(select count(*)::int from orders o2 where ${hasPhone} and o2.tenant_id = ${tenantId} and o2.phone = "orders"."phone" and o2.rto_initiated_at is not null and o2.placed_at < "orders"."placed_at")`,
     earlier: sql<number>`(select count(*)::int from orders o2 where ${hasPhone} and o2.tenant_id = ${tenantId} and o2.phone = "orders"."phone" and ${placedSql('o2')} and o2.placed_at < "orders"."placed_at")`,
+    // Bring your store (SI·1): the old store's orders from this phone, history only (past_orders_phone covers both, index only).
+    pastEarlier: sql<number>`(select count(*)::int from past_orders p where ${hasPhone} and p.tenant_id = ${tenantId} and p.phone = "orders"."phone" and p.placed_at < "orders"."placed_at")`,
+    pastCameBack: sql<number>`(select count(*)::int from past_orders p where ${hasPhone} and p.tenant_id = ${tenantId} and p.phone = "orders"."phone" and p.outcome = 'came_back' and p.placed_at < "orders"."placed_at")`,
   }).from(orders).leftJoin(pincodes, eq(pincodes.pincode, orders.pincode))
     .where(and(eq(orders.tenantId, tenantId), 'ids' in scope ? inArray(orders.id, scope.ids) : inTabSql(scope.tab, now)))
   return new Map(rows.map((r) => {
@@ -55,7 +58,8 @@ export async function riskFactsWith(tx: Tx, tenantId: string, scope: { ids: stri
       cod: !r.paidAt && (r.method === 'cod' || !!r.switchedAt), total: Number(r.total), customerName: r.customerName,
       // Before 1D the area was joined onto the line: the rule then reads the whole line (more lenient, never stricter).
       addressLine: r.addressLine, city: r.city, pincodeCity: r.pincodeCity ?? null, pincodeDistrict: r.pincodeDistrict ?? null,
-      sameItemsWithin24h: known ? r.sameItems : 0, codFromPhoneToday: known ? r.codToday : 1, cancelledAsFake: known ? r.fake : 0, cameBack: known ? r.cameBack : 0, earlierOrders: known ? r.earlier : 1,
+      sameItemsWithin24h: known ? r.sameItems : 0, codFromPhoneToday: known ? r.codToday : 1, cancelledAsFake: known ? r.fake : 0, cameBack: known ? r.cameBack + r.pastCameBack : 0, earlierOrders: known ? r.earlier + r.pastEarlier : 1,
+      fromOldStore: known ? { earlier: r.pastEarlier, cameBack: r.pastCameBack } : { earlier: 0, cameBack: 0 },
       medianCod,
     } satisfies RiskFacts]
   }))
