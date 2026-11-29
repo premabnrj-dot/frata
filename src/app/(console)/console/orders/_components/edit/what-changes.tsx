@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { paise } from '@/domains/money/paise'
 import { changeWords, changesOf, problemWords, type EditPlan, type EditProblem } from '@/domains/orders/edit'
 import type { Settle } from '@/domains/orders/refunds'
+import { bankTimeWords } from '@/domains/orders/refund-time'
 import { formatInr } from '@/lib/format'
 
 // =============================================================================
@@ -70,7 +71,7 @@ export function WhatChanges({ number, plan, problem, before, to, notify, onNotif
       )}
       {settle?.kind === 'refund' ? (
         <div className="rounded-md border border-warn bg-warn/40 p-3 text-sm" data-settle="refund"><b className="font-num">Refund <Money paise={paise(settle.amount)} /></b>
-          <span className="block text-muted-foreground">{kept ? <>Back in 5–10 working days · Razorpay keeps its <Money paise={paise(kept.fee)} decimals /> fee</> : 'Razorpay · back in 5–10 working days · its fee isn’t returned'}</span></div>
+          <span className="block text-muted-foreground">{kept ? <>Back in {bankTimeWords()} · Razorpay keeps its <Money paise={paise(kept.fee)} decimals /> fee</> : `Razorpay · back in ${bankTimeWords()} · its fee isn’t returned`}</span></div>
       ) : settle?.kind === 'ask' ? (
         <div className="rounded-md border border-border bg-muted p-3 text-sm" data-settle="ask"><b className="font-num">Ask for <Money paise={paise(settle.amount)} /></b>
           <span className="block text-muted-foreground">The shopper pays first · nothing changes until then</span></div>

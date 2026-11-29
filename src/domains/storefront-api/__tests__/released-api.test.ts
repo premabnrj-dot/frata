@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import * as S from '../2026-12/schemas'
 import { openApi } from '../2026-12/openapi'
+import { API_VERSIONS } from '../versions'
 import { SENTINELS } from '../../../../scripts/cost-sentinels.mjs'
 
 type J = Record<string, unknown>
@@ -72,6 +73,9 @@ describe('released version 2026-12 only grows (spec § 7)', () => {
     expect(narrowed(a, z.toJSONSchema(z.strictObject({ x: z.string(), k: z.enum(['a']), n: z.number() })) as J)).toEqual(['$.k: enum lost b'])
     expect(narrowed(a, z.toJSONSchema(z.strictObject({ x: z.string().optional(), k: z.enum(['a', 'b']), n: z.number() })) as J)).toEqual(['$.x: no longer always answered'])
     expect(narrowed(a, z.toJSONSchema(z.strictObject({ x: z.string(), k: z.enum(['a', 'b', 'c']), n: z.number(), more: z.string().optional() })) as J)).toEqual([])
+  })
+  it('every version this build serves has its released snapshot (S5a·0; S5a·5 runs the comparison per version)', () => {
+    for (const v of API_VERSIONS) expect(existsSync(join(__dirname, 'released', `${v}.json`)), `released/${v}.json`).toBe(true)
   })
   it('the published description names no merchant cost', () => {
     const doc = JSON.stringify(openApi())

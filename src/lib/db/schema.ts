@@ -10,7 +10,7 @@
 import { sql } from 'drizzle-orm'
 import { brandFileCheck } from './brand-file-check'
 import {
-  bigint, boolean, check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid,
+  bigint, boolean, check, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex, uuid,
 } from 'drizzle-orm/pg-core'
 
 export const id = () => uuid('id').primaryKey().defaultRandom()
@@ -258,6 +258,9 @@ export const shopSettings = pgTable('shop_settings', {
   sells: text('sells').array().notNull().default(sql`'{}'::text[]`),
   returnDays: integer('return_days').notNull().default(7),
   returnKind: text('return_kind').notNull().default('exchange_or_refund'),
+  /** Working days from getting a return back to SENDING its refund (S5a·1; owner 2026-11-29). Never Razorpay's bank time. */
+  refundDaysMin: smallint('refund_days_min').notNull().default(5),
+  refundDaysMax: smallint('refund_days_max').notNull().default(7),
   codOn: boolean('cod_on').notNull().default(true),
   codMin: money('cod_min').notNull().default(0),
   codMax: money('cod_max').notNull().default(300000),
@@ -332,6 +335,7 @@ export const shopSettings = pgTable('shop_settings', {
   check('shop_settings_money', sql`${t.codMin} >= 0 and ${t.codMax} >= 0 and ${t.codCharge} >= 0 and ${t.shippingFlat} >= 0 and ${t.freeShippingAbove} >= 0`),
   check('shop_settings_dispatch', sql`(${t.dispatchCutoff} is null or ${t.dispatchCutoff} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$') and ${t.shipDays} between 0 and 127`),
   check('shop_settings_days', sql`${t.returnDays} between 0 and 60 and ${t.dispatchDays} between 0 and 30 and ${t.metroDays} between 0 and 30 and ${t.restDays} between 0 and 30`),
+  check('shop_settings_refund_days', sql`1 <= ${t.refundDaysMin} and ${t.refundDaysMin} <= ${t.refundDaysMax} and ${t.refundDaysMax} <= 30`),
   check('shop_settings_gstin', sql`${t.gstin} is null or ${t.gstin} ~ '^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$'`),
   check('shop_settings_pickup', sql`${t.pickupPincode} is null or ${t.pickupPincode} ~ '^[1-9][0-9]{5}$'`),
   check('shop_settings_ship_costs', sql`(${t.shipCostDelivery} is null or ${t.shipCostDelivery} between 0 and 1000000) and (${t.shipCostReturn} is null or ${t.shipCostReturn} between 0 and 1000000)

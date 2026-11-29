@@ -4,6 +4,7 @@ import { waLink } from '@/domains/settings/whatsapp'
 import { useEffect, useRef, useState } from 'react'
 import { pick, urlFor } from '@/domains/media/sizes'
 import { cashAtDoor, type ShopperState } from '@/domains/orders/order-state'
+import { bankTimeWords } from '@/domains/orders/refund-time'
 import { api, dayRange, downloadInvoice, inr, type OrderRef, type Pay } from './shop-client'
 import { useStoreToast } from './store-toast'
 
@@ -159,7 +160,7 @@ export function OrderView({ prefix, returnsHref, thanks }: { prefix: string; ret
         <div className="flex justify-between pt-1 text-base"><dt className="font-medium">{v.collect > 0 && cashAtDoor(v.state) ? `Keep ${inr(v.collect)} ready` : v.collect > 0 && v.state === 'delivered' ? 'Paid on delivery' : v.method === 'prepaid' && placed ? 'Paid online' : 'Total'}</dt>
           <dd className="tabular-nums">{v.method === 'cod' ? 'cash or UPI' : inr(v.total)}</dd></div>
         {v.paidAfterSwitch && <p className="text-store-good">Your online payment went through: nothing to pay on delivery.</p>}
-        {(v.refunds ?? []).map((x, i) => <div key={`refund-${i}`} className="flex justify-between gap-4 text-store-good"><dt>Refund on its way · 5–10 working days</dt><dd className="tabular-nums">{inr(x.amount)}</dd></div>)}
+        {(v.refunds ?? []).map((x, i) => <div key={`refund-${i}`} className="flex justify-between gap-4 text-store-good"><dt>Refund on its way · {bankTimeWords()}</dt><dd className="tabular-nums">{inr(x.amount)}</dd></div>)}
         <div className="flex justify-between text-store-sub"><dt>To</dt><dd>{v.to}{v.phone ? ` · phone ${v.phone}` : ''}</dd></div>
         {v.email ? <div className="flex justify-between gap-4 text-store-sub"><dt>Updates to</dt><dd className="break-all text-right">{v.email}</dd></div> : null}
       </dl>

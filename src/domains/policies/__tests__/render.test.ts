@@ -1,23 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { EKCODE_PRIVACY, ekcodeLineMissing, missingFacts, policyState, POLICY_PAGES, renderPolicy, type PolicyFacts } from '../render'
+import { EKCODE_PRIVACY, FACT_KEYS, FACT_LABEL, ekcodeLineMissing, missingFacts, policyState, POLICY_PAGES, renderPolicy, type PolicyFacts } from '../render'
+import { answerText, boundAnswer, type Bound } from '../answers'
 
 const inr = (p: number) => `₹${(p / 100).toLocaleString('en-IN')}`
 const full: PolicyFacts = {
   shopName: 'Kesar Studio', legalName: 'Kesar Studio LLP', address: '14 Shanti Nagar, Indore 452009', supportEmail: 'hello@kesar.in', supportPhone: '9827041000',
   grievanceName: 'Riya Mehta', grievanceRole: 'Partner', grievanceEmail: 'care@kesar.in', grievancePhone: '9827041001',
-  returnKind: 'exchange_or_refund', returnDays: 7, shippingFlat: 7900, freeShippingAbove: 199900, dispatchDays: 2, metroDays: 4, restDays: 7,
+  returnKind: 'exchange_or_refund', returnDays: 7, refundDays: { min: 5, max: 7 }, shippingFlat: 7900, freeShippingAbove: 199900, dispatchDays: 2, metroDays: 4, restDays: 7,
   codOn: true, codMax: 300000, codCharge: 4900, pricesIncludeGst: true, sells: ['women', 'ethnic'],
 }
-const text = (pieces: ReturnType<typeof renderPolicy>) => pieces.map((para) => para.map((p) => ('text' in p ? p.text : p.value ?? `[${p.fact}]`)).join('')).join('\n')
+const text = (pieces: ReturnType<typeof renderPolicy>) => pieces.map((para) => para.map((p) => ('text' in p ? p.text : p.value ?? `[${FACT_LABEL[p.fact]}]`)).join('')).join('\n')
 
 describe('renderPolicy', () => {
   it('follows the settings: change the shipping charge and the page changes', () => {
     expect(text(renderPolicy('shipping', full, inr))).toContain('Shipping costs ₹79, and is free on orders above ₹1,999.')
     expect(text(renderPolicy('shipping', { ...full, shippingFlat: 9900 }, inr))).toContain('Shipping costs ₹99')
-    expect(text(renderPolicy('shipping', full, inr))).toContain('with a ₹49 fee shown before you order')
+    expect(text(renderPolicy('shipping', full, inr))).toContain('with a ₹49 charge shown before you order')
   })
   it('says exactly what a shopper may ask for', () => {
-    expect(text(renderPolicy('returns', { ...full, returnKind: 'exchange_only' }, inr))).not.toContain('Refunds go')
+    expect(text(renderPolicy('returns', { ...full, returnKind: 'exchange_only' }, inr))).not.toContain('We send your refund')
     expect(text(renderPolicy('returns', { ...full, returnKind: 'none' }, inr))).toContain('cannot be returned')
   })
   it('says what a returned item must be, by what the shop sells', () => {
@@ -75,5 +76,63 @@ describe('policyState: one rule for Settings home and Policies', () => {
     expect(policyState('privacy', { ...full, offersEkcode: true }, 'We keep details safe.', inr)).toMatchObject({ ekcodeMissing: true, needs: true })
     expect(policyState('privacy', { ...full, offersEkcode: true }, null, inr)).toMatchObject({ ekcodeMissing: false, needs: false })
     expect(policyState('terms', { ...full, offersEkcode: true }, 'No mention.', inr).ekcodeMissing).toBe(false)
+  })
+})
+
+// S5a·0 regression net (plan docs/plans/2026-11-29-s5a-policies-and-checkout.md): the words every page says today, per
+// returns kind, with zones on and off and EkCode on and off, for a complete store and a sparse one. S5a·2 and S5a·3
+// change some of these words on purpose; the snapshot diff shows each one.
+describe('policy words today (S5a·0)', () => {
+  const zones = [
+    { name: 'Metro', charge: 5000, freeAbove: 199900, daysMin: 2, daysMax: 3, codOn: true, codCharge: 4900, codMax: 300000 },
+    { name: 'Rest of India', charge: 0, freeAbove: null, daysMin: 4, daysMax: 7, codOn: false, codCharge: 0, codMax: null },
+  ]
+  const sparse: Partial<PolicyFacts> = { legalName: '', address: ' ', supportPhone: '', grievanceName: '', grievanceEmail: '', grievancePhone: '' }
+  // Facts in braces, so a run moving between text and fact shows; a missing fact as [its label].
+  const words = (pieces: ReturnType<typeof renderPolicy>) => pieces.map((para) => para.map((p) => ('text' in p ? p.text : p.value === null ? `[${FACT_LABEL[p.fact]}]` : `{${p.value}}`)).join(''))
+  const KINDS = ['exchange_or_refund', 'exchange_only', 'refund_only', 'none'] as const
+  for (const [page] of POLICY_PAGES) for (const returnKind of KINDS) for (const withZones of [false, true]) for (const offersEkcode of [false, true]) {
+    it(`${page} · ${returnKind} · zones ${withZones ? 'on' : 'off'} · EkCode ${offersEkcode ? 'on' : 'off'}`, () => {
+      const f: PolicyFacts = { ...full, returnKind, offersEkcode, zones: withZones ? zones : null }
+      const complete = renderPolicy(page, f, inr), thin = renderPolicy(page, { ...f, ...sparse }, inr)
+      expect({ complete: words(complete), missing: missingFacts(complete), sparse: words(thin), sparseMissing: missingFacts(thin) }).toMatchSnapshot()
+    })
+  }
+})
+
+describe('FAQ answers follow the policy (S5a·0)', () => {
+  const none = {}
+  const said = (k: Bound) => { const r = boundAnswer(k, full, none, inr); return r && 'pieces' in r ? answerText(r.pieces) : r }
+  it('returns, delivery and Pay on delivery answer with the policy’s own paragraph', () => {
+    expect(said('returns')).toBe(text([renderPolicy('returns', full, inr)[0]!]))
+    expect(said('delivery')).toBe(text([renderPolicy('shipping', full, inr)[0]!]))
+    expect(said('cod')).toBe('Pay on delivery is available on orders up to ₹3,000, with a ₹49 charge shown before you order.')
+    expect(boundAnswer('cod', { ...full, codOn: false }, none, inr)).toEqual({ pieces: [{ text: 'No. Every order is paid online when you place it.' }] })
+  })
+  it('a rewritten page answers { policy }; a blank one does not; a missing fact leaves the question out', () => {
+    expect(boundAnswer('returns', full, { returns: 'Our own words.' }, inr)).toEqual({ policy: 'returns' })
+    expect(boundAnswer('delivery', full, { shipping: 'Ours.' }, inr)).toEqual({ policy: 'shipping' })
+    expect(boundAnswer('cod', full, { shipping: 'Ours.' }, inr)).toEqual({ policy: 'shipping' })
+    expect(boundAnswer('returns', full, { returns: '   ' }, inr)).not.toEqual({ policy: 'returns' })
+    expect(boundAnswer('returns', { ...full, returnKind: 'none', supportEmail: '' }, none, inr)).toBeNull()
+  })
+})
+
+describe('facts are keyed (S5a·2)', () => {
+  const zones = [{ name: 'Metro', charge: 5000, freeAbove: 199900, daysMin: 2, daysMax: 3, codOn: true, codCharge: 4900, codMax: 300000 }]
+  const all = POLICY_PAGES.flatMap(([page]) => (['exchange_or_refund', 'exchange_only', 'refund_only', 'none'] as const).flatMap((returnKind) =>
+    [null, zones].flatMap((z) => [false, true].flatMap((offersEkcode) => renderPolicy(page, { ...full, returnKind, offersEkcode, zones: z }, inr).flat()))))
+  it('every fact renderPolicy emits is one of FACT_KEYS, and every key is emitted somewhere', () => {
+    const seen = new Set(all.flatMap((p) => ('fact' in p ? [p.fact] : [])))
+    for (const k of seen) expect(FACT_KEYS).toContain(k)
+    expect([...seen].sort()).toEqual([...FACT_KEYS].sort())
+    for (const k of FACT_KEYS) expect(FACT_LABEL[k].length, k).toBeGreaterThan(0)
+  })
+  it('the returns page states the store’s own refund time, as the store sending it', () => {
+    const said = (refundDays: { min: number; max: number }) => text(renderPolicy('returns', { ...full, refundDays }, inr))
+    expect(said({ min: 3, max: 4 })).toContain('We send your refund within 3–4 working days of getting the item back')
+    expect(said({ min: 10, max: 10 })).toContain('We send your refund within 10 working days of getting the item back')
+    expect(renderPolicy('returns', full, inr).flat()).toContainEqual({ fact: 'refund_time', value: '5–7 working days' })
+    expect(said({ min: 3, max: 4 })).not.toMatch(/7 working days/)
   })
 })

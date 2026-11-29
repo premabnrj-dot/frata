@@ -15,6 +15,9 @@ const card = (n: number, over: Partial<CardIn> = {}): CardIn => ({
   options: ['Size'], images: [{ base: media(`p${n}`), widths: [400, 800], alt: 'Kurta' }], variants: [v(String(n))], colours: [],
   categoryId: null, attributes: {}, tags: ['cotton'], ...costs, ...over,
 } as CardIn)
+const SHOP = { publishedAt: '2026-11-01T00:00:00Z', pause: null, tagline: 'Hand block print', seoTitle: '', seoDescription: '', codMin: 0, zones: null, shopName: 'Kesar Studio', shopLanguage: 'en' as const, logoUrl: 'https://evil.in/logo.png', pricesIncludeGst: true, codOn: true, codMax: 300000, codCharge: 4900, shippingFlat: 8500, freeShippingAbove: 199900,
+  dispatchDays: 2, metroDays: 3, restDays: 6, returnKind: 'exchange_or_refund' as const, returnDays: 7, legalName: 'Kesar Studio LLP', address: 'Jaipur', supportEmail: 'care@kesar.in', supportPhone: '+91 98450 12345',
+  grievanceName: 'Meera', grievanceRole: 'Owner', grievanceEmail: 'g@kesar.in', grievancePhone: '+91 98450 12345', instagram: 'javascript:alert(1)', whatsapp: '+91 98450 12345', ...costs }
 
 describe('version 2026-12 mappers (spec § 3, ADR-0003)', () => {
   it('a card parses, and no cost ever comes out', () => {
@@ -77,10 +80,14 @@ describe('version 2026-12 mappers (spec § 3, ADR-0003)', () => {
     expect(offersOut({ ...a, pausedAt: '2026-11-10T00:00:00Z' }, now)).toEqual({ bar: null })
     expect(offersOut(null, now)).toEqual({ bar: null })
   })
+  it('the shop never answers a planted return-shipping cost (S5a·0: S5a·2 widens what the shop read selects)', () => {
+    const planted = { ...SHOP, shipCostReturn: 4567891, ship_cost_return: 4567891 }
+    const json = JSON.stringify(S.Shop.parse(shopOut(M, planted, { site: null, checkout: 'https://x.in' }, now)))
+    expect(json).not.toContain('4567891'); expect(json).not.toMatch(/ship_?cost/i)
+    for (const k of SENTINELS) expect(json).not.toContain(k)
+  })
   it('the shop: the legal block, closed links, no cost', () => {
-    const s = { publishedAt: '2026-11-01T00:00:00Z', pause: null, tagline: 'Hand block print', seoTitle: '', seoDescription: '', codMin: 0, zones: null, shopName: 'Kesar Studio', shopLanguage: 'en' as const, logoUrl: 'https://evil.in/logo.png', pricesIncludeGst: true, codOn: true, codMax: 300000, codCharge: 4900, shippingFlat: 8500, freeShippingAbove: 199900,
-      dispatchDays: 2, metroDays: 3, restDays: 6, returnKind: 'exchange_or_refund' as const, returnDays: 7, legalName: 'Kesar Studio LLP', address: 'Jaipur', supportEmail: 'care@kesar.in', supportPhone: '+91 98450 12345',
-      grievanceName: 'Meera', grievanceRole: 'Owner', grievanceEmail: 'g@kesar.in', grievancePhone: '+91 98450 12345', instagram: 'javascript:alert(1)', whatsapp: '+91 98450 12345', ...costs }
+    const s = SHOP
     const out = S.Shop.parse(shopOut(M, s, { site: 'https://kesarstudio.in', checkout: 'https://checkout.kesarstudio.in' }, now))
     expect(out.logo).toBeNull()
     expect(out.social).toEqual({ instagram: null, whatsapp: '919845012345' })

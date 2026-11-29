@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
 import type { ShopFacts } from '@/components/shop-preview/previews'
-import { POLICY_PAGES, policyState, renderPolicy, type PolicyPage } from '@/domains/policies/render'
+import { FACT_LABEL, POLICY_PAGES, policyState, renderPolicy, type PolicyPage } from '@/domains/policies/render'
 import { formatInr } from '@/lib/format'
 import { paise } from '@/domains/money/paise'
 import { savePolicyText } from '../actions'
@@ -16,7 +16,7 @@ import { OWNER_ONLY_WORDS } from '@/domains/settings/owner-only'
 
 const inr = (p: number) => formatInr(paise(p))
 const asText = (page: PolicyPage, f: ShopFacts) =>
-  renderPolicy(page, f, inr).map((para) => para.map((p) => ('text' in p ? p.text : p.value ?? `[${p.fact}]`)).join('')).join('\n\n')
+  renderPolicy(page, f, inr).map((para) => para.map((p) => ('text' in p ? p.text : p.value ?? `[${FACT_LABEL[p.fact]}]`)).join('')).join('\n\n')
 
 /**
  * The five pages: each follows the settings until the merchant rewrites it,

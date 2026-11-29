@@ -197,13 +197,17 @@ export async function builderBrandWith(tx: Tx, t: string): Promise<BrandRecord> 
   return recordOf(row, s?.logoUrl ?? null) ?? emptyRecord(DEFAULT_PALETTE, s?.logoUrl ?? null)
 }
 
-/** What a Builder reads for the checkout preview (as frata_builder, drizzle/0161): the live design's named columns and
- *  the store's public delivery, returns and Pay on delivery facts. Never the GSTIN, the legal details or a waiting change. */
+/** What a Builder reads for the checkout preview (as frata_builder, drizzle/0161 and 0192): the live design's named columns
+ *  and the store's public delivery, returns (refund time included) and Pay on delivery facts. Never the GSTIN, the legal details or a waiting change. */
 export async function builderCheckoutWith(tx: Tx, t: string) {
   const [design, [f]] = await Promise.all([
     checkoutDesignWith(tx, t),
     tx.select({ dispatchDays: shopSettings.dispatchDays, metroDays: shopSettings.metroDays, restDays: shopSettings.restDays, returnKind: shopSettings.returnKind,
-      returnDays: shopSettings.returnDays, codOn: shopSettings.codOn, codMax: shopSettings.codMax }).from(shopSettings).where(eq(shopSettings.tenantId, t)),
+      returnDays: shopSettings.returnDays, codOn: shopSettings.codOn, codMax: shopSettings.codMax,
+      // S5a·1 grants these by name (drizzle/0192): the returns block's refund time.
+      refundDaysMin: shopSettings.refundDaysMin, refundDaysMax: shopSettings.refundDaysMax }).from(shopSettings).where(eq(shopSettings.tenantId, t)),
   ])
-  return { design: design ?? DEFAULT_DESIGN, facts: f ? { ...f, returnKind: f.returnKind as TrustFacts['returnKind'] } : null }
+  if (!f) return { design: design ?? DEFAULT_DESIGN, facts: null }
+  const { refundDaysMin, refundDaysMax, ...rest } = f
+  return { design: design ?? DEFAULT_DESIGN, facts: { ...rest, returnKind: f.returnKind as TrustFacts['returnKind'], refundDays: { min: refundDaysMin, max: refundDaysMax } } }
 }

@@ -13,6 +13,7 @@
 import { rupeesWords } from '@/domains/money/rupees'
 import { lineProblem } from './lines'
 import { zoneDays, type PublicZone } from '@/domains/delivery/public'
+import type { DayRange } from '@/domains/orders/refund-time'
 
 export const HEADERS = ['left', 'centre'] as const
 export type HeaderAlign = (typeof HEADERS)[number]
@@ -21,6 +22,10 @@ export type PolicyRows = (typeof POLICY_ROWS)[number]
 /** The closed set, in the order the console lists blocks that are off (mockup screen 8). */
 export const TRUST_KEYS = ['delivery', 'returns', 'cod', 'secure', 'gst'] as const
 export type TrustKey = (typeof TRUST_KEYS)[number]
+/** What the `trust` column may hold (its CHECK, schema-brand.ts): the closed set plus `freeship`, which the column takes
+ *  first (S5a·1, an additive migration applied before the code that writes it) and S5a·7 moves into TRUST_KEYS. Until
+ *  then no save writes it (`checkoutProblems` refuses it) and a read drops it (`isTrustKey`). */
+export const STORED_TRUST_KEYS = [...TRUST_KEYS, 'freeship'] as const
 export const MAX_TRUST = 4
 /** A block's name where the store's settings give it no words (its fact is off): the console lists it, a page never draws it. */
 export const TRUST_NAMES: Record<TrustKey, string> = { delivery: 'Delivery days', returns: 'Returns', cod: 'Pay on delivery', secure: 'Secure payment by Razorpay', gst: 'GST invoice on every order' }
@@ -86,6 +91,8 @@ export const headingOf = (d: CheckoutDesign) => d.heading || 'Checkout'
 export type TrustFacts = {
   dispatchDays: number; metroDays: number; restDays: number
   returnKind: 'exchange_or_refund' | 'exchange_only' | 'refund_only' | 'none'; returnDays: number
+  /** The store's promise: working days from getting a return back to sending its refund (S5a·2; S5a·7 words it). */
+  refundDays: DayRange
   codOn: boolean
   /** Paise; 0 means no limit. */
   codMax: number
@@ -101,7 +108,7 @@ export type TrustBlock = { key: TrustKey; words: string }
 export const trustFactsOf = (s: Omit<TrustFacts, 'gstInvoice'> & { gst: { invoice: boolean } }): TrustFacts => ({
   zones: s.zones ?? null,
   dispatchDays: s.dispatchDays, metroDays: s.metroDays, restDays: s.restDays, returnKind: s.returnKind, returnDays: s.returnDays,
-  codOn: s.codOn, codMax: s.codMax, gstInvoice: s.gst.invoice,
+  refundDays: s.refundDays, codOn: s.codOn, codMax: s.codMax, gstInvoice: s.gst.invoice,
 })
 
 /**

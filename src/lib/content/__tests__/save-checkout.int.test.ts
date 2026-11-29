@@ -164,4 +164,45 @@ describe.skipIf(!host)('saveCheckout', () => {
     as(mgr!.user_id, 'admin')
     expect(await S.decideBrand({ id: newer.id, decision: 'approve' })).toMatchObject({ ok: false, error: expect.stringMatching(/^Already declined by the owner, today, \d/) })
   })
+
+  // S5a·1 (drizzle/0192_checkout_slots.sql): the new columns as frata_app writes them in its own store, and their CHECKs.
+  describe('S5a·1: the refund time, the links flag, the order-placed photo, the approved menus', () => {
+    const asApp = <R>(work: (tx: postgres.TransactionSql) => Promise<R>) => {
+      const app = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} })
+      return app.begin(async (tx) => { await tx`select set_config('app.tenant_id', ${T}, true)`; return work(tx) }).finally(() => app.end())
+    }
+    const refused = (p: Promise<unknown>) => expect(p).rejects.toMatchObject({ code: '23514' })
+    it('a photo id, the links flag and a freeship trust block save; a block off the set is refused by the CHECK', async () => {
+      const photo = randomUUID()
+      await asApp((tx) => tx`update checkout_design set placed_photo = ${photo}, site_links = true, trust = array['freeship','returns'] where tenant_id = ${T}`)
+      expect(await design()).toMatchObject({ placed_photo: photo, site_links: true, trust: ['freeship', 'returns'] })
+      await refused(asApp((tx) => tx`update checkout_design set trust = array['foo'] where tenant_id = ${T}`))
+      await asApp((tx) => tx`update checkout_design set placed_photo = null, site_links = false, trust = array['delivery'] where tenant_id = ${T}`)
+    })
+    it('approved menus over 4096 bytes, or not an object, are refused', async () => {
+      const ok = { main: { version: 2, links: [{ label: 'Sale', path: '/collections/sale' }] }, footer: null }
+      await asApp((tx) => tx`update checkout_design set site_links_approved = ${tx.json(ok)} where tenant_id = ${T}`)
+      expect((await design())!.site_links_approved).toEqual(ok)
+      const big = { main: { version: 1, links: Array.from({ length: 80 }, (_, i) => ({ label: `L${i}-${randomUUID()}`, path: `/collections/${randomUUID()}` })) }, footer: null }
+      await refused(asApp((tx) => tx`update checkout_design set site_links_approved = ${tx.json(big)} where tenant_id = ${T}`))
+      await refused(asApp((tx) => tx`update checkout_design set site_links_approved = '[]'::jsonb where tenant_id = ${T}`))
+      await asApp((tx) => tx`update checkout_design set site_links_approved = null where tenant_id = ${T}`)
+    })
+    it('the refund time defaults to 5–7; 8 to 7 and anything past 30 days are refused', async () => {
+      const [r] = await su`select refund_days_min, refund_days_max from shop_settings where tenant_id = ${T}`
+      expect(r).toEqual({ refund_days_min: 5, refund_days_max: 7 })
+      await refused(asApp((tx) => tx`update shop_settings set refund_days_min = 8, refund_days_max = 7 where tenant_id = ${T}`))
+      await refused(asApp((tx) => tx`update shop_settings set refund_days_max = 31 where tenant_id = ${T}`))
+      await asApp((tx) => tx`update shop_settings set refund_days_min = 3, refund_days_max = 3 where tenant_id = ${T}`)
+      await su`update shop_settings set refund_days_min = 5, refund_days_max = 7 where tenant_id = ${T}`
+    })
+    it('a save keeps the new columns as they were (the design never writes them yet)', async () => {
+      const photo = randomUUID()
+      await asApp((tx) => tx`update checkout_design set placed_photo = ${photo}, site_links = true where tenant_id = ${T}`)
+      as(OWNER, 'owner')
+      const [{ version }] = await su`select version from checkout_design where tenant_id = ${T}` as unknown as [{ version: number }]
+      expect(await S.saveCheckout({ version, design: { ...DRAWN, heading: 'Still yours' } })).toMatchObject({ ok: true, outcome: 'live' })
+      expect(await design()).toMatchObject({ heading: 'Still yours', placed_photo: photo, site_links: true })
+    })
+  })
 })

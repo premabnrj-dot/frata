@@ -127,6 +127,9 @@ export default {
       await toCheckout('Rust', 'M'); await p.getByText('Pay on delivery', { exact: true }).click()
       await p.screenshot({ path: t.out('checkout'), fullPage: true })
       await p.getByRole('button', { name: /Place order · ₹2,539/ }).click(); await p.waitForURL(/\/orders(#t=|$)/); await p.getByText('Keep ₹2,539 ready').waitFor()
+      // S5a·0: the order page's words once placed (S5a·9 changes them for code-site stores only).
+      await p.getByText('Order placed', { exact: true }).waitFor()
+      assert.match(await p.getByRole('heading', { level: 1 }).innerText(), /^Thank you/)
       await p.screenshot({ path: t.out('order-cod'), fullPage: true })
       assert.equal(await stock('{M,Rust}'), before - 1)
       const o = await lastOrder()

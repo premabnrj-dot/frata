@@ -11,7 +11,7 @@ import snapshot from './templates-v1.json'
 const facts: PolicyFacts = {
   shopName: 'Kesar Studio', legalName: 'Kesar Textiles LLP', address: 'B-14, Tilak Marg, Jaipur', supportEmail: 'care@kesar.in', supportPhone: '1414002211',
   grievanceName: 'Riya Mehta', grievanceRole: 'Partner', grievanceEmail: 'g@kesar.in', grievancePhone: '1414002212',
-  returnKind: 'exchange_or_refund', returnDays: 7, shippingFlat: 4900, freeShippingAbove: 99900, dispatchDays: 2, metroDays: 4, restDays: 7,
+  returnKind: 'exchange_or_refund', returnDays: 7, refundDays: { min: 5, max: 7 }, shippingFlat: 4900, freeShippingAbove: 99900, dispatchDays: 2, metroDays: 4, restDays: 7,
   codOn: true, codMax: 1000000, codCharge: 4900, pricesIncludeGst: true, sells: ['women'],
 }
 const inr = (p: number) => `₹${(p / 100).toLocaleString('en-IN')}`

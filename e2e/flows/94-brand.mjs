@@ -7,11 +7,14 @@
 // the owner's review card on Brand › Checkout (four-screens mockup § 4); staff can't open Brand; phone and desktop. Puts the store back.
 // =============================================================================
 import assert from 'node:assert/strict'
-import { CONSOLE, USERS, expectToast, partnerOn, signedIn, until } from '../lib.mjs'
+import http from 'node:http'
+import { CONSOLE, PORTS, USERS, expectToast, partnerOn, signedIn, until } from '../lib.mjs'
 
 const KESAR = 'd7342b03-4f9e-45db-b5e0-3760967cb3c7'
 const CLEAN = '<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 52"><path d="M2 50h36" stroke="#221A14"/><circle cx="20" cy="12" r="2" fill="#8C1D2C"/></svg>'
-const SCRIPTED = '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><script>alert(1)</script></svg>'
+/** A store page as a shopper's browser gets it (Kesar by its host). */
+const get = (path) => new Promise((res, rej) => http.get(`http://localhost:${PORTS.app}${path}`, { headers: { host: 'kesar-studio.frata.test' } }, (r) => { let b = ''; r.on('data', (c) => (b += c)); r.on('end', () => res({ status: r.statusCode, body: b })) }).on('error', rej))
+const SCRIPTED ='<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><script>alert(1)</script></svg>'
 
 export default {
   name: 'brand',
@@ -29,6 +32,14 @@ export default {
     const p = owner.p
     let key = null
     try {
+      await t.step('S5a·0: a theme store’s policy page is in its shop shell, never the brand frame; an unknown page is a 404', async () => {
+        const returns = await get('/policies/returns')
+        assert.equal(returns.status, 200)
+        assert.match(returns.body, /data-store-theme=""/); assert.doesNotMatch(returns.body, /data-brand=""/)
+        assert.match(returns.body, /Returns and exchanges/)
+        assert.equal((await get('/policies/constructor')).status, 404, 'own keys only (security review 2026-11-11 L1)')
+      })
+
       await t.step('a theme shop keeps Look; a live key makes it a code-site store and Brand takes Look’s place', async () => {
         await p.goto(CONSOLE + '/console')
         await p.getByRole('link', { name: 'Look', exact: true }).first().waitFor()
@@ -83,6 +94,14 @@ export default {
         for (let i = 0; i < 20 && (await record())?.font_display !== 'inter'; i++) await p.waitForTimeout(250)
         assert.equal((await record()).font_display, 'inter', 'Undo put the record back')
         assert.equal(await logo(), store[0].logo_url, 'and the logo')
+      })
+
+      await t.step('S5a·0: a code-site store’s policy page is inside the brand frame (the save above purged its look)', async () => {
+        // The look is cached under the settings tag (60 s backstop); the page regenerates within 60 s.
+        await until(async () => /data-brand=""/.test((await get('/policies/returns')).body), 120_000)
+        const returns = await get('/policies/returns')
+        assert.match(returns.body, /Returns and exchanges/)
+        assert.equal((await get('/policies/constructor')).status, 404)
       })
 
       await t.step('phone: the preview first, its tabs, no sideways scroll', async () => {

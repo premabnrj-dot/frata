@@ -13,7 +13,7 @@ import { boolean, check, index, integer, jsonb, pgTable, smallint, text, unique,
 import { at, createdAt, id, tenants } from './schema'
 import { brandFileCheck } from './brand-file-check'
 import { DENSITIES, FONTS, RADII } from '@/domains/brand/record'
-import { HEADERS, HEADING_MAX, MAX_TRUST, POLICY_ROWS, THANKS_MAX, TRUST_KEYS } from '@/domains/brand/checkout'
+import { HEADERS, HEADING_MAX, MAX_TRUST, POLICY_ROWS, STORED_TRUST_KEYS, THANKS_MAX } from '@/domains/brand/checkout'
 import { sqlList } from '@/domains/tenancy/roles'
 
 const HEX = (c: unknown) => sql`${c} ~ '^#[0-9A-F]{6}$'`
@@ -58,8 +58,9 @@ export const brandTokens = pgTable('brand_tokens', {
 ])
 
 export const PROPOSAL_DECISIONS = ['approved', 'declined', 'replaced'] as const
-/** What a waiting change is to (one-address P2·1): the brand record, or the checkout design. One open of each a store. */
-export const PROPOSAL_KINDS = ['brand', 'checkout'] as const
+/** What a waiting change is to (one-address P2·1): the brand record, or the checkout design; and (S5a·1) a partner's
+ *  menu edit after opening, waiting before Frrata's pages draw it (`record`: `{ key, version }[]`). One open of each a store. */
+export const PROPOSAL_KINDS = ['brand', 'checkout', 'menus'] as const
 export type ProposalKind = (typeof PROPOSAL_KINDS)[number]
 
 export const brandProposals = pgTable('brand_proposals', {
@@ -128,6 +129,13 @@ export const checkoutDesign = pgTable('checkout_design', {
   trust: text('trust').array().notNull().default(sql`array['delivery','returns','cod','secure']::text[]`),
   heading: text('heading').notNull().default(''),
   thanks: text('thanks').notNull().default(''),
+  /** Links back to the website in the header and footer (S5a·1). */
+  siteLinks: boolean('site_links').notNull().default(false),
+  /** The order-placed photo: a Frrata media id only, never a URL; its files are derived (S5a·7 `placedPhotoUrls`). */
+  placedPhoto: uuid('placed_photo'),
+  /** The menus the owner approved for Frrata's pages, `{ main, footer }` each `{ version, links } | null`. Written only by
+   *  `pinMenus` (S5a·8); never in `previous`, a design input or a proposal's record. */
+  siteLinksApproved: jsonb('site_links_approved'),
   previous: jsonb('previous'),
   version: integer('version').notNull().default(1),
   createdAt: createdAt(),
@@ -135,9 +143,10 @@ export const checkoutDesign = pgTable('checkout_design', {
   updatedBy: uuid('updated_by'),
 }, (t) => [
   unique('checkout_design_tenant').on(t.tenantId),
+  check('checkout_design_links_approved', sql`${t.siteLinksApproved} is null or (jsonb_typeof(${t.siteLinksApproved}) = 'object' and pg_column_size(${t.siteLinksApproved}) <= 4096)`),
   check('checkout_design_header', sql`${t.header} in (${sql.raw(sqlList(HEADERS))})`),
   check('checkout_design_rows', sql`${t.policyRows} in (${sql.raw(POLICY_ROWS.join(','))})`),
-  check('checkout_design_trust', sql`cardinality(${t.trust}) <= ${sql.raw(String(MAX_TRUST))} and ${t.trust} <@ array[${sql.raw(sqlList(TRUST_KEYS))}]::text[] and array_position(${t.trust}, null) is null`),
+  check('checkout_design_trust', sql`cardinality(${t.trust}) <= ${sql.raw(String(MAX_TRUST))} and ${t.trust} <@ array[${sql.raw(sqlList(STORED_TRUST_KEYS))}]::text[] and array_position(${t.trust}, null) is null`),
   check('checkout_design_lines', sql`char_length(${t.heading}) <= ${sql.raw(String(HEADING_MAX))} and char_length(${t.thanks}) <= ${sql.raw(String(THANKS_MAX))}`),
   check('checkout_design_previous_size', sql`${t.previous} is null or octet_length(${t.previous}::text) <= 4096`),
 ])
