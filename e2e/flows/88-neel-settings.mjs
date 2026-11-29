@@ -196,11 +196,10 @@ export default {
         await p.reload()
         await p.getByRole('heading', { level: 1, name: 'Policies' }).waitFor()
         assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= 391), 'nothing scrolls sideways')
-        // S5a·4c: the page's title and its chip on one line at 390 (it wrapped to two at 20 px).
+        // S5a·4d: the title may wrap beside its chip (mockup .ph h3 flex:1); the chip sits on the title's row.
         const title = await p.getByRole('heading', { level: 2, name: 'Returns and exchanges', exact: true }).boundingBox()
         const chip = await p.locator('main#content').getByText('Follows your settings', { exact: true }).boundingBox()
-        assert.ok(title.height < 30, `the title is one line (${title.height}px)`)
-        assert.ok(Math.abs((title.y + title.height / 2) - (chip.y + chip.height / 2)) < 4, 'the chip sits on the title’s line')
+        assert.ok(chip.y >= title.y - 1 && chip.y <= title.y + title.height, `the chip sits on the title’s row (chip top ${chip.y}, title ${title.y}–${title.y + title.height})`)
         await p.screenshot({ path: t.out('policies-390'), fullPage: true })
         await p.setViewportSize({ width: 1280, height: 900 })
       })

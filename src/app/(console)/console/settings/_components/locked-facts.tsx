@@ -13,13 +13,14 @@ const STATE_NAME = Object.fromEntries(Object.entries(STATE_CODE).map(([name, cod
  * A block's locked fields as facts (PP1 mockup screens 1–3; owner decision 5: facts, never disabled inputs): the label in
  * text 2 with its (i) where the field has one, the value as the store holds it. A radio card reads as its choice with the
  * card's note under it, a switch as On or Off, a code in mono. `chip`: a block where only these fields are locked says so
- * beside each value (Invoices and slips).
+ * beside each value (Invoices and slips, Policies); on a phone each fact stacks, label over value, so the chip has the card's
+ * width and never wraps inside its pill.
  */
 export function LockedFacts({ fields, values, chip = false }: { fields: Field[]; values: Values; chip?: boolean }) {
   return (
-    <Facts className="grid-cols-[120px_minmax(0,1fr)] md:grid-cols-[180px_minmax(0,1fr)]" rows={fields.map((f) => [
+    <Facts className={chip ? 'max-md:grid-cols-1 max-md:gap-y-0 max-md:[&_dd]:mb-3 md:grid-cols-[180px_minmax(0,1fr)]' : 'grid-cols-[120px_minmax(0,1fr)] md:grid-cols-[180px_minmax(0,1fr)]'} rows={fields.map((f) => [
       <span key="l" className="inline-flex items-center">{f.label}{f.tip ? <InfoTip about={f.label.toLowerCase()}>{f.tip}</InfoTip> : null}</span>,
-      chip ? <span key="v" className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1">{valueOf(f, values[f.key])}<Badge className="max-w-full whitespace-normal">{OWNER_ONLY_WORDS.chip}</Badge></span> : valueOf(f, values[f.key]),
+      chip ? <span key="v" className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1 max-md:flex-col max-md:items-start">{valueOf(f, values[f.key])}<Badge className="whitespace-nowrap">{OWNER_ONLY_WORDS.chip}</Badge></span> : valueOf(f, values[f.key]),
     ])} />
   )
 }

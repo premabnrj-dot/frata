@@ -201,7 +201,7 @@ export function PoliciesForm({ head, initial, version: startVersion, facts, over
         const sent = wordChanges.map((k) => ({ kind: k, body: drafts[k]! }))
         const r = await savePolicyPages(sent)
         if (!r.ok) {
-          if (r.field) { if (r.page) setPage(r.page); setErrors({ [TEXT_ID]: r.error }); setAttempt((a) => a + 1) }
+          if (r.field) { if (r.page) setPage(r.page); setErrors({ [TEXT_ID]: r.error }); setAttempt((a) => a + 1); if (fieldsSaved) toast.ok('Returns saved. Your words need a fix.') }
           else if (r.locked) lockedRefusal(r.error)
           // The Returns fields went in a save of their own just before: say so, never "Nothing was changed".
           else if (fieldsSaved) toast.error('Your words weren’t saved. Your Returns settings were.', { sub: r.error.replace(/ ?Nothing was changed\.$/, '') })
@@ -261,10 +261,9 @@ export function PoliciesForm({ head, initial, version: startVersion, facts, over
       <Tabs base={tabs} label="Policy pages" variant="line" tabs={POLICY_PAGES.map(([id, label]) => ({ id, label }))} value={page} onChange={pick}
         className="mt-3 gap-3 overflow-x-auto border-b border-border [&>button]:-mb-px [&>button]:shrink-0" />
       <TabPanel base={tabs} id={page} value={page} className="outline-none">
-      {/* The title takes the row, the chips sit at its right end on one line (mockup .ph h3 flex:1). On a phone the title is
-          the card size: at 20 px "Returns and exchanges" and its chip need 388 px of the 358 a 390 screen has. */}
+      {/* The title takes the row and may wrap; the chips stay at its right end on the same row (mockup .ph h3 flex:1;min-width:0). */}
       <div className="mt-4 flex items-center gap-2">
-        <h2 className="min-w-0 flex-1 text-title font-semibold max-md:text-section">{title}</h2>
+        <h2 className="min-w-0 flex-1 text-title font-semibold">{title}</h2>
         <Badge tone={writing || own[page] ? 'warn' : 'ok'} className="shrink-0">{writing || own[page] ? 'Your own words' : 'Follows your settings'}</Badge>
         {state.gaps.length > 0 && <Badge tone="warn" className="shrink-0">Missing details</Badge>}
       </div>
@@ -273,7 +272,7 @@ export function PoliciesForm({ head, initial, version: startVersion, facts, over
 
       <div className="mt-4 grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
         <form ref={formRef} className="space-y-4" noValidate onSubmit={(e) => { e.preventDefault(); if (dirty) save() }}>
-          <Section title="From your settings" action={readOnly ? null : SET_IN[page]
+          <Section title="From your settings" headerAlign="center" headerRule action={readOnly ? null : SET_IN[page]
             ? <Link href={SET_IN[page]!} className={button({ variant: 'ghost', size: 'sm' })}>Change</Link>
             : <Button type="button" variant="ghost" size="sm" onClick={change}>Change</Button>}>
             <Facts className="grid-cols-[140px_minmax(0,1fr)] md:grid-cols-[160px_minmax(0,1fr)]" rows={rows} />

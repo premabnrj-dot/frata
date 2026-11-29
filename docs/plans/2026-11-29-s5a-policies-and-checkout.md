@@ -783,7 +783,7 @@ Delivery, Pay on delivery and legal facts are in shop."
 | 15 | "Your words" as a label and the field only | The hint "Start a line with # for a heading.", the n/20000 counter under the field, and the save bar (no (i): the hint says it) | The hint and counter are in § S5a·4 (a limit a person must meet stays visible, Rule 0); the save bar is every settings page's one save | yes, 2026-11-29 |
 | 16 | The store preview in the brand (header, footer) | Theme stores keep the old PolicyPreview (address bar, "Live preview", the theme's page) | § Scope: theme stores keep their look until they move (S5b); only code-site stores draw in the brand | yes, 2026-11-29 |
 | 17 | The preview header's menu links ("New", "Kurtas") | The header draws the store name and "Back to …" only, in Settings' preview and on the live page | The main menu arrives in S5a·9 with the approved menu copy | yes, 2026-11-29 |
-| 18 | The page title "Returns and refunds" at 22 px, its chip wrapping under it at phone width (`.ph` flex-wrap) | Below 768 px the title is the card size (`text-section`, 16/24); "Returns and exchanges" and its chip stay on one line at 390 (flow 88 asserts it) | The built title is longer than the drawn one (§ Words); at 20 px it and the chip need 388 px of the 358 a 390 screen has, and the brief was one line | no — show the owner |
+| 18 | ~~The page title at phone width~~ struck 2026-11-29 (S5a·4d): the title stays 22 px and wraps beside its chip as drawn (`.ph h3` flex:1; min-width:0); the earlier row misread the mockup as wrapping the chip under it | — | — | — |
 
 ## Open questions for the orchestrator
 All ten are answered in § Owner's answers and orchestrator's rulings below; the body above follows those answers. Kept

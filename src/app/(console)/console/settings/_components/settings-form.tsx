@@ -46,6 +46,7 @@ const PoliciesForm = dynamic(() => import('./policies-form').then((m) => m.Polic
   // The lines are ui/empty's Skeleton drawn here: importing it brings every pictogram into this page's first load.
   loading: () => (
     <div aria-busy="true">
+      <span role="status" className="sr-only">Loading policies</span>
       <Section className="mt-4 h-[36rem] max-md:h-[44rem]">
         <div aria-hidden="true" className="grid gap-2">
           {[30, 70, 55, 62, 40].map((w, i) => <i key={i} className="block h-3 rounded-sm bg-line-soft" style={{ width: `${w}%` }} />)}
