@@ -38,7 +38,7 @@ async function endUnbound(tenantId: string, sessionId: string, reason: EndReason
   if (!facts) return false
   const measured = facts.turn_open && !facts.runtime_id ? 0 : null
   return withCronTenant(tenantId, async (tx) =>
-    one<{ ok: boolean }>(await tx.execute(sql`select app_studio_end_session(${sessionId}::uuid, ${reason}, ${measured}::bigint) as ok`))?.ok === true)
+    one<{ ok: boolean }>(await tx.execute(sql`select app_studio_end_unbound(${sessionId}::uuid, ${reason}, ${measured}::bigint) as ok`))?.ok === true)
 }
 
 /** Why the cron ends this open session now, or null (the facts read now: a turn may have closed since the work list). */
@@ -93,7 +93,7 @@ export async function settleEnded(tenantId: string, sessionId: string, runtimeId
   const f = await factsOf(tenantId, sessionId)
   const measured = f ? measuredOf(Number(f.spent_micro) as MicroUsd, listCost) : null
   if (measured === null) return null
-  return withCronTenant(tenantId, async (tx) => one<{ ok: boolean }>(await tx.execute(sql`select app_studio_settle_ended(${sessionId}::uuid, ${measured}::bigint) as ok`))?.ok === true)
+  return withCronTenant(tenantId, async (tx) => one<{ ok: boolean }>(await tx.execute(sql`select app_studio_settle_ended_unbound(${sessionId}::uuid, ${measured}::bigint) as ok`))?.ok === true)
 }
 
 /** A session 30 days past its end deleted at Anthropic, then marked deleted. */

@@ -6583,7 +6583,9 @@ begin
   if exists (select 1 from app_turn_actor(t)) then raise exception 'FAIL: 91 app_turn_actor answered for A''s turn on B'; end if;
   if app_studio_bind_turn(t) is not null then raise exception 'FAIL: 91 B bound A''s turn'; end if;
   if app_studio_partner('a9100000-0000-0000-0000-000000000002', 'c9100000-0000-0000-0000-00000000ee01', 'sh91-a9100000-0000-0000-0000-000000000002', 'ph91-a9100000-0000-0000-0000-000000000002') is not null then raise exception 'FAIL: 91 a Lead bound the partner on a store they own'; end if;
-  if app_studio_end_session(s, 'switch', null) then raise exception 'FAIL: 91 B ended A''s session'; end if;
+  if app_studio_end_session(s, 'start_failed', null) then raise exception 'FAIL: 91 B ended A''s session'; end if;
+  begin perform app_studio_end_session(s, 'switch', null); raise exception 'FAIL: 108 the app''s login ended a session for the cron''s reason';
+  exception when sqlstate 'P0001' then if sqlerrm <> 'bad_input' then raise; end if; end;
   set local role frata_studio_cron;
   if exists (select 1 from app_studio_session_facts(s)) or exists (select 1 from app_studio_cleanup_of(s)) or exists (select 1 from app_studio_delete_of(s)) then raise exception 'FAIL: 91 B read A''s session facts'; end if;
   set local role frata_app;
@@ -6636,11 +6638,11 @@ do $$ declare a constant uuid := 'c9100000-0000-0000-0000-000000000001'; s uuid;
   select * into r from app_studio_session_facts(s);
   if r.person_live is not true then raise exception 'FAIL: 91 a person with no step-up is not live (facts ignore the step-up)'; end if;
   if r.turn_open is not true or r.turn_sent_at is null or r.spent_micro is null then raise exception 'FAIL: 91 the facts miss the open turn'; end if;
-  if app_studio_settle_ended(s, 1) then raise exception 'FAIL: 91 an open session settled as ended'; end if;
-  if not app_studio_end_session(s, 'actor', null) then raise exception 'FAIL: 91 the cron could not end the session'; end if;
-  if app_studio_end_session(s, 'actor', 1) then raise exception 'FAIL: 91 a session ended twice'; end if;
-  if not app_studio_settle_ended(s, 999999999) then raise exception 'FAIL: 91 the cron could not settle the ended turn'; end if;
-  if app_studio_settle_ended(s, 1) then raise exception 'FAIL: 91 an ended turn settled twice'; end if;
+  if app_studio_settle_ended_unbound(s, 1) then raise exception 'FAIL: 91 an open session settled as ended'; end if;
+  if not app_studio_end_unbound(s, 'actor', null) then raise exception 'FAIL: 91 the cron could not end the session'; end if;
+  if app_studio_end_unbound(s, 'actor', 1) then raise exception 'FAIL: 91 a session ended twice'; end if;
+  if not app_studio_settle_ended_unbound(s, 999999999) then raise exception 'FAIL: 91 the cron could not settle the ended turn'; end if;
+  if app_studio_settle_ended_unbound(s, 1) then raise exception 'FAIL: 91 an ended turn settled twice'; end if;
   perform 1 from app_studio_cleanup_of(s);
   if not found then raise exception 'FAIL: 91 no clean-up ids for an ended session'; end if;
   if not app_studio_mark(s, 'cleaned') or app_studio_mark(s, 'cleaned') then raise exception 'FAIL: 91 cleaned not once'; end if;
@@ -6678,9 +6680,9 @@ do $$ declare fn text; r text; begin
      or exists (select 1 from information_schema.role_column_grants g where g.grantee = 'frata_studio_cron') then raise exception 'FAIL: 108 the runner holds a table'; end if;
   if (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and (p.proname like 'app\_%' or p.proname like 'admin\_%') and has_function_privilege('frata_studio_cron', p.oid, 'execute')
         and not p.proname in ('app_studio_due', 'app_studio_session_facts', 'app_studio_cleanup_of', 'app_studio_delete_of', 'app_studio_mark', 'app_studio_sweep_binds',
-          'app_studio_end_session', 'app_studio_settle_ended')) > 0 then raise exception 'FAIL: 108 the runner runs a function that is not the cron''s'; end if;
+          'app_studio_end_unbound', 'app_studio_settle_ended_unbound')) > 0 then raise exception 'FAIL: 108 the runner runs a function that is not the cron''s'; end if;
   foreach fn in array array['app_studio_due(integer)', 'app_studio_session_facts(uuid)', 'app_studio_cleanup_of(uuid)', 'app_studio_delete_of(uuid)',
-    'app_studio_mark(uuid, text)', 'app_studio_sweep_binds()'] loop
+    'app_studio_mark(uuid, text)', 'app_studio_sweep_binds()', 'app_studio_end_unbound(uuid, text, bigint)', 'app_studio_settle_ended_unbound(uuid, bigint)'] loop
     if has_function_privilege('frata_app', 'public.' || fn, 'execute') then raise exception 'FAIL: 108 the app''s login can run the cron''s %', fn; end if;
     if not has_function_privilege('frata_studio_cron', 'public.' || fn, 'execute') then raise exception 'FAIL: 108 the runner can''t run %', fn; end if;
     foreach r in array array['anon', 'authenticated', 'service_role', 'frata_admin', 'frata_builder'] loop
@@ -6716,10 +6718,34 @@ do $$ declare a constant uuid := 'c9100000-0000-0000-0000-000000000001'; p const
   if app_studio_partner(lx, ss, '', 'ph91-' || lx) is distinct from p then raise exception 'FAIL: 108 the assigned Lead who is not staff did not bind'; end if;
   s := app_studio_new_session();
   if (select user_id from studio_sessions where id = s) <> lx then raise exception 'FAIL: 108 the session is not the Lead''s'; end if;
+  -- The runner sees the Lead's session live while the switch is on (tenancy audit 2026-11-29, HIGH).
+  set local role frata_studio_cron;
+  if not (select person_live from app_studio_session_facts(s)) then raise exception 'FAIL: 108 the cron sees a partner''s session as a gone person'; end if;
+  set local role frata_app;
   -- Still nobody else: an unassigned Lead, the brand's own owner, someone with no membership.
   if app_studio_partner(l2, ss, '', 'ph91-' || l2) is not null then raise exception 'FAIL: 108 an unassigned Lead bound'; end if;
   if app_studio_partner('a9100000-0000-0000-0000-000000000005', ss, '', 'ph91-a9100000-0000-0000-0000-000000000005') is not null then raise exception 'FAIL: 108 the brand''s owner bound'; end if;
   if app_studio_partner('a9100000-0000-0000-0000-000000000006', ss, '', 'ph91-a9100000-0000-0000-0000-000000000006') is not null then raise exception 'FAIL: 108 a support person with no membership bound'; end if;
+end $$;
+rollback;
+-- Passkeys off, the partners switch on: a partner who is not staff still needs their step-up; staff bind alone (security
+-- review 2026-11-29, M1: an emailed code never opens Studio to a partner).
+begin;
+update partner_links set removed_at = now() where tenant_id = 'c9100000-0000-0000-0000-000000000001' and removed_at is null;
+update partner_links set removed_at = null where partner_id = 'c9100000-0000-0000-0000-0000000000f1';
+insert into platform_switches (key, until, set_by, reason) values ('studio_partners', null, 'proof@p108.test', 'Proof 108'), ('passkeys_off', null, 'proof@p108.test', 'Proof 108');
+set local role frata_app;
+do $$ begin
+  perform set_config('app.tenant_id', 'c9100000-0000-0000-0000-000000000001', true);
+  if app_studio_partner('a9100000-0000-0000-0000-000000000003', 'c9100000-0000-0000-0000-00000000ee01', '', '') is not null then raise exception 'FAIL: 108 passkeys off opened Studio to a partner who is not staff'; end if;
+  if app_studio_partner('a9100000-0000-0000-0000-000000000002', 'c9100000-0000-0000-0000-00000000ee01', '', '') is null then raise exception 'FAIL: 108 passkeys off: staff did not bind'; end if;
+end $$;
+rollback;
+-- The switch's audit row names it.
+begin;
+insert into platform_switches (key, until, set_by, reason) values ('studio_partners', null, 'proof@p108.test', 'Proof 108');
+do $$ begin
+  if not exists (select 1 from audit_events where action = 'platform.studio_partners.on' and target = 'studio_partners') then raise exception 'FAIL: 108 the switch''s audit row'; end if;
 end $$;
 rollback;
 -- A signed-out session (its auth.sessions row gone) binds nothing, step-ups and all; an expired one neither.

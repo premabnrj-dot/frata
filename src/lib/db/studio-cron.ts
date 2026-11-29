@@ -11,9 +11,9 @@ import { parseDatabaseUrl } from './url'
 // =============================================================================
 // FILE: src/lib/db/studio-cron.ts — STUDIO'S RUNNER LOGIN (V3b K6 row 2; tenancy M1 of V3a). The cron's ids-only lists
 // (app_studio_due, a session's facts, its clean-up and deletion ids, the marks, the bind sweep) run only as
-// frata_studio_cron (drizzle/0188), never as the app's login, so no person's request can reach them. The role is a
-// member of frata_app, under the same policies. Used by src/lib/db/studio.ts and src/lib/studio/cron.ts only
-// (check:studio). Unset: the runner refuses (never falls back to the app's login).
+// frata_studio_cron (drizzle/0188), never as the app's login, so no person's request can reach them. The role holds no
+// table and only those definers (and the cron's unbound end and settle). Imported by src/lib/db/studio.ts and
+// src/lib/studio/cron.ts only (check:studio). Unset: the runner refuses (never falls back to the app's login).
 // =============================================================================
 
 export class StudioCronDbMissing extends Error { override name = 'StudioCronDbMissing' }

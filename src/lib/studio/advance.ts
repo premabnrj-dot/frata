@@ -7,7 +7,7 @@ import type { MicroUsd } from '@/domains/money/usd'
 import type { Tx } from '@/lib/db'
 import { withBuilderScope } from '@/lib/db/actor'
 import { studioOpen } from '@/lib/env'
-import { LIMITS, withinLimit } from '@/lib/db/rate-limit'
+import { LIMITS, overLimit, withinLimit } from '@/lib/db/rate-limit'
 import { LINE_MAX, studioMessages, studioSessions, studioToolCalls, studioTurns } from '@/lib/db/schema-studio'
 import { asTurn, withTurnBound, type TurnRef } from './as-turn'
 import { CALL_MS } from './client'
@@ -239,6 +239,8 @@ async function advanceIn(ref: AdvanceRef, opts: AdvanceOptions): Promise<Advance
   const rt = opts.runtime ?? managedRuntime
   const deadline = opts.deadline ?? Date.now() + 50_000
   const room = (ms: number) => Date.now() + ms < deadline
+  // The window already full: no lease taken nor released (a plain read; speed review 2026-11-29, MED-2).
+  if (await overLimit(LIMITS.studioAnthropicRead, 'studio', new Date(), true)) return 'busy'
   const lease = await takeLease(ref, opts.minGapMs ?? 0)
   if (typeof lease === 'string') return lease
   let outcome: AdvanceOutcome = 'waiting'

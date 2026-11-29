@@ -57,14 +57,17 @@ async function studioDoor(): Promise<StudioOk | StudioClosed> {
 }
 
 /** The door under STUDIO_OPEN=partners: the partner person and their check (requirePartner: none asked while passkeys
- *  are off), on a store the switcher chose where they are the partner, never a support visit. No staff step-up. */
+ *  are off, but the database then admits only staff), on a store the switcher chose where they are the partner, never a support visit. No staff step-up. */
 async function partnerDoor(): Promise<StudioOk | StudioClosed> {
   const partner = await requirePartner()
   if (!partner.ok) return { ok: false, reason: 'not_partner', message: STUDIO_CLOSED }
   const member = await requireMember(STUDIO_ROLES)
   if (!member.ok || member.userId !== partner.userId || member.membership.supportSessionId) return { ok: false, reason: 'no_store', message: STUDIO_CLOSED }
+  // Frrata staff keep their own staff check (tenancy and security reviews 2026-11-29): with the database's switch off they
+  // still bind as staff; anyone else sends none.
+  const sp = await staffProof(partner.userId)
   return { ok: true, userId: partner.userId, email: partner.email, tenantId: member.membership.tenantId, tenantName: member.membership.tenantName,
-    authSession: partner.sessionId, staffHash: '', partnerHash: partner.stepup }
+    authSession: partner.sessionId, staffHash: sp?.sessionId === partner.sessionId ? sp.hash : '', partnerHash: partner.stepup }
 }
 
 /** What a person who is Frrata staff and a live partner person, as one user, still needs to open Studio (the entry

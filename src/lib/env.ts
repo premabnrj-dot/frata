@@ -201,4 +201,4 @@ export const STUDIO_AGENT_ID = process.env.STUDIO_AGENT_ID ?? ''
 export const STUDIO_AGENT_VERSION = Number(process.env.STUDIO_AGENT_VERSION ?? '') || 0
 export const STUDIO_ENVIRONMENT_ID = process.env.STUDIO_ENVIRONMENT_ID ?? ''
 export const STUDIO_ANTHROPIC_BASE = process.env.VERCEL ? '' : process.env.STUDIO_ANTHROPIC_BASE ?? ''
-export const isStudioConfigured = () => STUDIO_ANTHROPIC_KEY !== '' && /^agent_\w+$/.test(STUDIO_AGENT_ID) && STUDIO_AGENT_VERSION > 0 && /^env_\w+$/.test(STUDIO_ENVIRONMENT_ID)
+export const isStudioConfigured = () => STUDIO_ANTHROPIC_KEY !== '' && DATABASE_URL_STUDIO_CRON !== '' && /^agent_\w+$/.test(STUDIO_AGENT_ID) && STUDIO_AGENT_VERSION > 0 && /^env_\w+$/.test(STUDIO_ENVIRONMENT_ID)

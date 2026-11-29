@@ -71,9 +71,15 @@ describe('requireStudio', () => {
 
 // STUDIO_OPEN=partners (V3b K6): a live partner person with their check, staff or not; no staff step-up asked or sent.
 describe('requireStudio under partners', () => {
-  beforeEach(() => { Object.assign(s, structuredClone(base)); s.open = 'partners'; s.staff = { ok: false } })
+  beforeEach(() => { Object.assign(s, structuredClone(base)); s.open = 'partners'; s.staff = { ok: false }; s.staffProof = null })
   it('opens for a partner person who is not staff, with the partner hash only', async () => {
     expect(await requireStudio()).toMatchObject({ ok: true, userId: 'u1', tenantId: 't1', authSession: 'b1', staffHash: '', partnerHash: 'ph' })
+  })
+  it('staff keep their own staff check (the database binds them as staff with its switch off)', async () => {
+    s.staffProof = { sessionId: 'b1', hash: 'sh' }
+    expect(await requireStudio()).toMatchObject({ ok: true, staffHash: 'sh', partnerHash: 'ph' })
+    s.staffProof = { sessionId: 'b2', hash: 'sh' }
+    expect(await requireStudio()).toMatchObject({ ok: true, staffHash: '' })
   })
   it('refuses without the partner check, another person, a store role other than partner (a Builder), a support visit', async () => {
     s.partner = { ok: false, reason: 'needs_passkey', identity: { userId: 'u1', sessionId: 'b1' } }
