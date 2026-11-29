@@ -4,7 +4,12 @@ import { fiscalYear } from '@/domains/counters/fiscal-year'
 import { formValues, sectionFor } from '@/domains/settings/sections'
 import { CAN_BUILD, requireMember } from '@/lib/auth/require-member'
 import { SHOP_DOMAIN } from '@/lib/public-env'
-import { ownerOnlyFacts, policyOverrides, shopWithSettings, storeDetailsFacts } from '@/lib/queries/settings'
+import { ownerOnlyFacts, policiesPage, shopWithSettings, storeDetailsFacts } from '@/lib/queries/settings'
+import { renderDesign } from '@/domains/brand/checkout'
+import { renderRecord } from '@/domains/brand/check'
+import { liveSeason, withSeason } from '@/domains/brand/seasons'
+import { DEFAULT_PALETTE } from '@/domains/brand/defaults'
+import { brandFactsOf } from '@/lib/storefront/brand-facts'
 import { SELL_TILES } from '@/domains/catalogue/packs'
 import { chartUse } from '@/domains/catalogue/starting-charts'
 import { ASK_PAGES, OWNER_ONLY_WORDS, lockOf, lockedFor, mayAskOwner, type AskPage } from '@/domains/settings/owner-only'
@@ -17,6 +22,7 @@ import { resolveStored, schemeVars } from '@/domains/themes/resolve'
 import { codeSource } from '@/domains/themes/source'
 import { manifestsFor } from '@/lib/themes/manifests'
 import { displayFamily } from '@/components/shop-preview/fonts'
+import { BRAND_FONT_VARS } from '@/components/shop-preview/brand-fonts'
 import { shopFacts, storedValues } from '../_components/facts'
 import { SettingsForm } from '../_components/settings-form'
 import { SettingsHead } from '../_components/settings-head'
@@ -48,12 +54,16 @@ export default async function SettingsSectionPage({ params }: { params: Promise<
   const role = auth.membership.role, support = !!auth.membership.supportSessionId
   const askPage = (ASK_PAGES as readonly string[]).includes(section.key) ? (section.key as AskPage) : null
   const now = new Date()
-  const owned = askPage
+  // Settings › Policies reads everything in ONE transaction (S5a·4, policiesPage): the row, the own words, the brand look
+  // and PP1's two facts. A failed read leaves the page's error panel (the owner facts never fail open on their own).
+  const pol = section.key === 'policies' ? policiesPage(tenantId, mayAskOwner(role, true, support) ? 'policies' : null, now) : null
+  const owned = pol ? pol.then((r) => r.owner)
+    : askPage
     ? ownerOnlyFacts(tenantId, mayAskOwner(role, true, support) ? askPage : null, now).catch((err) => { console.error('[settings owner-only]', errName(err)); return { hasOwner: true, askedToday: false } })
     : Promise.resolve(null)
   const [shop, overrides, live, src, mods, suggest, ownerOnly, store] = await Promise.all([
-    shopWithSettings(tenantId),
-    section.key === 'policies' ? policyOverrides(tenantId) : Promise.resolve({}),
+    pol ? pol.then((r) => r.shop) : shopWithSettings(tenantId),
+    pol ? pol.then((r) => r.overrides) : Promise.resolve({}),
     section.preview === 'brand' || section.preview === 'footer' ? previewLook(tenantId) : Promise.resolve(null),
     manifestsFor(tenantId),
     zoned ? shopModules(tenantId, new Date().toISOString())
@@ -82,8 +92,14 @@ export default async function SettingsSectionPage({ params }: { params: Promise<
   const inBlock = section.key === 'contact'
   // What you sell (C1b·4, as drawn): the tiles from the registry, drawn by the form; their words and icons come from the
   // server so no pack data enters the Settings script. `inUse`: per pack, the products whose type is one of its charts.
+  // Policies' preview on a code-site store: the page in its brand, as the store draws it (_brand.ts's rules); a theme
+  // store keeps the theme's preview.
+  const look = pol ? await pol.then((r) => r.look).catch(() => null) : null
+  const policyLook = look ? { record: renderRecord(withSeason(look.brand.record, liveSeason(look.brand.seasons, now)), DEFAULT_PALETTE), design: renderDesign(look.design), facts: brandFactsOf(facts) } : null
   const sell = section.key === 'store' ? { tiles: SELL_TILES, inUse: chartUse(SELL_TILES.map((t) => t.key), store?.typeUse ?? {}) } : null
-  return (
+  // The brand's faces for Policies' preview, set here on the server: a font in the lazy policies chunk would add CSS
+  // chunk loading to webpack's runtime, which every page pays (S5a·4 weight run).
+  const form = (
     <SettingsForm
       sectionKey={section.key}
       head={<SettingsHead page={section.key} role={auth.membership.role}
@@ -102,6 +118,8 @@ export default async function SettingsSectionPage({ params }: { params: Promise<
       tenantId={tenantId}
       held={mods?.access.delivery_zones.usable ? HELD_BY_ZONES : []}
       unrated={unrated}
+      policyLook={policyLook}
     />
   )
+  return policyLook ? <div className={BRAND_FONT_VARS}>{form}</div> : form
 }

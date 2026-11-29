@@ -8,17 +8,20 @@
 // before handover is refused. Phone and desktop. Puts the store back.
 // =============================================================================
 import assert from 'node:assert/strict'
-import { CONSOLE, USERS, expectToast, partnerOn, signedIn } from '../lib.mjs'
+import http from 'node:http'
+import { CONSOLE, PORTS, USERS, expectToast, partnerOn, signedIn, until } from '../lib.mjs'
 
 const KESAR = 'd7342b03-4f9e-45db-b5e0-3760967cb3c7'
 const CHIP = 'Only the owner or a Manager can edit'
+/** A store page as a shopper's browser gets it (Kesar by its host; node:http keeps the Host header). */
+const get = (path) => new Promise((res, rej) => http.get(`http://localhost:${PORTS.app}${path}`, { headers: { host: 'kesar-studio.frata.test' } }, (r) => { let b = ''; r.on('data', (c) => (b += c)); r.on('end', () => res({ status: r.statusCode, body: b })) }).on('error', rej))
 
 export default {
   name: 'owner-only',
   async run(t) {
     const { db } = t
     const open = async (who, opts = { viewport: { width: 1280, height: 900 } }) => { const ctx = await signedIn(t.browser, who, opts); const p = await ctx.newPage(); p.setDefaultTimeout(15_000); p.on('pageerror', (e) => t.errors.push(`${e.message} at ${p.url()}`)); return { ctx, p } }
-    const settings = async () => (await db`select legal_name, grievance_name, grievance_phone, instagram, doc_signatory, invoice_series, order_prefix, version from shop_settings where tenant_id = ${KESAR}`)[0]
+    const settings = async () => (await db`select legal_name, grievance_name, grievance_phone, instagram, doc_signatory, invoice_series, order_prefix, return_kind, version from shop_settings where tenant_id = ${KESAR}`)[0]
     const before = await settings()
     await db`delete from notices where tenant_id = ${KESAR} and source_kind = 'ask_owner'`
     await partnerOn(db, KESAR, USERS.partner)
@@ -52,17 +55,24 @@ export default {
         await p.setViewportSize({ width: 1280, height: 900 })
       })
 
-      await t.step('Policies: the chip and Ask the owner in the header; no Rewrite, Edit, Follow or save bar; the pages still pick the preview', async () => {
+      await t.step('Policies: the chip and Ask the owner in the header; Refund time a fact with the chip; no select, Write or save bar; the pages still pick', async () => {
         const p = pia.p
+        await db`update shop_settings set return_kind = 'exchange_or_refund' where tenant_id = ${KESAR}`
         await p.goto(CONSOLE + '/console/settings/policies')
         await p.getByRole('heading', { level: 1, name: 'Policies' }).waitFor()
         await p.locator('header').getByText(CHIP, { exact: true }).waitFor()
         await p.locator('header').getByRole('button', { name: 'Ask the owner' }).waitFor()
-        for (const name of ['Rewrite', 'Edit', 'Follow my settings again']) assert.equal(await p.getByRole('button', { name, exact: true }).count(), 0, `no ${name}`)
+        for (const name of ['Write your own words', 'Use my settings again', 'Change']) assert.equal(await p.getByRole('button', { name, exact: true }).count(), 0, `no ${name}`)
+        assert.equal(await p.getByRole('link', { name: 'Change', exact: true }).count(), 0, 'no editing links')
         assert.equal(await p.locator('main#content').getByRole('combobox').count(), 0, 'the return choices are facts')
         await p.getByText('What shoppers can ask for', { exact: true }).waitFor()
-        await p.getByRole('button', { name: 'Shipping', exact: true }).click()
-        assert.equal(await p.getByRole('tab', { name: 'Shipping' }).getAttribute('aria-selected'), 'true', 'a page still picks the preview')
+        // S5a·4: Refund time stays as a Facts row, its value beside the chip, never hidden.
+        const returnsCard = p.locator('section').filter({ has: p.getByRole('heading', { name: 'Returns', exact: true }) })
+        await returnsCard.locator('dd').filter({ hasText: 'working days' }).getByText(CHIP, { exact: true }).waitFor()
+        const pages = p.getByRole('navigation', { name: 'Policy pages' })
+        await pages.getByRole('button', { name: 'Shipping', exact: true }).click()
+        assert.equal(await pages.getByRole('button', { name: 'Shipping', exact: true }).getAttribute('aria-current'), 'page', 'a page still picks the screen')
+        await p.getByRole('region', { name: 'Preview of Shipping' }).waitFor()
         assert.equal(await p.locator('[role="region"][aria-label="Unsaved changes"]').count(), 0)
         await p.screenshot({ path: t.out('owner-only-policies'), fullPage: true })
         await p.setViewportSize({ width: 390, height: 844 })
@@ -202,15 +212,89 @@ export default {
         await expectToast(p, 'Saved. Your store shows it now.', 'ok')
         assert.equal((await settings()).grievance_name, 'Riya M. Mehta')
         await p.goto(CONSOLE + '/console/settings/policies')
-        await p.getByRole('button', { name: 'Rewrite' }).first().waitFor()
+        await p.getByRole('button', { name: 'Write your own words' }).waitFor()
+        await p.getByRole('combobox', { name: 'Refund time' }).waitFor()
         await p.goto(CONSOLE + '/console/settings/business')
         await p.getByRole('textbox', { name: /^Legal business name/ }).waitFor()
+      })
+
+      await t.step('S5a·4: a support visit sees Refund time as the same Facts row, with no Ask the owner', async () => {
+        const fc = await signedIn(t.browser, 'frata', { viewport: { width: 1280, height: 900 } })
+        const q = await fc.newPage(); q.setDefaultTimeout(15_000)
+        try {
+          await q.goto(CONSOLE + `/admin/merchants/${KESAR}/support`)
+          await q.getByRole('button', { name: /^Open .+ console$/ }).click(); await q.locator('[data-support-banner]').waitFor()
+          await q.goto(CONSOLE + '/console/settings/policies')
+          await q.getByRole('heading', { level: 1, name: 'Policies' }).waitFor()
+          const returnsCard = q.locator('section').filter({ has: q.getByRole('heading', { name: 'Returns', exact: true }) })
+          await returnsCard.locator('dd').filter({ hasText: 'working days' }).getByText(CHIP, { exact: true }).waitFor()
+          assert.equal(await q.getByRole('button', { name: 'Ask the owner' }).count(), 0, 'no Ask the owner on a support visit')
+          assert.equal(await q.getByRole('button', { name: 'Write your own words' }).count(), 0)
+          await q.screenshot({ path: t.out('policies-support'), fullPage: true })
+        } finally {
+          await db`update support_sessions set ended_at = now() where staff_user_id = ${USERS.frata.id} and ended_at is null`
+          await fc.close()
+        }
+      })
+
+      await t.step('S5a·4: the owner writes own words with a # heading; <script> stays text; Use my settings again, then Undo', async () => {
+        const p = owner.p
+        const scripts = []
+        p.on('dialog', (d) => { scripts.push(d.message()); void d.dismiss() })
+        const body = async () => (await db`select body from shop_policies where tenant_id = ${KESAR} and kind = 'returns'`)[0]?.body ?? null
+        await p.goto(CONSOLE + '/console/settings/policies')
+        await p.getByRole('button', { name: 'Write your own words' }).click()
+        const words = p.getByRole('textbox', { name: 'Your words' })
+        await words.waitFor()
+        await until(async () => (await p.evaluate(() => document.activeElement?.id)) === 'f-own-words', 3000)
+        await p.getByText('These words stop following your settings.', { exact: true }).waitFor()
+        await words.fill('We take back unworn items within 10 days.\n\n# Sizes\n\nAsk us before you order. <script>alert(1)</script>')
+        // The preview draws it as text, a heading as a heading.
+        const preview = p.getByRole('region', { name: 'Preview of Returns and exchanges' })
+        await preview.getByRole('heading', { name: 'Sizes' }).waitFor()
+        await preview.getByText('Ask us before you order. <script>alert(1)</script>', { exact: true }).waitFor()
+        await p.getByRole('region', { name: 'Unsaved changes' }).getByRole('button', { name: /^Save/ }).click()
+        await expectToast(p, 'Saved.', 'ok')
+        await p.getByText('Your own words', { exact: true }).first().waitFor()
+        assert.match(await body(), /^We take back unworn items/)
+        await until(async () => /<h2[^>]*>Sizes<\/h2>/.test((await get('/policies/returns')).body), 90_000)
+        const live = (await get('/policies/returns')).body
+        assert.ok(live.includes('&lt;script&gt;alert(1)&lt;/script&gt;'), 'the characters as text on the live page')
+        assert.ok(!live.includes('<script>alert(1)'), 'never markup')
+        // Use my settings again: the page follows the settings; Undo puts the words back.
+        await p.getByRole('button', { name: 'Use my settings again' }).click()
+        const toast = await expectToast(p, 'Following your settings again.', 'ok')
+        await until(async () => (await body()) === null, 10_000)
+        await p.getByText('Follows your settings', { exact: true }).first().waitFor()
+        await toast.getByRole('button', { name: 'Undo' }).click()
+        await until(async () => /^We take back unworn items/.test((await body()) ?? ''), 10_000)
+        assert.deepEqual(scripts, [], 'no script ran')
+      })
+
+      await t.step('S5a·4: own words over the cap: the error at the textarea, the typed text kept, nothing saved', async () => {
+        const p = owner.p
+        await p.goto(CONSOLE + '/console/settings/policies')
+        const words = p.getByRole('textbox', { name: 'Your words' })
+        await words.waitFor()
+        await words.fill('x'.repeat(20_001))
+        await p.getByRole('region', { name: 'Unsaved changes' }).getByRole('button', { name: /^Save/ }).click()
+        await p.getByText('Up to 20,000 characters.', { exact: true }).waitFor()
+        assert.equal(await words.getAttribute('aria-invalid'), 'true')
+        assert.equal((await words.inputValue()).length, 20_001, 'nothing typed is cleared')
+        assert.match((await db`select body from shop_policies where tenant_id = ${KESAR} and kind = 'returns'`)[0]?.body ?? '', /^We take back unworn items/, 'nothing saved')
+        await p.screenshot({ path: t.out('policies-over-cap'), fullPage: true })
+        await p.setViewportSize({ width: 390, height: 844 })
+        assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= 391), 'nothing scrolls sideways on a phone')
+        await p.screenshot({ path: t.out('policies-own-390'), fullPage: true })
+        await p.setViewportSize({ width: 1280, height: 900 })
+        await p.getByRole('region', { name: 'Unsaved changes' }).getByRole('button', { name: 'Discard' }).click()
       })
     } finally {
       await pia.ctx.close(); await owner.ctx.close()
       await db`delete from members where tenant_id = ${KESAR} and user_id = ${USERS.partner.id}`
       await db`delete from notices where tenant_id = ${KESAR} and source_kind = 'ask_owner'`
-      await db`update shop_settings set legal_name = ${before.legal_name}, grievance_name = ${before.grievance_name}, instagram = ${before.instagram} where tenant_id = ${KESAR}`
+      await db`update shop_settings set legal_name = ${before.legal_name}, grievance_name = ${before.grievance_name}, instagram = ${before.instagram}, return_kind = ${before.return_kind} where tenant_id = ${KESAR}`
+      await db`delete from shop_policies where tenant_id = ${KESAR} and kind = 'returns'`
     }
   },
 }

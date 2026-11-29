@@ -9,7 +9,8 @@ import { packChange } from '@/domains/catalogue/packs'
 import { packTypesIn } from '@/lib/catalogue/handles'
 import { ASK_PAGES, lockedFor, refusalFor } from '@/domains/settings/owner-only'
 import { z } from 'zod'
-import { POLICY_PAGES } from '@/domains/policies/render'
+import { POLICY_PAGES, type PolicyPage } from '@/domains/policies/render'
+import { cleanOwnWords, ownProblem } from '@/domains/policies/own'
 import { hostFor, refreshHosts, refreshShop } from '@/lib/queries/storefront'
 import { asMember } from '@/lib/auth/as-member'
 import { CAN_BUILD, CAN_MANAGE, CAN_SET_COSTS, requireMember } from '@/lib/auth/require-member'
@@ -119,7 +120,9 @@ export async function saveSection(sectionKey: string, values: Values, version: n
       return { version: row.version, unrated: registered ? await liveWithoutRateIn(tx, tenantId, new Date()) : undefined }
     })
     if (!r.ok) return { ok: false, error: r.error }
-    refreshShop(r.tenantId, 'shop')
+    // S5a·4 (speed review M1): every entry a settings page feeds carries shop:<t>:settings (the store's facts, the
+    // checkout look, the API's shop); 'shop' purged the whole catalogue with it.
+    refreshShop(r.tenantId, 'settings')
     revalidatePath('/console', 'layout')
     return { ok: true, version: r.value.version, ...(r.value.unrated ? { unrated: r.value.unrated } : {}) }
   } catch (err) {
@@ -133,25 +136,40 @@ export async function saveSection(sectionKey: string, values: Values, version: n
   }
 }
 
-/** A policy page rewritten by hand, or `null` to follow the settings again. */
-export async function savePolicyText(kind: string, body: string | null): Promise<{ ok: true } | { ok: false; error: string; locked?: true }> {
-  if (!POLICY_PAGES.some(([k]) => k === kind)) return { ok: false, error: 'Unknown page.' }
-  const text = body?.trim() ?? null
-  if (text !== null && (text.length < 1 || text.length > 20000)) return { ok: false, error: 'Between 1 and 20,000 characters.' }
+const PolicyText = z.object({ kind: z.enum(POLICY_PAGES.map(([k]) => k) as [PolicyPage, ...PolicyPage[]]), body: z.string().max(20000).nullable() })
+export type PolicyTextResult = { ok: true } | { ok: false; error: string; locked?: true; field?: true }
+
+/**
+ * A policy page in the owner's own words, or `null` to follow the settings again (S5a·4, security review LOW 1): the
+ * input parsed first (a body that is not a string is refused in the field's words, never thrown); the body kept as
+ * ownSections reads it (NFC, hidden characters gone but ZWNJ and ZWJ, "<" kept as a character) and refused at the field
+ * over its caps; counted per store before the transaction, failing closed; PP1's lock inside it; purges the store's
+ * settings entry only (the catalogue stays warm).
+ */
+export async function savePolicyText(kind: string, body: string | null): Promise<PolicyTextResult> {
   try {
-    const r = await asMember(CAN_BUILD, { action: `policy.${text === null ? 'reset' : 'edit'}`, target: kind }, async (tx, auth) => {
+    const p = PolicyText.safeParse({ kind, body })
+    if (!p.success) return p.error.issues.some((i) => i.path[0] === 'kind') ? { ok: false, error: 'Unknown page.' } : { ok: false, field: true, error: 'Up to 20,000 characters.' }
+    const text = p.data.body === null ? null : cleanOwnWords(p.data.body).trim()
+    const problem = text === null ? null : ownProblem(text)
+    if (problem) return { ok: false, field: true, error: problem }
+    const who = await requireMember(CAN_BUILD)
+    if (!who.ok) return { ok: false, error: who.message }
+    if (!(await withinLimit(LIMITS.policySave, who.membership.tenantId, new Date(), true))) return { ok: false, error: 'Too many saves. Try again in a minute. Nothing was changed.' }
+    const r = await asMember(CAN_BUILD, { action: `policy.${text === null ? 'reset' : 'edit'}`, target: p.data.kind }, async (tx, auth) => {
       const tenantId = auth.membership.tenantId
       // PP1: a policy page's own words are the Policies page's, owner-only once the store has an owner (edit and reset).
       if (lockedFor(auth.membership.role, await hasOwnerHeldIn(tx, tenantId), !!auth.membership.supportSessionId).pages.includes('policies')) throw new OwnerOnly('policies')
-      if (text === null) await tx.delete(shopPolicies).where(and(eq(shopPolicies.tenantId, tenantId), eq(shopPolicies.kind, kind)))
-      else await tx.insert(shopPolicies).values({ tenantId, kind, body: text, updatedBy: auth.userId })
+      if (text === null) await tx.delete(shopPolicies).where(and(eq(shopPolicies.tenantId, tenantId), eq(shopPolicies.kind, p.data.kind)))
+      else await tx.insert(shopPolicies).values({ tenantId, kind: p.data.kind, body: text, updatedBy: auth.userId })
         .onConflictDoUpdate({ target: [shopPolicies.tenantId, shopPolicies.kind], set: { body: text, updatedAt: new Date(), updatedBy: auth.userId } })
       if (!auth.membership.supportSessionId) {
-        await tx.insert(auditEvents).values({ tenantId, actorUserId: auth.userId, actorEmail: auth.email, actorKind: 'member', action: `policy.${text === null ? 'reset' : 'edit'}`, target: kind })
+        await tx.insert(auditEvents).values({ tenantId, actorUserId: auth.userId, actorEmail: auth.email, actorKind: 'member', action: `policy.${text === null ? 'reset' : 'edit'}`, target: p.data.kind })
       }
     })
     if (!r.ok) return { ok: false, error: r.error }
-    refreshShop(r.tenantId, 'shop')
+    // Speed review M1: the policies, checkout's trust block and the API's shop entry all carry shop:<t>:settings.
+    refreshShop(r.tenantId, 'settings')
     revalidatePath('/console/settings/policies')
     return { ok: true }
   } catch (err) {

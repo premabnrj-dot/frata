@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanOwnWords, OWN_LIMITS, ownSections } from '../own'
+import { cleanOwnWords, OWN_LIMITS, ownProblem, ownSections } from '../own'
 import { policyDoc } from '../doc'
 import { renderPolicy, type PolicyFacts } from '../render'
 
@@ -48,5 +48,19 @@ describe('policyDoc: one value for the page, the preview and the API', () => {
     expect(policyDoc('returns', f, null, inr, '2026-11-20T00:00:00.000Z')).toEqual({ words: 'settings', sections: renderPolicy('returns', f, inr), updatedAt: null })
     expect(policyDoc('returns', f, '   ', inr)).toMatchObject({ words: 'settings', updatedAt: null })
     expect(policyDoc('returns', f, '# Sizes\n\nOurs.', inr, '2026-11-20T00:00:00.000Z')).toEqual({ words: 'own', sections: ownSections('# Sizes\n\nOurs.'), updatedAt: '2026-11-20T00:00:00.000Z' })
+  })
+})
+
+describe('ownProblem: what a save refuses (S5a·4)', () => {
+  const heads = (n: number) => Array.from({ length: n }, (_, i) => `# H${i}`).join('\n\n')
+  it('over the cap, over 30 sections, a heading over 60 characters; otherwise nothing', () => {
+    expect(ownProblem('x'.repeat(20_001))).toBe('Up to 20,000 characters.')
+    expect(ownProblem(heads(31))).toBe('Up to 30 sections. Join some under one heading.')
+    expect(ownProblem(heads(30))).toBeNull()
+    expect(ownProblem(`Intro\n\n${heads(30)}`)).toBe('Up to 30 sections. Join some under one heading.')
+    expect(ownProblem(`# ${'x'.repeat(61)}`)).toBe('A heading is up to 60 characters.')
+    expect(ownProblem('#Sizes is fine as a paragraph')).toBeNull()
+    expect(ownProblem('  \n ')).toBe('Write your words, or use your settings again.')
+    expect(ownProblem('<script>alert(1)</script>')).toBeNull()
   })
 })

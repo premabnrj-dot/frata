@@ -49,3 +49,17 @@ export function ownSections(body: string): PolicySection[] {
   }
   return out.slice(0, OWN_LIMITS.sections)
 }
+
+/** What a save refuses in an owner's words, in the words the field shows (S5a·4), or null. Checked on the cleaned body
+ *  the save keeps: over 20,000 characters, more than 30 sections, or a "# " line too long to be a heading. */
+export function ownProblem(body: string): string | null {
+  const clean = cleanOwnWords(body).trim()
+  if (!clean) return 'Write your words, or use your settings again.'
+  if (clean.length > OWN_LIMITS.chars) return 'Up to 20,000 characters.'
+  const paras = ownParagraphs(clean)
+  if (paras.some((p) => !p.includes('\n') && p.startsWith('# ') && p.slice(2).trim() && headingOf(p) === null)) return 'A heading is up to 60 characters.'
+  const headings = paras.filter((p) => headingOf(p) !== null).length
+  const sections = headings + (paras.length && headingOf(paras[0]!) === null ? 1 : 0)
+  if (sections > OWN_LIMITS.sections) return 'Up to 30 sections. Join some under one heading.'
+  return null
+}

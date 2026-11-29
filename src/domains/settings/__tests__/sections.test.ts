@@ -68,7 +68,7 @@ describe('parseSection', () => {
 
 describe('formValues', () => {
   it('is the inverse of parseSection for every section', () => {
-    const stored = { name: 'Kesar', orderPrefix: 'KS', legalName: 'Kesar LLP', originCountry: 'India', address: 'Indore', supportEmail: 'a@b.in', supportPhone: '9827041000', whatsapp: '', instagram: 'k', grievanceName: 'R', grievanceRole: '', grievanceEmail: 'g@b.in', grievancePhone: '9827041001', accent: 'oxide', displayFont: 'fraunces', tagline: '', pickupPincode: '452009', shopLanguage: 'hi', returnKind: 'exchange_or_refund', returnDays: 7, codOn: true, codMin: 0, codMax: 300000, codCharge: 4900, codBlockedPincodes: ['793001'], shippingFlat: 7900, freeShippingAbove: 199900, dispatchDays: 2, metroDays: 4, restDays: 7, pricesIncludeGst: true, gstin: null, gstScheme: 'regular', homeState: '23', turnoverBand: 'under_5cr', gstFiling: 'monthly', b2bInvoices: true, defaultHsn: '6211', invoiceSeries: 'KS/', docSignatory: 'R. Sharma', docNote: 'Exchanges within 7 days.', slipSize: 'label', sells: ['women', 'ethnic'] }
+    const stored = { name: 'Kesar', orderPrefix: 'KS', legalName: 'Kesar LLP', originCountry: 'India', address: 'Indore', supportEmail: 'a@b.in', supportPhone: '9827041000', whatsapp: '', instagram: 'k', grievanceName: 'R', grievanceRole: '', grievanceEmail: 'g@b.in', grievancePhone: '9827041001', accent: 'oxide', displayFont: 'fraunces', tagline: '', pickupPincode: '452009', shopLanguage: 'hi', returnKind: 'exchange_or_refund', returnDays: 7, refundDaysMin: 7, refundDaysMax: 10, codOn: true, codMin: 0, codMax: 300000, codCharge: 4900, codBlockedPincodes: ['793001'], shippingFlat: 7900, freeShippingAbove: 199900, dispatchDays: 2, metroDays: 4, restDays: 7, pricesIncludeGst: true, gstin: null, gstScheme: 'regular', homeState: '23', turnoverBand: 'under_5cr', gstFiling: 'monthly', b2bInvoices: true, defaultHsn: '6211', invoiceSeries: 'KS/', docSignatory: 'R. Sharma', docNote: 'Exchanges within 7 days.', slipSize: 'label', sells: ['women', 'ethnic'] }
     for (const sec of SECTIONS) {
       const r = parseSection(sec, formValues(sec, stored))
       expect(r.ok, sec.key).toBe(true)
@@ -238,5 +238,20 @@ describe('What you sell (C1b·2)', async () => {
     const stored = { name: 'Kesar', tagline: 'Hand block prints', pickupPincode: '452009', shopLanguage: 'hi', sells: ['women'] }
     expect(parseFields(store, ['sells'], { sells: ['women', 'beauty'] }, stored)).toEqual({ ok: true, patch: { sells: ['women', 'beauty'] } })
     expect(parseFields(store, ['sells'], { sells: ['toys'] }, stored)).toEqual({ ok: false, errors: { sells: 'Choose from the list.' } })
+  })
+})
+
+describe('the refund time (S5a·4): one choice, two columns, only a listed range', () => {
+  const policies = sectionFor('policies')!
+  const base = { returnKind: 'refund_only', returnDays: '7' }
+  it('a listed range saves as its two columns; the form shows the stored pair', () => {
+    expect(parseSection(policies, { ...base, refundTime: '7-10' })).toEqual({ ok: true, patch: { returnKind: 'refund_only', returnDays: 7, refundDaysMin: 7, refundDaysMax: 10 } })
+    expect(formValues(policies, { returnKind: 'refund_only', returnDays: 7, refundDaysMin: 3, refundDaysMax: 5 }).refundTime).toBe('3-5')
+    expect(formValues(policies, { returnKind: 'refund_only', returnDays: 7, refundDays: { min: 10, max: 14 } }).refundTime).toBe('10-14')
+  })
+  it('a range not on the list is refused; with exchanges only it is neither checked nor saved', () => {
+    expect(parseSection(policies, { ...base, refundTime: '1-30' })).toEqual({ ok: false, errors: { refundTime: 'Choose one.' } })
+    expect(parseSection(policies, { ...base, refundTime: '7-10; drop' })).toMatchObject({ ok: false })
+    expect(parseSection(policies, { returnKind: 'exchange_only', returnDays: '7', refundTime: 'nonsense' })).toEqual({ ok: true, patch: { returnKind: 'exchange_only', returnDays: 7 } })
   })
 })

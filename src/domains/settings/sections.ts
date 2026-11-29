@@ -13,6 +13,7 @@ import { seriesFits } from '../orders/work'
 import { CAN_BUILD, type MemberRole } from '../tenancy/roles'
 import { STATE_CODE } from '../checkout/states'
 import { SELL_KEY_LIST } from '../catalogue/packs/keys'
+import { DEFAULT_REFUND_DAYS, REFUND_RANGES, refundTimeWords, type DayRange } from '../orders/refund-time'
 
 export type FieldKind = 'text' | 'textarea' | 'email' | 'phone' | 'rupees' | 'days' | 'select' | 'switch' | 'gstin' | 'hsn' | 'pincodes' | 'pincode' | 'radio' | 'segmented' | 'state' | 'packs'
 
@@ -53,6 +54,12 @@ export const LANGUAGE_OPTIONS = [['en', 'English'], ['hi', 'हिन्दी (
 export const RETURN_OPTIONS = [['exchange_or_refund', 'An exchange or a refund'], ['exchange_only', 'An exchange only'], ['refund_only', 'A refund only'], ['none', 'No returns']] as const
 export const SLIP_SIZE_OPTIONS = [['a4', 'A4 paper'], ['label', '4×6 label (thermal printer)']] as const
 export const RETURN_DAY_OPTIONS = [['3', '3 days'], ['7', '7 days'], ['10', '10 days'], ['15', '15 days'], ['30', '30 days']] as const
+/** The store's refund time (S5a·4): one choice on screen ("5-7"), two columns (refund_days_min, refund_days_max), from the
+ *  one list REFUND_RANGES the words and the parse read. */
+export const REFUND_OPTIONS = REFUND_RANGES.map((r) => [`${r.min}-${r.max}`, refundTimeWords(r)] as const)
+const refundValue = (r: DayRange) => `${r.min}-${r.max}`
+/** The shopper may get a refund: the refund time is asked for, said and saved only then. */
+export const REFUND_KINDS = ['exchange_or_refund', 'refund_only'] as const
 
 const LAW = 'Shown on your store’s Contact page and footer, as the Consumer Protection (E-Commerce) Rules ask.'
 
@@ -102,6 +109,8 @@ export const SECTIONS: readonly Section[] = [
       { title: 'Returns', fields: [
         { key: 'returnKind', label: 'What shoppers can ask for', kind: 'select', options: RETURN_OPTIONS },
         { key: 'returnDays', label: 'Within', kind: 'select', options: RETURN_DAY_OPTIONS },
+        // S5a·4 (owner's ruling 2026-11-29: a setting per store, default 5–7 working days): when the store SENDS a refund.
+        { key: 'refundTime', label: 'Refund time', kind: 'select', options: REFUND_OPTIONS, showIf: { key: 'returnKind', in: REFUND_KINDS } },
       ] },
     ],
   },
@@ -314,6 +323,12 @@ export function check(section: Section, values: Values): { patch: Patch; errors:
     if (max > 0 && min > max) errors.codMin = 'Lower than the highest value.'
   }
   if (section.key === 'business') taxesPatch(values, patch, errors)
+  // The refund time is one choice on screen and two columns; only a listed range reaches them (the select's own check).
+  if (typeof patch.refundTime === 'string') {
+    const [min, max] = patch.refundTime.split('-').map(Number)
+    delete patch.refundTime
+    patch.refundDaysMin = min!; patch.refundDaysMax = max!
+  }
   for (const k of Object.keys(errors)) delete patch[k]
   return { patch, errors }
 }
@@ -340,6 +355,9 @@ export function formValues(section: Section, stored: Record<string, unknown>): V
   for (const f of section.blocks.flatMap((b) => b.fields)) {
     const x = stored[f.key]
     if (f.key === 'gstRegistration') v[f.key] = stored.gstin ? String(stored.gstScheme ?? 'regular') : 'none'
+    // The preview's facts carry the range (refundDays), a stored row its two columns.
+    else if (f.key === 'refundTime') v[f.key] = refundValue((stored.refundDays as DayRange | undefined)
+      ?? (typeof stored.refundDaysMin === 'number' && typeof stored.refundDaysMax === 'number' ? { min: stored.refundDaysMin, max: stored.refundDaysMax } : DEFAULT_REFUND_DAYS))
     else if (f.kind === 'switch') v[f.key] = x === true
     else if (f.kind === 'rupees') v[f.key] = Math.round(Number(x ?? 0) / 100).toLocaleString('en-IN') // "3,000", as drawn; the parse takes the commas off
     else if (f.kind === 'pincodes') v[f.key] = (Array.isArray(x) ? x : []).join(', ')

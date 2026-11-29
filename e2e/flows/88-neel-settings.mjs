@@ -28,7 +28,7 @@ export default {
   async run(t) {
     const { db } = t
     const [{ id: T }] = await db`select id from tenants where slug = 'kesar-studio'`
-    const [{ cod_blocked_pincodes: before, pickup_pincode: pickupBefore, sells: sellsBefore, default_hsn: hsnBefore }] = await db`select cod_blocked_pincodes, pickup_pincode, sells, default_hsn from shop_settings where tenant_id = ${T}`
+    const [{ cod_blocked_pincodes: before, pickup_pincode: pickupBefore, sells: sellsBefore, default_hsn: hsnBefore, return_kind: kindBefore, refund_days_min: rMin, refund_days_max: rMax }] = await db`select cod_blocked_pincodes, pickup_pincode, sells, default_hsn, return_kind, refund_days_min, refund_days_max from shop_settings where tenant_id = ${T}`
     const typesBefore = (await db`select id from product_types where tenant_id = ${T}`).map((r) => r.id)
     await db`update shop_settings set cod_blocked_pincodes = '{}' where tenant_id = ${T}`
     const [{ top }] = await db`select coalesce(max(number), 1000)::int top from orders where tenant_id = ${T}`
@@ -164,6 +164,38 @@ export default {
         assert.deepEqual(issues, [], 'axe: no serious or critical issues')
       })
 
+      await t.step('S5a·4: Refund time 7–10 working days: the returns page says it; hidden when Exchanges only', async () => {
+        await db`update shop_settings set return_kind = 'exchange_or_refund' where tenant_id = ${T}`
+        await db`delete from shop_policies where tenant_id = ${T} and kind = 'returns'`
+        await p.setViewportSize({ width: 1280, height: 900 })
+        await p.goto(`${CONSOLE}/console/settings/policies`)
+        const refund = p.getByRole('combobox', { name: 'Refund time' })
+        assert.equal(await refund.inputValue(), '5-7', 'the default is 5–7 working days')
+        await refund.selectOption({ label: '7–10 working days' })
+        // The preview follows before the save; the card says it too.
+        await p.getByRole('region', { name: 'Preview of Returns and exchanges' }).getByText('7–10 working days').first().waitFor()
+        await p.getByRole('region', { name: 'Unsaved changes' }).getByRole('button', { name: /^Save/ }).click()
+        await expectToast(p, 'Saved.', 'ok')
+        const [r] = await db`select refund_days_min, refund_days_max from shop_settings where tenant_id = ${T}`
+        assert.deepEqual([r.refund_days_min, r.refund_days_max], [7, 10])
+        await until(async () => (await shopPage('/policies/returns')).includes('We send your refund within 7–10 working days of getting the item back'), 90_000)
+        await p.screenshot({ path: t.out('policies-refund-1280'), fullPage: true })
+        // Exchanges only: nothing to promise, the field and the refund line both go.
+        await p.getByRole('combobox', { name: 'What shoppers can ask for' }).selectOption({ label: 'An exchange only' })
+        assert.equal(await refund.count(), 0, 'Refund time is not drawn')
+        await p.getByRole('region', { name: 'Unsaved changes' }).getByRole('button', { name: /^Save/ }).click()
+        await expectToast(p, 'Saved.', 'ok')
+        await until(async () => { const b = await shopPage('/policies/returns'); return b.includes('You can exchange an item within') && !b.includes('We send your refund') }, 90_000)
+        const issues = await audit(p)
+        assert.deepEqual(issues, [], 'axe: no serious or critical issues')
+        await p.setViewportSize({ width: 390, height: 844 })
+        await p.reload()
+        await p.getByRole('heading', { level: 1, name: 'Policies' }).waitFor()
+        assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= 391), 'nothing scrolls sideways')
+        await p.screenshot({ path: t.out('policies-390'), fullPage: true })
+        await p.setViewportSize({ width: 1280, height: 900 })
+      })
+
       await t.step('old addresses go to the page that holds their fields now', async () => {
         for (const [old, now] of [['taxes', 'business'], ['brand', 'store'], ['documents', 'invoices'], ['address', 'web-address']]) {
           await p.goto(`${CONSOLE}/console/settings/${old}`)
@@ -190,7 +222,7 @@ export default {
       })
     } finally {
       await owner.close()
-      await db`update shop_settings set cod_blocked_pincodes = ${before}, pickup_pincode = ${pickupBefore}, sells = ${sellsBefore}, default_hsn = ${hsnBefore} where tenant_id = ${T}`
+      await db`update shop_settings set cod_blocked_pincodes = ${before}, pickup_pincode = ${pickupBefore}, sells = ${sellsBefore}, default_hsn = ${hsnBefore}, return_kind = ${kindBefore}, refund_days_min = ${rMin}, refund_days_max = ${rMax} where tenant_id = ${T}`
       await db`delete from product_types where tenant_id = ${T} and not (id = any(${typesBefore}))`
       await db`delete from pincodes where pincode = '302003' and city = 'Jaipur'`
       await db`delete from orders where tenant_id = ${T} and number = any(${nums})`
