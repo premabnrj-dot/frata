@@ -8,7 +8,7 @@ import { STUDIO_CHECKS, type StudioCheck } from './checks'
 
 // Studio's entry state 1b (owner 2026-11-23, docs/mockups/2026-11-23-studio-door.html; passkeys, simpler screen 14, approved
 // 2026-11-23): one button, ONE prompt. A staff check also makes the partner check (passkeys, simpler P1, one way;
-// drizzle/0183), and Studio is for staff, so the staff route answers both lines. The passkey code loads only when pressed
+// drizzle/0185), and Studio is for staff, so the staff route answers both lines. The passkey code loads only when pressed
 // (the page's script pin).
 export function ConfirmPasskeys({ done }: { done: StudioCheck[] }) {
   const router = useRouter()

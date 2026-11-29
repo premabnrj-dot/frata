@@ -23,10 +23,10 @@ import { realMoney } from './purchase'
 // settleCredits nor returnCredits; they stay for V2a's previews (and returnCredits for a Send refused before its turn).
 // =============================================================================
 
-export type Reserved = Result<{ useId: string; reserved: number }>
+export type Reserved = Result<{ useId: string; reserved: number; rateE4: number }>
 
-/** A person starts a preview or a turn: credits held now, charged after. */
-export function reserveCredits(auth: Caller, x: { linkId: string; kind: 'preview' | 'turn'; what: UseWhat; estimate: number | null }): Promise<Reserved> {
+/** A person starts a preview or a turn: credits held now, charged after. A turn may pass `least` (V3b K5). */
+export function reserveCredits(auth: Caller, x: { linkId: string; kind: 'preview' | 'turn'; what: UseWhat; estimate: number | null; least?: number }): Promise<Reserved> {
   return reserve(auth, { ...x, realMoney: realMoney() })
 }
 

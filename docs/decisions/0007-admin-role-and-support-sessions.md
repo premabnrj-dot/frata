@@ -78,5 +78,5 @@ Approved with the passkeys, simpler mockup (`docs/specs/2026-11-23-passkeys-simp
 check also makes the partner check for the same person on the same browser session, tied to the staff check: it ends with
 it (sign-out, expiry, removal from staff). A partner check never counts as staff, so a passkey approved on the partner
 side (a partner owner, an outside company) still never opens Admin. A staff passkey is approved only by another master
-admin or added with a staff passkey, so the partner workspace trusts nothing weaker than before. drizzle/0182–0183, proof
+admin or added with a staff passkey, so the partner workspace trusts nothing weaker than before. drizzle/0184–0185, proof
 § 107.

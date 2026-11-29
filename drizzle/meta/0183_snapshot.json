@@ -1,6 +1,6 @@
 {
-  "id": "4f2b353e-c4db-4db1-b3bc-648f342e9da4",
-  "prevId": "5354ddc9-f960-4c32-b97b-6e511d0b518d",
+  "id": "c16fe605-8b65-4c97-a86f-6b0b7278da6f",
+  "prevId": "f7f6faa8-ce7f-4999-8185-20804191c6e3",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -8387,13 +8387,7 @@
           "name": "passkey_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
-        },
-        "staff_stepup_id": {
-          "name": "staff_stepup_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "token_hash": {
           "name": "token_hash",
@@ -8451,21 +8445,6 @@
           "with": {},
           "method": "btree",
           "concurrently": false
-        },
-        "partner_stepups_staff": {
-          "name": "partner_stepups_staff",
-          "columns": [
-            {
-              "expression": "staff_stepup_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
         }
       },
       "foreignKeys": {
@@ -8494,30 +8473,12 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
-        },
-        "partner_stepups_staff_stepup_id_staff_stepups_id_fk": {
-          "name": "partner_stepups_staff_stepup_id_staff_stepups_id_fk",
-          "tableFrom": "partner_stepups",
-          "columnsFrom": [
-            "staff_stepup_id"
-          ],
-          "tableTo": "staff_stepups",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "partner_stepups_one_source": {
-          "name": "partner_stepups_one_source",
-          "value": "num_nonnulls(\"partner_stepups\".\"passkey_id\", \"partner_stepups\".\"staff_stepup_id\") = 1"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.partner_webauthn_challenges": {
@@ -22033,6 +21994,12 @@
           "notNull": true,
           "default": false
         },
+        "granted_by": {
+          "name": "granted_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -22099,7 +22066,7 @@
           "isUnique": true,
           "with": {},
           "method": "btree",
-          "where": "\"partner_credit_entries\".\"kind\" = 'grant'",
+          "where": "\"partner_credit_entries\".\"kind\" = 'grant' and \"partner_credit_entries\".\"granted_by\" is null",
           "concurrently": false
         },
         "partner_credit_entries_one_lot_a_purchase": {
@@ -22195,6 +22162,10 @@
         "partner_credit_entries_kind": {
           "name": "partner_credit_entries_kind",
           "value": "\"partner_credit_entries\".\"kind\" in ('grant','pack','credits','seat','return','reserve','release','void','clawback')"
+        },
+        "partner_credit_entries_granted": {
+          "name": "partner_credit_entries_granted",
+          "value": "\"partner_credit_entries\".\"granted_by\" is null or (\"partner_credit_entries\".\"kind\" = 'grant' and not \"partner_credit_entries\".\"test\")"
         },
         "partner_credit_entries_lot": {
           "name": "partner_credit_entries_lot",

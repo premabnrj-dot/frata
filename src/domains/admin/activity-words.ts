@@ -54,6 +54,7 @@ const SAID: Record<string, string> = {
   'costs.pay': 'marked a cost paid',
   'costs.unpay': 'removed a payment',
   'credits.rate.set': 'set the dollar rate',
+  'credits.lot.grant': 'granted test credits',
   'cash.balance.set': 'recorded a balance',
   'cash.balance.undo': 'removed a balance',
   'cash.entry.add': 'added a cash entry',

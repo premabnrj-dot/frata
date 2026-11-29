@@ -150,10 +150,10 @@ src/components/  rendering primitives: data/, layout/, ui/, nav/
   load (`<a>`, `window.location`), never a client navigation. Signed out on `/partner/*` or `/join`, the session
   middleware sends people to `/partner/sign-in` (with `next`, and `out=1` when a dead session cookie was there), the one
   partner page open without a session (`PARTNER_PUBLIC` in check:actions). `signOutAction` takes `to=partner` to land
-  there. No call anywhere (passkeys, simpler P2, drizzle/0184–0186): a partner's first passkey saves at the first sign-in
+  there. No call anywhere (passkeys, simpler P2, drizzle/0184–0185): a partner's first passkey saves at the first sign-in
   in its 7-day window (`app_partner_first_open`); otherwise the person asks, the approver's Allow returns a code to send,
   the person types it (`*_redeem` sets approved_at). Owners and staff never save one alone; a Lead after 24 h (sent emails).
-- **One way: a staff check is also the partner check** (passkeys, simpler P1; drizzle/0182–0183, proof § 107): after a
+- **One way: a staff check is also the partner check** (passkeys, simpler P1; drizzle/0184–0185, proof § 108): after a
   real staff check `/admin/passkey` calls `partnerCheckFromStaff` (frata_admin only): a `partner_stepups` row for the one
   live membership with `staff_stepup_id` (cascade, the staff row's expiry) and the partner cookie. Never the reverse.
   Studio's proof ties it to its staff row; a staff person confirms on `/partner` with the staff ceremony.
@@ -241,7 +241,8 @@ src/components/  rendering primitives: data/, layout/, ui/, nav/
   and `src/lib/studio/**`), turn- and site-keyed (V3a, V2a), and one Admin aggregate (`admin_partner_gst_rows`, unioned into
   the GST export). A payment is believed only from the server's fetch of OUR order or the stored, verified webhook
   (`app_pc_apply`, matched by order id, amount, INR and the server's test mode; refused money becomes `refund_due`). The
-  free 20 are granted by a trigger on `partners` (approval is a plain update). The SQL restates the pure rules in
+  free 20 are granted by a trigger on `partners` (approval is a plain update); a master admin's test lot for a staff
+  partner only through `app_admin_credit_lot` (no app role; the SQL editor, audited). The SQL restates the pure rules in
   `src/domains/studio/credits.ts`; `sql-drift.test.ts` pins the numbers. Their background work runs hourly in `/api/cron/credits`
   (`src/lib/studio/run.ts`): stragglers, seat renewals and their notices, renewal orders, refunds, mandate cancels and the
   partner's emails, never in the daily outbox job. A mandate no longer used goes on `partner_mandate_cancels` (a queue,

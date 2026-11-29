@@ -1,0 +1,4 @@
+DROP INDEX "partner_credit_entries_one_grant";--> statement-breakpoint
+ALTER TABLE "partner_credit_entries" ADD COLUMN "granted_by" uuid;--> statement-breakpoint
+CREATE UNIQUE INDEX "partner_credit_entries_one_grant" ON "partner_credit_entries" USING btree ("partner_id") WHERE "partner_credit_entries"."kind" = 'grant' and "partner_credit_entries"."granted_by" is null;--> statement-breakpoint
+ALTER TABLE "partner_credit_entries" ADD CONSTRAINT "partner_credit_entries_granted" CHECK ("partner_credit_entries"."granted_by" is null or ("partner_credit_entries"."kind" = 'grant' and not "partner_credit_entries"."test"));
