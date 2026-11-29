@@ -32,4 +32,36 @@ files) is saved here as one patch against `7503be6`:
 5. Owner steps still open: paste `drizzle-analytics/0005` (X2) through `scripts/ops/analytics-paste.mjs`; a Vercel
    token with observability read for 0·8; production migrations at release (`release-agent`).
 
+## What each lane reached (full detail: `lane-X.status.md`)
+- **A** — committed 1·9 (`fetch_types: false` + static array types; reconnect 36.5 → 23.6 ms at 10 ms RTT) and
+  1·7b's withTenant part (`set_config` pipelined; 6.5 → 4.3 round trips a transaction). Written, untested: shell read,
+  Settings/Home/product/order folds, 3·5 risk median cache, 1·8 Admin counts. Not started: 3·4 keyset. Blocked: F16
+  (needs `require-partner.ts` + a migration). **Finding:** with `prepare: false` a parameterised statement costs two
+  round trips and nothing pipelines behind it, even under `Promise.all` in one transaction (4 reads: 12.9 round trips
+  in one tx vs 6.6 as 4 parallel tx). Folding saves statements and pool slots, not wall time: speed.md's "postgres-js
+  pipelines them" line is wrong for these reads and must be corrected; re-weigh 1·7 against parallel transactions.
+- **B** — 1·3 written, not committed: `drizzle/0192_session_live_access.sql` (`app_session_live`,
+  `app_access_for_v2`), `session.ts` rewrite, e2e flow 103-session-live (5/6 green, the 6th a selector fix), tenancy
+  § 113. **Auth calls per console request 2 → 0; a page load with prefetches ~24 → 0.** To finish: tenancy proof
+  (`scripts-laneB/`), full e2e on, flag-off set, `npm test`, commit, security-reviewer + tenancy-auditor. **Deploy
+  order: production gets 0192 before the code, or every signed-in request fails.** Later: drop old `app_access_for`;
+  step-up definers call `app_session_live` (security L2).
+- **C** — committed 1·1 (Ekatan's failure is gone on Next 15.5.29) and 1·2 (loading.tsx per surface + 6 page
+  skeletons, `staleTimes.dynamic 30`, `data-page-ready`/`data-loading`, design-language 10.10.0). Click → skeleton
+  19–23 ms. **But click → content rose to 326–342 ms on fast pages** (Orders 200, Products 123, Settings 75 before):
+  React appears to hold content ~300 ms after a fallback. Decide per page (delete a page's `loading.tsx` where the
+  server answers under ~150 ms) once measured in production. 1·10 partly (products rows GET, memo, lazy panels;
+  Content 154.8 → 128.5 kB, product editor 176.5 → 153.5, needs ≤ 149.5; pins not lowered).
+- **D** — committed 0·0 (`seed-10x-more.sql`), 3·1 (`0192_order_lines_untaken`: Orders list 66 → 1.1 ms) and 3·2
+  (`0193_tenant_fn_atomic`: Analytics 30 d 2,094 → 1,415 ms; proposed accepted-findings P4 for lint 0011, owner to
+  accept; `check-tenant.mjs` gained a narrow exception: tenancy-auditor to review). 3·3 written (30-day statement 1,372
+  → 589 ms; 92-day window still 1.3–1.5 s → needs the per-day rollup); 3·9 not started (`order_events (tenant_id,
+  undoes)` 96 → 29 ms measured).
+
+## Notes for whoever resumes
+- **Builds in a worktree:** a symlinked `node_modules` breaks the postbuild `check:pdf-trace`; use a hard-link copy
+  (`cp -al /home/user/frata/node_modules node_modules`) or `npx next build` without postbuild.
+- Migration numbers: B `0192`, D `0192`–`0194` → renumber at merge.
+- `order-risk.int.test.ts` fails on a reused database before any change (lane A): run it on a fresh one.
+
 `lab/` holds the lab lane's scripts and raw results (`lab.md` explains them); `snap.sh` re-takes these snapshots.
