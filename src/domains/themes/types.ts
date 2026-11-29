@@ -8,6 +8,7 @@
 import type { Design, DesignInput } from './blocks'
 import type { ProductLayout, SectionInput, SectionInstance, SectionKey, SectionScheme, VideoKey } from './sections'
 import type { SiteSettings } from './site'
+import type { Pairing } from '../brand/pairings'
 
 export type Hex = `#${string}`
 /** The colour roles a section can be painted in. Shown to merchants by the style's own names. */
@@ -21,10 +22,8 @@ export type Scheme = {
 }
 export type Style = { key: string; name: string; schemes: Partial<Record<SchemeKey, Scheme>> & { paper: Scheme }; schemeNames?: Partial<Record<SchemeKey, string>> }
 
-/** Curated display faces; body is always Inter. Bricolage is Frrata's own face and never ships to a shop (brand rule 35). */
-export const PAIRINGS = ['fraunces', 'cormorant', 'inter', 'playfair', 'dmserif', 'schibsted'] as const
-export type Pairing = (typeof PAIRINGS)[number]
-export const PAIRING_NAMES: Record<Pairing, string> = { fraunces: 'Fraunces', cormorant: 'Cormorant', inter: 'Inter', playfair: 'Playfair Display', dmserif: 'DM Serif Display', schibsted: 'Schibsted Grotesk' }
+/** Curated display faces: their one home is brand/pairings.ts (S7a·4); theme code keeps the names. */
+export { PAIRINGS, PAIRING_NAMES, type Pairing } from '../brand/pairings'
 
 export const HEADERS = ['classic', 'centred', 'minimal', 'circles', 'split', 'panel', 'overlay', 'float'] as const
 export type HeaderVariant = (typeof HEADERS)[number]

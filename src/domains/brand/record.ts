@@ -5,7 +5,7 @@
 // spacing step. Theme shops keep their look (O19). Pure: no I/O.
 // =============================================================================
 
-import { PAIRING_NAMES, PAIRINGS } from '@/domains/themes/types'
+import { PAIRING_NAMES, PAIRINGS } from './pairings'
 
 /** The eleven colour roles, in the order the page lists them (owner call 6). */
 export const COLOUR_ROLES = ['bg', 'panel', 'text', 'muted', 'accent', 'on', 'edge', 'line', 'good', 'warn', 'bad'] as const
