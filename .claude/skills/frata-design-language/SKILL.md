@@ -194,14 +194,19 @@ No other size: `check:scale` fails `text-[Npx]` in app code.
   permission, phone. Use `Panel` for non-data states: a title that says what is
   true, one sentence why, one way on. Error copy: "We could not load this
   screen · Nothing was changed · Try again" (`error.tsx` per surface, `check:states`).
-- **Loading** (owner call 1, 2026-11-29, speed plan 1·2; proven by e2e `92-loading-boundary` on Next 15.5.29): one
-  generic `loading.tsx` per surface (Console, Admin, partner workspace, customizer) and a page-specific one for the
-  hot pages (Orders, an order, Products, a product, Settings, Analytics, Merchants). A skeleton is drawn with
-  `src/components/ui/skeleton-page.tsx` (the page's own frame as still grey lines, the title only, no other words, no
-  shimmer) and carries `data-loading`; the real page's `PageHeader` carries `data-page-ready`, so "the page has
-  arrived" is never the skeleton. A segment whose child pages have other titles draws a grey title bar. The top
-  progress bar stays for moves a skeleton cannot show. Ekatan's failure (a search-param link committed nothing under a
-  `loading.tsx`) is the thing the flow guards: if it goes red, the boundary comes out.
+- **Loading** (owner call 1, 2026-11-29, speed plan 1·2; proven by e2e `92-loading-boundary` on Next 15.5.29): **a
+  skeleton only where the server is slower than React's reveal throttle.** React holds a Suspense fallback's content back
+  until 300 ms after the fallback painted (`FALLBACK_THROTTLE_MS`, react-dom's reconciler: `globalMostRecentFallbackTime
+  + 300`), so under a `loading.tsx` a page that answers in 60 ms shows its content at about 330 ms. A page gets a
+  `loading.tsx` when its click to content, measured without one, is about 300 ms or more (lab 2026-11-29, 5,010 orders:
+  Orders 310, an order 386, a product 526, Analytics 416 ms); it stays without one under that (Products 170, Settings 97,
+  Customers 74, Admin Plans 82, partner Clients 119 ms). A `loading.tsx` covers every page under its folder, so it goes
+  where all of them are slow or where the folder holds one page; a surface-wide generic would slow the fast pages.
+  Draw it with `src/components/ui/skeleton-page.tsx` (the page's own frame as still grey lines, the title only, no
+  other words, no shimmer; a folder whose children have other titles draws a grey title bar). A skeleton root carries
+  `data-loading`; the real page's `PageHeader` carries `data-page-ready`, so "the page has arrived" is never the
+  skeleton. The top progress bar stays for every move. Re-measure when a page's server time changes. Ekatan's failure (a
+  search-param link committed nothing under a `loading.tsx`) is gone on 15.5.29; the flow guards it.
 - **A server-action form's submit is `<Submit>`** (`src/components/ui/submit.tsx`, 2026-11-11): while the action runs
   it refuses clicks (aria-disabled, keeping focus) and runs the top bar; the label stays, naming the outcome. A GET
   form (search, a month picker) keeps `Button`. A refusal or a form that doesn't parse says so on the page, never a

@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils'
 
 // =============================================================================
 // FILE: src/components/ui/skeleton-page.tsx — WHAT A loading.tsx DRAWS (speed plan 1·2, owner call 1, 2026-11-29).
+// Only for a page whose server answer takes ~300 ms or more (React holds a fallback's content back 300 ms).
 //
 // The page's own frame as still grey lines (§ Motion: no shimmer): the title when the segment has one page, the same
 // header height as a grey bar when its children have other titles; then the cards, the table or the two columns the

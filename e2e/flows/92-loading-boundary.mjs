@@ -7,7 +7,8 @@
 //   B. the same on Products (a status tab), and a path change (Orders to Products) still commits;
 //   C. a link whose page redirect()s under the boundary lands on the new address (an old product handle);
 //   D. a link whose page 404s under the boundary shows the 404, not a skeleton for ever;
-//   E. a soft move shows the skeleton first when the page is slow to answer, then the real page (data-page-ready).
+//   E. a soft move shows the skeleton first when the page is slow to answer, then the real page (data-page-ready);
+//   F. Products' search asks the rows route (1·10): the rows change and ?q= is set with no render of the page.
 // =============================================================================
 import assert from 'node:assert/strict'
 import { CONSOLE, signedIn } from '../lib.mjs'
@@ -103,19 +104,35 @@ export default {
       })
 
       await t.step('E. A slow page shows its skeleton at once, then the real page (data-page-ready tells them apart)', async () => {
-        await p.goto(CONSOLE + '/console/orders')
+        await p.goto(CONSOLE + '/console/products')
         await p.locator('[data-page-ready]').first().waitFor()
         await mark()
-        // Hold every server render of Settings back by 1.5 s: the skeleton must be on screen before it arrives.
-        await p.route(/\/console\/settings(\?|$)/, async (r) => { if (r.request().headers().rsc) await new Promise((res) => setTimeout(res, 1500)); await r.continue() })
-        await p.getByRole('navigation', { name: 'Console' }).getByRole('link', { name: 'Settings' }).first().click()
-        await p.locator('[data-loading]').first().waitFor({ timeout: 1000 })
+        // Hold every server render of Orders back by 1.5 s: the skeleton must be on screen before it arrives.
+        await p.route(/\/console\/orders(\?|$)/, async (r) => { if (r.request().headers().rsc) await new Promise((res) => setTimeout(res, 1500)); await r.continue() })
+        await p.getByRole('navigation', { name: 'Console' }).getByRole('link', { name: 'Orders' }).first().click()
+        await p.locator('[data-loading]').first().waitFor({ timeout: 1400 })
         assert.equal(await p.locator('[data-page-ready]').count(), 0, 'the skeleton is not the page: no data-page-ready yet')
-        await p.waitForURL(/\/console\/settings/)
+        await p.waitForURL(/\/console\/orders/)
         await p.locator('[data-page-ready]').first().waitFor()
         await noSkeleton()
-        await stillSoft('Settings')
-        await p.unroute(/\/console\/settings(\?|$)/)
+        await stillSoft('Orders')
+        await p.unroute(/\/console\/orders(\?|$)/)
+      })
+
+      await t.step('F. Products search asks the rows route, not the page: rows change, ?q= is set, no page render', async () => {
+        await p.goto(CONSOLE + '/console/products')
+        await p.getByRole('link', { name: T + 'Stays put' }).first().waitFor()
+        await mark()
+        const pageRenders = []
+        p.on('request', (r) => { if (r.headers().rsc && /\/console\/products(\?|$)/.test(r.url())) pageRenders.push(r.url()) })
+        await p.getByRole('searchbox', { name: 'Search products' }).fill('LB Stays')
+        await p.waitForURL(/q=LB\+Stays|q=LB%20Stays/)
+        await p.getByRole('link', { name: T + 'Stays put' }).first().waitFor()
+        await p.getByRole('link', { name: T + 'Moved handle' }).first().waitFor({ state: 'detached' }) // the other products leave the list
+        await p.getByRole('searchbox', { name: 'Search products' }).fill('zzz-no-such-product')
+        await p.getByText('No product matches').waitFor()
+        assert.deepEqual(pageRenders, [], 'typing never rendered the products page')
+        await stillSoft('Products search')
       })
     } finally { await ctx.close(); await cleanup() }
     void stay

@@ -37,6 +37,7 @@ export default {
       })
 
       await t.step('the common price sets the sizes sharing it, never one priced on its own', async () => {
+        await p.waitForLoadState('networkidle') // the grid is a late chunk: type once it is hydrated
         const price = p.getByRole('table', { name: 'Price and stock' }).getByRole('textbox', { name: /^Price for / })
         const n = await price.count(); assert.ok(n >= 3, 'the seed has three or more variants')
         await price.nth(0).fill('3333') // one size on its own price
