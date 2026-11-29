@@ -9,6 +9,9 @@ import { type PerfMetric, type SignedInSurface } from './targets'
 // values clamped, at most 30 entries, a route kept only as a template from the allow-list. Pure.
 // =============================================================================
 
+/** The nil shop: what Admin's and the partner workspace's speed rows carry (they belong to no shop). */
+export const NO_SHOP = '00000000-0000-0000-0000-000000000000'
+
 export const REPORT_METRICS = ['lcp', 'inp', 'cls', 'ttfb', 'fcp', 'nav'] as const satisfies readonly PerfMetric[]
 export const MAX_REPORT_ENTRIES = 30
 export const MAX_REPORT_BYTES = 4 * 1024

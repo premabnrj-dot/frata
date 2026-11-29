@@ -84,7 +84,7 @@ const config: NextConfig = {
       split.cacheGroups.appShell = {
         name: 'app-shell', enforce: true, priority: 20,
         chunks: (chunk: { name?: string | null }) => APP_SHELL_ENTRY.test(chunk.name ?? ''),
-        test: /[\\/]src[\\/](components[\\/](shell[\\/](nav|nav-progress|rail-toggle|announce)|ui[\\/](toast|toast-context|button|use-shortcuts)|icons[\\/]icon)\.tsx?|lib[\\/]utils\.ts|domains[\\/]ui[\\/]shortcuts\.ts)$/,
+        test: /[\\/]src[\\/](components[\\/](shell[\\/](nav|nav-progress|rail-toggle|announce)|ui[\\/](toast|toast-context|button|use-shortcuts)|icons[\\/]icon)\.tsx?|lib[\\/](utils\.ts|perf[\\/]reporter\.tsx)|domains[\\/]ui[\\/]shortcuts\.ts)$/,
       }
       // The same, one surface each (page weight 2026-11-23): what a surface's own layout loads, once for its pages.
       // The partner workspace's passkey gate and its form parts (1.1–2.4 kB twice on each workspace page); Admin's passkey
