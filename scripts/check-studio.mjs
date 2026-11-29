@@ -75,7 +75,8 @@ const IMPORTERS = {
   // person's own session, under withStudio) and the cron route only.
   'src/lib/studio/sessions': ['src/app/(partner)/partner/studio/actions.ts', 'src/app/(partner)/partner/studio/rows/route.ts'],
   // The cron's side acts without a person's bind (tenancy audits of R6 and R7): the cron route only.
-  'src/lib/studio/cron': ['src/app/api/cron/studio/route.ts'],
+  // The credits run's stale sweep settles an ended session from ids the database gave it (V3b K5, settleEnded).
+  'src/lib/studio/cron': ['src/app/api/cron/studio/route.ts', 'src/lib/studio/run.ts'],
   // asTurn and its bind step (withTurnBound) are reached only through this module: the advance, and the tools, which
   // only ever get the turn asTurn hands them (their exemption is this module's only).
   'src/lib/studio/as-turn': ['src/lib/studio/advance.ts'],

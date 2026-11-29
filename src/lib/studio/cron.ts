@@ -79,13 +79,20 @@ export async function cleanSession(tenantId: string, sessionId: string, rt: Stud
   // unread cost leaves the clean-up for the next run, the reserve still counted.
   if (ids.runtime_id) {
     if (!room(CALL_MS.control)) return false
-    const listCost = await listCostOf(rt, ids.runtime_id)
-    const f = await factsOf(tenantId, sessionId)
-    const measured = f ? measuredOf(Number(f.spent_micro) as MicroUsd, listCost) : null
-    if (measured === null) return false
-    await withTenant(tenantId, async (tx) => tx.execute(sql`select app_studio_settle_ended(${sessionId}::uuid, ${measured}::bigint)`))
+    if ((await settleEnded(tenantId, sessionId, ids.runtime_id, rt)) === null) return false
   }
   return withTenant(tenantId, async (tx) => one<{ ok: boolean }>(await tx.execute(sql`select app_studio_mark(${sessionId}::uuid, 'cleaned') as ok`))?.ok === true)
+}
+
+/** An ended session's last unsettled turn settled with what the runtime measured (its cumulative list cost less what is
+ *  settled): true when settled, false when nothing was left to settle, null when the cost could not be read. The
+ *  clean-up and the credits run's stale sweep (src/lib/studio/run.ts, V3b K5) both settle through here. */
+export async function settleEnded(tenantId: string, sessionId: string, runtimeId: string | null, rt: StudioRuntime = managedRuntime): Promise<boolean | null> {
+  const listCost = await listCostOf(rt, runtimeId)
+  const f = await factsOf(tenantId, sessionId)
+  const measured = f ? measuredOf(Number(f.spent_micro) as MicroUsd, listCost) : null
+  if (measured === null) return null
+  return withTenant(tenantId, async (tx) => one<{ ok: boolean }>(await tx.execute(sql`select app_studio_settle_ended(${sessionId}::uuid, ${measured}::bigint) as ok`))?.ok === true)
 }
 
 /** A session 30 days past its end deleted at Anthropic, then marked deleted. */

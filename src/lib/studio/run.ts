@@ -16,7 +16,9 @@ import { CONSOLE_HOST } from '@/lib/public-env'
 import { formatInr } from '@/lib/format'
 import { dayMonthIN, monthLongIN, timeIN } from '@/lib/format-date'
 import { errName } from '@/lib/log'
+import { settleEnded } from './cron'
 import { realMoney } from './purchase'
+import type { StudioRuntime } from './runtime'
 
 // =============================================================================
 // FILE: src/lib/studio/run.ts — STUDIO CREDITS' HOURLY RUN (/api/cron/credits; C1·3, C1·6; speed H3: its own route, not
@@ -37,7 +39,7 @@ const STALE_USE_MINUTES = 120
 /** The renewal's order is made on the run after its email, so the notice's debit time allows one more pass. */
 const ORDER_PASS_MS = 60 * 60_000
 
-export async function runCredits(now: Date, deadline: number): Promise<RunResult> {
+export async function runCredits(now: Date, deadline: number, rt?: StudioRuntime): Promise<RunResult> {
   const out: RunResult = { settled: 0, notices: 0, debits: 0, ended: 0, orders: 0, refunds: 0, cancels: 0, emails: 0, stale: 0 }
   const live = () => Date.now() < deadline
   const configured = isBillingGatewayConfigured(), test = billingGatewayIsTest()
@@ -45,7 +47,7 @@ export async function runCredits(now: Date, deadline: number): Promise<RunResult
   const money = configured && (test || realMoney())
   // Webhook events stored but not applied (a failed after(), a busy invoice counter): they may settle what follows.
   await step('events', async () => { for (const id of await billingUnapplied(5)) { if (!live()) break; await applyBillingEvent(id).catch((e) => console.error('[credits] apply event', errName(e))) } })
-  await step('stale', async () => { for (const id of await system.staleUses(STALE_USE_MINUTES, 100)) { if (!live()) break; if (await system.returnUse(id, 'timeout')) out.stale++ } })
+  await step('stale', async () => { out.stale = await staleUses(live, rt) })
   if (money) {
     await step('settle', async () => { out.settled = await settleStragglers(now, live) })
     await step('renewals', async () => { const r = await renewals(now, test, live); out.notices = r.notices; out.debits = r.debits; out.ended = r.ended })
@@ -55,6 +57,21 @@ export async function runCredits(now: Date, deadline: number): Promise<RunResult
   }
   await step('emails', async () => { out.emails = await sendCreditEmails(now, live) })
   return out
+}
+
+/** Open uses past their time (a crashed turn, a cost never read). One whose turn is on an ended Studio session is first
+ *  settled from what the runtime measured (V3b K5, unit economics c: a never-read turn was returned whole); one that
+ *  can't be read, or holds no turn, is returned whole as a timeout. */
+async function staleUses(live: () => boolean, rt?: StudioRuntime): Promise<number> {
+  let n = 0
+  for (const u of await system.staleUses(STALE_USE_MINUTES, 100)) {
+    if (!live()) break
+    // The settle closes the use (app_studio_settle → app_pc_settle); the return after it then finds nothing open.
+    const settled = u.session ? await settleEnded(u.session.tenantId, u.session.sessionId, u.session.runtimeId, rt)
+      .catch((e) => { console.error('[credits] stale settle', errName(e)); return null }) : null
+    if ((await system.returnUse(u.id, 'timeout')) || settled) n++
+  }
+  return n
 }
 
 async function step(name: string, run: () => Promise<void>) {

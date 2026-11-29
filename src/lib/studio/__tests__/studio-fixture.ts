@@ -27,7 +27,7 @@ export async function makeStudioStore(su: Sql, stamp: string): Promise<StudioFix
   // Turns are paid in credits (V3b K3): the partner's free lot, and a fresh dollar rate for today.
   // (an approved partner's 20 free credits are granted by the database; the fixture's lot is larger, for many turns)
   await su`insert into partner_credit_entries (partner_id, kind, credits, expires_at) values (${p.id}, 'grant', 1000, now() + interval '1 year')
-    on conflict (partner_id) where kind = 'grant' do update set credits = 1000`
+    on conflict (partner_id) where kind = 'grant' and granted_by is null do update set credits = 1000`
   await su`insert into fx_rates (day, rate_e4, source) values ((now() at time zone 'Asia/Kolkata')::date, 941997, 'manual') on conflict (day) do nothing`
   return {
     tenant: t.id, partner: p.id, member: pm.id, user: u.u, browser: u.b, staffStepup: ss.id, partnerStepup: ps.id,

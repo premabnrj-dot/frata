@@ -135,6 +135,8 @@ export const RAISE_STEP = 50
 export const NEW_SITE_BUDGET = 300
 
 export const LIMITS = {
+  /** The least a Studio turn reserves when less than its estimate is left (V3b K5: from 4 a turn still runs, smaller). */
+  turnLeast: 4,
   turnDefault: 40,
   turnMax: 120,
   personDay: 300,
