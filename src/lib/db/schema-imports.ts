@@ -26,6 +26,11 @@ export const importJobs = pgTable('import_jobs', {
   /** Update products already in the shop (PI·3). PI·1 imports new products only. */
   update: boolean('update').notNull().default(false),
   source: text('source').notNull(),
+  /** What the file holds (Bring your store, SI·1): products (the product importer), customers or past orders. */
+  kind: text('kind').notNull().default('products'),
+  /** The jobs started together from one Bring your store run share it (the first job's id); Undo removes one run. Null: a
+   *  product import on its own (Products › Import). Set at insert, never updated. */
+  runId: uuid('run_id'),
   mapping: jsonb('mapping').$type<Mapping>().notNull(),
   chunks: integer('chunks').notNull(),
   /** The next chunk the server will take; a paused job resumes here. */
@@ -53,7 +58,9 @@ export const importJobs = pgTable('import_jobs', {
   check('import_jobs_hash', sql`${t.fileHash} is null or ${t.fileHash} ~ '^[0-9a-f]{64}$'`),
   check('import_jobs_mapping', sql`jsonb_typeof(${t.mapping}) = 'object' and octet_length(${t.mapping}::text) <= 32768`),
   check('import_jobs_chunks', sql`${t.chunks} between 1 and 1000 and ${t.nextChunk} between 0 and ${t.chunks}`),
-  check('import_jobs_counts', sql`${t.planned} between 0 and 600 and ${t.added} >= 0 and ${t.leftOut} >= 0 and ${t.inShop} >= 0`),
+  check('import_jobs_kind', sql`${t.kind} in ('products', 'customers', 'past_orders')`),
+  // Products stay under the shop's live catalogue (600); a file of customers or past orders may be larger (spec § Speed).
+  check('import_jobs_counts', sql`${t.planned} between 0 and (case when ${t.kind} = 'products' then 600 else 100000 end) and ${t.added} >= 0 and ${t.leftOut} >= 0 and ${t.inShop} >= 0`),
   check('import_jobs_finished', sql`${t.finishedAt} is not null or ${t.draftsDeletedAt} is null`),
 ])
 
@@ -81,3 +88,37 @@ export const importRows = pgTable('import_rows', {
   check('import_rows_cells', sql`${t.cells} is null or cardinality(${t.cells}) <= 100`),
   check('import_rows_errors', sql`${t.errors} is null or (jsonb_typeof(${t.errors}) = 'array' and octet_length(${t.errors}::text) <= 4096)`),
 ])
+
+/**
+ * An order from the store a shop moved from (Bring your store SI·1; spec docs/specs/2026-11-29-store-import.md): history only,
+ * never in `orders` — no fee, GST, stock, profit, message or Orders list. COD risk counts a phone's past orders (and, only
+ * with clear evidence, the ones that came back). Nothing else about the shopper is kept: no name, address, email or totals.
+ * Deleted two years after it was placed (the daily erase), and with its import's Undo.
+ */
+export const pastOrders = pgTable('past_orders', {
+  id: id(),
+  tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  jobId: uuid('job_id').notNull(),
+  source: text('source').notNull(),
+  /** The old store's order name ("#1042"): one row per name and source, so overlapping exports never count twice. */
+  orderName: text('order_name').notNull(),
+  phone: text('phone').notNull(),
+  placedAt: at('placed_at').notNull(),
+  cod: boolean('cod').notNull(),
+  /** delivered, cancelled, refunded, open, or came_back (a refused or returned COD parcel, only with clear evidence). */
+  outcome: text('outcome').notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  unique('past_orders_tenant_id').on(t.tenantId, t.id),
+  uniqueIndex('past_orders_name').on(t.tenantId, t.source, t.orderName),
+  index('past_orders_job').on(t.tenantId, t.jobId),
+  // The daily erase reads past orders older than two years (app_shops_with_old_past_orders). Risk's (tenant, phone, placed_at)
+  // include (outcome) index is in 0185's SQL (drizzle can't say include).
+  index('past_orders_old').on(t.placedAt),
+  foreignKey({ name: 'past_orders_job_fk', columns: [t.tenantId, t.jobId], foreignColumns: [importJobs.tenantId, importJobs.id] }).onDelete('cascade'),
+  check('past_orders_source', sql`${t.source} in ('shopify', 'woocommerce')`),
+  check('past_orders_phone', sql`${t.phone} ~ '^[6-9][0-9]{9}$'`),
+  check('past_orders_name_size', sql`length(${t.orderName}) between 1 and 40`),
+  check('past_orders_outcome', sql`${t.outcome} in ('delivered', 'cancelled', 'refunded', 'open', 'came_back')`),
+])
+

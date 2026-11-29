@@ -19,6 +19,9 @@ export const shopCustomers = pgTable('shop_customers', {
   name: text('name').notNull(),
   pairwise: uuid('pairwise'),
   source: text('source'),
+  /** The store-import job that created this customer (Bring your store); its Undo may delete the row only while nothing else
+   *  has touched it (a restrictive delete policy, drizzle). Null for every other writer. */
+  importJobId: uuid('import_job_id'),
   createdAt: createdAt(),
 }, (t) => [
   unique('shop_customers_tenant_id_key').on(t.tenantId, t.id),

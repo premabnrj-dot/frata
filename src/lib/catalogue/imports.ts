@@ -102,7 +102,7 @@ export type ChunkResult = { next: number; done: boolean; added: number; leftOut:
 /** The job's next chunk, read again and written as drafts. */
 export async function writeChunk(tx: Tx, tenantId: string, jobId: string, n: number, rows: SheetRow[], opts: { costs: boolean; now: Date }): Promise<ChunkResult> {
   const [job] = await tx.select().from(importJobs).where(and(eq(importJobs.tenantId, tenantId), eq(importJobs.id, jobId))).for('update')
-  if (!job) throw new Refused('This import isn’t in your store.')
+  if (!job || job.kind !== 'products') throw new Refused('This import isn’t in your store.')
   const counts = (j: Job): ChunkResult => ({ next: j.nextChunk, done: !!j.finishedAt, added: j.added, leftOut: j.leftOut, inShop: j.inShop })
   if (n < job.nextChunk) return counts(job)
   if (job.finishedAt) throw new Refused('This import has ended.')

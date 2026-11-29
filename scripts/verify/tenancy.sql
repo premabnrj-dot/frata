@@ -7217,7 +7217,7 @@ rollback;
 
 -- § 108 · Customers CM·1 (drizzle/0184; docs/plans/2026-11-29-customers.md). A customer is one row per phone in a shop; two shops
 -- may hold the same phone; `source` takes only its four values; checkout's conflict clause (do nothing) leaves an EkCode
--- row's name, pairwise and source as they were; frata_app still cannot delete a customer.
+-- row's name, pairwise and source as they were; frata_app cannot delete a customer that isn't an untouched import.
 insert into shop_customers (id, tenant_id, phone, name, pairwise, source) values
   ('cececece-0000-0000-0000-0000000000a7', '11111111-1111-1111-1111-111111111111', '9845012345', 'A verified', 'cececece-0000-0000-0000-0000000000f7', 'ekcode');
 begin; set local role frata_app;
@@ -7231,8 +7231,65 @@ do $$ begin
   then raise exception 'FAIL: 108 checkout changed an EkCode customer'; end if;
   begin insert into shop_customers (tenant_id, phone, name, source) values ('11111111-1111-1111-1111-111111111111', '9845099999', 'x', 'facebook');
     raise exception 'FAIL: 108 a customer took an unknown source'; exception when check_violation then null; end;
-  if has_table_privilege('frata_app', 'shop_customers', 'delete') then raise exception 'FAIL: 108 frata_app may delete a customer'; end if;
+  -- Only an untouched imported customer may be deleted (§ 109); a checkout or EkCode customer never.
+  delete from shop_customers where id = 'cececece-0000-0000-0000-0000000000a7';
+  if not exists (select 1 from shop_customers where id = 'cececece-0000-0000-0000-0000000000a7') then raise exception 'FAIL: 108 frata_app deleted an EkCode customer'; end if;
 end $$;
 rollback;
 delete from shop_customers where id = 'cececece-0000-0000-0000-0000000000a7';
-\echo 'tenancy proof — all checks passed (through § 108)'
+
+-- § 109 · Bring your store SI·1 (drizzle/0185; docs/plans/2026-11-29-store-import.md tasks 1, 3, 5). Past orders are the shop's
+-- own (A never reads, writes or deletes B's; a past order can't name B's job); no other role holds anything; a run groups only
+-- the shop's own jobs; Undo may delete an imported customer only while nothing has touched it; the erase list is the app's.
+insert into import_jobs (id, tenant_id, file_name, source, kind, mapping, chunks, next_chunk, planned, started_by, finished_at) values
+  ('cdcdcdcd-0000-0000-0000-0000000000a9', '11111111-1111-1111-1111-111111111111', 'orders_export.csv', 'shopify', 'past_orders', '{}', 1, 1, 5000, gen_random_uuid(), now()),
+  ('cdcdcdcd-0000-0000-0000-0000000000b9', '22222222-2222-2222-2222-222222222222', 'orders_export.csv', 'shopify', 'past_orders', '{}', 1, 1, 1, gen_random_uuid(), now());
+insert into past_orders (tenant_id, job_id, source, order_name, phone, placed_at, cod, outcome) values
+  ('22222222-2222-2222-2222-222222222222', 'cdcdcdcd-0000-0000-0000-0000000000b9', 'shopify', '#B1', '9845012399', now() - interval '30 days', true, 'delivered');
+insert into shop_customers (id, tenant_id, phone, name, source, import_job_id) values
+  ('cececece-0000-0000-0000-0000000000c9', '11111111-1111-1111-1111-111111111111', '9845077701', 'Imported, untouched', 'import', 'cdcdcdcd-0000-0000-0000-0000000000a9'),
+  ('cececece-0000-0000-0000-0000000000d9', '11111111-1111-1111-1111-111111111111', '9845077702', 'Imported, signed in', 'import', 'cdcdcdcd-0000-0000-0000-0000000000a9'),
+  ('cececece-0000-0000-0000-0000000000e9', '11111111-1111-1111-1111-111111111111', '9845077703', 'From checkout', 'checkout', null);
+insert into customer_sessions (tenant_id, customer_id, token_digest, expires_at) values ('11111111-1111-1111-1111-111111111111', 'cececece-0000-0000-0000-0000000000d9', repeat('u', 64), now() + interval '1 day');
+begin; set local role frata_app;
+select set_config('app.tenant_id', '11111111-1111-1111-1111-111111111111', true);
+do $$ declare n int; begin
+  if exists (select 1 from past_orders) then raise exception 'FAIL: 109 A reads B''s past orders'; end if;
+  delete from past_orders where order_name = '#B1'; get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL: 109 A deleted B''s past order'; end if;
+  begin insert into past_orders (tenant_id, job_id, source, order_name, phone, placed_at, cod, outcome) values
+    ('11111111-1111-1111-1111-111111111111', 'cdcdcdcd-0000-0000-0000-0000000000b9', 'shopify', '#X', '9845012399', now(), true, 'open');
+    raise exception 'FAIL: 109 a past order named another shop''s job'; exception when foreign_key_violation then null; end;
+  insert into past_orders (tenant_id, job_id, source, order_name, phone, placed_at, cod, outcome) values
+    ('11111111-1111-1111-1111-111111111111', 'cdcdcdcd-0000-0000-0000-0000000000a9', 'shopify', '#A1', '9845012399', now(), true, 'came_back');
+  begin insert into past_orders (tenant_id, job_id, source, order_name, phone, placed_at, cod, outcome) values
+    ('11111111-1111-1111-1111-111111111111', 'cdcdcdcd-0000-0000-0000-0000000000a9', 'shopify', '#A1', '9845012399', now(), true, 'open');
+    raise exception 'FAIL: 109 one old order counted twice'; exception when unique_violation then null; end;
+  begin insert into import_jobs (tenant_id, file_name, source, kind, mapping, chunks, next_chunk, planned, started_by, run_id, finished_at) values
+    ('11111111-1111-1111-1111-111111111111', 'c.csv', 'shopify', 'customers', '{}', 1, 1, 1, gen_random_uuid(), 'cdcdcdcd-0000-0000-0000-0000000000b9', now());
+    raise exception 'FAIL: 109 a run took another shop''s job'; exception when foreign_key_violation then null; end;
+  -- Undo: the untouched imported customer goes; one signed in, and one from checkout, stay.
+  delete from shop_customers where id in ('cececece-0000-0000-0000-0000000000c9', 'cececece-0000-0000-0000-0000000000d9', 'cececece-0000-0000-0000-0000000000e9');
+  get diagnostics n = row_count;
+  if n <> 1 or exists (select 1 from shop_customers where id = 'cececece-0000-0000-0000-0000000000c9')
+     or not exists (select 1 from shop_customers where id = 'cececece-0000-0000-0000-0000000000d9')
+     or not exists (select 1 from shop_customers where id = 'cececece-0000-0000-0000-0000000000e9')
+  then raise exception 'FAIL: 109 Undo deleted a customer it must keep, or kept the untouched one (% deleted)', n; end if;
+  if has_table_privilege('frata_app', 'past_orders', 'update') then raise exception 'FAIL: 109 frata_app may change a past order'; end if;
+end $$;
+rollback;
+do $$ begin
+  if exists (select 1 from unnest(array['frata_admin', 'frata_builder', 'anon', 'authenticated', 'service_role']) r
+             where has_table_privilege(r, 'past_orders', 'select') or has_table_privilege(r, 'past_orders', 'insert') or has_table_privilege(r, 'past_orders', 'delete'))
+  then raise exception 'FAIL: 109 another role holds a privilege on past orders'; end if;
+  if not exists (select 1 from pg_policies where tablename = 'past_orders' and policyname = 'tenant_rows' and qual like '%app_current_tenant()%' and with_check like '%app_current_tenant()%')
+  then raise exception 'FAIL: 109 past orders lack the tenant policy'; end if;
+  if has_function_privilege('frata_admin', 'app_shops_with_old_past_orders(timestamptz)', 'execute') or has_function_privilege('frata_builder', 'app_shops_with_old_past_orders(timestamptz)', 'execute')
+     or not has_function_privilege('frata_app', 'app_shops_with_old_past_orders(timestamptz)', 'execute')
+  then raise exception 'FAIL: 109 the erase list runs for the wrong role'; end if;
+end $$;
+delete from customer_sessions where token_digest = repeat('u', 64);
+delete from shop_customers where id in ('cececece-0000-0000-0000-0000000000c9', 'cececece-0000-0000-0000-0000000000d9', 'cececece-0000-0000-0000-0000000000e9');
+delete from past_orders where job_id in ('cdcdcdcd-0000-0000-0000-0000000000a9', 'cdcdcdcd-0000-0000-0000-0000000000b9');
+delete from import_jobs where id in ('cdcdcdcd-0000-0000-0000-0000000000a9', 'cdcdcdcd-0000-0000-0000-0000000000b9');
+\echo 'tenancy proof — all checks passed (through § 109)'
