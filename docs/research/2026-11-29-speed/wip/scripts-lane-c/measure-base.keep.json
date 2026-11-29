@@ -1,0 +1,124 @@
+{
+ "console": [
+  {
+   "page": "Orders",
+   "skel": null,
+   "url": 199.69999999925494,
+   "ready": 199.69999999925494,
+   "authOnLoad": 24,
+   "raw": [
+    [
+     null,
+     200,
+     200
+    ],
+    [
+     null,
+     210,
+     210
+    ],
+    [
+     null,
+     183,
+     183
+    ]
+   ]
+  },
+  {
+   "page": "Products",
+   "skel": null,
+   "url": 123.3999999994412,
+   "ready": 123.3999999994412,
+   "authOnLoad": 24,
+   "raw": [
+    [
+     null,
+     148,
+     148
+    ],
+    [
+     null,
+     123,
+     123
+    ],
+    [
+     null,
+     114,
+     114
+    ]
+   ]
+  },
+  {
+   "page": "Settings",
+   "skel": null,
+   "url": 75.3999999994412,
+   "ready": 75.3999999994412,
+   "authOnLoad": 24,
+   "raw": [
+    [
+     null,
+     84,
+     84
+    ],
+    [
+     null,
+     71,
+     71
+    ],
+    [
+     null,
+     75,
+     75
+    ]
+   ]
+  },
+  {
+   "page": "Analytics",
+   "skel": null,
+   "url": 24.5,
+   "ready": 24.5,
+   "authOnLoad": 24,
+   "raw": [
+    [
+     null,
+     21,
+     21
+    ],
+    [
+     null,
+     25,
+     25
+    ],
+    [
+     null,
+     25,
+     25
+    ]
+   ]
+  },
+  {
+   "page": "Customers",
+   "skel": null,
+   "url": 57.19999999925494,
+   "ready": 57.19999999925494,
+   "authOnLoad": 24,
+   "raw": [
+    [
+     null,
+     58,
+     58
+    ],
+    [
+     null,
+     47,
+     47
+    ],
+    [
+     null,
+     57,
+     57
+    ]
+   ]
+  }
+ ]
+}
