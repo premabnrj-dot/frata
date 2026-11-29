@@ -14,6 +14,7 @@ import { hsnDigitsIn } from '@/lib/queries/settings'
 import { ensureTypes } from './handles'
 import { typeFor } from '@/domains/catalogue/kind'
 import { writeProducts } from './write'
+import { enqueuePhotoLinks } from './photo-fetch'
 
 // =============================================================================
 // FILE: src/lib/catalogue/imports.ts
@@ -150,6 +151,8 @@ export async function writeChunk(tx: Tx, tenantId: string, jobId: string, n: num
     fresh = fresh.filter((_, i) => i !== w.draft)
   }
   const idOf = new Map(fresh.map((p, i) => [p, written[i]!.id]))
+  // Bring your store SI·1: each new draft's photo links are fetched after this commits (lib/catalogue/photo-fetch.ts).
+  for (const p of fresh) if (p.photoUrls?.length) await enqueuePhotoLinks(tx, tenantId, idOf.get(p)!, p.photoUrls)
 
   // Every row: its draft, or what to fix (a writer's refusal on the product's first row), or neither (in the shop).
   // What to fix is kept short: the row's errors hold at most 4 kB (import_rows_errors).

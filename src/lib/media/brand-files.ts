@@ -29,7 +29,7 @@ const sha256 = (s: string | Uint8Array) => createHash('sha256').update(s).digest
 const publicUrl = (path: string) => { const host = storeHost(BLOB_STORE_ID); return host ? `https://${host}/${path}` : null }
 
 /** Writes a file to the store's media folder: Vercel Blob, or the e2e stack's stand-in in the local run. Never overwrites. */
-async function putFile(path: string, body: Buffer, contentType: string): Promise<void> {
+export async function putFile(path: string, body: Buffer, contentType: string): Promise<void> {
   if (E2E_BLOB_PORT) {
     const r = await fetchWithTimeout(`http://127.0.0.1:${E2E_BLOB_PORT}/_test/put?pathname=${encodeURIComponent(path)}`, { method: 'PUT', body: new Uint8Array(body) })
     if (!r.ok) throw new Error('blob_put')
