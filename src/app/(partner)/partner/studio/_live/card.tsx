@@ -39,8 +39,8 @@ function rowsOf(v: TokensValue): Row[] {
 const refusedLine = (card: ChatCard) => card.reason && /^The brand changed since you opened it\./.test(card.reason)
   ? `The brand changed since you opened it. Reload to see the new ${card.kind === 'logo' ? 'logo' : 'colours'}.` : card.reason
 
-export function ProposalCard({ card, busy, onApply, onDismiss, onReload }: {
-  card: ChatCard; busy: boolean; onApply: () => void; onDismiss: () => void; onReload: () => void
+export function ProposalCard({ card, busy, readOnly = false, onApply, onDismiss, onReload }: {
+  card: ChatCard; busy: boolean; readOnly?: boolean; onApply: () => void; onDismiss: () => void; onReload: () => void
 }) {
   const title = card.kind === 'logo' ? 'Logo for Brand' : 'Colours for Brand'
   const rows = card.kind === 'tokens' ? rowsOf((card.value ?? {}) as TokensValue) : []
@@ -65,7 +65,7 @@ export function ProposalCard({ card, busy, onApply, onDismiss, onReload }: {
       {svg ? <img alt="The proposed logo" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`} className="h-12 max-w-full justify-self-start object-contain" /> : null}
       {DONE[card.state] ? <Badge tone={DONE[card.state]!.tone} className="justify-self-start">{DONE[card.state]!.words}</Badge> : null}
       {card.state === 'refused' ? <><Badge tone="danger" className="justify-self-start">Not applied</Badge><FieldError id={`card-${card.id}`} message={refusedLine(card)} /></> : null}
-      {open
+      {open && !readOnly
         ? <div className="flex gap-1.5">
             {card.state === 'refused'
               ? <Button size="sm" variant="secondary" onClick={onReload}>Reload Brand</Button>

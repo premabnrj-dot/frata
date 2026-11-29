@@ -30,7 +30,9 @@ const ProposalCard = dynamic(() => import('./card').then((m) => m.ProposalCard),
 /** Drawn on the server and handed in as nodes (the page's script pin): `design`, the brand record as it is now
  *  (./brand-read.tsx); `empty`, the feed's, Code's, Checks' and Versions' empty states (states 2 and 8). */
 export type Empties = { feed: React.ReactNode; code: React.ReactNode; checks: React.ReactNode; versions: React.ReactNode }
-type Props = { chat: Chat; credits: StudioCredits; design: React.ReactNode; empty: Empties; store: string; storeId: string; version: number | null }
+type Props = { chat: Chat; credits: StudioCredits; design: React.ReactNode; empty: Empties; store: string; storeId: string; version: number | null
+  /** A partner's Builder (V3b K7): cards show what the agent proposed, without Apply or Not this. */
+  readOnly?: boolean }
 const BACKOFF = [3000, 3000, 5000, 5000, 10_000, 20_000]
 
 function merge(lines: ChatLine[], more: ChatLine[]): ChatLine[] {
@@ -41,7 +43,7 @@ function merge(lines: ChatLine[], more: ChatLine[]): ChatLine[] {
 /** The person switched stores in another tab: this tab shows the store it now acts on, never sends to the other. */
 const reload = () => window.location.reload()
 
-export function StudioApp({ store, storeId, chat: first, credits, design, empty, version }: Props) {
+export function StudioApp({ store, storeId, chat: first, credits, design, empty, version, readOnly = false }: Props) {
   const router = useRouter()
   const toast = useToast()
   const [chat, setChat] = useState<Chat>(first)
@@ -130,7 +132,7 @@ export function StudioApp({ store, storeId, chat: first, credits, design, empty,
         if (l.kind === 'person') return <Person key={l.id}>{l.text}</Person>
         if (l.kind === 'agent') return <Agent key={l.id}><p className="whitespace-pre-wrap">{l.text}</p></Agent>
         const card = l.proposalId ? cards.get(l.proposalId) : undefined
-        return card ? <Agent key={l.id}><ProposalCard card={card} busy={busyCard === card.id && pending} onApply={() => apply(card)} onDismiss={() => dismiss(card)} onReload={() => router.refresh()} /></Agent> : null
+        return card ? <Agent key={l.id}><ProposalCard card={card} readOnly={readOnly} busy={busyCard === card.id && pending} onApply={() => apply(card)} onDismiss={() => dismiss(card)} onReload={() => router.refresh()} /></Agent> : null
       })}
       {chat.turn && working
         ? <Agent><WorkLines lines={chat.turn.work.some((w) => !w.done) ? chat.turn.work : [...chat.turn.work, { words: 'Working', done: false }]} /></Agent>

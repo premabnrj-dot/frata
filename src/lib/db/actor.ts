@@ -81,6 +81,25 @@ export async function withActor<T>(actor: BuilderActor, cap: Capability, work: (
   }, { accessMode: 'read only' })
 }
 
+/** Studio for a Builder (V3b K7): the one READ-WRITE transaction a Builder opens, because a Studio read writes its bind
+ *  row and a Send runs Studio's definers. frata_builder holds no INSERT, UPDATE or DELETE on any Studio table (drizzle/0187),
+ *  so its writes are the definers' alone. Called only by src/lib/studio/with-studio.ts (check:capabilities). */
+export async function withStudioActor<T>(actor: BuilderActor, work: (tx: Tx) => Promise<T>): Promise<T> {
+  assertCan(actor, 'studio.use')
+  const tenantId = shops.get(actor)!
+  return builderDb().transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.tenant_id', ${tenantId}, true), set_config('app.member_role', 'builder', true)`)
+    return work(tx as unknown as Tx)
+  })
+}
+
+/** Studio's store for a Builder (V3b K7): Studio's own work (its key, its advance, the chat's store check) needs the id;
+ *  every read of the store's rows still goes through withStudioActor. Only src/lib/studio/with-studio.ts (check:capabilities). */
+export function studioTenantOf(actor: BuilderActor): string {
+  assertCan(actor, 'studio.use')
+  return shops.get(actor)!
+}
+
 /**
  * The store preview's shop for a Builder (owner 2026-11-15, question 5): the preview shows what shoppers would see, so it
  * runs the shopper read path (frata_app). The one sanctioned unwrap of an Actor; check:capabilities allows it only in

@@ -113,7 +113,7 @@ export const pastOrders = pgTable('past_orders', {
   uniqueIndex('past_orders_name').on(t.tenantId, t.source, t.orderName),
   index('past_orders_job').on(t.tenantId, t.jobId),
   // The daily erase reads past orders older than two years (app_shops_with_old_past_orders). Risk's (tenant, phone, placed_at)
-  // include (outcome) index is in 0187's SQL (drizzle can't say include).
+  // include (outcome) index is in 0188's SQL (drizzle can't say include).
   index('past_orders_old').on(t.placedAt),
   foreignKey({ name: 'past_orders_job_fk', columns: [t.tenantId, t.jobId], foreignColumns: [importJobs.tenantId, importJobs.id] }).onDelete('cascade'),
   check('past_orders_source', sql`${t.source} in ('shopify', 'woocommerce')`),

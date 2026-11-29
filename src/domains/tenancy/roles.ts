@@ -35,6 +35,9 @@ export const CAPABILITIES = {
   'catalogue.read': ['owner', 'admin', 'staff', 'partner', 'builder'],
   /** The console's store preview: what shoppers would see, drafts included (owner 2026-11-15, T1c question 5). */
   'preview.read': ['owner', 'admin', 'staff', 'partner', 'builder'],
+  /** Studio, the agent that builds the website (V3b K7): the partner's people, and a partner's Builder on a store they are
+   *  assigned to (owner, 2026-11-29: "builders yes"). A Builder's cards are read-only (no shop.build). */
+  'studio.use': ['partner', 'builder'],
   /** The look, policies, delivery and tax settings, the logo (was CAN_BUILD). */
   'shop.build': ['owner', 'admin', 'partner'],
   /** Payments, people, the address, opening the store, publishing the look (was CAN_MANAGE). */
