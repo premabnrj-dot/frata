@@ -354,7 +354,24 @@ const BUILDER_COLUMNS = {
   checkout_design: 'tenant_id header back_link policy_rows trust heading thanks',
   // + one-address P2·6: the public delivery, returns and Pay on delivery facts a checkout preview's trust blocks name.
   shop_settings: 'tenant_id logo_url dispatch_days metro_days rest_days return_kind return_days cod_on cod_max',
+  // + V3b K7 (owner 2026-11-29, "builders yes"; drizzle/*_studio_builders.sql): what became of a Studio card's waiting
+  // change, its decision only. Never the change's record, summary or who proposed or decided it.
+  brand_proposals: 'id tenant_id decision',
+  // + V3b K7: the columns of a Builder's own Studio rows that Studio's page, poll and Send read (the partner-and-person
+  // policies restrict every role). Never a tool call's input or result, a session's vendor ids but its runtime's.
+  studio_sessions: 'id tenant_id partner_id user_id created_at ended_at runtime_id',
+  studio_turns: 'id tenant_id partner_id session_id sent_at started_at ended_at paused_at failed_at failed_reason',
+  studio_messages: 'seq id tenant_id partner_id session_id kind text proposal_id',
+  studio_proposals: 'id tenant_id partner_id session_id kind value applied_at refused_at refused_reason dismissed_at brand_proposal_id',
+  studio_tool_calls: 'tenant_id partner_id turn_id name executed_at created_at',
 }
+/** V3b K7: a Builder in Studio reads their own Studio rows (the partner-and-person policies restrict every role) and runs
+ *  a person's Studio definers; named here, in that one migration only. No INSERT, UPDATE or DELETE. */
+const BUILDER_STUDIO = [
+  /^execute on function app_studio_link\(\), app_studio_say\(uuid, text\)$/,
+  /^execute on function app_current_studio_user\(\)$/,
+  /^execute on function app_current_partner\(\), app_studio_partner\(uuid, uuid, text, text\), app_studio_new_session\(\),\s+app_studio_open_turn\(uuid, bigint, bigint, bigint, integer, uuid\), app_studio_spend_of\(uuid\), app_studio_close_turn\(uuid, text, text, bigint, bigint\),\s+app_studio_end_session\(uuid, text, bigint\), app_studio_settle_ended\(uuid, bigint\), app_studio_set_vendor\(uuid, text, text\),\s+app_studio_set_key\(uuid, uuid\)$/,
+]
 const builderSelectOk = (what) => {
   const m = what.match(/^select \(([a-z_, \n]+)\) on ([a-z_]+)$/)
   const allowed = m && BUILDER_COLUMNS[m[2]]?.split(' ')
@@ -364,7 +381,7 @@ for (const f of readdirSync('drizzle').filter(f => f.endsWith('.sql'))) {
   const body = readFileSync(join('drizzle', f), 'utf8').split(/\r?\n/).filter(l => !l.trim().startsWith('--')).join('\n').toLowerCase()
   for (const m of body.matchAll(/grant\s+([^;]*?)\bto\s+([^;]*\bfrata_builder\b[^;]*);/g)) {
     const what = m[1].trim()
-    const ok = /_builders_access\.sql$|_brand_record\.sql$|_checkout_design\.sql$/.test(f) && (
+    const ok = (f === '0187_studio_builders.sql' && (BUILDER_STUDIO.some((r) => r.test(what)) || builderSelectOk(what))) || /_builders_access\.sql$|_brand_record\.sql$|_checkout_design\.sql$/.test(f) && (
       /^usage on schema public$/.test(what)
       || /^execute on function (app_member_role\(\)|app_current_tenant\(\))$/.test(what)
       || builderSelectOk(what))

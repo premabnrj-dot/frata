@@ -95,13 +95,17 @@ describe('capabilities', () => {
           "staff",
           "partner",
         ],
+        "studio.use": [
+          "partner",
+          "builder",
+        ],
       }
     `)
   })
 
-  it('a Builder holds only console.open, catalogue.read and preview.read', () => {
+  it('a Builder holds only console.open, catalogue.read, preview.read and studio.use (owner 2026-11-29, V3b K7)', () => {
     const held = Object.entries(CAPABILITIES).filter(([, roles]) => (roles as readonly string[]).includes(BUILDER_ROLE)).map(([k]) => k).sort()
-    expect(held).toEqual(['catalogue.read', 'console.open', 'preview.read'])
+    expect(held).toEqual(['catalogue.read', 'console.open', 'preview.read', 'studio.use'])
     expect(holds(BUILDER_ROLE, 'shop.work')).toBe(false)
     expect(holds(BUILDER_ROLE, 'catalogue.read')).toBe(true)
     expect(holds('accountant', 'catalogue.read')).toBe(false)

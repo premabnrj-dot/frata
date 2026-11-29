@@ -150,7 +150,7 @@ do $$ declare t text; r text; begin
   -- Only Admin's role reads or settles the staff security emails; the shops' role can neither read nor silence them.
   if has_function_privilege('frata_app', 'public.app_staff_notices_claim(integer)', 'execute') or not has_function_privilege('frata_admin', 'public.app_staff_notices_claim(integer)', 'execute')
      or has_function_privilege('frata_app', 'public.app_staff_notices_settle(uuid,boolean,text)', 'execute') then raise exception 'FAIL: staff emails claimed by the wrong role'; end if;
-  -- P2b (drizzle/0188): the read-aloud approval is retired for every app role; allow, redeem and stop are Admin's role's only.
+  -- P2b (drizzle/0189): the read-aloud approval is retired for every app role; allow, redeem and stop are Admin's role's only.
   foreach r in array array['frata_app','frata_admin','frata_builder'] loop
     if has_function_privilege(r, 'public.app_staff_approve(uuid,uuid,text,text,text)', 'execute') then raise exception 'FAIL: % may still run the retired app_staff_approve', r; end if;
   end loop;
@@ -199,7 +199,7 @@ begin
   perform app_staff_challenge(B, sB, 'confirm', null, repeat('c', 43));
   k := app_staff_take_challenge(B, sB, 'confirm', repeat('c', 43), 'cred-b');
   begin perform app_staff_confirm(B, sB, repeat('c', 43), (k->>'passkeyId')::uuid, 5, 'hash-b'); raise exception 'FAIL: a replayed counter was accepted'; exception when raise_exception then if sqlerrm <> 'replay' then raise; end if; end;
-  -- Requests (P2b, drizzle/0188): the person asks with no code; ANOTHER master admin, freshly checked, presses Allow and is
+  -- Requests (P2b, drizzle/0189): the person asks with no code; ANOTHER master admin, freshly checked, presses Allow and is
   -- shown a code (only its hash is kept); the person types it on the browser that asked, within 15 minutes, once.
   if app_staff_request(S, sS, 'ignored') is null then raise exception 'FAIL: a request was not made'; end if;
   begin perform app_staff_allow(S, sS, null, 'pk-s@proof.test', cS); raise exception 'FAIL: support allowed'; exception when raise_exception then if sqlerrm <> 'not_admin' then raise; end if; end;
@@ -3543,7 +3543,7 @@ do $$ declare r text; f text; begin
      or has_function_privilege('authenticated', 'app_partner_pk_decline(uuid, uuid, text, uuid)', 'execute')
      or to_regprocedure('app_partner_pk_request(uuid,uuid,text)') is not null then
     raise exception 'FAIL: the EXECUTE matrix'; end if;
-  -- P2b (drizzle/0188): the read-aloud approvals are retired for every role; the window and self-path helpers are nobody's;
+  -- P2b (drizzle/0189): the read-aloud approvals are retired for every role; the window and self-path helpers are nobody's;
   -- a Builder's role runs none of the passkey calls.
   foreach r in array array['frata_app','frata_admin','frata_builder','anon','authenticated','service_role'] loop
     foreach f in array array['app_partner_pk_approve(uuid, uuid, text, uuid, text)', 'admin_partner_pk_approve(uuid, uuid, text, uuid, text)',
@@ -3588,13 +3588,13 @@ begin
   if (app_partner_pk_state(M, proof.sess(M))->>'passkeys')::int <> 0 then raise exception 'FAIL: state'; end if;
   begin perform app_partner_pk_challenge(M, proof.sess(M), 'confirm', null, ch); raise exception 'FAIL: a confirm with no passkey';
   exception when sqlstate 'P0001' then if sqlerrm <> 'no_passkey' then raise; end if; end;
-  -- P2a (drizzle/0188): a lead just accepted may save a first passkey with no approval; the owner, checked, may not.
+  -- P2a (drizzle/0189): a lead just accepted may save a first passkey with no approval; the owner, checked, may not.
   if (app_partner_pk_state(M, proof.sess(M))->>'first')::boolean is not true then raise exception 'FAIL: a fresh lead''s first window is shut'; end if;
   if (app_partner_pk_state(Q, proof.sess(Q))->>'first')::boolean then raise exception 'FAIL: an owner who added a passkey has a first window'; end if;
   perform set_config('proof.t79', t::text, false);
 end $$;
 commit;
--- The approval path (P2b, drizzle/0188) is for someone whose first window has shut: M accepted 8 days ago, and this
+-- The approval path (P2b, drizzle/0189) is for someone whose first window has shut: M accepted 8 days ago, and this
 -- release's marker is older too (put back at the end of § 79).
 select set_config('proof.mark79', (select max(at)::text from audit_events where action = 'platform.passkeys_first_window'), false);
 update audit_events set at = now() - interval '8 days' where action = 'platform.passkeys_first_window';
@@ -4085,7 +4085,13 @@ do $$ declare r record; allowed jsonb := '{
   "product_attributes": ["tenant_id","product_id","attribute","values"],
   "brand_tokens": ["tenant_id","logo_mark_url","logo_stacked_url","logo_reversed_url","color_bg","color_panel","color_text","color_muted","color_accent","color_on","color_edge","color_line","color_good","color_warn","color_bad","font_display","font_body","radius","density"],
   "checkout_design": ["tenant_id","header","back_link","policy_rows","trust","heading","thanks"],
-  "shop_settings": ["tenant_id","logo_url","dispatch_days","metro_days","rest_days","return_kind","return_days","cod_on","cod_max"]}'; begin
+  "shop_settings": ["tenant_id","logo_url","dispatch_days","metro_days","rest_days","return_kind","return_days","cod_on","cod_max"],
+  "brand_proposals": ["id","tenant_id","decision"],
+  "studio_sessions": ["id","tenant_id","partner_id","user_id","created_at","ended_at","runtime_id"],
+  "studio_turns": ["id","tenant_id","partner_id","session_id","sent_at","started_at","ended_at","paused_at","failed_at","failed_reason"],
+  "studio_messages": ["seq","id","tenant_id","partner_id","session_id","kind","text","proposal_id"],
+  "studio_proposals": ["id","tenant_id","partner_id","session_id","kind","value","applied_at","refused_at","refused_reason","dismissed_at","brand_proposal_id"],
+  "studio_tool_calls": ["tenant_id","partner_id","turn_id","name","executed_at","created_at"]}'; begin
   for r in select c.oid as rel, n.nspname, c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
             where c.relkind in ('r','v','m','p','f') and n.nspname not in ('pg_catalog','information_schema') loop
     if has_table_privilege('frata_builder', r.rel, 'insert') or has_table_privilege('frata_builder', r.rel, 'update')
@@ -4103,7 +4109,10 @@ do $$ declare r record; allowed jsonb := '{
     raise exception 'FAIL: frata_builder may write %.%.%', r.nspname, r.relname, r.attname;
   end loop;
   for r in select n.nspname, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-            where p.prosecdef and n.nspname <> 'proof' and has_function_privilege('frata_builder', p.oid, 'execute') loop
+            where p.prosecdef and n.nspname <> 'proof' and has_function_privilege('frata_builder', p.oid, 'execute')
+              -- V3b K7 (drizzle/*_studio_builders.sql): a Builder's Studio, a person's definers only (§ 110 proves each).
+              and p.proname not in ('app_current_partner', 'app_studio_partner', 'app_studio_new_session', 'app_studio_open_turn', 'app_studio_spend_of',
+                'app_studio_close_turn', 'app_studio_end_session', 'app_studio_settle_ended', 'app_studio_set_vendor', 'app_studio_set_key', 'app_studio_link', 'app_studio_say', 'app_current_studio_user') loop
     raise exception 'FAIL: frata_builder may run the definer %.%', r.nspname, r.proname;
   end loop;
   if has_schema_privilege('frata_builder', 'public', 'create') then raise exception 'FAIL: frata_builder may create in public'; end if;
@@ -4117,7 +4126,7 @@ do $$ declare r record; allowed jsonb := '{
                  where ro.rolname = 'frata_builder' and not (mem.rolname = 'postgres' and m.admin_option))
   then raise exception 'FAIL: frata_builder is in a role, or a role is in it'; end if;
   if exists (select 1 from pg_policies where 'frata_builder' = any(roles) and policyname not in ('builder_rows','builder_only'))
-     or (select count(*) from pg_policies where 'frata_builder' = any(roles)) <> 22
+     or (select count(*) from pg_policies where 'frata_builder' = any(roles)) <> 28 -- 22, and K7's six (Studio's five tables, brand_proposals)
   then raise exception 'FAIL: frata_builder''s policies'; end if;
 end $$;
 -- Billing rework R2: the system issuer (0139) never issues test invoices, never alongside a staff member, and its
@@ -6499,7 +6508,9 @@ do $$ declare n int; begin
   if n <> 1 then raise exception 'FAIL: 98 the Builder sees % settings rows', n; end if;
   begin perform previous from brand_tokens; raise exception 'FAIL: 98 the Builder read previous'; exception when insufficient_privilege then null; end;
   begin perform updated_by from brand_tokens; raise exception 'FAIL: 98 the Builder read updated_by'; exception when insufficient_privilege then null; end;
-  begin perform 1 from brand_proposals; raise exception 'FAIL: 98 the Builder read a proposal'; exception when insufficient_privilege then null; end;
+  -- V3b K7: a waiting change's decision only (Studio's card), never its record, summary or who.
+  begin perform record from brand_proposals; raise exception 'FAIL: 98 the Builder read a proposal''s record'; exception when insufficient_privilege then null; end;
+  begin perform summary, proposed_by, decided_by from brand_proposals; raise exception 'FAIL: 98 the Builder read who proposed'; exception when insufficient_privilege then null; end;
   begin perform 1 from brand_seasons; raise exception 'FAIL: 98 the Builder read a season'; exception when insufficient_privilege then null; end;
   begin perform legal_name from shop_settings; raise exception 'FAIL: 98 the Builder read the legal name'; exception when insufficient_privilege then null; end;
   begin perform doc_logo from shop_settings; raise exception 'FAIL: 98 the Builder read the logo for paper'; exception when insufficient_privilege then null; end;
@@ -7088,6 +7099,72 @@ do $$ begin
     raise exception 'FAIL: 109 a members row named another person''s membership'; exception when foreign_key_violation then null; end;
 end $$;
 rollback;
+-- § 110 · V3b K7 (drizzle/0187; docs/plans/2026-11-24-v3b-first.md § K7). A partner's Builder in Studio: only while the
+-- partners switch is on, assigned to the store, with a live partner step-up; as frata_builder it binds, makes its own
+-- session, says its line and reads its own rows' named columns; never a vendor id, never a write by hand, never a turn
+-- without credits; an unassigned Builder binds nothing.
+begin;
+update partner_links set removed_at = now() where tenant_id = 'c9100000-0000-0000-0000-000000000001' and removed_at is null;
+update partner_links set removed_at = null where partner_id = 'c9100000-0000-0000-0000-0000000000f1';
+insert into partner_members (id, partner_id, user_id, email, role, accepted_at) values
+  ('c9100000-0000-0000-0000-0000000000b7', 'c9100000-0000-0000-0000-0000000000f1', 'a9100000-0000-0000-0000-000000000007', 'bd@p110.test', 'builder', now()),
+  ('c9100000-0000-0000-0000-0000000000b8', 'c9100000-0000-0000-0000-0000000000f1', 'a9100000-0000-0000-0000-000000000008', 'bx@p110.test', 'builder', now());
+insert into partner_assignments (partner_member_id, tenant_id) values ('c9100000-0000-0000-0000-0000000000b7', 'c9100000-0000-0000-0000-000000000001');
+insert into members (tenant_id, user_id, role, partner_member_id) values
+  ('c9100000-0000-0000-0000-000000000001', 'a9100000-0000-0000-0000-000000000007', 'builder', 'c9100000-0000-0000-0000-0000000000b7'),
+  ('c9100000-0000-0000-0000-000000000001', 'a9100000-0000-0000-0000-000000000008', 'builder', 'c9100000-0000-0000-0000-0000000000b8');
+insert into partner_passkeys (partner_member_id, user_id, credential_id, public_key, name) select pm.id, pm.user_id, 'proof110-' || pm.id, 'proof', 'Proof 110' from partner_members pm where pm.email like '%@p110.test';
+insert into partner_stepups (partner_member_id, user_id, session_id, passkey_id, token_hash, expires_at)
+  select k.partner_member_id, k.user_id, 'c9100000-0000-0000-0000-00000000ee01', k.id, 'ph110-' || k.user_id, now() + interval '1 hour' from partner_passkeys k where k.credential_id like 'proof110-%';
+insert into auth.sessions (id, user_id) values ('c9100000-0000-0000-0000-00000000ee01', 'a9100000-0000-0000-0000-000000000007'), ('c9100000-0000-0000-0000-00000000ee01', 'a9100000-0000-0000-0000-000000000008');
+set local role frata_builder;
+do $$ declare bd constant uuid := 'a9100000-0000-0000-0000-000000000007'; ss constant uuid := 'c9100000-0000-0000-0000-00000000ee01'; begin
+  perform set_config('app.tenant_id', 'c9100000-0000-0000-0000-000000000001', true), set_config('app.member_role', 'builder', true);
+  if app_studio_partner(bd, ss, '', 'ph110-' || bd) is not null then raise exception 'FAIL: 110 a Builder bound with the partners switch off'; end if;
+end $$;
+reset role;
+insert into platform_switches (key, until, set_by, reason) values ('studio_partners', null, 'proof@p110.test', 'Proof 110');
+set local role frata_builder;
+do $$ declare bd constant uuid := 'a9100000-0000-0000-0000-000000000007'; bx constant uuid := 'a9100000-0000-0000-0000-000000000008';
+  ss constant uuid := 'c9100000-0000-0000-0000-00000000ee01'; p constant uuid := 'c9100000-0000-0000-0000-0000000000f1'; s uuid; n int; begin
+  perform set_config('app.tenant_id', 'c9100000-0000-0000-0000-000000000001', true), set_config('app.member_role', 'builder', true);
+  if app_studio_partner(bx, ss, '', 'ph110-' || bx) is not null then raise exception 'FAIL: 110 an unassigned Builder bound'; end if;
+  if app_studio_partner(bd, ss, '', 'wrong') is not null then raise exception 'FAIL: 110 a Builder bound on a wrong step-up'; end if;
+  if app_studio_partner(bd, ss, '', 'ph110-' || bd) is distinct from p then raise exception 'FAIL: 110 the assigned Builder did not bind'; end if;
+  if app_studio_link() is null then raise exception 'FAIL: 110 the Builder''s bind names no link'; end if;
+  s := app_studio_new_session();
+  perform app_studio_say(s, 'Make the accent warmer');
+  select count(*) into n from studio_messages where session_id = s; if n <> 1 then raise exception 'FAIL: 110 the Builder reads % of its lines', n; end if;
+  select count(*) into n from (select id, runtime_id, ended_at from studio_sessions) x; if n <> 1 then raise exception 'FAIL: 110 the Builder sees % sessions', n; end if;
+  begin perform vault_id from studio_sessions; raise exception 'FAIL: 110 the Builder read a vault id'; exception when insufficient_privilege then null; end;
+  begin perform input from studio_tool_calls; raise exception 'FAIL: 110 the Builder read a tool''s input'; exception when insufficient_privilege then null; end;
+  begin insert into studio_messages (tenant_id, partner_id, session_id, kind, text) values ('c9100000-0000-0000-0000-000000000001', p, s, 'person', 'x');
+    raise exception 'FAIL: 110 the Builder wrote a line by hand'; exception when insufficient_privilege then null; end;
+  begin perform app_studio_open_turn(s, 500000, 3000000, 10000000, 3); raise exception 'FAIL: 110 a Builder''s turn opened holding no credits';
+  exception when sqlstate 'P0001' then if sqlerrm <> 'no_credits' then raise; end if; end;
+  begin perform app_studio_mark(s, 'cleaned'); raise exception 'FAIL: 110 the Builder ran the cron''s mark'; exception when insufficient_privilege then null; end;
+  -- § 91's Lead and owner have sessions on this store too: the Builder's count of 1 above is its own only.
+  perform set_config('app.member_role', '', true);
+  select count(*) into n from studio_sessions; if n <> 0 then raise exception 'FAIL: 110 the Builder read with no role set'; end if;
+end $$;
+reset role;
+do $$ begin
+  if (select count(*) from studio_sessions where tenant_id = 'c9100000-0000-0000-0000-000000000001' and user_id <> 'a9100000-0000-0000-0000-000000000007') = 0
+    then raise exception 'FAIL: 110 no other person''s session to prove the Builder''s own'; end if;
+  -- Unassigned, the Builder is nobody to Studio (its turns' actor, the cron's facts, its next bind).
+  delete from partner_assignments where partner_member_id = 'c9100000-0000-0000-0000-0000000000b7';
+  if exists (select 1 from app_studio_person('a9100000-0000-0000-0000-000000000007', 'c9100000-0000-0000-0000-000000000001')) then raise exception 'FAIL: 110 an unassigned Builder is still a person'; end if;
+  insert into partner_assignments (partner_member_id, tenant_id) values ('c9100000-0000-0000-0000-0000000000b7', 'c9100000-0000-0000-0000-000000000001');
+  -- Passkeys off: a Builder, even one who is Frrata staff, never binds on sign-in alone (security review 2026-11-29, LOW-1).
+  insert into platform_switches (key, until, set_by, reason) values ('passkeys_off', null, 'proof@p110.test', 'Proof 110');
+  insert into platform_staff (user_id, email, role) values ('a9100000-0000-0000-0000-000000000007', 'bd@p110.test', 'support');
+end $$;
+set local role frata_builder;
+do $$ begin
+  perform set_config('app.tenant_id', 'c9100000-0000-0000-0000-000000000001', true), set_config('app.member_role', 'builder', true);
+  if app_studio_partner('a9100000-0000-0000-0000-000000000007', 'c9100000-0000-0000-0000-00000000ee01', '', '') is not null then raise exception 'FAIL: 110 passkeys off bound a Builder on sign-in alone'; end if;
+end $$;
+rollback;
 -- Undo the committed fixtures.
 delete from studio_sessions where tenant_id in ('c9100000-0000-0000-0000-000000000001', 'c9100000-0000-0000-0000-000000000002');
 delete from studio_spend_people where user_id in ('a9100000-0000-0000-0000-000000000001', 'a9100000-0000-0000-0000-000000000002');
@@ -7112,7 +7189,10 @@ do $$ declare r text; tb text; fn text; begin
     if not (select relrowsecurity from pg_class where oid = ('public.' || tb)::regclass) then raise exception 'FAIL: 91 % has no RLS', tb; end if;
     foreach r in array array['anon', 'authenticated', 'service_role', 'frata_admin', 'frata_builder'] loop
       if has_table_privilege(r, 'public.' || tb, 'select') or has_table_privilege(r, 'public.' || tb, 'insert') or has_table_privilege(r, 'public.' || tb, 'update')
-         or has_table_privilege(r, 'public.' || tb, 'delete') or has_any_column_privilege(r, 'public.' || tb, 'select')
+         or has_table_privilege(r, 'public.' || tb, 'delete')
+         -- V3b K7: a Builder reads named columns of its own Studio rows (§ 82 lists them; § 110 proves the rows)
+         or (has_any_column_privilege(r, 'public.' || tb, 'select')
+             and not (r = 'frata_builder' and tb in ('studio_sessions', 'studio_turns', 'studio_tool_calls', 'studio_proposals', 'studio_messages')))
         then raise exception 'FAIL: 91 % holds a grant on %', r, tb; end if;
     end loop;
     if has_table_privilege('frata_app', 'public.' || tb, 'delete') then raise exception 'FAIL: 91 frata_app may delete from %', tb; end if;
@@ -7137,6 +7217,10 @@ do $$ declare r text; tb text; fn text; begin
     'app_studio_bound()', 'app_studio_write_bind(uuid, uuid, uuid, uuid, uuid, uuid)', 'app_studio_person(uuid, uuid)', 'app_studio_proved(uuid, uuid, uuid, uuid)',
     'app_studio_own_session(uuid)', 'app_studio_settle(uuid, uuid, bigint, bigint, boolean)'] loop
     foreach r in array array['anon', 'authenticated', 'service_role', 'frata_admin', 'frata_builder'] loop
+      -- V3b K7: a Builder runs a person's Studio definers (§ 82 names them).
+      continue when r = 'frata_builder' and fn in ('app_current_partner()', 'app_studio_partner(uuid, uuid, text, text)', 'app_studio_new_session()',
+        'app_studio_open_turn(uuid, bigint, bigint, bigint, integer, uuid)', 'app_studio_spend_of(uuid)', 'app_studio_close_turn(uuid, text, text, bigint, bigint)',
+        'app_studio_end_session(uuid, text, bigint)', 'app_studio_settle_ended(uuid, bigint)', 'app_studio_set_vendor(uuid, text, text)', 'app_studio_set_key(uuid, uuid)');
       if has_function_privilege(r, 'public.' || fn, 'execute') then raise exception 'FAIL: 91 % can run %', r, fn; end if;
     end loop;
     if not coalesce((select p.prosecdef and 'search_path=""' = any(p.proconfig) from pg_proc p where p.oid = ('public.' || fn)::regprocedure), false)
@@ -7668,7 +7752,7 @@ do $$ begin
 end $$;
 rollback;
 delete from shop_customers where id = 'cececece-0000-0000-0000-0000000000a7';
--- § 110 · Passkeys, simpler P1 (drizzle/0187–0188; spec docs/specs/2026-11-23-passkeys-simpler.md § C1, § D). One way: a
+-- § 111 · Passkeys, simpler P1 (drizzle/0188–0189; spec docs/specs/2026-11-23-passkeys-simpler.md § C1, § D). One way: a
 -- REAL staff check (a staff_stepups row) makes a partner check for the person's one live membership, tied to that staff
 -- row; nothing makes a staff check from a partner one. Only frata_admin may make it. It ends with the staff row (sign-out,
 -- a removed passkey), counts only while the membership is live, and never for another partner. One credential id across
@@ -7693,9 +7777,9 @@ insert into staff_stepups (id, user_id, session_id, passkey_id, token_hash, expi
 insert into partner_passkeys (partner_member_id, user_id, credential_id, public_key, name) values
   ('c1070000-0000-0000-0000-0000000000a2', 'a1070000-0000-0000-0000-000000000002', 'proof107-p2', 'proof', 'Proof 107');
 do $$ begin
-  if has_function_privilege('frata_app', 'app_partner_pk_from_staff(uuid, uuid, text, text)', 'execute') then raise exception 'FAIL: 110 frata_app may make a partner check from a staff one'; end if;
-  if has_function_privilege('frata_builder', 'app_partner_pk_from_staff(uuid, uuid, text, text)', 'execute') then raise exception 'FAIL: 110 frata_builder may make a partner check'; end if;
-  if not has_function_privilege('frata_admin', 'app_partner_pk_from_staff(uuid, uuid, text, text)', 'execute') then raise exception 'FAIL: 110 frata_admin can''t make the partner check'; end if;
+  if has_function_privilege('frata_app', 'app_partner_pk_from_staff(uuid, uuid, text, text)', 'execute') then raise exception 'FAIL: 111 frata_app may make a partner check from a staff one'; end if;
+  if has_function_privilege('frata_builder', 'app_partner_pk_from_staff(uuid, uuid, text, text)', 'execute') then raise exception 'FAIL: 111 frata_builder may make a partner check'; end if;
+  if not has_function_privilege('frata_admin', 'app_partner_pk_from_staff(uuid, uuid, text, text)', 'execute') then raise exception 'FAIL: 111 frata_admin can''t make the partner check'; end if;
 end $$;
 set local role frata_admin;
 do $$ declare po constant uuid := 'a1070000-0000-0000-0000-000000000001'; ss constant uuid := 'c1070000-0000-0000-0000-00000000ee01';
@@ -7703,92 +7787,92 @@ do $$ declare po constant uuid := 'a1070000-0000-0000-0000-000000000001'; ss con
 begin
   -- A wrong staff hash, another session, a person with no staff check: refused.
   begin perform app_partner_pk_from_staff(po, ss, encode(sha256('nope'), 'hex'), hp); ok := true; exception when others then ok := sqlerrm <> 'confirm_first'; end;
-  if ok then raise exception 'FAIL: 110 a partner check from a staff hash that is not live'; end if;
+  if ok then raise exception 'FAIL: 111 a partner check from a staff hash that is not live'; end if;
   begin perform app_partner_pk_from_staff(po, gen_random_uuid(), hs, hp); ok := true; exception when others then ok := sqlerrm <> 'confirm_first'; end;
-  if ok then raise exception 'FAIL: 110 a partner check on another browser session'; end if;
+  if ok then raise exception 'FAIL: 111 a partner check on another browser session'; end if;
   begin perform app_partner_pk_from_staff('a1070000-0000-0000-0000-000000000002', ss, hs, hp); ok := true; exception when others then ok := sqlerrm <> 'confirm_first'; end;
-  if ok then raise exception 'FAIL: 110 a Lead who is not staff made a partner check from a staff hash'; end if;
+  if ok then raise exception 'FAIL: 111 a Lead who is not staff made a partner check from a staff hash'; end if;
   begin perform app_partner_pk_from_staff(po, ss, hs, 'not-a-hash'); ok := true; exception when others then ok := sqlerrm <> 'bad_input'; end;
-  if ok then raise exception 'FAIL: 110 a token hash that is not a sha256 was stored'; end if;
+  if ok then raise exception 'FAIL: 111 a token hash that is not a sha256 was stored'; end if;
   -- Staff with no partner membership: no partner check, no error.
-  if app_partner_pk_from_staff('a1070000-0000-0000-0000-000000000004', ss, encode(sha256('s107-4'), 'hex'), encode(sha256('p107-4'), 'hex')) is not null then raise exception 'FAIL: 110 a partner check for staff with no membership'; end if;
+  if app_partner_pk_from_staff('a1070000-0000-0000-0000-000000000004', ss, encode(sha256('s107-4'), 'hex'), encode(sha256('p107-4'), 'hex')) is not null then raise exception 'FAIL: 111 a partner check for staff with no membership'; end if;
   -- The owner: made, and made once per staff check.
-  if app_partner_pk_from_staff(po, ss, hs, hp) is null then raise exception 'FAIL: 110 no partner check from a live staff check'; end if;
-  if app_partner_pk_from_staff(po, ss, hs, hp) is null then raise exception 'FAIL: 110 a repeat call refused'; end if;
+  if app_partner_pk_from_staff(po, ss, hs, hp) is null then raise exception 'FAIL: 111 no partner check from a live staff check'; end if;
+  if app_partner_pk_from_staff(po, ss, hs, hp) is null then raise exception 'FAIL: 111 a repeat call refused'; end if;
 end $$;
 reset role;
 do $$ declare po constant uuid := 'a1070000-0000-0000-0000-000000000001'; ss constant uuid := 'c1070000-0000-0000-0000-00000000ee01';
   hs constant text := encode(sha256('s107-1'), 'hex'); hp constant text := encode(sha256('p107-1'), 'hex'); a jsonb; st jsonb; ok boolean;
 begin
-  if (select count(*) from partner_stepups where user_id = po) <> 1 then raise exception 'FAIL: 110 not exactly one partner row for one staff check'; end if;
+  if (select count(*) from partner_stepups where user_id = po) <> 1 then raise exception 'FAIL: 111 not exactly one partner row for one staff check'; end if;
   if not exists (select 1 from partner_stepups s join staff_stepups t on t.id = s.staff_stepup_id
                   where s.user_id = po and s.passkey_id is null and s.partner_member_id = 'c1070000-0000-0000-0000-0000000000a1' and s.expires_at = t.expires_at) then
-    raise exception 'FAIL: 110 the partner row is not tied to the staff row, its membership and its expiry'; end if;
+    raise exception 'FAIL: 111 the partner row is not tied to the staff row, its membership and its expiry'; end if;
   -- Read as the app reads: the partner check counts; the partner hash never counts as staff.
   a := app_access_for(po, ss, null, hp);
-  if a->>'partnerConfirmedAt' is null then raise exception 'FAIL: 110 the partner check made from staff does not count'; end if;
+  if a->>'partnerConfirmedAt' is null then raise exception 'FAIL: 111 the partner check made from staff does not count'; end if;
   a := app_access_for(po, ss, hp, null);
-  if a->>'staffConfirmedAt' is not null then raise exception 'FAIL: 110 a partner hash counted as a staff check'; end if;
+  if a->>'staffConfirmedAt' is not null then raise exception 'FAIL: 111 a partner hash counted as a staff check'; end if;
   a := app_access_for(po, ss, null, hs);
-  if a->>'partnerConfirmedAt' is not null or app_partner_live_stepup(po, ss, hs) is not null then raise exception 'FAIL: 110 a staff hash counted as the partner hash'; end if;
-  if app_partner_live_stepup('a1070000-0000-0000-0000-000000000003', ss, hp) is not null then raise exception 'FAIL: 110 the check counted for another partner''s owner'; end if;
+  if a->>'partnerConfirmedAt' is not null or app_partner_live_stepup(po, ss, hs) is not null then raise exception 'FAIL: 111 a staff hash counted as the partner hash'; end if;
+  if app_partner_live_stepup('a1070000-0000-0000-0000-000000000003', ss, hp) is not null then raise exception 'FAIL: 111 the check counted for another partner''s owner'; end if;
   -- The partner row needs a source, one only.
   begin insert into partner_stepups (partner_member_id, user_id, session_id, token_hash, expires_at)
           values ('c1070000-0000-0000-0000-0000000000a1', po, ss, encode(sha256('x107'), 'hex'), now() + interval '1 hour'); ok := true;
   exception when check_violation then ok := false; end;
-  if ok then raise exception 'FAIL: 110 a partner check with no passkey and no staff check'; end if;
+  if ok then raise exception 'FAIL: 111 a partner check with no passkey and no staff check'; end if;
   -- One credential id across both kinds.
   begin insert into partner_passkeys (partner_member_id, user_id, credential_id, public_key, name)
           values ('c1070000-0000-0000-0000-0000000000a1', po, 'proof107-s1', 'proof', 'Copy'); ok := true;
   exception when others then ok := sqlerrm <> 'duplicate'; end;
-  if ok then raise exception 'FAIL: 110 a partner passkey took a staff passkey''s credential id'; end if;
+  if ok then raise exception 'FAIL: 111 a partner passkey took a staff passkey''s credential id'; end if;
   begin insert into staff_passkeys (user_id, credential_id, public_key, name)
           values (po, 'proof107-p2', 'proof', 'Copy'); ok := true;
   exception when others then ok := sqlerrm <> 'duplicate'; end;
-  if ok then raise exception 'FAIL: 110 a staff passkey took a partner passkey''s credential id'; end if;
+  if ok then raise exception 'FAIL: 111 a staff passkey took a partner passkey''s credential id'; end if;
   -- The gates' states: names and dates only; the staff list only for staff.
   st := app_partner_pk_state(po, ss);
-  if st ? 'staff' or st::text ~ 'iCloud Keychain' then raise exception 'FAIL: 110 the partner gate (frata_app) reads staff passkeys'; end if;
-  if (app_partner_pk_state('a1070000-0000-0000-0000-000000000002', ss)->'saved'->0->>'name') <> 'Proof 107' then raise exception 'FAIL: 110 the partner gate''s list'; end if;
-  if app_partner_pk_state('a1070000-0000-0000-0000-000000000002', ss)::text ~ 'proof107-|public_key|publicKey|credential|counter' then raise exception 'FAIL: 110 a gate state carries key material'; end if;
-  if not exists (select 1 from audit_events where action = 'partner.passkey.confirm' and actor_user_id = po and detail->>'via' = 'staff') then raise exception 'FAIL: 110 the staff-made partner check is not audited'; end if;
-  if (app_staff_state(po, ss)->'saved'->0->>'name') <> 'iCloud Keychain' or app_staff_state(po, ss)::text ~ 'proof107-' then raise exception 'FAIL: 110 the staff gate''s list'; end if;
+  if st ? 'staff' or st::text ~ 'iCloud Keychain' then raise exception 'FAIL: 111 the partner gate (frata_app) reads staff passkeys'; end if;
+  if (app_partner_pk_state('a1070000-0000-0000-0000-000000000002', ss)->'saved'->0->>'name') <> 'Proof 107' then raise exception 'FAIL: 111 the partner gate''s list'; end if;
+  if app_partner_pk_state('a1070000-0000-0000-0000-000000000002', ss)::text ~ 'proof107-|public_key|publicKey|credential|counter' then raise exception 'FAIL: 111 a gate state carries key material'; end if;
+  if not exists (select 1 from audit_events where action = 'partner.passkey.confirm' and actor_user_id = po and detail->>'via' = 'staff') then raise exception 'FAIL: 111 the staff-made partner check is not audited'; end if;
+  if (app_staff_state(po, ss)->'saved'->0->>'name') <> 'iCloud Keychain' or app_staff_state(po, ss)::text ~ 'proof107-' then raise exception 'FAIL: 111 the staff gate''s list'; end if;
   -- A partner sign-out (its definer) ends the partner check and leaves the staff one.
   perform app_partner_pk_signout(hp);
-  if exists (select 1 from partner_stepups where token_hash = hp) then raise exception 'FAIL: 110 the partner sign-out left the partner check'; end if;
-  if not exists (select 1 from staff_stepups where id = 'c1070000-0000-0000-0000-0000000000c1') then raise exception 'FAIL: 110 a partner sign-out ended the staff check'; end if;
+  if exists (select 1 from partner_stepups where token_hash = hp) then raise exception 'FAIL: 111 the partner sign-out left the partner check'; end if;
+  if not exists (select 1 from staff_stepups where id = 'c1070000-0000-0000-0000-0000000000c1') then raise exception 'FAIL: 111 a partner sign-out ended the staff check'; end if;
   -- Staff sign-out ends it.
   insert into partner_stepups (partner_member_id, user_id, session_id, staff_stepup_id, token_hash, expires_at)
     values ('c1070000-0000-0000-0000-0000000000a1', po, ss, 'c1070000-0000-0000-0000-0000000000c1', hp, now() + interval '1 hour');
   perform app_staff_signout(hs);
-  if exists (select 1 from partner_stepups where token_hash = hp) then raise exception 'FAIL: 110 the partner check outlived the staff sign-out'; end if;
+  if exists (select 1 from partner_stepups where token_hash = hp) then raise exception 'FAIL: 111 the partner check outlived the staff sign-out'; end if;
   -- A removed staff passkey and removal from staff end it (their step-ups go, and the partner row with them).
   insert into staff_stepups (id, user_id, session_id, passkey_id, token_hash, expires_at) values
     ('c1070000-0000-0000-0000-0000000000c2', po, ss, 'c1070000-0000-0000-0000-0000000000b1', hs, now() + interval '1 hour');
   insert into partner_stepups (partner_member_id, user_id, session_id, staff_stepup_id, token_hash, expires_at)
     values ('c1070000-0000-0000-0000-0000000000a1', po, ss, 'c1070000-0000-0000-0000-0000000000c2', hp, now() + interval '1 hour');
   delete from staff_passkeys where id = 'c1070000-0000-0000-0000-0000000000b1';
-  if exists (select 1 from partner_stepups where token_hash = hp) then raise exception 'FAIL: 110 the partner check outlived the staff passkey'; end if;
+  if exists (select 1 from partner_stepups where token_hash = hp) then raise exception 'FAIL: 111 the partner check outlived the staff passkey'; end if;
   -- An expired staff check makes nothing.
   insert into staff_passkeys (id, user_id, credential_id, public_key, name) values ('c1070000-0000-0000-0000-0000000000b2', po, 'proof107-s2', 'proof', 'Proof 107');
   insert into staff_stepups (id, user_id, session_id, passkey_id, token_hash, expires_at) values
     ('c1070000-0000-0000-0000-0000000000c3', po, ss, 'c1070000-0000-0000-0000-0000000000b2', hs, now() - interval '1 second');
   begin perform app_partner_pk_from_staff(po, ss, hs, hp); ok := true; exception when others then ok := sqlerrm <> 'confirm_first'; end;
-  if ok then raise exception 'FAIL: 110 a partner check from an expired staff check'; end if;
+  if ok then raise exception 'FAIL: 111 a partner check from an expired staff check'; end if;
   update staff_stepups set expires_at = now() + interval '1 hour' where id = 'c1070000-0000-0000-0000-0000000000c3';
   insert into partner_stepups (partner_member_id, user_id, session_id, staff_stepup_id, token_hash, expires_at)
     values ('c1070000-0000-0000-0000-0000000000a1', po, ss, 'c1070000-0000-0000-0000-0000000000c3', hp, now() + interval '1 hour');
   -- Leave and rejoin (a new membership row): the old check counts for nothing.
   update partner_members set removed_at = now() where id = 'c1070000-0000-0000-0000-0000000000a1';
-  if app_partner_live_stepup(po, ss, hp) is not null then raise exception 'FAIL: 110 the check outlived the membership'; end if;
+  if app_partner_live_stepup(po, ss, hp) is not null then raise exception 'FAIL: 111 the check outlived the membership'; end if;
   insert into partner_members (id, partner_id, user_id, email, role, accepted_at) values
     ('c1070000-0000-0000-0000-0000000000a5', 'c1070000-0000-0000-0000-0000000000f2', po, 'po@p107.test', 'lead', now());
   if app_partner_live_stepup(po, ss, hp) is not null or (app_access_for(po, ss, null, hp))->>'partnerConfirmedAt' is not null then
-    raise exception 'FAIL: 110 a check from the old membership counted in the new one'; end if;
+    raise exception 'FAIL: 111 a check from the old membership counted in the new one'; end if;
 
 end $$;
 rollback;
--- § 110 (cont.) · Passkeys, simpler P2 (tenancy review 2026-11-29): an approved request that ended ('twice', 'release',
+-- § 111 (cont.) · Passkeys, simpler P2 (tenancy review 2026-11-29): an approved request that ended ('twice', 'release',
 -- 'stopped') never adds a passkey, on either side; one approval adds once. Undone at the end.
 begin;
 insert into platform_staff (user_id, email, role) values ('a1080000-0000-0000-0000-000000000001', 'st@p108.test', 'support');
@@ -7807,13 +7891,13 @@ insert into partner_passkey_requests (id, partner_member_id, user_id, session_id
 do $$ declare ok boolean; begin
   begin perform app_staff_challenge('a1080000-0000-0000-0000-000000000001', 'c1080000-0000-0000-0000-00000000ee01', 'add', null, repeat('s', 43)); ok := true;
   exception when others then ok := sqlerrm <> 'not_allowed'; end;
-  if ok then raise exception 'FAIL: 110 an ended staff request (approved) still adds'; end if;
+  if ok then raise exception 'FAIL: 111 an ended staff request (approved) still adds'; end if;
   begin perform app_partner_pk_challenge('a1080000-0000-0000-0000-000000000002', 'c1080000-0000-0000-0000-00000000ee02', 'add', null, repeat('p', 43)); ok := true;
   exception when others then ok := sqlerrm <> 'not_allowed'; end;
-  if ok then raise exception 'FAIL: 110 an ended partner request (approved) still adds'; end if;
+  if ok then raise exception 'FAIL: 111 an ended partner request (approved) still adds'; end if;
 end $$;
 rollback;
--- § 110 (cont.) · Passkeys, simpler P2 (security review 2026-11-29). M1: "That wasn't me" (screen 6a) only on a browser
+-- § 111 (cont.) · Passkeys, simpler P2 (security review 2026-11-29). M1: "That wasn't me" (screen 6a) only on a browser
 -- that raced — it took an 'add' challenge before the first passkey was saved; a session opened after sees no screen and
 -- deletes nothing. L2: typing a code on a browser holding no allowed request spends no try, so another session can't
 -- lock the person out of their own window. Undone at the end.
@@ -7830,24 +7914,24 @@ insert into audit_events (tenant_id, actor_user_id, actor_kind, action, target, 
 do $$ declare U uuid := 'a1080000-0000-0000-0000-000000000012'; late uuid := 'c1080000-0000-0000-0000-00000000ff02';
   raced uuid := 'c1080000-0000-0000-0000-00000000ff03'; ok boolean; i int; begin
   -- M1: a session opened after the save
-  if app_partner_pk_state(U, late)->'fresh' <> 'null'::jsonb then raise exception 'FAIL: 110 a later session is shown "A passkey was saved for you"'; end if;
+  if app_partner_pk_state(U, late)->'fresh' <> 'null'::jsonb then raise exception 'FAIL: 111 a later session is shown "A passkey was saved for you"'; end if;
   begin perform app_partner_pk_disown(U, late); ok := true; exception when sqlstate 'P0001' then ok := sqlerrm <> 'not_found'; end;
-  if ok then raise exception 'FAIL: 110 a later session disowned the first passkey'; end if;
-  if (select count(*) from partner_passkeys where partner_member_id = 'c1080000-0000-0000-0000-0000000001a1') <> 1 then raise exception 'FAIL: 110 the passkey went'; end if;
+  if ok then raise exception 'FAIL: 111 a later session disowned the first passkey'; end if;
+  if (select count(*) from partner_passkeys where partner_member_id = 'c1080000-0000-0000-0000-0000000001a1') <> 1 then raise exception 'FAIL: 111 the passkey went'; end if;
   -- the browser that raced: its 'add' challenge came before the save
   insert into partner_webauthn_challenges (partner_member_id, user_id, session_id, purpose, challenge, expires_at)
     values ('c1080000-0000-0000-0000-0000000001a1', U, raced, 'add', repeat('r', 43), now() + interval '5 minutes');
-  if app_partner_pk_state(U, raced)->'fresh'->>'name' is distinct from 'Winner' then raise exception 'FAIL: 110 the raced browser is not shown screen 6a'; end if;
+  if app_partner_pk_state(U, raced)->'fresh'->>'name' is distinct from 'Winner' then raise exception 'FAIL: 111 the raced browser is not shown screen 6a'; end if;
   perform app_partner_pk_disown(U, raced);
-  if (select count(*) from partner_passkeys where partner_member_id = 'c1080000-0000-0000-0000-0000000001a1') <> 0 then raise exception 'FAIL: 110 the raced browser could not disown'; end if;
+  if (select count(*) from partner_passkeys where partner_member_id = 'c1080000-0000-0000-0000-0000000001a1') <> 0 then raise exception 'FAIL: 111 the raced browser could not disown'; end if;
   -- L2: eleven codes from a browser with nothing allowed: all false, none counted, the person's own window still open
   for i in 1..11 loop
-    if app_partner_pk_redeem(U, late, repeat('a', 64)) then raise exception 'FAIL: 110 a code worked with nothing allowed'; end if;
+    if app_partner_pk_redeem(U, late, repeat('a', 64)) then raise exception 'FAIL: 111 a code worked with nothing allowed'; end if;
   end loop;
-  if (select count(*) from partner_passkey_tries where user_id = U and kind = 'approve') <> 0 then raise exception 'FAIL: 110 a browser with nothing allowed spent tries'; end if;
+  if (select count(*) from partner_passkey_tries where user_id = U and kind = 'approve') <> 0 then raise exception 'FAIL: 111 a browser with nothing allowed spent tries'; end if;
   insert into partner_passkey_requests (partner_member_id, user_id, session_id, expires_at, code_hash, allowed_at, allowed_by, approved_kind)
     values ('c1080000-0000-0000-0000-0000000001a1', U, raced, now() + interval '1 day', repeat('b', 64), now(), 'a1080000-0000-0000-0000-000000000099', 'staff');
-  if not app_partner_pk_redeem(U, raced, repeat('b', 64)) then raise exception 'FAIL: 110 the right code on the browser that asked was refused'; end if;
+  if not app_partner_pk_redeem(U, raced, repeat('b', 64)) then raise exception 'FAIL: 111 the right code on the browser that asked was refused'; end if;
 end $$;
 rollback;
-\echo 'tenancy proof — all checks passed (through § 110)'
+\echo 'tenancy proof — all checks passed (through § 111)'

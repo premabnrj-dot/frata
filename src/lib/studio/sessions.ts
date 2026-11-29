@@ -2,13 +2,13 @@ import 'server-only'
 import { after } from 'next/server'
 import { and, desc, eq, isNull, sql } from 'drizzle-orm'
 import { budgetFor, studioCaps } from '@/domains/studio/spend'
-import { LINE_MAX, studioMessages, studioSessions, studioTurns } from '@/lib/db/schema-studio'
+import { LINE_MAX, studioSessions, studioTurns } from '@/lib/db/schema-studio'
 import { LIMITS, withinLimit } from '@/lib/db/rate-limit'
 import { studioOpen } from '@/lib/env'
 import { errName } from '@/lib/log'
 import { buildKeyLimitOk, buildKeyUncount, mintBuildKey } from '@/lib/storefront-api/build-keys'
 import { withTenant } from '@/lib/db/tenant'
-import { partnerLinks } from '@/lib/db/schema-partners'
+import { storefrontKeys } from '@/lib/db/schema-storefront-api'
 import { system } from '@/lib/db/partner-credits'
 import { creditsFor, LIMITS as CREDIT_LIMITS, microUsdFor, rateUsable } from '@/domains/studio/credits'
 import type { MicroUsd } from '@/domains/money/usd'
@@ -80,8 +80,9 @@ export const turnCeilingFor = (ceilingMicroUsd: MicroUsd, reserved: number, rate
 async function holdCredits(auth: StudioOk, ceiling: MicroUsd): Promise<{ ok: true; useId: string; ceiling: MicroUsd } | { ok: false; why: SendWhy }> {
   const rate = await system.rateLatest().catch((e) => { console.error('[studio] rate', errName(e)); return null })
   if (!rate || !rateUsable(rate.day, new Date())) return { ok: false, why: 'rate' }
-  const [link] = await withTenant(auth.tenantId, (tx) => tx.select({ id: partnerLinks.id }).from(partnerLinks)
-    .where(and(eq(partnerLinks.tenantId, auth.tenantId), isNull(partnerLinks.removedAt)))).catch((e) => { console.error('[studio] link', errName(e)); return [] })
+  // The bound partner's live link, read in the person's own bind (V3b K7: a Builder reads no partner_links).
+  const link = await withStudio(auth, async (tx) => one<{ id: string | null }>(await tx.execute(sql`select app_studio_link() as id`))?.id ?? null)
+    .then((id) => (id ? { id } : null), (e) => { if (!(e instanceof StudioUnbound)) console.error('[studio] link', errName(e)); return null })
   if (!link) return { ok: false, why: 'closed' }
   const r = await reserveCredits({ userId: auth.userId, sessionId: auth.authSession, stepup: auth.partnerHash },
     { linkId: link.id, kind: 'turn', what: 'edit', estimate: turnEstimate(ceiling, rate.rateE4), least: CREDIT_LIMITS.turnLeast })
@@ -125,7 +126,7 @@ export async function send(auth: StudioOk, raw: string, deps: Deps = DEFAULT): P
   const ceiling = held.ceiling
   let opened: Opened
   try {
-    opened = await withStudio(auth, async (tx, partnerId) => {
+    opened = await withStudio(auth, async (tx) => {
       await tx.execute(sql`set local lock_timeout = '2s'`)
       const [open] = await tx.select({ id: studioSessions.id, runtimeId: studioSessions.runtimeId }).from(studioSessions)
         .where(and(eq(studioSessions.tenantId, auth.tenantId), eq(studioSessions.userId, auth.userId), isNull(studioSessions.endedAt)))
@@ -150,7 +151,7 @@ export async function send(auth: StudioOk, raw: string, deps: Deps = DEFAULT): P
       // The turn opens holding its credit use, or not at all (V3b K5, security L3: the database refuses 'no_credits').
       const turnId = one<{ id: string }>(await tx.execute(sql`select app_studio_open_turn(${sessionId}::uuid, ${ceiling}::bigint,
         ${caps.personDay}::bigint, ${caps.platformDay}::bigint, ${caps.openSessions}::integer, ${held.useId}::uuid) as id`))!.id
-      await tx.insert(studioMessages).values({ tenantId: auth.tenantId, partnerId, sessionId, kind: 'person', text })
+      await tx.execute(sql`select app_studio_say(${sessionId}::uuid, ${text})`)
       const s = await spendOf(tx, sessionId)
       const b = budgetFor({ ...s, ceiling, floor: caps.floor })
       return { sessionId, turnId, runtimeId, budgetCents: b.ok ? b.cents : 0, pausedBefore, fresh }
@@ -208,13 +209,28 @@ async function start(auth: StudioOk, o: Opened, deps: Deps, deadline: number): P
     one<{ ok: boolean }>(await tx.execute(sql`select app_studio_set_vendor(${o.sessionId}::uuid, ${kind}, ${value}) as ok`))?.ok === true).catch(() => false)
   // 1. The build key, minted and recorded on the session in one transaction (its row before any vault call).
   const limited = await buildKeyLimitOk(auth.tenantId)
-  const minted = await withStudio(auth, async (tx) => {
-    const m = await mintBuildKey(tx, { tenantId: auth.tenantId, userId: auth.userId, email: auth.email, role: 'partner', support: false }, { purpose: 'session', name: 'Studio session', limited })
-    if (!m.ok) return null
-    const ok = one<{ ok: boolean }>(await tx.execute(sql`select app_studio_set_key(${o.sessionId}::uuid, ${m.id}::uuid) as ok`))?.ok === true
-    if (!ok) throw new Error('studio: key not recorded')
-    return m.key
-  }).catch((e) => { console.error('[studio] key', errName(e)); return null })
+  const maker = { tenantId: auth.tenantId, userId: auth.userId, email: auth.email, role: 'partner' as const, support: false }
+  // A Builder is bound first (tenancy audit 2026-11-29, LOW: never a key minted for a person the database won't bind).
+  const builderBound = auth.builder ? await withStudio(auth, async () => true).catch(() => false) : true
+  if (!builderBound) return { ok: false, runtimeId: null }
+  const minted = auth.builder
+    // A Builder's session key is minted as the partner (orchestrator 2026-11-29, K7 call 2; draft-read only), on the app's
+    // login, then recorded in the Builder's own bind; a key not recorded is revoked at once.
+    ? await withTenant(auth.tenantId, (tx) => mintBuildKey(tx, maker, { purpose: 'session', name: 'Studio session', limited })).then(async (m) => {
+        if (!m.ok) return null
+        const ok = await withStudio(auth, async (tx) => one<{ ok: boolean }>(await tx.execute(sql`select app_studio_set_key(${o.sessionId}::uuid, ${m.id}::uuid) as ok`))?.ok === true).catch(() => false)
+        if (ok) return m.key
+        await withTenant(auth.tenantId, (tx) => tx.update(storefrontKeys).set({ revokedAt: sql`now()`, revokedBy: sql`${storefrontKeys.createdBy}` })
+          .where(and(eq(storefrontKeys.tenantId, auth.tenantId), eq(storefrontKeys.id, m.id)))).catch((e) => console.error('[studio] key revoke', errName(e)))
+        return null
+      }).catch((e) => { console.error('[studio] key', errName(e)); return null })
+    : await withStudio(auth, async (tx) => {
+      const m = await mintBuildKey(tx, maker, { purpose: 'session', name: 'Studio session', limited })
+      if (!m.ok) return null
+      const ok = one<{ ok: boolean }>(await tx.execute(sql`select app_studio_set_key(${o.sessionId}::uuid, ${m.id}::uuid) as ok`))?.ok === true
+      if (!ok) throw new Error('studio: key not recorded')
+      return m.key
+    }).catch((e) => { console.error('[studio] key', errName(e)); return null })
   if (!minted) { if (limited) await buildKeyUncount(auth.tenantId).catch(() => {}); return { ok: false, runtimeId: null } }
   // 2. The vault holding it, then its id (a vault not recorded is deleted here).
   if (late()) return { ok: false, runtimeId: null }

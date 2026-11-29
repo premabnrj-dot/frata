@@ -51,6 +51,8 @@ async function mark(auth: StudioOk, id: string, set: Partial<typeof studioPropos
 export type ApplyResult = { ok: true; sent?: true } | { ok: false; error: string }
 
 export async function applyProposal(auth: StudioOk, id: string, version: number | null): Promise<ApplyResult> {
+  // A Builder's cards are read-only (V3b K7: no shop.build; the buttons are hidden too).
+  if (auth.builder) return { ok: false, error: GONE }
   const p = await proposalOf(auth, id)
   if (!p || p.decided) return { ok: false, error: GONE }
   // saveBrand finds its store again (requireMember, cached for this request): it must be the one Studio bound.
@@ -97,6 +99,7 @@ async function markSent(auth: StudioOk, id: string, change: string): Promise<voi
 
 /** "Not this": the card is set aside; nothing on the store changes. */
 export async function dismissProposal(auth: StudioOk, id: string): Promise<{ ok: boolean }> {
+  if (auth.builder) return { ok: false }
   const p = await proposalOf(auth, id)
   if (!p) return { ok: false }
   await mark(auth, id, { dismissedAt: new Date() })

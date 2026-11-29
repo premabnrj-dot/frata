@@ -4,7 +4,7 @@ import type { Sql } from 'postgres'
 
 export type StudioFixture = {
   tenant: string; partner: string; member: string; user: string; browser: string; staffStepup: string; partnerStepup: string
-  auth: { ok: true; userId: string; email: string; tenantId: string; tenantName: string; authSession: string; staffHash: string; partnerHash: string }
+  auth: { ok: true; userId: string; email: string; tenantId: string; tenantName: string; authSession: string; staffHash: string; partnerHash: string; builder: boolean }
 }
 
 export async function makeStudioStore(su: Sql, stamp: string): Promise<StudioFixture> {
@@ -33,7 +33,7 @@ export async function makeStudioStore(su: Sql, stamp: string): Promise<StudioFix
   await su`insert into fx_rates (day, rate_e4, source) values ((now() at time zone 'Asia/Kolkata')::date, 941997, 'manual') on conflict (day) do nothing`
   return {
     tenant: t.id, partner: p.id, member: pm.id, user: u.u, browser: u.b, staffStepup: ss.id, partnerStepup: ps.id,
-    auth: { ok: true, userId: u.u, email, tenantId: t.id, tenantName: 'Int Studio', authSession: u.b, staffHash: 'sh-' + stamp, partnerHash: 'ph-' + stamp },
+    auth: { ok: true, userId: u.u, email, tenantId: t.id, tenantName: 'Int Studio', authSession: u.b, staffHash: 'sh-' + stamp, partnerHash: 'ph-' + stamp, builder: false },
   }
 }
 
@@ -51,5 +51,5 @@ export async function addLead(su: Sql, f: StudioFixture, stamp: string): Promise
   await su`insert into staff_stepups (user_id, session_id, passkey_id, token_hash, expires_at) values (${u.u}, ${u.b}, ${sk.id}, ${'shl-' + stamp}, now() + interval '1 hour')`
   const [pk] = await su<[{ id: string }]>`insert into partner_passkeys (partner_member_id, user_id, credential_id, public_key, name) values (${pm.id}, ${u.u}, ${'intlp-' + stamp}, 'k', 'Int') returning id`
   await su`insert into partner_stepups (partner_member_id, user_id, session_id, passkey_id, token_hash, expires_at) values (${pm.id}, ${u.u}, ${u.b}, ${pk.id}, ${'phl-' + stamp}, now() + interval '1 hour')`
-  return { ok: true, userId: u.u, email, tenantId: f.tenant, tenantName: 'Int Studio', authSession: u.b, staffHash: 'shl-' + stamp, partnerHash: 'phl-' + stamp }
+  return { ok: true, userId: u.u, email, tenantId: f.tenant, tenantName: 'Int Studio', authSession: u.b, staffHash: 'shl-' + stamp, partnerHash: 'phl-' + stamp, builder: false }
 }
