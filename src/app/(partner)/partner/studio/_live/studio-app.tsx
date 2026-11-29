@@ -89,7 +89,7 @@ export function StudioApp({ store, storeId, chat: first, credits, design, empty,
     const r = await sendAction({ text: words, store: storeId })
     if (!r.ok && r.why === 'moved') return reload()
     if (!r.ok) {
-      const line = refusedWords(r.why, credits.owner ? null : credits.ownerFirst)
+      const line = refusedWords(r.why, credits.owner ? null : credits.ownerFirst, credits.owner && !credits.linkId)
       setDayLimit(r.why === 'person_day' || r.why === 'platform_day')
       // A Send that became a turn (and failed on our side) is in the chat now: the box is cleared for the next one.
       if (r.why === 'start' || r.why === 'send' || r.why === 'budget') setText('')
@@ -158,7 +158,7 @@ export function StudioApp({ store, storeId, chat: first, credits, design, empty,
       </div>
       {refused ? <div className="flex flex-wrap items-center justify-between gap-2">
         <FieldError name="ask" message={refused} />
-        {why && credits.owner ? <RefusalAction why={why} linkId={credits.linkId} /> : null}
+        {why && credits.owner ? <RefusalAction why={why} linkId={credits.linkId} onDone={() => { setRefused(null); setWhy(null) }} /> : null}
       </div> : null}
     </form>
   )

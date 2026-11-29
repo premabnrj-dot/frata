@@ -62,7 +62,7 @@ const GST = (taxable: number) => withGst(paise(taxable)) - taxable
 type Pay = { state: 'idle' } | { state: 'busy' } | { state: 'waiting'; amount: number } | { state: 'late' } | { state: 'declined' } | { state: 'refunding' }
 
 /** Opens Checkout on a server-made order, then asks the server what the gateway says, for up to 5 minutes. */
-function usePay(done: (credits: string) => string) {
+function usePay(done: (credits: string) => string, onAdded?: () => void) {
   const router = useRouter(), toast = useToast()
   const [pay, setPay] = useState<Pay>({ state: 'idle' })
   const [error, setError] = useState<string | null>(null)
@@ -85,7 +85,7 @@ function usePay(done: (credits: string) => string) {
       for (;;) {
         const r = await confirmBuyAction(s.purchaseId)
         if (!r.ok) { setPay({ state: 'idle' }); setError(r.error); return }
-        if (r.state === 'added') { setPay({ state: 'idle' }); close(); toast.ok(done(''), {}); settle(router); return }
+        if (r.state === 'added') { setPay({ state: 'idle' }); close(); toast.ok(done(''), {}); settle(router); onAdded?.(); return }
         if (!live.current) { settle(router); return } // the dialog was closed: the page shows the credits once they land
         if (r.state === 'declined') { setPay({ state: 'declined' }); return }
         if (r.state === 'refunding') { setPay({ state: 'refunding' }); return }
@@ -131,7 +131,9 @@ const payError = (pay: Pay, error: string | null) =>
 
 // ── Buy credits (22 Nov page; phone: a sheet) ───────────────────────────────────────────────────────────────────────
 
-export function BuyCredits({ label = 'Buy credits', size = 'sm', variant = 'primary', startOpen = false, detailsFirst = false }: { label?: string; size?: 'sm' | 'default'; variant?: 'primary' | 'secondary'; startOpen?: boolean
+export function BuyCredits({ label = 'Buy credits', size = 'sm', variant = 'primary', startOpen = false, detailsFirst = false, onDone }: { label?: string; size?: 'sm' | 'default'; variant?: 'primary' | 'secondary'; startOpen?: boolean
+  /** Called once the credits have landed (Studio clears its refusal). */
+  onDone?: () => void
   /** No invoice details yet: Buy credits opens "Invoices go to" first, then the purchase (as drawn). */
   detailsFirst?: boolean }) {
   const [needDetails, setNeedDetails] = useState(detailsFirst)
@@ -144,7 +146,7 @@ export function BuyCredits({ label = 'Buy credits', size = 'sm', variant = 'prim
   const n = any ? Number(typed.replace(/\D/g, '')) || 0 : PACK.credits
   const taxable = any ? n * CREDIT_PRICE : PACK.price
   const total = taxable + GST(taxable)
-  const { pay, error, run, reset, checkout } = usePay(() => `${n.toLocaleString('en-IN')} credits added.`)
+  const { pay, error, run, reset, checkout } = usePay(() => `${n.toLocaleString('en-IN')} credits added.`, onDone)
   const close = () => { setOpen(false); reset(); setField(null) }
   const go = () => {
     if (any && !typedCreditsValid(n)) { setField(`Enter ${TYPED_MIN} to ${TYPED_MAX.toLocaleString('en-IN')} credits.`); typedRef.current?.focus(); return }
@@ -273,12 +275,12 @@ export function ChangePlan({ to, from, credits, label, variant = 'primary' }: { 
 
 // ── Client budgets ──────────────────────────────────────────────────────────────────────────────────────────────────
 
-export function RaiseBudget({ linkId, client, variant }: { linkId: string; client?: string; variant?: 'primary' | 'secondary' }) {
+export function RaiseBudget({ linkId, client, variant, onDone }: { linkId: string; client?: string; variant?: 'primary' | 'secondary'; onDone?: () => void }) {
   const router = useRouter(), toast = useToast()
   const [busy, setBusy] = useState(false)
   return <Button size="sm" variant={variant} busy={busy} onClick={async () => {
     setBusy(true); const r = await freshly(() => raiseBudgetAction({ linkId })); setBusy(false)
-    if (!r.ok) { toast.error(r.error); return } toast.ok(r.text); settle(router)
+    if (!r.ok) { toast.error(r.error); return } toast.ok(r.text); settle(router); onDone?.()
   }} aria-label={client ? `Raise by 50 for ${client}` : undefined}>Raise by 50</Button>
 }
 

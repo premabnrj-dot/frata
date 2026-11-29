@@ -303,6 +303,7 @@ export default {
         await chat.getByText('This client’s budget is used up.').waitFor()
         await chat.getByRole('button', { name: 'Raise by 50' }).click()
         await p.getByText(/budget is now \d+ credits/).first().waitFor()
+        await chat.getByText('This client’s budget is used up.').waitFor({ state: 'detached' }) // the refusal clears once the raise lands
         await p.screenshot({ path: 'e2e/.out/99-studio-agent-k3-budget.png' })
       } finally { await db`delete from partner_client_budgets where partner_id = ${PID} and link_id = ${lk.id}` }
     })

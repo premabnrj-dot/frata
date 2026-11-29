@@ -15,8 +15,8 @@ const wait = (label: string) => () => <Button size="sm" variant="secondary" disa
 const Buy = dynamic(() => import('../../(workspace)/credits/credits-parts').then((m) => m.BuyCredits), { ssr: false, loading: wait(`Buy ${PACK.credits} credits`) })
 const Raise = dynamic(() => import('../../(workspace)/credits/credits-parts').then((m) => m.RaiseBudget), { ssr: false, loading: wait('Raise by 50') })
 
-export function RefusalAction({ why, linkId }: { why: string; linkId: string | null }) {
-  if (why === 'balance') return <Buy label={`Buy ${PACK.credits} credits`} variant="secondary" />
-  if (why === 'client_budget' && linkId) return <Raise linkId={linkId} variant="secondary" />
+export function RefusalAction({ why, linkId, onDone }: { why: string; linkId: string | null; onDone: () => void }) {
+  if (why === 'balance') return <Buy label={`Buy ${PACK.credits} credits`} variant="secondary" onDone={onDone} />
+  if (why === 'client_budget' && linkId) return <Raise linkId={linkId} variant="secondary" onDone={onDone} />
   return null
 }
