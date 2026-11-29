@@ -82,7 +82,7 @@ export async function withActor<T>(actor: BuilderActor, cap: Capability, work: (
 }
 
 /** Studio for a Builder (V3b K7): the one READ-WRITE transaction a Builder opens, because a Studio read writes its bind
- *  row and a Send runs Studio's definers. frata_builder holds no INSERT, UPDATE or DELETE on any Studio table (drizzle/0187),
+ *  row and a Send runs Studio's definers. frata_builder holds no INSERT, UPDATE or DELETE on any Studio table (drizzle/0189),
  *  so its writes are the definers' alone. Called only by src/lib/studio/with-studio.ts (check:capabilities). */
 export async function withStudioActor<T>(actor: BuilderActor, work: (tx: Tx) => Promise<T>): Promise<T> {
   assertCan(actor, 'studio.use')

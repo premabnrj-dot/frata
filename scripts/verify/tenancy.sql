@@ -6785,7 +6785,7 @@ do $$ begin
     raise exception 'FAIL: 109 a members row named another person''s membership'; exception when foreign_key_violation then null; end;
 end $$;
 rollback;
--- § 110 · V3b K7 (drizzle/0187; docs/plans/2026-11-24-v3b-first.md § K7). A partner's Builder in Studio: only while the
+-- § 110 · V3b K7 (drizzle/0189; docs/plans/2026-11-24-v3b-first.md § K7). A partner's Builder in Studio: only while the
 -- partners switch is on, assigned to the store, with a live partner step-up; as frata_builder it binds, makes its own
 -- session, says its line and reads its own rows' named columns; never a vendor id, never a write by hand, never a turn
 -- without credits; an unassigned Builder binds nothing.
