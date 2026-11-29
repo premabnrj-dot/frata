@@ -165,6 +165,21 @@ export default {
         assert.equal(big.status, 413)
       })
 
+      await t.step('Passkeys, simpler P1: one staff passkey opens the partner workspace too (one way)', async () => {
+        const [{ id: pid }] = await db`insert into partners (user_id, email, name, phone, city, brands_now, terms_version, agreed_at, approved_at)
+          values (${F.id}, ${F.email}, 'Meera Partners', '919800000175', 'Pune', '0', 1, now(), now()) returning id`
+        await db`insert into partner_members (partner_id, user_id, email, role, accepted_at) values (${pid}, ${F.id}, ${F.email}, 'owner', now())`
+        await meera.p.goto(CONSOLE + '/partner')
+        await meera.p.getByRole('heading', { name: 'Confirm it’s you' }).waitFor()
+        await meera.p.getByRole('button', { name: 'No passkey here?' }).click()
+        await meera.p.getByRole('list', { name: 'Your passkeys' }).getByText('Staff', { exact: true }).first().waitFor()
+        await meera.p.screenshot({ path: t.out('partner-staff-list') })
+        await meera.p.getByRole('button', { name: 'Use another device' }).click()
+        await until(async () => (await db`select count(*)::int n from partner_stepups where user_id = ${F.id} and staff_stepup_id is not null and passkey_id is null`)[0].n === 1, 15_000)
+        await meera.p.getByRole('heading', { name: 'Confirm it’s you' }).waitFor({ state: 'detached', timeout: 15_000 })
+        assert.equal((await db`select count(*)::int n from partner_passkeys where user_id = ${F.id}`)[0].n, 0, 'no partner passkey was needed')
+      })
+
       await t.step('Sign-out ends the step-up; phone width: the gate fits', async () => {
         const before = (await db`select count(*)::int n from staff_stepups where user_id = ${F.id}`)[0].n
         assert.ok(before >= 1)
@@ -189,6 +204,8 @@ export default {
         assert.equal(await phone.p.evaluate(() => document.activeElement?.tagName), 'H1', 'back from the ask flow, focus is on the heading')
       })
     } finally {
+      await db`delete from partner_members where partner_id in (select id from partners where user_id = ${F.id} and name = 'Meera Partners')`
+      await db`delete from partners where user_id = ${F.id} and name = 'Meera Partners'`
       await db`delete from platform_staff where user_id in (${O.id}, ${USERS.accountant.id})`
       await db`delete from staff_passkeys where user_id = ${F.id}`
     }
