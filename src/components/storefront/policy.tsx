@@ -1,4 +1,5 @@
-import { FACT_LABEL, renderPolicy, type Piece, type PolicyFacts, type PolicyPage } from '@/domains/policies/render'
+import { FACT_LABEL, type PolicyFacts, type PolicyPage, type PolicySection } from '@/domains/policies/render'
+import { policyDoc } from '@/domains/policies/doc'
 import { formatInr } from '@/lib/format'
 import { paise } from '@/domains/money/paise'
 
@@ -10,21 +11,24 @@ import { POLICY_TITLE } from './policy-titles'
 export { POLICY_TITLE }
 const inr = (p: number) => formatInr(paise(p))
 
-export function Pieces({ paragraphs, shopper = false }: { paragraphs: Piece[][]; shopper?: boolean }) {
+/** A page's sections: a heading as <h2>, each paragraph a <p> whose single newlines stay line breaks (own words). Text
+ *  only, never markup: an owner's "<script>" is drawn as those characters (S5a·3). */
+export function Sections({ sections, shopper = false }: { sections: PolicySection[]; shopper?: boolean }) {
   return (
     <>
-      {paragraphs.map((para, i) => (
-        <p key={i}>{para.map((p, j) => ('text' in p ? <span key={j}>{p.text}</span>
-          : p.value === null ? (shopper ? null : <span key={j} className="rounded-sm bg-danger px-1 text-danger-text">add your {FACT_LABEL[p.fact]}</span>)
-          : shopper ? <span key={j}>{p.value}</span> : <span key={j} className="rounded-sm bg-store-chip px-0.5">{p.value}</span>))}</p>
-      ))}
+      {sections.flatMap((s, i) => [
+        ...(s.heading ? [<h2 key={`h${i}`} className="pt-2 text-xl" style={{ fontFamily: 'var(--store-display)' }}>{s.heading}</h2>] : []),
+        ...s.paragraphs.map((para, j) => (
+          <p key={`${i}-${j}`} className="whitespace-pre-line">{para.map((p, k) => ('text' in p ? <span key={k}>{p.text}</span>
+            : p.value === null ? (shopper ? null : <span key={k} className="rounded-sm bg-danger px-1 text-danger-text">add your {FACT_LABEL[p.fact]}</span>)
+            : shopper ? <span key={k}>{p.value}</span> : <span key={k} className="rounded-sm bg-store-chip px-0.5">{p.value}</span>))}</p>
+        )),
+      ])}
     </>
   )
 }
 
-/** The body of one policy page: the merchant's own text if they rewrote it, else written from Settings. */
+/** The body of one policy page: the merchant's own words if they wrote some, else written from Settings (policyDoc). */
 export function PolicyBody({ page, facts, override, shopper = false }: { page: PolicyPage; facts: PolicyFacts; override?: string | null; shopper?: boolean }) {
-  return override
-    ? <>{override.split(/\n{2,}/).map((p, i) => <p key={i} className="whitespace-pre-line">{p}</p>)}</>
-    : <Pieces paragraphs={renderPolicy(page, facts, inr)} shopper={shopper} />
+  return <Sections sections={policyDoc(page, facts, override, inr).sections} shopper={shopper} />
 }

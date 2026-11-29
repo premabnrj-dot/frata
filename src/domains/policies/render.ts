@@ -93,6 +93,12 @@ export const FACT_LABEL: Record<FactKey, string> = {
 
 /** A run of text, or a fact from settings — `value` null when the merchant has not filled it in. */
 export type Piece = { text: string } | { fact: FactKey; value: string | null }
+/** A part of a page (S5a·3): its heading (null for the part the page's own title heads) and its paragraphs of pieces. */
+export type PolicySection = { heading: string | null; paragraphs: Piece[][] }
+
+/** Every paragraph of a page, in order, for a reader that needs paragraphs only (gaps, the FAQ, plain text). */
+export const paragraphsOf = (sections: readonly PolicySection[]): Piece[][] => sections.flatMap((s) => s.paragraphs)
+const one = (paragraphs: Piece[][]): PolicySection[] => [{ heading: null, paragraphs }]
 
 const fact = (key: FactKey, value: string | null | undefined): Piece => ({ fact: key, value: value && value.trim() ? value.trim() : null })
 const t = (text: string): Piece => ({ text })
@@ -100,22 +106,28 @@ const t = (text: string): Piece => ({ text })
 /** What a returned item must be, by what the shop sells (a mixed shop gets each line that applies): the category packs'. */
 const condition = (sells: readonly string[]): string => returnLines(sells).join(' ')
 
-/** Each page as paragraphs of pieces. `inr` formats paise; injected so this stays pure and shares the console's formatting. */
-export function renderPolicy(page: PolicyPage, f: PolicyFacts, inr: (paise: number) => string): Piece[][] {
+/** Each page as sections of paragraphs of pieces. `inr` formats paise; injected so this stays pure and shares the
+ *  console's formatting. Four pages are one section with no heading; Returns adds "Questions" (S5a·3, plan § Words). */
+export function renderPolicy(page: PolicyPage, f: PolicyFacts, inr: (paise: number) => string): PolicySection[] {
   const phone = (p: string) => (p ? `+91 ${p.slice(0, 5)} ${p.slice(5)}` : '')
   switch (page) {
-    case 'returns':
-      if (f.returnKind === 'none') return [
+    case 'returns': {
+      const questions: PolicySection = { heading: 'Questions', paragraphs: [
+        [t('Write to our grievance officer, '), fact('grievance_officer', f.grievanceName), t(', at '), fact('grievance_email', f.grievanceEmail), t('.')],
+      ] }
+      if (f.returnKind === 'none') return [{ heading: null, paragraphs: [
         [t('Items cannot be returned or exchanged unless they arrive damaged, faulty or not what you ordered. Then write to '), fact('care_email', f.supportEmail), t(' within 48 hours of delivery with a photo, and we will replace the item or refund you in full.')],
-      ]
-      return [
-        [t('You can ask for '), t({ exchange_or_refund: 'an exchange or a refund', exchange_only: 'an exchange', refund_only: 'a refund' }[f.returnKind]), t(' within '), fact('return_window', `${f.returnDays} days`), t(' of delivery. '), t(condition(f.sells))],
-        [t('Write to '), fact('care_email', f.supportEmail), t(' with your order number. We arrange the pickup where the courier serves your pincode.')],
+      ] }, questions]
+      return [{ heading: null, paragraphs: [
+        [t({ exchange_or_refund: 'You can return or exchange an item within ', exchange_only: 'You can exchange an item within ', refund_only: 'You can return an item within ' }[f.returnKind]),
+          fact('return_window', `${f.returnDays} days`), t(' of delivery. '), t(condition(f.sells))],
+        [t('Write to '), fact('care_email', f.supportEmail), t(' with your order number. We pick it up from your address where the courier serves your PIN code.')],
         ...(f.returnKind !== 'exchange_only' ? [[t('We send your refund within '), fact('refund_time', refundTimeWords(f.refundDays)), t(' of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.')]] : []),
         [t('Damaged, faulty or wrong items are always taken back, whatever the window.')],
-      ]
+      ] }, questions]
+    }
     case 'shipping':
-      if (f.zones?.length) return [
+      if (f.zones?.length) return one([
         [t('We dispatch within '), fact('dispatch_time', `${f.dispatchDays} working day${f.dispatchDays === 1 ? '' : 's'}`), t('. Delivery cost and time depend on your PIN code.')],
         // One zone, short sentences (S5a·2b words review): "Delivery to {zone} costs {charge}, free above {amount}. It takes
         // {days}. You can pay on delivery on orders up to {limit}."
@@ -125,16 +137,16 @@ export function renderPolicy(page: PolicyPage, f: PolicyFacts, inr: (paise: numb
           ...(f.codOn && z.codOn ? [t('You can pay on delivery'), ...(z.codMax ? [t(' on orders up to '), fact('cod_limit', inr(z.codMax))] : []),
             ...(z.codCharge ? [t(', with a '), fact('cod_charge', inr(z.codCharge)), t(' charge')] : []), t('.')] : [t('Pay online.')])]),
         [t('The product page and checkout show the charge, the fee and the date for your PIN code before you order.')],
-      ]
-      return [
+      ])
+      return one([
         [t('We dispatch within '), fact('dispatch_time', `${f.dispatchDays} day${f.dispatchDays === 1 ? '' : 's'}`), t('. Delivery takes up to '), fact('metro_time', `${f.metroDays} days`), t(' to metro cities and up to '), fact('rest_time', `${f.restDays} days`), t(' elsewhere.')],
         [t('Shipping costs '), fact('shipping_charge', f.shippingFlat ? inr(f.shippingFlat) : 'nothing'),
           ...(f.shippingFlat && f.freeShippingAbove ? [t(', and is free on orders above '), fact('free_above', inr(f.freeShippingAbove))] : []), t('.')],
         ...(f.codOn ? [[t('Pay on delivery is available'), ...(f.codMax ? [t(' on orders up to '), fact('cod_limit', inr(f.codMax))] : []),
           ...(f.codCharge ? [t(', with a '), fact('cod_charge', inr(f.codCharge)), t(' charge shown before you order')] : []), t('.')]] : []),
-      ]
+      ])
     case 'privacy':
-      return [
+      return one([
         [fact('legal_name', f.legalName), t(f.countsVisits
           ? ' collects your name, phone number, email and address to deliver your order and to tell you about it, and asks before using them for anything else.'
           : ' collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.')],
@@ -144,24 +156,24 @@ export function renderPolicy(page: PolicyPage, f: PolicyFacts, inr: (paise: numb
           ? 'Online payments are handled by Razorpay; we never see your card or UPI details. We share your details with the courier that delivers your order. If you choose EkCode, we share them with EkCode too.'
           : 'Online payments are handled by Razorpay; we never see your card or UPI details. Your details are shared only with the courier that delivers your order.')],
         [t('To see, correct or delete what we hold about you, write to our grievance officer, '), fact('grievance_officer', f.grievanceName), t(', at '), fact('grievance_email', f.grievanceEmail), t('.')],
-      ]
+      ])
     case 'terms':
-      return [
+      return one([
         [t('This shop is run by '), fact('legal_name', f.legalName), t(', '), fact('registered_address', f.address), t('.')],
         [t('Prices are in Indian rupees and '), t(f.pricesIncludeGst ? 'include GST' : 'do not include GST, which is added at checkout'), t('. Every charge is shown before you place your order.')],
         [t('You can cancel an order at no charge until it is dispatched.')],
         [t('A complaint is acknowledged within 48 hours and resolved within a month. Write to '), fact('grievance_officer', f.grievanceName), t(' at '), fact('grievance_email', f.grievanceEmail), t('.')],
-      ]
+      ])
     case 'contact':
-      return [
+      return one([
         [fact('shop_name', f.shopName), t(' is run by '), fact('legal_name', f.legalName), t(', '), fact('registered_address', f.address), t('.')],
         [t('Customer care: '), fact('care_email', f.supportEmail), t(' · '), fact('care_phone', phone(f.supportPhone)), t('.')],
         [t('Grievance officer: '), fact('grievance_officer', f.grievanceName), ...(f.grievanceRole ? [t(`, ${f.grievanceRole}`)] : []), t(' · '), fact('grievance_email', f.grievanceEmail), t(' · '), fact('grievance_phone', phone(f.grievancePhone)), t('. A complaint is acknowledged within 48 hours and resolved within a month.')],
-      ]
+      ])
   }
 }
 
 /** The facts a page is missing, in the console's words, for "Missing details". */
-export function missingFacts(pieces: Piece[][]): string[] {
-  return [...new Set(pieces.flat().flatMap((p) => ('fact' in p && p.value === null ? [FACT_LABEL[p.fact]] : [])))]
+export function missingFacts(sections: readonly PolicySection[]): string[] {
+  return [...new Set(paragraphsOf(sections).flat().flatMap((p) => ('fact' in p && p.value === null ? [FACT_LABEL[p.fact]] : [])))]
 }

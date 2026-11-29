@@ -1,4 +1,4 @@
-import { renderPolicy, type Piece, type PolicyFacts, type PolicyPage } from './render'
+import { paragraphsOf, renderPolicy, type Piece, type PolicyFacts, type PolicyPage } from './render'
 
 // =============================================================================
 // FILE: src/domains/policies/answers.ts — an FAQ's answers that follow the shop's Settings (Theme Studio TS1a; one
@@ -19,7 +19,7 @@ export type Answer = { pieces: Piece[] } | { policy: PolicyPage } | null
 export function boundAnswer(kind: Bound, f: PolicyFacts, overrides: Partial<Record<PolicyPage, string | null>>, inr: (paise: number) => string): Answer {
   const page = BOUND_POLICY[kind]
   if (Object.hasOwn(overrides, page) && overrides[page]?.trim()) return { policy: page }
-  const paras = renderPolicy(page, f, inr)
+  const paras = paragraphsOf(renderPolicy(page, f, inr))
   const pick = kind === 'returns' ? paras[0]
     : kind === 'delivery' ? paras[0]
     // The flat page's "Pay on delivery is available…", or a zone's "…You can pay on delivery…" (S5a·2b's zone sentences).

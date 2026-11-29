@@ -41,4 +41,4 @@ export const factsFor = (sells: readonly string[]) => ({
   returnKind: 'exchange_or_refund' as const, returnDays: 7, refundDays: { min: 5, max: 7 }, shippingFlat: 7900, freeShippingAbove: 199900, dispatchDays: 2, metroDays: 4, restDays: 7,
   codOn: true, codMax: 300000, codCharge: 4900, pricesIncludeGst: true, sells,
 })
-export const LEAD = 'You can ask for an exchange or a refund within 7 days of delivery. '
+export const LEAD = 'You can return or exchange an item within 7 days of delivery. '

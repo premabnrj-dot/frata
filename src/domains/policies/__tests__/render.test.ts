@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EKCODE_PRIVACY, FACT_KEYS, FACT_LABEL, ekcodeLineMissing, missingFacts, policyState, POLICY_PAGES, renderPolicy, type PolicyFacts } from '../render'
+import { EKCODE_PRIVACY, FACT_KEYS, FACT_LABEL, ekcodeLineMissing, missingFacts, paragraphsOf, policyState, POLICY_PAGES, renderPolicy, type PolicyFacts, type PolicySection } from '../render'
 import { answerText, boundAnswer, type Bound } from '../answers'
 
 const inr = (p: number) => `₹${(p / 100).toLocaleString('en-IN')}`
@@ -9,7 +9,7 @@ const full: PolicyFacts = {
   returnKind: 'exchange_or_refund', returnDays: 7, refundDays: { min: 5, max: 7 }, shippingFlat: 7900, freeShippingAbove: 199900, dispatchDays: 2, metroDays: 4, restDays: 7,
   codOn: true, codMax: 300000, codCharge: 4900, pricesIncludeGst: true, sells: ['women', 'ethnic'],
 }
-const text = (pieces: ReturnType<typeof renderPolicy>) => pieces.map((para) => para.map((p) => ('text' in p ? p.text : p.value ?? `[${FACT_LABEL[p.fact]}]`)).join('')).join('\n')
+const text = (sections: PolicySection[]) => paragraphsOf(sections).map((para) => para.map((p) => ('text' in p ? p.text : p.value ?? `[${FACT_LABEL[p.fact]}]`)).join('')).join('\n')
 
 describe('renderPolicy', () => {
   it('follows the settings: change the shipping charge and the page changes', () => {
@@ -40,7 +40,7 @@ describe('renderPolicy', () => {
 
 describe('privacy while visits are counted (A·2)', () => {
   it('never says "nothing else" while visits are counted, and says what is counted', () => {
-    const text = (f: PolicyFacts) => renderPolicy('privacy', f, (p) => `₹${p}`).map((para) => para.map((x) => ('text' in x ? x.text : x.value)).join('')).join('\n')
+    const text = (f: PolicyFacts) => paragraphsOf(renderPolicy('privacy', f, (p) => `₹${p}`)).map((para) => para.map((x) => ('text' in x ? x.text : x.value)).join('')).join('\n')
     expect(text(full)).toContain('nothing else without asking you')
     const counting = text({ ...full, countsVisits: true })
     expect(counting).not.toContain('nothing else')
@@ -89,7 +89,9 @@ describe('policy words today (S5a·0)', () => {
   ]
   const sparse: Partial<PolicyFacts> = { legalName: '', address: ' ', supportPhone: '', grievanceName: '', grievanceEmail: '', grievancePhone: '' }
   // Facts in braces, so a run moving between text and fact shows; a missing fact as [its label].
-  const words = (pieces: ReturnType<typeof renderPolicy>) => pieces.map((para) => para.map((p) => ('text' in p ? p.text : p.value === null ? `[${FACT_LABEL[p.fact]}]` : `{${p.value}}`)).join(''))
+  // A heading as "## Heading" (S5a·3: Returns gains "Questions"; the other four pages are one section with none).
+  const words = (sections: PolicySection[]) => sections.flatMap((s) => [...(s.heading ? [`## ${s.heading}`] : []),
+    ...s.paragraphs.map((para) => para.map((p) => ('text' in p ? p.text : p.value === null ? `[${FACT_LABEL[p.fact]}]` : `{${p.value}}`)).join(''))])
   const KINDS = ['exchange_or_refund', 'exchange_only', 'refund_only', 'none'] as const
   for (const [page] of POLICY_PAGES) for (const returnKind of KINDS) for (const withZones of [false, true]) for (const offersEkcode of [false, true]) {
     it(`${page} · ${returnKind} · zones ${withZones ? 'on' : 'off'} · EkCode ${offersEkcode ? 'on' : 'off'}`, () => {
@@ -104,8 +106,9 @@ describe('FAQ answers follow the policy (S5a·0)', () => {
   const none = {}
   const said = (k: Bound) => { const r = boundAnswer(k, full, none, inr); return r && 'pieces' in r ? answerText(r.pieces) : r }
   it('returns, delivery and Pay on delivery answer with the policy’s own paragraph', () => {
-    expect(said('returns')).toBe(text([renderPolicy('returns', full, inr)[0]!]))
-    expect(said('delivery')).toBe(text([renderPolicy('shipping', full, inr)[0]!]))
+    expect(said('returns')).toBe('You can return or exchange an item within 7 days of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.')
+    expect(said('returns')).toBe(text(renderPolicy('returns', full, inr)).split('\n')[0])
+    expect(said('delivery')).toBe(text(renderPolicy('shipping', full, inr)).split('\n')[0])
     expect(said('cod')).toBe('Pay on delivery is available on orders up to ₹3,000, with a ₹49 charge shown before you order.')
     expect(boundAnswer('cod', { ...full, codOn: false }, none, inr)).toEqual({ pieces: [{ text: 'No. Every order is paid online when you place it.' }] })
     // With Delivery Zones, the first zone that takes Pay on delivery answers (S5a·2b's zone sentences).
@@ -126,7 +129,7 @@ describe('FAQ answers follow the policy (S5a·0)', () => {
 describe('facts are keyed (S5a·2)', () => {
   const zones = [{ name: 'Metro', charge: 5000, freeAbove: 199900, daysMin: 2, daysMax: 3, codOn: true, codCharge: 4900, codMax: 300000 }]
   const all = POLICY_PAGES.flatMap(([page]) => (['exchange_or_refund', 'exchange_only', 'refund_only', 'none'] as const).flatMap((returnKind) =>
-    [null, zones].flatMap((z) => [false, true].flatMap((offersEkcode) => renderPolicy(page, { ...full, returnKind, offersEkcode, zones: z }, inr).flat()))))
+    [null, zones].flatMap((z) => [false, true].flatMap((offersEkcode) => paragraphsOf(renderPolicy(page, { ...full, returnKind, offersEkcode, zones: z }, inr)).flat()))))
   it('every fact renderPolicy emits is one of FACT_KEYS, and every key is emitted somewhere', () => {
     const seen = new Set(all.flatMap((p) => ('fact' in p ? [p.fact] : [])))
     for (const k of seen) expect(FACT_KEYS).toContain(k)
@@ -137,7 +140,35 @@ describe('facts are keyed (S5a·2)', () => {
     const said = (refundDays: { min: number; max: number }) => text(renderPolicy('returns', { ...full, refundDays }, inr))
     expect(said({ min: 3, max: 4 })).toContain('We send your refund within 3–4 working days of getting the item back')
     expect(said({ min: 10, max: 10 })).toContain('We send your refund within 10 working days of getting the item back')
-    expect(renderPolicy('returns', full, inr).flat()).toContainEqual({ fact: 'refund_time', value: '5–7 working days' })
+    expect(paragraphsOf(renderPolicy('returns', full, inr)).flat()).toContainEqual({ fact: 'refund_time', value: '5–7 working days' })
     expect(said({ min: 3, max: 4 })).not.toMatch(/7 working days/)
+  })
+})
+
+// S5a·3: the returns page as drawn (plan § Words, mockup PO.ours), per kind: section 1 with no heading (the page's title
+// is the h1), then "Questions" with the grievance officer.
+describe('the returns page as drawn (S5a·3)', () => {
+  const page = (returnKind: PolicyFacts['returnKind']) => renderPolicy('returns', { ...full, returnKind, sells: ['women'] }, inr)
+    .map((s) => ({ heading: s.heading, paragraphs: s.paragraphs.map((para) => para.map((p) => ('text' in p ? p.text : `{${p.value}}`)).join('')) }))
+  const cond = 'Clothes, footwear and accessories must be unused, unwashed and with their tags.'
+  const start = 'Write to {hello@kesar.in} with your order number. We pick it up from your address where the courier serves your PIN code.'
+  const refund = 'We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.'
+  const damaged = 'Damaged, faulty or wrong items are always taken back, whatever the window.'
+  const questions = { heading: 'Questions', paragraphs: ['Write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.'] }
+  it('refunds only, exchanges or refunds, exchanges only, none', () => {
+    expect(page('refund_only')).toEqual([{ heading: null, paragraphs: [`You can return an item within {7 days} of delivery. ${cond}`, start, refund, damaged] }, questions])
+    expect(page('exchange_or_refund')).toEqual([{ heading: null, paragraphs: [`You can return or exchange an item within {7 days} of delivery. ${cond}`, start, refund, damaged] }, questions])
+    expect(page('exchange_only')).toEqual([{ heading: null, paragraphs: [`You can exchange an item within {7 days} of delivery. ${cond}`, start, damaged] }, questions])
+    expect(page('none')).toEqual([{ heading: null, paragraphs: ['Items cannot be returned or exchanged unless they arrive damaged, faulty or not what you ordered. Then write to {hello@kesar.in} within 48 hours of delivery with a photo, and we will replace the item or refund you in full.'] }, questions])
+  })
+  it('the four other pages are one section with no heading', () => {
+    for (const [p] of POLICY_PAGES) if (p !== 'returns') {
+      const s = renderPolicy(p, full, inr)
+      expect(s, p).toHaveLength(1)
+      expect(s[0]!.heading, p).toBeNull()
+    }
+  })
+  it('a missing grievance officer is a gap on Returns too', () => {
+    expect(missingFacts(renderPolicy('returns', { ...full, grievanceName: '' }, inr))).toEqual(['grievance officer'])
   })
 })

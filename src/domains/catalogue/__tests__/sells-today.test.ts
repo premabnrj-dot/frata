@@ -11,7 +11,7 @@ import { factsFor, LEAD, lines, TODAY } from './sells-today.rows'
 
 /** The returns page's first paragraph, whose last sentence is the condition (render.ts, private). */
 const returnsLead = (sells: readonly string[]) =>
-  renderPolicy('returns', factsFor(sells), (p) => `₹${p / 100}`)[0]!.map((p) => ('text' in p ? p.text : p.value ?? '')).join('')
+  renderPolicy('returns', factsFor(sells), (p) => `₹${p / 100}`)[0]!.paragraphs[0]!.map((p) => ('text' in p ? p.text : p.value ?? '')).join('')
 
 describe('what a sell list derives today', () => {
   it.each(TODAY)('%j', (sells, hsn, sized, presets, label, sample, returns) => {

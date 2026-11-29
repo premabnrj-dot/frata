@@ -28,7 +28,7 @@ const { SELLS, shopSettings } = await import('@/lib/db/schema')
 const { sampleSetFor } = await import('@/lib/themes/sample')
 
 const lead = (sells: readonly string[]) =>
-  renderPolicy('returns', factsFor(sells), (p) => `₹${p / 100}`)[0]!.map((p) => ('text' in p ? p.text : p.value ?? '')).join('')
+  renderPolicy('returns', factsFor(sells), (p) => `₹${p / 100}`)[0]!.paragraphs[0]!.map((p) => ('text' in p ? p.text : p.value ?? '')).join('')
 
 describe('a new pack flows through every reader', () => {
   it('the keys list it last; sign-up’s enum takes it', () => {

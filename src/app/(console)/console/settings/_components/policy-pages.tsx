@@ -15,8 +15,10 @@ import { Section } from '@/components/layout/section'
 import { OWNER_ONLY_WORDS } from '@/domains/settings/owner-only'
 
 const inr = (p: number) => formatInr(paise(p))
+// The page's words as the text an owner starts from: a heading as "# Heading" (ownSections reads it back, S5a·3).
 const asText = (page: PolicyPage, f: ShopFacts) =>
-  renderPolicy(page, f, inr).map((para) => para.map((p) => ('text' in p ? p.text : p.value ?? `[${FACT_LABEL[p.fact]}]`)).join('')).join('\n\n')
+  renderPolicy(page, f, inr).flatMap((s) => [...(s.heading ? [`# ${s.heading}`] : []),
+    ...s.paragraphs.map((para) => para.map((p) => ('text' in p ? p.text : p.value ?? `[${FACT_LABEL[p.fact]}]`)).join(''))]).join('\n\n')
 
 /**
  * The five pages: each follows the settings until the merchant rewrites it,
