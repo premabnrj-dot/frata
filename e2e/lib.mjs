@@ -38,10 +38,12 @@ export async function signedIn(browser, who = 'owner', opts = {}) {
   // JWT-shaped (HS256, so getClaims asks the fake's /user, as it would for a symmetric key); `who` names the person.
   const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
   const exp = Math.floor(Date.now() / 1000) + 3600
-  const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: u.id, who, role: 'authenticated', aud: 'authenticated', exp, session_id: sessionId })}.sig`
+  const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: u.id, email: u.email, who, role: 'authenticated', aud: 'authenticated', exp, session_id: sessionId })}.sig`
   const session = { access_token: token, refresh_token: 'r', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: u.id, email: u.email, aud: 'authenticated' } }
   await ctx.addCookies([{ name: 'sb-localhost-auth-token', value: 'base64-' + Buffer.from(JSON.stringify(session)).toString('base64url'), domain: 'localhost', path: '/' }])
   ctx.frrataSession = sessionId
+  // The browser's Supabase session, live (Studio's bind checks auth.sessions: V3b K6, tenancy L2).
+  if (stackDb) await stackDb`insert into auth.sessions (id, user_id) values (${sessionId}, ${u.id})`
   if (passkey && stackDb && (await stackDb`select 1 from platform_staff where user_id = ${u.id}`).length) await seedStaffStepup(ctx, who)
   // Partner passkeys (T1b): a live partner person gets a partner check for this session the same way. A flow that makes
   // the person a partner after signing in calls seedPartnerStepup itself; 80-partner-team drives the real enrolment.

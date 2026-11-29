@@ -15,6 +15,7 @@ import { trimRazorpayEvent } from '@/lib/webhooks/razorpay'
 import { refreshSoldOut } from '@/lib/queries/storefront'
 import { HOLD_MINUTES, startPayment, takeSlot, type Pay } from './place'
 import { takeStock } from './stock'
+import { linkPlacedOrder } from '@/lib/customers/link'
 import { storedPricing, writeReprice } from './reprice'
 import { enqueuePaymentCheck } from './payment-check'
 import { offersStillFit } from './offers-fit'
@@ -90,6 +91,7 @@ export async function markPaid(tx: Tx, o: OrderKey, p: { paymentId: string; fee?
     await writeReprice(tx, o.tenantId, o.id, sp.lineIds, r)
   }
   await takeStock(tx, o.tenantId, o.id, 'in_stock', soldOut)
+  await linkPlacedOrder(tx, o.tenantId, o.id)
   // Email E·2: once per order (a switch to COD then a capture sends one "confirmed").
   await enqueueOrderEmail(tx, o.tenantId, o.id, 'confirmed', null, new Date())
   return 'paid'
@@ -245,6 +247,7 @@ export async function switchToCod(tenantId: string, hash: string, expectedTotal:
       .where(and(eq(orders.tenantId, tenantId), eq(orders.id, o.id), isNull(orders.paidAt), isNull(orders.switchedToCodAt))).returning({ id: orders.id })
     // Paid or switched in the meantime (another tab, a capture): nothing more to do here (plan review 2026-11-07).
     if (!switched.length) return { kind: 'refused', status: 409, error: 'This order was already paid or moved to Pay on delivery. Reload the page.' }
+    await linkPlacedOrder(tx, tenantId, o.id)
     await writeReprice(tx, tenantId, o.id, sp.lineIds, r)
     await takeStock(tx, tenantId, o.id, 'in_stock', soldOut)
     await enqueueOrderEmail(tx, tenantId, o.id, 'confirmed', null, now)

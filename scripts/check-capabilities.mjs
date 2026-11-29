@@ -36,11 +36,12 @@ const ROLE_EQ = new Set([
 ])
 /** The store preview runs as frata_app for a Builder (owner 2026-11-15, question 5): its data imports are pinned to the
  *  shopper read modules, so a new import there (lanes A and B change this path) is a decision, not a drift. */
-const PREVIEW_FILES = ['src/app/(console)/console/preview/[[...path]]/page.tsx', 'src/components/storefront/preview-body.tsx']
+// + V3b K7: Studio's preview admits a Builder through requireStudio and runs the same shopper read path with Studio's store.
+const PREVIEW_FILES = ['src/app/(console)/console/preview/[[...path]]/page.tsx', 'src/components/storefront/preview-body.tsx', 'src/app/(lookpreview)/console/studio-preview/[[...path]]/page.tsx']
 // '@/lib/queries/content' (lane B, V1): previewContent reads site_content only — the bars, menus and Contact line
 // shoppers see; no shopper, order or cost column.
-const PREVIEW_DATA = new Set(['@/lib/queries/storefront', '@/lib/queries/pages', '@/lib/queries/content', '@/lib/queries/videos', '@/lib/themes/manifests', '@/lib/themes/page-look', '@/lib/themes/sample', '@/lib/auth/require-capability', '@/lib/db/actor'])
-const ACTOR_IMPORTERS = new Set(['src/lib/auth/require-capability.ts', 'src/lib/queries/builder.ts', 'src/lib/studio/as-turn.ts', 'src/lib/studio/advance.ts', ...DOORS])
+const PREVIEW_DATA = new Set(['@/lib/queries/storefront', '@/lib/queries/pages', '@/lib/queries/content', '@/lib/queries/videos', '@/lib/themes/manifests', '@/lib/themes/page-look', '@/lib/themes/sample', '@/lib/auth/require-capability', '@/lib/db/actor', '@/lib/studio/with-studio'])
+const ACTOR_IMPORTERS = new Set(['src/lib/auth/require-capability.ts', 'src/lib/queries/builder.ts', 'src/lib/studio/as-turn.ts', 'src/lib/studio/advance.ts', 'src/lib/studio/with-studio.ts', ...DOORS])
 
 function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {
@@ -66,6 +67,12 @@ for (const abs of walk(join(ROOT, 'src'))) {
   if (/\bwithActor\(/.test(text) && !['src/lib/db/actor.ts', 'src/lib/queries/builder.ts'].includes(file)) failures.push(`${file}  actor: withActor( outside src/lib/queries/builder.ts — its callback holds the shop id`)
   if (/\bnavOf\(/.test(text) && !['src/lib/auth/require-capability.ts', 'src/app/(console)/console/_builder/shell.tsx'].includes(file)) failures.push(`${file}  actor: navOf( outside the Builder's shell — it holds the person's shop ids`)
   if (/\bcurrentStore\(/.test(text) && !['src/lib/auth/require-member.ts', 'src/lib/auth/require-capability.ts', 'src/app/choose/actions.ts', 'src/app/api/console/tenant/route.ts'].includes(file)) failures.push(`${file}  actor: currentStore( outside the access modules, the switch and the tenant check`)
+  // V3b K7 (tenancy and security reviews 2026-11-29): StudioOk.tenantId is a Builder's shop id too, so it reaches the app's
+  // login only where named: Studio's own key, its advance and its door (and the previews pinned above).
+  if (/\b(withTenant|brandPage|shopBrand\w*|withTenantSnapshot)\(\s*auth\.tenantId/.test(text) && !['src/lib/studio/sessions.ts', 'src/lib/studio/with-studio.ts'].includes(file))
+    failures.push(`${file}  studio: auth.tenantId handed to the app's login outside Studio's sessions and door (a Builder's shop id)`)
+  // V3b K7: Studio's Builder transaction and its store, in Studio's door only.
+  if (/\b(withStudioActor|studioTenantOf)\(/.test(text) && !['src/lib/db/actor.ts', 'src/lib/studio/with-studio.ts'].includes(file)) failures.push(`${file}  actor: withStudioActor( or studioTenantOf( outside Studio's door`)
   if (/\bpreviewTenantOf\(/.test(text) && !['src/lib/db/actor.ts', 'src/app/(console)/console/preview/[[...path]]/page.tsx'].includes(file)) failures.push(`${file}  actor: previewTenantOf( outside the console preview page`)
   if (/from\s+['"]@\/lib\/db\/actor['"]/.test(text) && !ACTOR_IMPORTERS.has(file) && !builderFile) failures.push(`${file}  actor: imports @/lib/db/actor`)
   if (builderFile) {

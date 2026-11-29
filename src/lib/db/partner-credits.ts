@@ -198,13 +198,16 @@ export const beginPurchase = (c: Caller, b: BuyRow) =>
 /** A person's confirm after Checkout: counted, then the server's own fetch decides (src/lib/studio/purchase.ts). */
 export const countConfirm = (c: Caller) => counted(c, 'confirm', 'credits-confirm', async () => undefined)
 
-/** The door's reserve: a person starts a preview or a turn (C1·5). */
-export function reserve(c: Caller, x: { linkId: string; kind: 'preview' | 'turn'; what: UseWhat; estimate: number | null; realMoney: boolean }): Promise<Result<{ useId: string; reserved: number }>> {
+/** The door's reserve: a person starts a preview or a turn (C1·5). `least` (a turn only, V3b K5): take down to this many
+ *  when the person's day, the client's budget or the balance holds less than the estimate. Answers the rate it stored. */
+export function reserve(c: Caller, x: { linkId: string; kind: 'preview' | 'turn'; what: UseWhat; estimate: number | null; least?: number | null; realMoney: boolean }): Promise<Result<{ useId: string; reserved: number; rateE4: number }>> {
   return read('credits-reserve', async () => {
-    const [r] = await db().execute<{ use_id: string; reserved: number }>(sql`select * from app_pc_reserve(${who(c)}, ${x.linkId}::uuid, ${x.kind}, ${x.what}, ${x.estimate}, ${x.realMoney})`)
-    return { useId: r!.use_id, reserved: num(r!.reserved) }
+    const [r] = await db().execute<{ use_id: string; reserved: number; rate_e4: number }>(sql`select * from app_pc_reserve(${who(c)}, ${x.linkId}::uuid, ${x.kind}, ${x.what}, ${x.estimate}, ${x.realMoney}, ${x.least ?? null}::integer)`)
+    return { useId: r!.use_id, reserved: num(r!.reserved), rateE4: num(r!.rate_e4) }
   })
 }
+
+export type StaleUse = { id: string; session: { tenantId: string; sessionId: string; runtimeId: string | null } | null }
 
 // ── System (ids only) ───────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -317,9 +320,12 @@ export const system = {
     const [r] = await db().execute<{ n: number | null }>(sql`select app_pc_settle(${useId}::uuid, ${listMicro.toString()}::bigint) as n`)
     return r?.n == null ? null : num(r.n)
   },
-  async staleUses(olderMinutes: number, limit: number): Promise<string[]> {
-    const rows = await db().execute<{ id: string }>(sql`select id from app_pc_stale_uses(${`${Math.max(60, Math.floor(olderMinutes))} minutes`}::interval, ${limit})`)
-    return rows.map((r) => r.id)
+  /** Open uses past their time; for one whose turn is on an ended Studio session, that session (V3b K5: settled from its
+   *  measured cost before anything is returned whole). */
+  async staleUses(olderMinutes: number, limit: number): Promise<StaleUse[]> {
+    const rows = await db().execute<{ id: string; tenant_id: string | null; session_id: string | null; runtime_id: string | null }>(
+      sql`select id, tenant_id, session_id, runtime_id from app_pc_stale_uses(${`${Math.max(60, Math.floor(olderMinutes))} minutes`}::interval, ${limit})`)
+    return rows.map((r) => ({ id: r.id, session: r.tenant_id && r.session_id ? { tenantId: r.tenant_id, sessionId: r.session_id, runtimeId: r.runtime_id } : null }))
   },
   async returnUse(useId: string, reason: 'frrata' | 'timeout' | 'cancelled'): Promise<boolean> {
     const [r] = await db().execute<{ ok: boolean }>(sql`select app_pc_return(${useId}::uuid, ${reason}) as ok`)

@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, or } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import { cardState, type CardState } from '@/domains/studio/proposals'
 import { brandProposals } from '@/lib/db/schema-brand'
 import { turnState, type TurnState } from '@/domains/studio/turn'
@@ -7,6 +7,8 @@ import { isToolName } from '@/domains/studio/tools'
 import { WORK_WORDS } from '@/domains/studio/words'
 import { studioMessages, studioProposals, studioSessions, studioToolCalls, studioTurns } from '@/lib/db/schema-studio'
 import { withStudio, type StudioOk } from '@/lib/studio/with-studio'
+import { partnerCan } from '@/domains/partners/team'
+import type { PartnerOk } from '@/lib/auth/require-partner'
 
 // =============================================================================
 // FILE: src/lib/queries/studio.ts — WHAT STUDIO'S CHAT READS (plan docs/plans/2026-11-22-v3a-runtime.md R7, § The first
@@ -73,4 +75,14 @@ export function studioChat(auth: StudioOk, after: number | null): Promise<Chat> 
       } : null,
     }
   })
+}
+
+/** What the composer needs beside a credit refusal (V3b § 3): whether this person may buy and raise (the owner and a
+ *  Manager, `partnerCan`), the owner's first name for a Lead's "Ask Kabir …", and the store's link for Raise by 50.
+ *  The link is read here by the store's host tenant, never taken from the client; the action re-checks it. */
+export type StudioCredits = { owner: boolean; ownerFirst: string; linkId: string | null }
+export async function studioCredits(auth: StudioOk, partner: PartnerOk): Promise<StudioCredits> {
+  // The bound partner's live link, in the person's own bind (V3b K7: a Builder reads no partner_links).
+  const linkId = await withStudio(auth, async (tx) => ((await tx.execute(sql`select app_studio_link() as id`)) as unknown as { id: string | null }[])[0]?.id ?? null).catch(() => null)
+  return { owner: partnerCan(partner.partner.memberRole, 'credits'), ownerFirst: (partner.partner.name || 'the owner').split(' ')[0] ?? 'the owner', linkId }
 }

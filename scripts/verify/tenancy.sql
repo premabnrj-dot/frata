@@ -2521,7 +2521,7 @@ do $$ declare v record; begin
              where t.schemaname = 'public' and t.tablename like 'ekcode\_%' and (has_table_privilege(r, t.tablename, 'select') or has_table_privilege(r, t.tablename, 'insert')
                or has_table_privilege(r, t.tablename, 'update') or has_table_privilege(r, t.tablename, 'delete')))
   then raise exception 'FAIL: a role holds a privilege on an EkCode table'; end if;
-  if exists (select 1 from unnest(array['frata_admin', 'anon', 'authenticated', 'service_role']) r, unnest(array['shop_customers', 'customer_sessions', 'customer_consents']) t where has_table_privilege(r, t, 'select'))
+  if exists (select 1 from unnest(array['frata_admin', 'frata_builder', 'anon', 'authenticated', 'service_role']) r, unnest(array['shop_customers', 'customer_sessions', 'customer_consents']) t where has_table_privilege(r, t, 'select'))
   then raise exception 'FAIL: another role reads a shop''s shoppers'; end if;
   -- Every EkCode definer: security definer, search_path pinned, never PUBLIC; app ones never to frata_admin, admin ones never to frata_app.
   for v in select p.oid, p.proname, p.prosecdef, p.proconfig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -3772,7 +3772,13 @@ do $$ declare r record; allowed jsonb := '{
   "product_attributes": ["tenant_id","product_id","attribute","values"],
   "brand_tokens": ["tenant_id","logo_mark_url","logo_stacked_url","logo_reversed_url","color_bg","color_panel","color_text","color_muted","color_accent","color_on","color_edge","color_line","color_good","color_warn","color_bad","font_display","font_body","radius","density"],
   "checkout_design": ["tenant_id","header","back_link","policy_rows","trust","heading","thanks"],
-  "shop_settings": ["tenant_id","logo_url","dispatch_days","metro_days","rest_days","return_kind","return_days","cod_on","cod_max"]}'; begin
+  "shop_settings": ["tenant_id","logo_url","dispatch_days","metro_days","rest_days","return_kind","return_days","cod_on","cod_max"],
+  "brand_proposals": ["id","tenant_id","decision"],
+  "studio_sessions": ["id","tenant_id","partner_id","user_id","created_at","ended_at","runtime_id"],
+  "studio_turns": ["id","tenant_id","partner_id","session_id","sent_at","started_at","ended_at","paused_at","failed_at","failed_reason"],
+  "studio_messages": ["seq","id","tenant_id","partner_id","session_id","kind","text","proposal_id"],
+  "studio_proposals": ["id","tenant_id","partner_id","session_id","kind","value","applied_at","refused_at","refused_reason","dismissed_at","brand_proposal_id"],
+  "studio_tool_calls": ["tenant_id","partner_id","turn_id","name","executed_at","created_at"]}'; begin
   for r in select c.oid as rel, n.nspname, c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
             where c.relkind in ('r','v','m','p','f') and n.nspname not in ('pg_catalog','information_schema') loop
     if has_table_privilege('frata_builder', r.rel, 'insert') or has_table_privilege('frata_builder', r.rel, 'update')
@@ -3790,7 +3796,10 @@ do $$ declare r record; allowed jsonb := '{
     raise exception 'FAIL: frata_builder may write %.%.%', r.nspname, r.relname, r.attname;
   end loop;
   for r in select n.nspname, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-            where p.prosecdef and n.nspname <> 'proof' and has_function_privilege('frata_builder', p.oid, 'execute') loop
+            where p.prosecdef and n.nspname <> 'proof' and has_function_privilege('frata_builder', p.oid, 'execute')
+              -- V3b K7 (drizzle/*_studio_builders.sql): a Builder's Studio, a person's definers only (§ 110 proves each).
+              and p.proname not in ('app_current_partner', 'app_studio_partner', 'app_studio_new_session', 'app_studio_open_turn', 'app_studio_spend_of',
+                'app_studio_close_turn', 'app_studio_end_session', 'app_studio_settle_ended', 'app_studio_set_vendor', 'app_studio_set_key', 'app_studio_link', 'app_studio_say', 'app_current_studio_user') loop
     raise exception 'FAIL: frata_builder may run the definer %.%', r.nspname, r.proname;
   end loop;
   if has_schema_privilege('frata_builder', 'public', 'create') then raise exception 'FAIL: frata_builder may create in public'; end if;
@@ -3804,7 +3813,7 @@ do $$ declare r record; allowed jsonb := '{
                  where ro.rolname = 'frata_builder' and not (mem.rolname = 'postgres' and m.admin_option))
   then raise exception 'FAIL: frata_builder is in a role, or a role is in it'; end if;
   if exists (select 1 from pg_policies where 'frata_builder' = any(roles) and policyname not in ('builder_rows','builder_only'))
-     or (select count(*) from pg_policies where 'frata_builder' = any(roles)) <> 22
+     or (select count(*) from pg_policies where 'frata_builder' = any(roles)) <> 28 -- 22, and K7's six (Studio's five tables, brand_proposals)
   then raise exception 'FAIL: frata_builder''s policies'; end if;
 end $$;
 -- Billing rework R2: the system issuer (0139) never issues test invoices, never alongside a staff member, and its
@@ -4118,6 +4127,15 @@ begin
   if (app_partner_credits_overview(G, proof.sess(G), proof.h(G), false)->>'balance')::int <> 96 then raise exception 'FAIL: G''s balance after use'; end if;
   begin perform app_partner_set_budget(G, proof.sess(G), proof.h(G), l1, 10); raise exception 'FAIL: a budget below what is used';
   exception when sqlstate 'P0001' then if sqlerrm <> 'below_used' then raise; end if; end;
+  -- V3b K5 (drizzle/0183): a turn asking 9 with 6 of the client's 30 left takes 6 (p_least 4) and answers the rate it
+  -- stored; then nothing is left, so the next refuses as budget; a preview never takes less than it asks.
+  select * into u from app_pc_reserve(G, proof.sess(G), proof.h(G), l1, 'turn', 'edit', 9, false, 4);
+  if u.reserved <> 6 or coalesce(u.rate_e4, 0) <= 0 then raise exception 'FAIL: 107 a turn took % of the 6 left', u.reserved; end if;
+  if not app_pc_return(u.use_id, 'frrata') then raise exception 'FAIL: 107 a return'; end if;
+  begin perform app_pc_reserve(G, proof.sess(G), proof.h(G), l1, 'preview', 'edit', 9, false, 4); raise exception 'FAIL: 107 a preview took less than it asked';
+  exception when sqlstate 'P0001' then if sqlerrm <> 'budget' then raise; end if; end;
+  begin perform app_pc_reserve(G, proof.sess(G), proof.h(G), l1, 'turn', 'edit', 9, false, 7); raise exception 'FAIL: 107 a turn took less than its least';
+  exception when sqlstate 'P0001' then if sqlerrm <> 'budget' then raise; end if; end;
   begin perform app_pc_reserve(G, proof.sess(G), proof.h(G), l1, 'turn', 'nonsense', 1, false); raise exception 'FAIL: a use outside the vocabulary';
   exception when sqlstate 'P0001' then if sqlerrm <> 'bad_input' then raise; end if; end;
   perform set_config('proof.l1_89', l1::text, true); perform set_config('proof.l2_89', coalesce(l2::text, ''), true);
@@ -4631,7 +4649,7 @@ do $$ declare r text; f text; begin
     'app_pc_token_cancel_tried(uuid, text, text)',
     'app_pc_token_event(text, text)', 'app_pc_refunds_due(integer)', 'app_pc_refund_claim(uuid)', 'app_pc_refund_done(uuid, text)',
     'app_pc_dispute(text)', 'app_pc_notices_claim(integer, uuid[])', 'app_pc_notice_done(uuid, boolean, text)',
-    'app_fx_rate_latest()', 'app_pc_reserve(uuid, uuid, text, uuid, text, text, integer, boolean)', 'app_pc_settle(uuid, bigint)', 'app_pc_return(uuid, text)'] loop
+    'app_fx_rate_latest()', 'app_pc_reserve(uuid, uuid, text, uuid, text, text, integer, boolean, integer)', 'app_pc_settle(uuid, bigint)', 'app_pc_return(uuid, text)'] loop
     foreach r in array array['anon', 'authenticated', 'service_role', 'frata_builder', 'frata_admin'] loop
       if has_function_privilege(r, f, 'execute') then raise exception 'FAIL: % can run %', r, f; end if;
     end loop;
@@ -6176,7 +6194,9 @@ do $$ declare n int; begin
   if n <> 1 then raise exception 'FAIL: 98 the Builder sees % settings rows', n; end if;
   begin perform previous from brand_tokens; raise exception 'FAIL: 98 the Builder read previous'; exception when insufficient_privilege then null; end;
   begin perform updated_by from brand_tokens; raise exception 'FAIL: 98 the Builder read updated_by'; exception when insufficient_privilege then null; end;
-  begin perform 1 from brand_proposals; raise exception 'FAIL: 98 the Builder read a proposal'; exception when insufficient_privilege then null; end;
+  -- V3b K7: a waiting change's decision only (Studio's card), never its record, summary or who.
+  begin perform record from brand_proposals; raise exception 'FAIL: 98 the Builder read a proposal''s record'; exception when insufficient_privilege then null; end;
+  begin perform summary, proposed_by, decided_by from brand_proposals; raise exception 'FAIL: 98 the Builder read who proposed'; exception when insufficient_privilege then null; end;
   begin perform 1 from brand_seasons; raise exception 'FAIL: 98 the Builder read a season'; exception when insufficient_privilege then null; end;
   begin perform legal_name from shop_settings; raise exception 'FAIL: 98 the Builder read the legal name'; exception when insufficient_privilege then null; end;
   begin perform doc_logo from shop_settings; raise exception 'FAIL: 98 the Builder read the logo for paper'; exception when insufficient_privilege then null; end;
@@ -6425,6 +6445,15 @@ insert into partner_passkeys (partner_member_id, user_id, credential_id, public_
   select pm.id, pm.user_id, 'proof91p-' || pm.id, 'proof', 'Proof 91' from partner_members pm where pm.email like '%@p91.test';
 insert into partner_stepups (partner_member_id, user_id, session_id, passkey_id, token_hash, expires_at)
   select k.partner_member_id, k.user_id, 'c9100000-0000-0000-0000-00000000ee01', k.id, 'ph91-' || k.user_id, now() + interval '1 hour' from partner_passkeys k where k.credential_id like 'proof91p-%';
+-- The browser session is live in auth.sessions for every person (K6, tenancy L2: the bind checks it).
+insert into auth.sessions (id, user_id) select 'c9100000-0000-0000-0000-00000000ee01', u from unnest(array[
+  'a9100000-0000-0000-0000-000000000001', 'a9100000-0000-0000-0000-000000000002', 'a9100000-0000-0000-0000-000000000003', 'a9100000-0000-0000-0000-000000000004',
+  'a9100000-0000-0000-0000-000000000005', 'a9100000-0000-0000-0000-000000000006', 'a9100000-0000-0000-0000-000000000009']::uuid[]) u;
+-- V3b K5: the Lead's two turn uses on A (a turn opens only holding one; 9 credits buy $0.5498, 40 buy $2.4435 at ₹94.1997).
+insert into partner_credit_uses (id, partner_id, link_id, member_id, kind, what, reserved, real_money, rate_e4)
+  select v.id, 'c9100000-0000-0000-0000-0000000000f1', k.id, 'c9100000-0000-0000-0000-0000000000a2', 'turn', 'edit', v.n, false, 941997
+    from partner_links k, (values ('c9100000-0000-0000-0000-0000000000c1'::uuid, 9), ('c9100000-0000-0000-0000-0000000000c2'::uuid, 40)) v(id, n)
+   where k.tenant_id = 'c9100000-0000-0000-0000-000000000001' and k.partner_id = 'c9100000-0000-0000-0000-0000000000f1';
 set local role frata_app;
 do $$ declare a constant uuid := 'c9100000-0000-0000-0000-000000000001'; b constant uuid := 'c9100000-0000-0000-0000-000000000002';
   p constant uuid := 'c9100000-0000-0000-0000-0000000000f1'; q constant uuid := 'c9100000-0000-0000-0000-0000000000f2';
@@ -6471,8 +6500,15 @@ begin
   exception when sqlstate 'P0001' then if sqlerrm <> 'platform_day' then raise; end if; end;
   begin perform app_studio_open_turn(s, 500000, 3000000, 10000000, 1); raise exception 'FAIL: 91 a new session over the open cap (the owner''s is open)';
   exception when sqlstate 'P0001' then if sqlerrm <> 'sessions' then raise; end if; end;
-  t := app_studio_open_turn(s, 500000, 3000000, 10000000, 3);
-  begin perform app_studio_open_turn(s, 500000, 3000000, 10000000, 3); raise exception 'FAIL: 91 two open turns';
+  -- V3b K5 (security L3): no turn without its credit use, nor one whose ceiling is more than the use's credits buy.
+  begin perform app_studio_open_turn(s, 500000, 3000000, 10000000, 3); raise exception 'FAIL: 107 a turn opened holding no credits';
+  exception when sqlstate 'P0001' then if sqlerrm <> 'no_credits' then raise; end if; end;
+  begin perform app_studio_open_turn(s, 560000, 3000000, 10000000, 3, 'c9100000-0000-0000-0000-0000000000c1'); raise exception 'FAIL: 107 a ceiling above what 9 credits buy';
+  exception when sqlstate 'P0001' then if sqlerrm <> 'no_credits' then raise; end if; end;
+  begin perform app_studio_open_turn(s, 500000, 3000000, 10000000, 3, gen_random_uuid()); raise exception 'FAIL: 107 a turn on a use that is no use';
+  exception when sqlstate 'P0001' then if sqlerrm <> 'no_credits' then raise; end if; end;
+  t := app_studio_open_turn(s, 500000, 3000000, 10000000, 3, 'c9100000-0000-0000-0000-0000000000c1');
+  begin perform app_studio_open_turn(s, 500000, 3000000, 10000000, 3, 'c9100000-0000-0000-0000-0000000000c2'); raise exception 'FAIL: 91 two open turns';
   exception when sqlstate 'P0001' then if sqlerrm <> 'turn_open' then raise; end if; end;
   -- Vendor ids and the build key: once, and only a session build key of this store by this person.
   if not app_studio_set_vendor(s, 'runtime', 'sesn_proof91') or app_studio_set_vendor(s, 'runtime', 'sesn_other') then raise exception 'FAIL: 91 a runtime id written not once'; end if;
@@ -6504,7 +6540,7 @@ begin
   if exists (select 1 from app_turn_actor(t)) then raise exception 'FAIL: 91 a closed turn still has an actor'; end if;
   select spent_micro, largest_micro into r from app_studio_spend_of(s);
   if r.spent_micro <> 700000 or r.largest_micro <> 90000 then raise exception 'FAIL: 91 the session spend is % / %', r.spent_micro, r.largest_micro; end if;
-  t2 := app_studio_open_turn(s, 2300000, 3000000, 10000000, 3);
+  t2 := app_studio_open_turn(s, 2300000, 3000000, 10000000, 3, 'c9100000-0000-0000-0000-0000000000c2');
   if t2 is null then raise exception 'FAIL: 91 a turn within the cap refused'; end if;
   -- 'stopped' needs the person; the owner bound cannot stop the Lead's session.
   if app_studio_partner(po, ss, 'sh91-' || po, 'ph91-' || po) is distinct from p then raise exception 'FAIL: 91 rebind'; end if;
@@ -6537,13 +6573,16 @@ do $$ begin
 end $$;
 rollback;
 -- A new transaction on A with no bind: nothing to read, spend and closing refuse, the turn binds only while live.
+-- The cron's lists run as the runner's own login (K6, 0186); the rest as the app's.
 begin; set local role frata_app;
 do $$ declare a constant uuid := 'c9100000-0000-0000-0000-000000000001'; b constant uuid := 'c9100000-0000-0000-0000-000000000002';
   p constant uuid := 'c9100000-0000-0000-0000-0000000000f1'; s uuid; t uuid; n int;
 begin
   perform set_config('app.tenant_id', a::text, true);
   if exists (select 1 from studio_sessions) or exists (select 1 from studio_messages) then raise exception 'FAIL: 91 rows read with no partner bound'; end if;
+  set local role frata_studio_cron;
   select d.session_id, d.turn_id into s, t from app_studio_due(10) d where d.tenant_id = a and d.kind = 'advance';
+  set local role frata_app;
   if t is null then raise exception 'FAIL: 91 the cron does not see the open turn'; end if;
   if exists (select 1 from app_studio_spend_of(s)) then raise exception 'FAIL: 91 spend read with no partner bound'; end if;
   if app_studio_close_turn(t, 'ended', null, 0, 0) then raise exception 'FAIL: 91 a turn closed with no partner bound'; end if;
@@ -6555,8 +6594,12 @@ begin
   if exists (select 1 from app_turn_actor(t)) then raise exception 'FAIL: 91 app_turn_actor answered for A''s turn on B'; end if;
   if app_studio_bind_turn(t) is not null then raise exception 'FAIL: 91 B bound A''s turn'; end if;
   if app_studio_partner('a9100000-0000-0000-0000-000000000002', 'c9100000-0000-0000-0000-00000000ee01', 'sh91-a9100000-0000-0000-0000-000000000002', 'ph91-a9100000-0000-0000-0000-000000000002') is not null then raise exception 'FAIL: 91 a Lead bound the partner on a store they own'; end if;
-  if app_studio_end_session(s, 'switch', null) then raise exception 'FAIL: 91 B ended A''s session'; end if;
+  if app_studio_end_session(s, 'start_failed', null) then raise exception 'FAIL: 91 B ended A''s session'; end if;
+  begin perform app_studio_end_session(s, 'switch', null); raise exception 'FAIL: 109 the app''s login ended a session for the cron''s reason';
+  exception when sqlstate 'P0001' then if sqlerrm <> 'bad_input' then raise; end if; end;
+  set local role frata_studio_cron;
   if exists (select 1 from app_studio_session_facts(s)) or exists (select 1 from app_studio_cleanup_of(s)) or exists (select 1 from app_studio_delete_of(s)) then raise exception 'FAIL: 91 B read A''s session facts'; end if;
+  set local role frata_app;
   if app_studio_settle_ended(s, 1) then raise exception 'FAIL: 91 B settled A''s session'; end if;
 end $$;
 rollback;
@@ -6599,18 +6642,18 @@ do $$ declare t uuid; begin
   perform set_config('app.tenant_id', '', false);
 end $$;
 -- The cron ends a dead person's session without binding: the turn fails and settles at most its reserve.
-begin; set local role frata_app;
+begin; set local role frata_studio_cron;
 do $$ declare a constant uuid := 'c9100000-0000-0000-0000-000000000001'; s uuid; r record; begin
   perform set_config('app.tenant_id', a::text, true);
   select d.session_id into s from app_studio_due(10) d where d.tenant_id = a and d.kind = 'advance';
   select * into r from app_studio_session_facts(s);
   if r.person_live is not true then raise exception 'FAIL: 91 a person with no step-up is not live (facts ignore the step-up)'; end if;
   if r.turn_open is not true or r.turn_sent_at is null or r.spent_micro is null then raise exception 'FAIL: 91 the facts miss the open turn'; end if;
-  if app_studio_settle_ended(s, 1) then raise exception 'FAIL: 91 an open session settled as ended'; end if;
-  if not app_studio_end_session(s, 'actor', null) then raise exception 'FAIL: 91 the cron could not end the session'; end if;
-  if app_studio_end_session(s, 'actor', 1) then raise exception 'FAIL: 91 a session ended twice'; end if;
-  if not app_studio_settle_ended(s, 999999999) then raise exception 'FAIL: 91 the cron could not settle the ended turn'; end if;
-  if app_studio_settle_ended(s, 1) then raise exception 'FAIL: 91 an ended turn settled twice'; end if;
+  if app_studio_settle_ended_unbound(s, 1) then raise exception 'FAIL: 91 an open session settled as ended'; end if;
+  if not app_studio_end_unbound(s, 'actor', null) then raise exception 'FAIL: 91 the cron could not end the session'; end if;
+  if app_studio_end_unbound(s, 'actor', 1) then raise exception 'FAIL: 91 a session ended twice'; end if;
+  if not app_studio_settle_ended_unbound(s, 999999999) then raise exception 'FAIL: 91 the cron could not settle the ended turn'; end if;
+  if app_studio_settle_ended_unbound(s, 1) then raise exception 'FAIL: 91 an ended turn settled twice'; end if;
   perform 1 from app_studio_cleanup_of(s);
   if not found then raise exception 'FAIL: 91 no clean-up ids for an ended session'; end if;
   if not app_studio_mark(s, 'cleaned') or app_studio_mark(s, 'cleaned') then raise exception 'FAIL: 91 cleaned not once'; end if;
@@ -6635,6 +6678,179 @@ do $$ begin
   if exists (select 1 from studio_sessions) or exists (select 1 from studio_messages) or exists (select 1 from studio_turns) then raise exception 'FAIL: 91 a later partner reads the earlier partner''s Studio'; end if;
 end $$;
 rollback;
+-- § 109 · V3b K6 (drizzle/0185–0186; docs/plans/2026-11-24-v3b-first.md § K6). Studio for partners who are not staff:
+-- only while the database's own switch is on (platform_switches 'studio_partners'), an owner or an assigned Lead with a
+-- live partner step-up of the membership and a live Supabase session (auth.sessions, tenancy L2); a members row names a
+-- partner membership of the same person (tenancy L3); the cron's lists are the runner's own login's (tenancy M1).
+do $$ declare fn text; r text; begin
+  if not exists (select 1 from pg_roles where rolname = 'frata_studio_cron' and rolcanlogin and not rolsuper and not rolbypassrls and not rolcreaterole and not rolcreatedb)
+    then raise exception 'FAIL: 109 the runner login is missing or too strong'; end if;
+  if pg_has_role('frata_studio_cron', 'frata_app', 'usage') or pg_has_role('frata_app', 'frata_studio_cron', 'usage') then raise exception 'FAIL: 109 the runner and the app share a role'; end if;
+  -- No table at all: only its definers.
+  if exists (select 1 from information_schema.role_table_grants g where g.grantee = 'frata_studio_cron')
+     or exists (select 1 from information_schema.role_column_grants g where g.grantee = 'frata_studio_cron') then raise exception 'FAIL: 109 the runner holds a table'; end if;
+  if (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and (p.proname like 'app\_%' or p.proname like 'admin\_%') and has_function_privilege('frata_studio_cron', p.oid, 'execute')
+        and not p.proname in ('app_studio_due', 'app_studio_session_facts', 'app_studio_cleanup_of', 'app_studio_delete_of', 'app_studio_mark', 'app_studio_sweep_binds',
+          'app_studio_end_unbound', 'app_studio_settle_ended_unbound')) > 0 then raise exception 'FAIL: 109 the runner runs a function that is not the cron''s'; end if;
+  foreach fn in array array['app_studio_due(integer)', 'app_studio_session_facts(uuid)', 'app_studio_cleanup_of(uuid)', 'app_studio_delete_of(uuid)',
+    'app_studio_mark(uuid, text)', 'app_studio_sweep_binds()', 'app_studio_end_unbound(uuid, text, bigint)', 'app_studio_settle_ended_unbound(uuid, bigint)'] loop
+    if has_function_privilege('frata_app', 'public.' || fn, 'execute') then raise exception 'FAIL: 109 the app''s login can run the cron''s %', fn; end if;
+    if not has_function_privilege('frata_studio_cron', 'public.' || fn, 'execute') then raise exception 'FAIL: 109 the runner can''t run %', fn; end if;
+    foreach r in array array['anon', 'authenticated', 'service_role', 'frata_admin', 'frata_builder'] loop
+      if has_function_privilege(r, 'public.' || fn, 'execute') then raise exception 'FAIL: 109 % can run %', r, fn; end if;
+    end loop;
+  end loop;
+  foreach r in array array['anon', 'authenticated', 'service_role', 'frata_app', 'frata_admin', 'frata_builder', 'frata_studio_cron'] loop
+    if has_function_privilege(r, 'public.app_studio_partners_open()', 'execute') then raise exception 'FAIL: 109 % can read the partners switch', r; end if;
+    if has_table_privilege(r, 'public.platform_switches', 'insert') then raise exception 'FAIL: 109 % can set a switch', r; end if;
+  end loop;
+end $$;
+begin; set local role frata_app;
+do $$ declare a constant uuid := 'c9100000-0000-0000-0000-000000000001'; lx constant uuid := 'a9100000-0000-0000-0000-000000000003';
+  ss constant uuid := 'c9100000-0000-0000-0000-00000000ee01'; begin
+  perform set_config('app.tenant_id', a::text, true);
+  -- Switch off: the partner person who is not staff binds nothing, step-up or not (today's door).
+  if app_studio_partner(lx, ss, '', 'ph91-' || lx) is not null then raise exception 'FAIL: 109 a partner who is not staff bound with the switch off'; end if;
+end $$;
+rollback;
+begin;
+-- § 91 moved A to partner Q by now (a partner removed): P's link live again, for this transaction only.
+update partner_links set removed_at = now() where tenant_id = 'c9100000-0000-0000-0000-000000000001' and removed_at is null;
+update partner_links set removed_at = null where partner_id = 'c9100000-0000-0000-0000-0000000000f1';
+insert into platform_switches (key, until, set_by, reason) values ('studio_partners', null, 'proof@p109.test', 'Proof 109');
+set local role frata_app;
+do $$ declare a constant uuid := 'c9100000-0000-0000-0000-000000000001'; p constant uuid := 'c9100000-0000-0000-0000-0000000000f1';
+  lx constant uuid := 'a9100000-0000-0000-0000-000000000003'; l2 constant uuid := 'a9100000-0000-0000-0000-000000000004';
+  ss constant uuid := 'c9100000-0000-0000-0000-00000000ee01'; s uuid; begin
+  perform set_config('app.tenant_id', a::text, true);
+  -- Switch on: the assigned Lead who is not staff binds on their live partner step-up alone, and makes their own session.
+  if app_studio_partner(lx, ss, '', 'wrong') is not null then raise exception 'FAIL: 109 bound on a wrong partner step-up'; end if;
+  if app_studio_partner(lx, gen_random_uuid(), '', 'ph91-' || lx) is not null then raise exception 'FAIL: 109 bound from a session that isn''t theirs'; end if;
+  if app_studio_partner(lx, ss, '', 'ph91-' || lx) is distinct from p then raise exception 'FAIL: 109 the assigned Lead who is not staff did not bind'; end if;
+  s := app_studio_new_session();
+  if (select user_id from studio_sessions where id = s) <> lx then raise exception 'FAIL: 109 the session is not the Lead''s'; end if;
+  -- The runner sees the Lead's session live while the switch is on (tenancy audit 2026-11-29, HIGH).
+  set local role frata_studio_cron;
+  if not (select person_live from app_studio_session_facts(s)) then raise exception 'FAIL: 109 the cron sees a partner''s session as a gone person'; end if;
+  set local role frata_app;
+  -- Still nobody else: an unassigned Lead, the brand's own owner, someone with no membership.
+  if app_studio_partner(l2, ss, '', 'ph91-' || l2) is not null then raise exception 'FAIL: 109 an unassigned Lead bound'; end if;
+  if app_studio_partner('a9100000-0000-0000-0000-000000000005', ss, '', 'ph91-a9100000-0000-0000-0000-000000000005') is not null then raise exception 'FAIL: 109 the brand''s owner bound'; end if;
+  if app_studio_partner('a9100000-0000-0000-0000-000000000006', ss, '', 'ph91-a9100000-0000-0000-0000-000000000006') is not null then raise exception 'FAIL: 109 a support person with no membership bound'; end if;
+end $$;
+rollback;
+-- Passkeys off, the partners switch on: a partner who is not staff still needs their step-up; staff bind alone (security
+-- review 2026-11-29, M1: an emailed code never opens Studio to a partner).
+begin;
+update partner_links set removed_at = now() where tenant_id = 'c9100000-0000-0000-0000-000000000001' and removed_at is null;
+update partner_links set removed_at = null where partner_id = 'c9100000-0000-0000-0000-0000000000f1';
+insert into platform_switches (key, until, set_by, reason) values ('studio_partners', null, 'proof@p109.test', 'Proof 109'), ('passkeys_off', null, 'proof@p109.test', 'Proof 109');
+set local role frata_app;
+do $$ begin
+  perform set_config('app.tenant_id', 'c9100000-0000-0000-0000-000000000001', true);
+  if app_studio_partner('a9100000-0000-0000-0000-000000000003', 'c9100000-0000-0000-0000-00000000ee01', '', '') is not null then raise exception 'FAIL: 109 passkeys off opened Studio to a partner who is not staff'; end if;
+  if app_studio_partner('a9100000-0000-0000-0000-000000000002', 'c9100000-0000-0000-0000-00000000ee01', '', '') is null then raise exception 'FAIL: 109 passkeys off: staff did not bind'; end if;
+end $$;
+rollback;
+-- The switch's audit row names it.
+begin;
+insert into platform_switches (key, until, set_by, reason) values ('studio_partners', null, 'proof@p109.test', 'Proof 109');
+do $$ begin
+  if not exists (select 1 from audit_events where action = 'platform.studio_partners.on' and target = 'studio_partners') then raise exception 'FAIL: 109 the switch''s audit row'; end if;
+end $$;
+rollback;
+-- A signed-out session (its auth.sessions row gone) binds nothing, step-ups and all; an expired one neither.
+begin;
+delete from auth.sessions where user_id = 'a9100000-0000-0000-0000-000000000002';
+set local role frata_app;
+do $$ begin
+  perform set_config('app.tenant_id', 'c9100000-0000-0000-0000-000000000001', true);
+  if app_studio_partner('a9100000-0000-0000-0000-000000000002', 'c9100000-0000-0000-0000-00000000ee01', 'sh91-a9100000-0000-0000-0000-000000000002', 'ph91-a9100000-0000-0000-0000-000000000002') is not null
+    then raise exception 'FAIL: 109 a signed-out session bound'; end if;
+end $$;
+rollback;
+begin;
+update auth.sessions set not_after = now() - interval '1 minute' where user_id = 'a9100000-0000-0000-0000-000000000002';
+set local role frata_app;
+do $$ begin
+  perform set_config('app.tenant_id', 'c9100000-0000-0000-0000-000000000001', true);
+  if app_studio_partner('a9100000-0000-0000-0000-000000000002', 'c9100000-0000-0000-0000-00000000ee01', 'sh91-a9100000-0000-0000-0000-000000000002', 'ph91-a9100000-0000-0000-0000-000000000002') is not null
+    then raise exception 'FAIL: 109 an expired session bound'; end if;
+end $$;
+rollback;
+-- A store's partner row names a membership of the same person only (tenancy L3).
+begin;
+do $$ begin
+  begin insert into members (tenant_id, user_id, role, partner_member_id) values ('c9100000-0000-0000-0000-000000000002', 'a9100000-0000-0000-0000-000000000003', 'partner', 'c9100000-0000-0000-0000-0000000000a2');
+    raise exception 'FAIL: 109 a members row named another person''s membership'; exception when foreign_key_violation then null; end;
+end $$;
+rollback;
+-- § 110 · V3b K7 (drizzle/0187; docs/plans/2026-11-24-v3b-first.md § K7). A partner's Builder in Studio: only while the
+-- partners switch is on, assigned to the store, with a live partner step-up; as frata_builder it binds, makes its own
+-- session, says its line and reads its own rows' named columns; never a vendor id, never a write by hand, never a turn
+-- without credits; an unassigned Builder binds nothing.
+begin;
+update partner_links set removed_at = now() where tenant_id = 'c9100000-0000-0000-0000-000000000001' and removed_at is null;
+update partner_links set removed_at = null where partner_id = 'c9100000-0000-0000-0000-0000000000f1';
+insert into partner_members (id, partner_id, user_id, email, role, accepted_at) values
+  ('c9100000-0000-0000-0000-0000000000b7', 'c9100000-0000-0000-0000-0000000000f1', 'a9100000-0000-0000-0000-000000000007', 'bd@p110.test', 'builder', now()),
+  ('c9100000-0000-0000-0000-0000000000b8', 'c9100000-0000-0000-0000-0000000000f1', 'a9100000-0000-0000-0000-000000000008', 'bx@p110.test', 'builder', now());
+insert into partner_assignments (partner_member_id, tenant_id) values ('c9100000-0000-0000-0000-0000000000b7', 'c9100000-0000-0000-0000-000000000001');
+insert into members (tenant_id, user_id, role, partner_member_id) values
+  ('c9100000-0000-0000-0000-000000000001', 'a9100000-0000-0000-0000-000000000007', 'builder', 'c9100000-0000-0000-0000-0000000000b7'),
+  ('c9100000-0000-0000-0000-000000000001', 'a9100000-0000-0000-0000-000000000008', 'builder', 'c9100000-0000-0000-0000-0000000000b8');
+insert into partner_passkeys (partner_member_id, user_id, credential_id, public_key, name) select pm.id, pm.user_id, 'proof110-' || pm.id, 'proof', 'Proof 110' from partner_members pm where pm.email like '%@p110.test';
+insert into partner_stepups (partner_member_id, user_id, session_id, passkey_id, token_hash, expires_at)
+  select k.partner_member_id, k.user_id, 'c9100000-0000-0000-0000-00000000ee01', k.id, 'ph110-' || k.user_id, now() + interval '1 hour' from partner_passkeys k where k.credential_id like 'proof110-%';
+insert into auth.sessions (id, user_id) values ('c9100000-0000-0000-0000-00000000ee01', 'a9100000-0000-0000-0000-000000000007'), ('c9100000-0000-0000-0000-00000000ee01', 'a9100000-0000-0000-0000-000000000008');
+set local role frata_builder;
+do $$ declare bd constant uuid := 'a9100000-0000-0000-0000-000000000007'; ss constant uuid := 'c9100000-0000-0000-0000-00000000ee01'; begin
+  perform set_config('app.tenant_id', 'c9100000-0000-0000-0000-000000000001', true), set_config('app.member_role', 'builder', true);
+  if app_studio_partner(bd, ss, '', 'ph110-' || bd) is not null then raise exception 'FAIL: 110 a Builder bound with the partners switch off'; end if;
+end $$;
+reset role;
+insert into platform_switches (key, until, set_by, reason) values ('studio_partners', null, 'proof@p110.test', 'Proof 110');
+set local role frata_builder;
+do $$ declare bd constant uuid := 'a9100000-0000-0000-0000-000000000007'; bx constant uuid := 'a9100000-0000-0000-0000-000000000008';
+  ss constant uuid := 'c9100000-0000-0000-0000-00000000ee01'; p constant uuid := 'c9100000-0000-0000-0000-0000000000f1'; s uuid; n int; begin
+  perform set_config('app.tenant_id', 'c9100000-0000-0000-0000-000000000001', true), set_config('app.member_role', 'builder', true);
+  if app_studio_partner(bx, ss, '', 'ph110-' || bx) is not null then raise exception 'FAIL: 110 an unassigned Builder bound'; end if;
+  if app_studio_partner(bd, ss, '', 'wrong') is not null then raise exception 'FAIL: 110 a Builder bound on a wrong step-up'; end if;
+  if app_studio_partner(bd, ss, '', 'ph110-' || bd) is distinct from p then raise exception 'FAIL: 110 the assigned Builder did not bind'; end if;
+  if app_studio_link() is null then raise exception 'FAIL: 110 the Builder''s bind names no link'; end if;
+  s := app_studio_new_session();
+  perform app_studio_say(s, 'Make the accent warmer');
+  select count(*) into n from studio_messages where session_id = s; if n <> 1 then raise exception 'FAIL: 110 the Builder reads % of its lines', n; end if;
+  select count(*) into n from (select id, runtime_id, ended_at from studio_sessions) x; if n <> 1 then raise exception 'FAIL: 110 the Builder sees % sessions', n; end if;
+  begin perform vault_id from studio_sessions; raise exception 'FAIL: 110 the Builder read a vault id'; exception when insufficient_privilege then null; end;
+  begin perform input from studio_tool_calls; raise exception 'FAIL: 110 the Builder read a tool''s input'; exception when insufficient_privilege then null; end;
+  begin insert into studio_messages (tenant_id, partner_id, session_id, kind, text) values ('c9100000-0000-0000-0000-000000000001', p, s, 'person', 'x');
+    raise exception 'FAIL: 110 the Builder wrote a line by hand'; exception when insufficient_privilege then null; end;
+  begin perform app_studio_open_turn(s, 500000, 3000000, 10000000, 3); raise exception 'FAIL: 110 a Builder''s turn opened holding no credits';
+  exception when sqlstate 'P0001' then if sqlerrm <> 'no_credits' then raise; end if; end;
+  begin perform app_studio_mark(s, 'cleaned'); raise exception 'FAIL: 110 the Builder ran the cron''s mark'; exception when insufficient_privilege then null; end;
+  -- § 91's Lead and owner have sessions on this store too: the Builder's count of 1 above is its own only.
+  perform set_config('app.member_role', '', true);
+  select count(*) into n from studio_sessions; if n <> 0 then raise exception 'FAIL: 110 the Builder read with no role set'; end if;
+end $$;
+reset role;
+do $$ begin
+  if (select count(*) from studio_sessions where tenant_id = 'c9100000-0000-0000-0000-000000000001' and user_id <> 'a9100000-0000-0000-0000-000000000007') = 0
+    then raise exception 'FAIL: 110 no other person''s session to prove the Builder''s own'; end if;
+  -- Unassigned, the Builder is nobody to Studio (its turns' actor, the cron's facts, its next bind).
+  delete from partner_assignments where partner_member_id = 'c9100000-0000-0000-0000-0000000000b7';
+  if exists (select 1 from app_studio_person('a9100000-0000-0000-0000-000000000007', 'c9100000-0000-0000-0000-000000000001')) then raise exception 'FAIL: 110 an unassigned Builder is still a person'; end if;
+  insert into partner_assignments (partner_member_id, tenant_id) values ('c9100000-0000-0000-0000-0000000000b7', 'c9100000-0000-0000-0000-000000000001');
+  -- Passkeys off: a Builder, even one who is Frrata staff, never binds on sign-in alone (security review 2026-11-29, LOW-1).
+  insert into platform_switches (key, until, set_by, reason) values ('passkeys_off', null, 'proof@p110.test', 'Proof 110');
+  insert into platform_staff (user_id, email, role) values ('a9100000-0000-0000-0000-000000000007', 'bd@p110.test', 'support');
+end $$;
+set local role frata_builder;
+do $$ begin
+  perform set_config('app.tenant_id', 'c9100000-0000-0000-0000-000000000001', true), set_config('app.member_role', 'builder', true);
+  if app_studio_partner('a9100000-0000-0000-0000-000000000007', 'c9100000-0000-0000-0000-00000000ee01', '', '') is not null then raise exception 'FAIL: 110 passkeys off bound a Builder on sign-in alone'; end if;
+end $$;
+rollback;
 -- Undo the committed fixtures.
 delete from studio_sessions where tenant_id in ('c9100000-0000-0000-0000-000000000001', 'c9100000-0000-0000-0000-000000000002');
 delete from studio_spend_people where user_id in ('a9100000-0000-0000-0000-000000000001', 'a9100000-0000-0000-0000-000000000002');
@@ -6644,19 +6860,25 @@ delete from partner_stepups where token_hash like 'ph91-%'; delete from partner_
 delete from staff_stepups where token_hash like 'sh91-%'; delete from staff_passkeys where credential_id like 'proof91-%';
 delete from members where tenant_id in ('c9100000-0000-0000-0000-000000000001', 'c9100000-0000-0000-0000-000000000002');
 delete from partner_assignments where tenant_id = 'c9100000-0000-0000-0000-000000000001';
+delete from partner_credit_entries where partner_id in (select id from partners where email like '%@p91.test');
+delete from partner_credit_uses where partner_id in (select id from partners where email like '%@p91.test');
 delete from partner_links where tenant_id = 'c9100000-0000-0000-0000-000000000001';
 -- An approved partner gets lane C's billing row and its free credits (drizzle/0164's trigger): those go first.
 delete from partner_credit_entries where partner_id in (select id from partners where email like '%@p91.test');
 delete from partner_billing where partner_id in (select id from partners where email like '%@p91.test');
 delete from partner_members where email like '%@p91.test'; delete from partners where email like '%@p91.test';
 delete from platform_staff where email like '%@p91.test';
+delete from auth.sessions where id = 'c9100000-0000-0000-0000-00000000ee01';
 delete from tenants where id in ('c9100000-0000-0000-0000-000000000001', 'c9100000-0000-0000-0000-000000000002');
 do $$ declare r text; tb text; fn text; begin
   foreach tb in array array['studio_sessions', 'studio_turns', 'studio_tool_calls', 'studio_proposals', 'studio_messages', 'studio_turn_keys', 'studio_spend_sessions', 'studio_spend_turns', 'studio_spend_days', 'studio_spend_people', 'studio_binds'] loop
     if not (select relrowsecurity from pg_class where oid = ('public.' || tb)::regclass) then raise exception 'FAIL: 91 % has no RLS', tb; end if;
     foreach r in array array['anon', 'authenticated', 'service_role', 'frata_admin', 'frata_builder'] loop
       if has_table_privilege(r, 'public.' || tb, 'select') or has_table_privilege(r, 'public.' || tb, 'insert') or has_table_privilege(r, 'public.' || tb, 'update')
-         or has_table_privilege(r, 'public.' || tb, 'delete') or has_any_column_privilege(r, 'public.' || tb, 'select')
+         or has_table_privilege(r, 'public.' || tb, 'delete')
+         -- V3b K7: a Builder reads named columns of its own Studio rows (§ 82 lists them; § 110 proves the rows)
+         or (has_any_column_privilege(r, 'public.' || tb, 'select')
+             and not (r = 'frata_builder' and tb in ('studio_sessions', 'studio_turns', 'studio_tool_calls', 'studio_proposals', 'studio_messages')))
         then raise exception 'FAIL: 91 % holds a grant on %', r, tb; end if;
     end loop;
     if has_table_privilege('frata_app', 'public.' || tb, 'delete') then raise exception 'FAIL: 91 frata_app may delete from %', tb; end if;
@@ -6675,12 +6897,16 @@ do $$ declare r text; tb text; fn text; begin
     if has_sequence_privilege(r, 'public.studio_messages_seq_seq', 'usage') then raise exception 'FAIL: 91 % holds the lines sequence', r; end if;
   end loop;
   foreach fn in array array['app_current_partner()', 'app_studio_sweep_binds()', 'app_studio_partner(uuid, uuid, text, text)', 'app_studio_bind_turn(uuid)', 'app_turn_actor(uuid)',
-    'app_studio_new_session()', 'app_studio_set_vendor(uuid, text, text)', 'app_studio_set_key(uuid, uuid)', 'app_studio_open_turn(uuid, bigint, bigint, bigint, integer)',
+    'app_studio_new_session()', 'app_studio_set_vendor(uuid, text, text)', 'app_studio_set_key(uuid, uuid)', 'app_studio_open_turn(uuid, bigint, bigint, bigint, integer, uuid)',
     'app_studio_spend_of(uuid)', 'app_studio_close_turn(uuid, text, text, bigint, bigint)', 'app_studio_end_session(uuid, text, bigint)',
     'app_studio_settle_ended(uuid, bigint)', 'app_studio_session_facts(uuid)', 'app_studio_cleanup_of(uuid)', 'app_studio_delete_of(uuid)', 'app_studio_mark(uuid, text)', 'app_studio_due(integer)',
     'app_studio_bound()', 'app_studio_write_bind(uuid, uuid, uuid, uuid, uuid, uuid)', 'app_studio_person(uuid, uuid)', 'app_studio_proved(uuid, uuid, uuid, uuid)',
     'app_studio_own_session(uuid)', 'app_studio_settle(uuid, uuid, bigint, bigint, boolean)'] loop
     foreach r in array array['anon', 'authenticated', 'service_role', 'frata_admin', 'frata_builder'] loop
+      -- V3b K7: a Builder runs a person's Studio definers (§ 82 names them).
+      continue when r = 'frata_builder' and fn in ('app_current_partner()', 'app_studio_partner(uuid, uuid, text, text)', 'app_studio_new_session()',
+        'app_studio_open_turn(uuid, bigint, bigint, bigint, integer, uuid)', 'app_studio_spend_of(uuid)', 'app_studio_close_turn(uuid, text, text, bigint, bigint)',
+        'app_studio_end_session(uuid, text, bigint)', 'app_studio_settle_ended(uuid, bigint)', 'app_studio_set_vendor(uuid, text, text)', 'app_studio_set_key(uuid, uuid)');
       if has_function_privilege(r, 'public.' || fn, 'execute') then raise exception 'FAIL: 91 % can run %', r, fn; end if;
     end loop;
     if not coalesce((select p.prosecdef and 'search_path=""' = any(p.proconfig) from pg_proc p where p.oid = ('public.' || fn)::regprocedure), false)
@@ -7137,6 +7363,9 @@ begin
   if 'c1050000-0000-0000-0000-0000000000f1'::uuid in (select id from app_pc_stale_uses(interval '1 hour', 200)) then raise exception 'FAIL: 105 the sweep took a running turn''s use'; end if;
   if 'c1050000-0000-0000-0000-0000000000f2'::uuid not in (select id from app_pc_stale_uses(interval '1 hour', 200)) then raise exception 'FAIL: 105 the sweep left an ended turn''s use'; end if;
   if 'c1050000-0000-0000-0000-0000000000f3'::uuid not in (select id from app_pc_stale_uses(interval '1 hour', 200)) then raise exception 'FAIL: 105 the sweep left an untied use'; end if;
+  -- V3b K5: the ended turn's use names its session (and store), so the run settles it from the runtime first; an untied one none.
+  if (select x.session_id is distinct from s or x.tenant_id is distinct from pt from app_pc_stale_uses(interval '1 hour', 200) x where x.id = 'c1050000-0000-0000-0000-0000000000f2') then raise exception 'FAIL: 107 the sweep did not name the ended session'; end if;
+  if (select x.session_id is not null from app_pc_stale_uses(interval '1 hour', 200) x where x.id = 'c1050000-0000-0000-0000-0000000000f3') then raise exception 'FAIL: 107 an untied use named a session'; end if;
 end $$;
 rollback;
 -- § 105 (cont.) · K2 (drizzle/0178): the last days' rates are Frrata Admin's to read, never the app's or a builder's.
@@ -7145,4 +7374,125 @@ do $$ begin
   if has_function_privilege('frata_builder', 'admin_fx_rates_recent(integer)', 'execute') then raise exception 'FAIL: 105 frata_builder may read the rate list'; end if;
   if not has_function_privilege('frata_admin', 'admin_fx_rates_recent(integer)', 'execute') then raise exception 'FAIL: 105 frata_admin can''t read the rate list'; end if;
 end $$;
-\echo 'tenancy proof — all checks passed (through § 106)'
+-- § 107 · V3b K5 (drizzle/0182–0183; docs/plans/2026-11-24-v3b-first.md § K5). The test lot: a master admin's, for a live
+-- partner whose owner is Frrata staff, no app role's to run; audited; a lot beside the free 20, which stays one a partner.
+-- (The reserve's least is proved in § 89, the turn's credit use in § 91, the sweep's session in § 105.)
+begin;
+do $$ declare adm uuid; sup uuid; p uuid; other uuid; lot uuid; before int; r text; begin
+  foreach r in array array['anon', 'authenticated', 'service_role', 'frata_app', 'frata_admin', 'frata_builder'] loop
+    if has_function_privilege(r, 'public.app_admin_credit_lot(uuid, uuid, integer, integer, text)', 'execute') then raise exception 'FAIL: 107 % can grant a lot', r; end if;
+  end loop;
+  insert into platform_staff (user_id, email, role) values (gen_random_uuid(), 'adm@p107.test', 'admin') returning user_id into adm;
+  insert into platform_staff (user_id, email, role) values (gen_random_uuid(), 'sup@p107.test', 'support') returning user_id into sup;
+  -- A staff partner (its owner is Frrata staff); another live partner whose owner isn't staff.
+  p := gen_random_uuid();
+  insert into partners (id, user_id, email, name, phone, city, brands_now, terms_version, agreed_at, approved_at)
+    values (p, sup, 'po@p107.test', 'P107', '919800000107', 'Pune', '0', 1, now(), now());
+  insert into partner_members (partner_id, user_id, email, role, accepted_at) values (p, sup, 'po@p107.test', 'owner', now());
+  select pa.id into other from partners pa join partner_members pm on pm.partner_id = pa.id and pm.role = 'owner' and pm.removed_at is null
+   where pa.approved_at is not null and pa.declined_at is null and pa.suspended_at is null and not exists (select 1 from platform_staff s where s.user_id = pm.user_id) limit 1;
+  if other is null then raise exception 'FAIL: 107 the seed has no partner whose owner is not staff'; end if;
+  begin perform app_admin_credit_lot(sup, p, 300, 30, 'Staff test'); raise exception 'FAIL: 107 Support staff granted a lot';
+  exception when insufficient_privilege then null; end;
+  begin perform app_admin_credit_lot(adm, other, 300, 30, 'Staff test'); raise exception 'FAIL: 107 a lot for a partner whose owner is not staff';
+  exception when check_violation then null; end;
+  begin perform app_admin_credit_lot(adm, p, 1001, 30, 'Staff test'); raise exception 'FAIL: 107 a lot over 1,000'; exception when check_violation then null; end;
+  begin perform app_admin_credit_lot(adm, p, 300, 91, 'Staff test'); raise exception 'FAIL: 107 a lot over 90 days'; exception when check_violation then null; end;
+  begin perform app_admin_credit_lot(adm, p, 300, 30, ' '); raise exception 'FAIL: 107 a lot with no reason'; exception when check_violation then null; end;
+  before := app_pc_balance(p, true);
+  lot := app_admin_credit_lot(adm, p, 300, 30, 'Staff test');
+  if not exists (select 1 from partner_credit_entries e where e.id = lot and e.partner_id = p and e.kind = 'grant' and e.credits = 300 and not e.test
+      and e.granted_by = adm and e.expires_at between now() + interval '29 days 23 hours' and now() + interval '30 days 1 hour') then raise exception 'FAIL: 107 the lot'; end if;
+  if app_pc_balance(p, true) <> before + 300 then raise exception 'FAIL: 107 the lot does not pay where money is real'; end if;
+  if not exists (select 1 from audit_events a where a.action = 'credits.lot.grant' and a.target = p::text and a.actor_user_id = adm and a.actor_kind = 'staff'
+      and (a.detail->>'credits')::int = 300 and (a.detail->>'lot')::uuid = lot) then raise exception 'FAIL: 107 no audit row'; end if;
+  perform app_admin_credit_lot(adm, p, 10, 1, 'A second lot');
+  begin perform app_admin_credit_lot(adm, p, 691, 30, 'Over the stack'); raise exception 'FAIL: 107 live test lots past 1,000';
+  exception when check_violation then null; end;
+  if exists (select 1 from partner_credit_entries where partner_id = p and kind = 'grant' and granted_by is null) then
+    begin insert into partner_credit_entries (partner_id, kind, credits, expires_at) values (p, 'grant', 20, now() + interval '90 days');
+      raise exception 'FAIL: 107 a second free 20'; exception when unique_violation then null; end;
+  end if;
+  begin insert into partner_credit_entries (partner_id, kind, credits, expires_at, granted_by, test) values (p, 'grant', 20, now() + interval '9 days', adm, true);
+    raise exception 'FAIL: 107 a test-money admin lot'; exception when check_violation then null; end;
+end $$;
+rollback;
+
+-- § 108 · Customers CM·1 (drizzle/0184; docs/plans/2026-11-29-customers.md). A customer is one row per phone in a shop; two shops
+-- may hold the same phone; `source` takes only its four values; checkout's conflict clause (do nothing) leaves an EkCode
+-- row's name, pairwise and source as they were; frata_app cannot delete a customer that isn't an untouched import.
+insert into shop_customers (id, tenant_id, phone, name, pairwise, source) values
+  ('cececece-0000-0000-0000-0000000000a7', '11111111-1111-1111-1111-111111111111', '9845012345', 'A verified', 'cececece-0000-0000-0000-0000000000f7', 'ekcode');
+begin; set local role frata_app;
+select set_config('app.tenant_id', '11111111-1111-1111-1111-111111111111', true);
+do $$ begin
+  -- B holds the same phone (above); A's row is A's own.
+  if (select count(*) from shop_customers where phone = '9845012345') <> 1 then raise exception 'FAIL: 108 A sees a customer count other than its own for one phone'; end if;
+  insert into shop_customers (tenant_id, phone, name, source) values ('11111111-1111-1111-1111-111111111111', '9845012345', 'A guest typed this', 'checkout')
+    on conflict (tenant_id, phone) do nothing;
+  if not exists (select 1 from shop_customers where id = 'cececece-0000-0000-0000-0000000000a7' and name = 'A verified' and source = 'ekcode' and pairwise = 'cececece-0000-0000-0000-0000000000f7')
+  then raise exception 'FAIL: 108 checkout changed an EkCode customer'; end if;
+  begin insert into shop_customers (tenant_id, phone, name, source) values ('11111111-1111-1111-1111-111111111111', '9845099999', 'x', 'facebook');
+    raise exception 'FAIL: 108 a customer took an unknown source'; exception when check_violation then null; end;
+  -- Only an untouched imported customer may be deleted (§ 111); a checkout or EkCode customer never.
+  delete from shop_customers where id = 'cececece-0000-0000-0000-0000000000a7';
+  if not exists (select 1 from shop_customers where id = 'cececece-0000-0000-0000-0000000000a7') then raise exception 'FAIL: 108 frata_app deleted an EkCode customer'; end if;
+end $$;
+rollback;
+delete from shop_customers where id = 'cececece-0000-0000-0000-0000000000a7';
+
+-- § 111 · Bring your store SI·1 (drizzle/0188; docs/plans/2026-11-29-store-import.md tasks 1, 3, 5). Past orders are the shop's
+-- own (A never reads, writes or deletes B's; a past order can't name B's job); no other role holds anything; a run groups only
+-- the shop's own jobs; Undo may delete an imported customer only while nothing has touched it; the erase list is the app's.
+insert into import_jobs (id, tenant_id, file_name, source, kind, mapping, chunks, next_chunk, planned, started_by, finished_at) values
+  ('cdcdcdcd-0000-0000-0000-0000000000a9', '11111111-1111-1111-1111-111111111111', 'orders_export.csv', 'shopify', 'past_orders', '{}', 1, 1, 5000, gen_random_uuid(), now()),
+  ('cdcdcdcd-0000-0000-0000-0000000000b9', '22222222-2222-2222-2222-222222222222', 'orders_export.csv', 'shopify', 'past_orders', '{}', 1, 1, 1, gen_random_uuid(), now());
+insert into past_orders (tenant_id, job_id, source, order_name, phone, placed_at, cod, outcome) values
+  ('22222222-2222-2222-2222-222222222222', 'cdcdcdcd-0000-0000-0000-0000000000b9', 'shopify', '#B1', '9845012399', now() - interval '30 days', true, 'delivered');
+insert into shop_customers (id, tenant_id, phone, name, source, import_job_id) values
+  ('cececece-0000-0000-0000-0000000000c9', '11111111-1111-1111-1111-111111111111', '9845077701', 'Imported, untouched', 'import', 'cdcdcdcd-0000-0000-0000-0000000000a9'),
+  ('cececece-0000-0000-0000-0000000000d9', '11111111-1111-1111-1111-111111111111', '9845077702', 'Imported, signed in', 'import', 'cdcdcdcd-0000-0000-0000-0000000000a9'),
+  ('cececece-0000-0000-0000-0000000000e9', '11111111-1111-1111-1111-111111111111', '9845077703', 'From checkout', 'checkout', null);
+insert into customer_sessions (tenant_id, customer_id, token_digest, expires_at) values ('11111111-1111-1111-1111-111111111111', 'cececece-0000-0000-0000-0000000000d9', repeat('u', 64), now() + interval '1 day');
+begin; set local role frata_app;
+select set_config('app.tenant_id', '11111111-1111-1111-1111-111111111111', true);
+do $$ declare n int; begin
+  if exists (select 1 from past_orders) then raise exception 'FAIL: 111 A reads B''s past orders'; end if;
+  delete from past_orders where order_name = '#B1'; get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL: 111 A deleted B''s past order'; end if;
+  begin insert into past_orders (tenant_id, job_id, source, order_name, phone, placed_at, cod, outcome) values
+    ('11111111-1111-1111-1111-111111111111', 'cdcdcdcd-0000-0000-0000-0000000000b9', 'shopify', '#X', '9845012399', now(), true, 'open');
+    raise exception 'FAIL: 111 a past order named another shop''s job'; exception when foreign_key_violation then null; end;
+  insert into past_orders (tenant_id, job_id, source, order_name, phone, placed_at, cod, outcome) values
+    ('11111111-1111-1111-1111-111111111111', 'cdcdcdcd-0000-0000-0000-0000000000a9', 'shopify', '#A1', '9845012399', now(), true, 'came_back');
+  begin insert into past_orders (tenant_id, job_id, source, order_name, phone, placed_at, cod, outcome) values
+    ('11111111-1111-1111-1111-111111111111', 'cdcdcdcd-0000-0000-0000-0000000000a9', 'shopify', '#A1', '9845012399', now(), true, 'open');
+    raise exception 'FAIL: 111 one old order counted twice'; exception when unique_violation then null; end;
+  begin insert into import_jobs (tenant_id, file_name, source, kind, mapping, chunks, next_chunk, planned, started_by, run_id, finished_at) values
+    ('11111111-1111-1111-1111-111111111111', 'c.csv', 'shopify', 'customers', '{}', 1, 1, 1, gen_random_uuid(), 'cdcdcdcd-0000-0000-0000-0000000000b9', now());
+    raise exception 'FAIL: 111 a run took another shop''s job'; exception when foreign_key_violation then null; end;
+  -- Undo: the untouched imported customer goes; one signed in, and one from checkout, stay.
+  delete from shop_customers where id in ('cececece-0000-0000-0000-0000000000c9', 'cececece-0000-0000-0000-0000000000d9', 'cececece-0000-0000-0000-0000000000e9');
+  get diagnostics n = row_count;
+  if n <> 1 or exists (select 1 from shop_customers where id = 'cececece-0000-0000-0000-0000000000c9')
+     or not exists (select 1 from shop_customers where id = 'cececece-0000-0000-0000-0000000000d9')
+     or not exists (select 1 from shop_customers where id = 'cececece-0000-0000-0000-0000000000e9')
+  then raise exception 'FAIL: 111 Undo deleted a customer it must keep, or kept the untouched one (% deleted)', n; end if;
+  if has_table_privilege('frata_app', 'past_orders', 'update') then raise exception 'FAIL: 111 frata_app may change a past order'; end if;
+end $$;
+rollback;
+do $$ begin
+  if exists (select 1 from unnest(array['frata_admin', 'frata_builder', 'anon', 'authenticated', 'service_role']) r
+             where has_table_privilege(r, 'past_orders', 'select') or has_table_privilege(r, 'past_orders', 'insert') or has_table_privilege(r, 'past_orders', 'delete'))
+  then raise exception 'FAIL: 111 another role holds a privilege on past orders'; end if;
+  if not exists (select 1 from pg_policies where tablename = 'past_orders' and policyname = 'tenant_rows' and qual like '%app_current_tenant()%' and with_check like '%app_current_tenant()%')
+  then raise exception 'FAIL: 111 past orders lack the tenant policy'; end if;
+  if has_function_privilege('frata_admin', 'app_shops_with_old_past_orders(timestamptz)', 'execute') or has_function_privilege('frata_builder', 'app_shops_with_old_past_orders(timestamptz)', 'execute')
+     or not has_function_privilege('frata_app', 'app_shops_with_old_past_orders(timestamptz)', 'execute')
+  then raise exception 'FAIL: 111 the erase list runs for the wrong role'; end if;
+end $$;
+delete from customer_sessions where token_digest = repeat('u', 64);
+delete from shop_customers where id in ('cececece-0000-0000-0000-0000000000c9', 'cececece-0000-0000-0000-0000000000d9', 'cececece-0000-0000-0000-0000000000e9');
+delete from past_orders where job_id in ('cdcdcdcd-0000-0000-0000-0000000000a9', 'cdcdcdcd-0000-0000-0000-0000000000b9');
+delete from import_jobs where id in ('cdcdcdcd-0000-0000-0000-0000000000a9', 'cdcdcdcd-0000-0000-0000-0000000000b9');
+\echo 'tenancy proof — all checks passed (through § 111)'

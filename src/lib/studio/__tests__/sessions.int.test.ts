@@ -6,6 +6,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { startFakeAnthropic } from '../../../../e2e/fakes/anthropic.mjs'
 import { makeStudioStore, type StudioFixture } from './studio-fixture'
+import { microUsdFor } from '@/domains/studio/credits'
+import { microUsd } from '@/domains/money/usd'
 
 const host = process.env.INT_DB_HOST
 const dbName = process.env.INT_DB_NAME ?? 'frata_proof'
@@ -29,6 +31,7 @@ describe.skipIf(!host)('Studio sessions: Send, start, Stop, the cron', () => {
     Object.assign(process.env, {
       DATABASE_URL: `postgresql://frata_app:${pass}@${host}/${dbName}`,
       DATABASE_URL_BUILDER: `postgresql://frata_builder:${pass}@${host}/${dbName}`,
+      DATABASE_URL_STUDIO_CRON: `postgresql://frata_studio_cron:${pass}@${host}/${dbName}`,
       STUDIO_ANTHROPIC_KEY: fake.key, STUDIO_ANTHROPIC_BASE: fake.url, STUDIO_OPEN: 'staff',
       STUDIO_AGENT_ID: 'agent_0123', STUDIO_AGENT_VERSION: '3', STUDIO_ENVIRONMENT_ID: 'env_0123',
     })
@@ -308,7 +311,7 @@ describe.skipIf(!host)('Studio sessions: Send, start, Stop, the cron', () => {
   // ── V3b K3 (docs/plans/2026-11-24-v3b-first.md): turns paid in credits. Send holds the turn's credits, tied to the turn;
   //    each end settles, or gives them back with its reason; every refusal holds nothing. ──
   const balance = async () => Number((await su`select coalesce(sum(credits), 0)::int as n from partner_credit_entries where partner_id = ${f.partner}`)[0]!.n)
-  const lastUse = async () => (await su`select u.id, u.reserved, u.closed_at is not null as closed, u.return_reason, u.list_micro, x.credit_use_id = u.id as tied, x.test
+  const lastUse = async () => (await su`select u.id, u.reserved, u.rate_e4, u.closed_at is not null as closed, u.return_reason, u.list_micro, x.credit_use_id = u.id as tied, x.test
     from partner_credit_uses u left join studio_spend_turns x on x.credit_use_id = u.id where u.partner_id = ${f.partner} order by u.created_at desc limit 1`)[0]
   const openUses = async () => Number((await su`select count(*)::int as n from partner_credit_uses where partner_id = ${f.partner} and closed_at is null`)[0]!.n)
   const endAll = () => su`update studio_sessions set ended_at = now(), end_reason = 'stopped' where tenant_id = ${f.tenant} and ended_at is null`
@@ -380,9 +383,9 @@ describe.skipIf(!host)('Studio sessions: Send, start, Stop, the cron', () => {
     await su`insert into partner_client_budgets (partner_id, link_id, credits, set_by) values (${f.partner}, ${link!.id}, 1, ${f.member})`
     try { expect(await S.send(f.auth, 'hello', deps())).toEqual({ ok: false, why: 'client_budget' }) }
     finally { await su`delete from partner_client_budgets where partner_id = ${f.partner} and link_id = ${link!.id}` }
-    // The person's 300 a day: uses of 295 today already (a use holds 120 at most).
+    // The person's 300 a day: uses of 297 today already (a use holds 120 at most), 3 left: below the 4 a turn needs at least.
     const big = await su<{ id: string }[]>`insert into partner_credit_uses (partner_id, link_id, member_id, kind, what, reserved, real_money, rate_e4, closed_at)
-      select ${f.partner}, ${link!.id}, ${f.member}, 'turn', 'edit', n, false, 941997, now() from unnest(array[120, 120, 55]) n returning id`
+      select ${f.partner}, ${link!.id}, ${f.member}, 'turn', 'edit', n, false, 941997, now() from unnest(array[120, 120, 57]) n returning id`
     try { expect(await S.send(f.auth, 'hello', deps())).toEqual({ ok: false, why: 'credits_day' }) }
     finally { for (const b of big) await su`delete from partner_credit_uses where id = ${b.id}` }
     // Not enough credits: the free lot made smaller, 3 left.
@@ -393,6 +396,24 @@ describe.skipIf(!host)('Studio sessions: Send, start, Stop, the cron', () => {
     expect(await openUses()).toBe(0)
     expect(fake.state.requests.length).toBe(n)
     expect((await su`select count(*)::int as n from studio_sessions where tenant_id = ${f.tenant} and ended_at is null`)[0]!.n).toBe(0)
+  })
+
+  it('V3b K5: 6 credits left still run a turn, holding 6 with its ceiling lowered to what 6 buy; 3 refuse as balance', async () => {
+    await endAll()
+    const left = await balance()
+    await su`update partner_credit_entries set credits = credits - ${left - 6} where partner_id = ${f.partner} and kind = 'grant'`
+    try {
+      const r = await S.send(f.auth, 'hello', deps())
+      expect(r.ok).toBe(true)
+      const u = (await lastUse())!
+      expect(u.reserved).toBe(6)
+      const [st] = await su`select reserved_micro from studio_spend_turns where turn_id = ${(r as { turnId: string }).turnId}`
+      expect(Number(st!.reserved_micro)).toBe(Number(microUsdFor(6, Number(u.rate_e4))))
+      expect(Number(st!.reserved_micro)).toBeLessThan(500_000)
+      expect(S.turnCeilingFor(microUsd(0.5), 9, 941997)).toBe(500_000)
+      expect(S.turnCeilingFor(microUsd(0.5), 4, 941997)).toBe(Number(microUsdFor(4, 941997)))
+      await cron()
+    } finally { await endAll(); await su`update partner_credit_entries set credits = credits + ${left - 6} where partner_id = ${f.partner} and kind = 'grant'` }
   })
 
   it('a use can be tied only to the bound person’s own open turn, once', async () => {

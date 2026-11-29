@@ -2,6 +2,7 @@ import 'server-only'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { cache } from 'react'
 import { cookies } from 'next/headers'
+import type { User } from '@supabase/supabase-js'
 import { createServerSupabase } from '@/lib/supabase/server'
 import { accessFor, passkeysState } from '@/lib/db/platform'
 import { staffCookieName, tokenHash } from './staff-cookie'
@@ -28,11 +29,28 @@ const once = <A extends string[], R>(name: string, fn: (...a: A) => Promise<R>) 
   return p
 }
 
-export const signedInUser = cache(once('user', async () => {
+const CLAIMS_ONLY = 'claims-only'
+const verifiedUser = cache(once('user', async () => {
   const supabase = await createServerSupabase()
   const { data: { user } } = await supabase.auth.getUser()
   return user
 }))
+/** The chat's poll (V3b K6 row 4): the verified token's claims, no Auth round trip for an asymmetric signing key (a
+ *  symmetric one makes getClaims ask Supabase all the same). Revocation is the database's: Studio's bind checks the
+ *  session is still live in auth.sessions (tenancy L2), and the step-up rows end at sign-out. Never under React's cache
+ *  (security review 2026-11-29, LOW-5): only the call that asked for claims gets them. */
+const claimsUser = once('claims-user', async () => {
+  const supabase = await createServerSupabase()
+  const { data } = await supabase.auth.getClaims().catch(() => ({ data: null }))
+  const c = data?.claims as { sub?: string; email?: string } | undefined
+  return c?.sub && c.email ? ({ id: c.sub, email: c.email } as User) : null
+})
+export const signedInUser = (): Promise<User | null> => (calls.getStore()?.has(CLAIMS_ONLY) ? claimsUser() : verifiedUser())
+
+/** Runs `work` (one call, as oncePerCall) taking the signed-in person from the token's verified claims (getClaims), not
+ *  Supabase's /user. Only for a read whose every write the database re-checks: Studio's chat poll (a route handler). */
+export const withClaimsOnly = <T>(work: () => Promise<T>): Promise<T> =>
+  calls.run(new Map([[CLAIMS_ONLY, Promise.resolve(true)]]), work)
 
 /**
  * This browser's Supabase session id, from verified claims: getUser() (the session still exists) then getClaims() on

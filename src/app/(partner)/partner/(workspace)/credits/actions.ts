@@ -9,6 +9,7 @@ import { partnerCan } from '@/domains/partners/team'
 import { CONFIRM_AGAIN, CONFIRM_FIRST } from '@/domains/partners/passkeys'
 import { MAX_BUDGET, RAISE_STEP } from '@/domains/studio/credits'
 import { TYPED_MAX, TYPED_MIN } from '@/domains/studio/prices'
+import { RATE_PAUSED } from '@/domains/studio/words'
 import { GSTIN_SHAPE } from '@/domains/tax/gstin'
 import { STATE_CODE, STATES } from '@/domains/checkout/states'
 
@@ -33,7 +34,7 @@ const SAYS: Record<Refusal, string> = {
   no_seat: 'You have no Studio plan to change.',
   below_used: 'A budget can’t go below what the client has used.',
   gstin_locked: 'An invoice already carries this GSTIN. Contact Frrata to change it.',
-  rate: 'Studio can’t start a turn right now. Try again in a few minutes.',
+  rate: RATE_PAUSED,
   platform_day: 'Studio is busy today. Try again tomorrow.',
   person_day: 'You’ve used 300 credits today. Try again tomorrow.',
   budget: 'This client’s budget is used up.',

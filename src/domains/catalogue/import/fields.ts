@@ -21,6 +21,8 @@ export const FIELDS = {
   option3Name: 'Option 3 name', option3Value: 'Option 3 value',
   sku: 'SKU', price: 'Price', sale: 'Sale price', compareAt: 'M.R.P.', cost: 'Cost', stock: 'Stock', barcode: 'Barcode',
   hsn: 'HSN code', gst: 'GST rate', tags: 'Tags',
+  /** Photo links (Shopify's Image Src, WooCommerce's Images): fetched by the server after the import (Bring your store SI·1). */
+  photos: 'Photo links',
   rowId: 'Row ID', parent: 'Parent', kind: 'Row type',
 } as const
 export type Field = keyof typeof FIELDS
@@ -56,6 +58,7 @@ const ALIASES: Record<Exclude<Field, 'rowId' | 'parent' | 'kind'>, string[]> = {
   hsn: ['hsn', 'hsn code', 'hsn sac', 'hsn sac code'],
   gst: ['gst', 'gst rate', 'gst percent', 'gst %', 'tax rate', 'gst slab'],
   tags: ['tags', 'tag', 'keywords'],
+  photos: ['image src', 'images', 'image url', 'image urls', 'photo url', 'photo urls', 'photo links'],
 }
 const WOO_ONLY: Partial<Record<Field, string[]>> = { rowId: ['id'], parent: ['parent'], kind: ['type'] }
 

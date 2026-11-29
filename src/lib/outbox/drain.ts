@@ -9,6 +9,7 @@ import { sendBillAttempt } from '@/lib/billing/debit'
 import { sendDomainAdd, sendDomainRemove } from '@/lib/domains/senders'
 import { sendReviewAsk } from '@/lib/modules/reviews/sender'
 import { sendAssetDelete, sendRenditionCreate, sendUploadCancel } from '@/lib/video/senders'
+import { sendPhotoFetch } from '@/lib/catalogue/photo-fetch'
 import { sendNoticeEmail } from '@/lib/email/notice-sender'
 import { sendOrderEmail, sendTenantSetup } from '@/lib/email/order-sender'
 import { sendEditPaymentCheck, sendPaymentCheck } from '@/lib/orders/payment-check'
@@ -44,6 +45,8 @@ export const SENDERS: Record<string, (row: OutboxRow) => Promise<void>> = {
   'email.notice': sendNoticeEmail,
   // Email E·2: an order email to the shopper in the shop's brand; and a shop's SES tenant, set up once, paced.
   'email.order': sendOrderEmail,
+  // Bring your store SI·1: a draft's photos from its old store's links (public hosts only, sharp, the shop's folder).
+  'photo.fetch': sendPhotoFetch,
   'email.tenant': sendTenantSetup,
   // Shop stress test 2026-11-11: an online order asks Razorpay when its hold ends, so a lost webhook never leaves it unpaid.
   'payment.check': sendPaymentCheck,

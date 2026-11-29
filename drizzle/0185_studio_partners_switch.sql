@@ -1,0 +1,2 @@
+ALTER TABLE "platform_switches" DROP CONSTRAINT "platform_switches_key";--> statement-breakpoint
+ALTER TABLE "platform_switches" ADD CONSTRAINT "platform_switches_key" CHECK ("platform_switches"."key" in ('passkeys_off', 'studio_partners'));

@@ -24,9 +24,24 @@ Read with `SKILL.md` § Studio's agent (the rules) and `docs/plans/2026-11-22-v3
   with room for its longest step; an end holds the turn's reserve, and its final cost settles once the runtime has stopped
   (`app_studio_settle_ended`: Stop after its interrupt, bound and uncapped; the clean-up after archive, capped at the
   reserve; `measure.ts` is the one settle delta). A fresh start checks `agentMatches()` first. Migrations 0166–0167.
+  The cron runs as its own login, `frata_studio_cron` (`src/lib/db/studio-cron.ts`, V3b K6, 0186): the ids-only lists and
+  the unbound ends and settles (`app_studio_end_unbound`, `app_studio_settle_ended_unbound`) are its alone; the app's
+  login ends or settles only the bound person's own session. Without `DATABASE_URL_STUDIO_CRON` Studio is not configured.
+- **The door for partners (V3b K6, 0185–0186)**: `STUDIO_OPEN` is `off`, `staff` or `partners`; `partners` needs
+  `STUDIO_ANTHROPIC_WORKSPACE=studio` and the runner's login, and the database's own switch (`platform_switches`
+  `studio_partners`). Then an owner or an assigned Lead who is not staff binds on their live partner step-up (never on
+  passkeys-off alone); staff as before. The bind refuses a Supabase session not live in `auth.sessions`; a store's partner
+  row names a membership of the same person (composite key). The poll reads the person from verified claims
+  (`withClaimsOnly`) and advances the turn its one bind read; Anthropic event reads are 100 every 10 s across Frrata.
+  A partner's Builder (V3b K7, 0189) is admitted on an assigned store through `requireCapability('studio.use')`: every
+  Studio read and write as `frata_builder` (`withStudioActor`, the one read-write Builder transaction; named columns of
+  their OWN sessions; writes only by definers), cards read-only, the session key minted as the partner. A Builder's
+  `StudioOk.tenantId` reaches the app's login only in Studio's sessions and door (check:capabilities).
 - **Credits (V3b K3, 0177)**: Send reserves the turn's ceiling in credits as the person (`reserveCredits`; $0.50 at the
-  day's rate × 1.10, 9 credits at ₹94.20), then ties the use to the turn in the transaction that opens it
-  (`app_studio_turn_use`, the bound person's own open turn only). `app_studio_settle`, which every end already passes,
+  day's rate × 1.10, 9 credits at ₹94.20; from 4 up it takes what is left, K5, and the turn's ceiling is what those buy),
+  then opens the turn holding the use (`app_studio_open_turn` refuses `no_credits` without the bound person's own turn use,
+  or with a ceiling above what it buys; 0183). `app_studio_settle`, which every end already passes,
   settles the use with the raw measured cost (charged at most the reserve) for an end, a pause, a Stop, a store switch or a
   person removed, and gives every credit back for a failure of ours ('frrata') or an expiry ('timeout'). One lock order:
-  the spend rows, then the credit use. The credits run's stale sweep never takes a use whose turn is still running.
+  the spend rows, then the credit use. The credits run's stale sweep never takes a use whose turn is still running, and
+  settles one on an ended session from the runtime's cost (`cron.ts` settleEnded) before returning anything whole.

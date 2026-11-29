@@ -35,6 +35,9 @@ export const CAPABILITIES = {
   'catalogue.read': ['owner', 'admin', 'staff', 'partner', 'builder'],
   /** The console's store preview: what shoppers would see, drafts included (owner 2026-11-15, T1c question 5). */
   'preview.read': ['owner', 'admin', 'staff', 'partner', 'builder'],
+  /** Studio, the agent that builds the website (V3b K7): the partner's people, and a partner's Builder on a store they are
+   *  assigned to (owner, 2026-11-29: "builders yes"). A Builder's cards are read-only (no shop.build). */
+  'studio.use': ['partner', 'builder'],
   /** The look, policies, delivery and tax settings, the logo (was CAN_BUILD). */
   'shop.build': ['owner', 'admin', 'partner'],
   /** Payments, people, the address, opening the store, publishing the look (was CAN_MANAGE). */
@@ -54,6 +57,10 @@ export const CAPABILITIES = {
   /** Console › Content (lane B): the owner, a Manager and the store's partner, before and after handover (owner,
    *  2026-11-15); a partner's save tells the store in Notices (drizzle/0137). */
   'content.write': ['owner', 'admin', 'partner'],
+  /** Bring your store's customers and past orders (shoppers' phones): the owner, a Manager, and the store's partner only
+   *  before handover (`hasOwnerHeldIn`, checked in each chunk's transaction); never staff or a support visit (owner,
+   *  2026-11-29). Products stay `shop.work`. */
+  'shop.import': ['owner', 'admin', 'partner'],
 } as const satisfies Record<string, readonly ShopRole[]>
 export type Capability = keyof typeof CAPABILITIES
 
@@ -95,6 +102,15 @@ export function seesCosts(role: MemberRole, hasOwner: boolean): boolean {
   if (role === 'owner' || role === 'admin') return true
   if (role === 'partner') return !hasOwner
   return false
+}
+
+/**
+ * Who imports a store's customers and past orders (Bring your store, owner 2026-11-29): shop.import's roles, a partner only
+ * while the shop has no owner, never a support visit. The one rule; lib/import/store.ts asks it inside each transaction.
+ */
+export function importsPeople(role: string, hasOwner: boolean, supportVisit: boolean): boolean {
+  if (supportVisit || !holds(role, 'shop.import')) return false
+  return role === 'partner' ? !hasOwner : true
 }
 
 /** How a role is said, everywhere (People, the switcher, /choose). */

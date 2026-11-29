@@ -1275,6 +1275,55 @@
       "when": 1795503806230,
       "tag": "0181_signup_drop_old_definers",
       "breakpoints": true
+    },
+    {
+      "idx": 182,
+      "version": "7",
+      "when": 1795920440869,
+      "tag": "0182_credits_admin_lot",
+      "breakpoints": true
+    },
+    {
+      "idx": 183,
+      "version": "7",
+      "when": 1795920499455,
+      "tag": "0183_studio_credits_k5",
+      "breakpoints": true
+    },
+    {
+      "idx": 184,
+      "version": "7",
+      "when": 1795923077567,
+      "tag": "0184_customers_source",
+      "breakpoints": true
+    },
+    {
+      "idx": 185,
+      "version": "7",
+      "when": 1795923776014,
+      "tag": "0185_studio_partners_switch",
+      "breakpoints": true
+    },
+    {
+      "idx": 186,
+      "version": "7",
+      "when": 1795923778667,
+      "tag": "0186_studio_partners_door",
+      "breakpoints": true
+    },
+    {
+      "idx": 187,
+      "version": "7",
+      "when": 1795924262828,
+      "tag": "0187_studio_builders",
+      "breakpoints": true
+    },
+    {
+      "idx": 188,
+      "version": "7",
+      "when": 1795926467231,
+      "tag": "0188_store_import",
+      "breakpoints": true
     }
   ]
 }

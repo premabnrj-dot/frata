@@ -19,6 +19,9 @@ export const shopCustomers = pgTable('shop_customers', {
   name: text('name').notNull(),
   pairwise: uuid('pairwise'),
   source: text('source'),
+  /** The store-import job that created this customer (Bring your store); its Undo may delete the row only while nothing else
+   *  has touched it (a restrictive delete policy, drizzle). Null for every other writer. */
+  importJobId: uuid('import_job_id'),
   createdAt: createdAt(),
 }, (t) => [
   unique('shop_customers_tenant_id_key').on(t.tenantId, t.id),
@@ -26,6 +29,9 @@ export const shopCustomers = pgTable('shop_customers', {
   uniqueIndex('shop_customers_tenant_pairwise').on(t.tenantId, t.pairwise).where(sql`${t.pairwise} is not null`),
   check('shop_customers_phone', sql`${t.phone} ~ '^[6-9][0-9]{9}$'`),
   check('shop_customers_name', sql`length(${t.name}) between 1 and 80`),
+  // Who first wrote the row (first writer wins; later writers never change it): an EkCode sign-in, an email drop, a placed
+  // order (Customers CM·1), a store import. Never proof the phone was checked: only an EkCode session is.
+  check('shop_customers_source', sql`${t.source} is null or ${t.source} in ('ekcode', 'email', 'checkout', 'import')`),
 ])
 
 export const customerSessions = pgTable('customer_sessions', {

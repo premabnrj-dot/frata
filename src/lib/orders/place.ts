@@ -1,4 +1,5 @@
 import 'server-only'
+import { linkPlacedOrder } from '@/lib/customers/link'
 import { enqueueOrderEmail } from '@/lib/email/enqueue'
 import { enqueuePaymentCheck } from './payment-check'
 import { WA_OPT_IN_NOTICE } from '@/domains/checkout/opt-in'
@@ -187,6 +188,8 @@ export async function placeOrder(tenantId: string, input: PlaceInput, now = new 
     // A checked phone (EkCode, plan task 3): link the order to the shop's customer only when the session's phone is this
     // order's phone — the session found by its token's hash inside this tenant, never anything in the body.
     if (input.session) await linkCustomer(tx, tenantId, id, input.session, input.address.phone)
+    // Customers CM·1: a COD order is placed now, so it joins its phone's customer (an online one joins when paid).
+    if (cod) await linkPlacedOrder(tx, tenantId, id)
     // Email E·2: COD is confirmed at once; an online order gets "Finish paying" only if still unpaid after its hold.
     await enqueueOrderEmail(tx, tenantId, id, cod ? 'confirmed' : 'finish_paying', null, now)
     // An online order asks Razorpay itself when its hold ends: a lost webhook never leaves a paid order unpaid.

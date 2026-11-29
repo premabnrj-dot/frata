@@ -18,12 +18,14 @@ const sellerGstin = vi.hoisted(() => ({ v: null as string | null }))
 vi.mock('@/lib/billing/seller', () => ({ frrataSeller: () => ({ name: 'Frrata', gstin: sellerGstin.v, address: 'Jaipur', sac: '998315', test: true, prefix: 'FRR/', fy: '26-27' }) }))
 const sent = vi.hoisted(() => [] as { to: string; subject: string; text: string }[])
 vi.mock('@/lib/email/ses', () => ({ sendEmail: vi.fn(async (m: { to: string; subject: string; text: string }) => { sent.push(m); return { ok: true } }) }))
+const settleEnded = vi.hoisted(() => vi.fn(async (): Promise<boolean | null> => true))
+vi.mock('@/lib/studio/cron', () => ({ settleEnded }))
 const sys = vi.hoisted(() => ({
   unsettled: vi.fn(async () => [] as unknown[]), apply: vi.fn(async () => 'applied'), close: vi.fn(async () => true),
   renewals: vi.fn(async () => [] as unknown[]), renewalBegin: vi.fn(async () => 'r1'), seatEnd: vi.fn(async () => true),
   ctx: vi.fn(async () => ({ id: 'r1', orderId: 'order_ren0001', customerId: 'cust_1', tokenId: 'token_1', open: true, claimed: false, total: 353882, receipt: 'pc_r1', debitAfter: new Date(Date.now() - 1000) })),
   claim: vi.fn(async () => true), renewalsNotified: vi.fn(async () => [] as unknown[]), setOrder: vi.fn(async () => true),
-  staleUses: vi.fn(async () => [] as string[]), returnUse: vi.fn(async () => true),
+  staleUses: vi.fn(async () => [] as { id: string; session: { tenantId: string; sessionId: string; runtimeId: string | null } | null }[]), returnUse: vi.fn(async () => true),
   refundsDue: vi.fn(async () => [] as unknown[]), refundClaim: vi.fn(async () => true), refundDone: vi.fn(async () => undefined),
   tokenCancels: vi.fn(async () => [] as unknown[]), tokenCancelled: vi.fn(async () => undefined), tokenCancelTried: vi.fn(async () => undefined),
   noticesClaim: vi.fn(async () => [] as unknown[]), noticeDone: vi.fn(async () => undefined),
@@ -74,10 +76,25 @@ describe('the hourly run', async () => {
     expect(sys.renewalBegin).toHaveBeenLastCalledWith(expect.objectContaining({ cgst: 0, sgst: 0, igst: 53982 }))
   })
   it('an open use nobody closed comes back whole after two hours', async () => {
-    sys.staleUses.mockResolvedValueOnce(['u1'])
+    sys.staleUses.mockResolvedValueOnce([{ id: 'u1', session: null }])
     const r = await runCredits(new Date('2026-11-30T03:00:00Z'), later())
     expect(sys.staleUses).toHaveBeenCalledWith(120, 100)
     expect(sys.returnUse).toHaveBeenCalledWith('u1', 'timeout')
+    expect(r.stale).toBe(1)
+  })
+  it('a stale turn on an ended session is settled from its measured cost before anything is returned (V3b K5)', async () => {
+    sys.staleUses.mockResolvedValueOnce([{ id: 'u2', session: { tenantId: 't1', sessionId: 's1', runtimeId: 'sesn_1' } }])
+    sys.returnUse.mockResolvedValueOnce(false) // the settle closed it
+    const r = await runCredits(new Date('2026-11-30T03:00:00Z'), later())
+    expect(settleEnded).toHaveBeenCalledWith('t1', 's1', 'sesn_1', undefined)
+    expect(settleEnded.mock.invocationCallOrder[0]!).toBeLessThan(sys.returnUse.mock.invocationCallOrder.at(-1)!)
+    expect(r.stale).toBe(1)
+  })
+  it('a stale turn whose cost cannot be read comes back whole', async () => {
+    settleEnded.mockResolvedValueOnce(null)
+    sys.staleUses.mockResolvedValueOnce([{ id: 'u3', session: { tenantId: 't1', sessionId: 's1', runtimeId: 'sesn_1' } }])
+    const r = await runCredits(new Date('2026-11-30T03:00:00Z'), later())
+    expect(sys.returnUse).toHaveBeenCalledWith('u3', 'timeout')
     expect(r.stale).toBe(1)
   })
   it('a plan change waits for the renewal; a mandate too small for it ends the seat at the period end', async () => {
