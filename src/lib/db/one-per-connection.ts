@@ -1,4 +1,11 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import type postgres from 'postgres'
+
+/** What a caller inside `slotWatch.run` learns about its own queries (speed plan X1, 2026-11-29): whether one had to
+ *  wait for a free slot, and when the first was granted one. `withFreshPool` (./index.ts) starts its deadline at the
+ *  grant: a busy pool is not a lost connection. */
+export type SlotWatch = { queued: boolean; grantedAt: number | null; onGrant?: () => void }
+export const slotWatch = new AsyncLocalStorage<SlotWatch>()
 
 // =============================================================================
 // FILE: src/lib/db/one-per-connection.ts — OUTSIDE A TRANSACTION, NO QUERY SENT BEHIND ANOTHER ON A CONNECTION (2026-11-23).
@@ -27,8 +34,10 @@ export function onePerConnection<T extends Sql>(sql: T, max: number): T {
   const waiting: (() => void)[] = []
   const slot = async <R>(work: () => Promise<R>): Promise<R> => {
     // A freed slot passes straight to the longest waiter (security review): a newcomer never jumps the queue.
+    const w = slotWatch.getStore()
     if (running < max) running++
-    else await new Promise<void>((r) => waiting.push(r))
+    else { if (w) w.queued = true; await new Promise<void>((r) => waiting.push(r)) }
+    if (w && w.grantedAt === null) { w.grantedAt = Date.now(); w.onGrant?.() }
     try { return await work() } finally { const next = waiting.shift(); if (next) next(); else running-- }
   }
   const unsafe = sql.unsafe.bind(sql)
