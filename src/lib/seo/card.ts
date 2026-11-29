@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { pick, urlFor } from '@/domains/media/sizes'
 import { offerFor } from '@/domains/seo/tags'
 import { inCollection, isListed, priceOf } from '@/domains/storefront/listing'
-import type { ResolvedTheme } from '@/domains/themes/types'
+import type { Tint } from '@/lib/theme-seam/colours'
 import { formatInr } from '@/lib/format'
 import { paise } from '@/domains/money/paise'
 import type { StoreCard, StoreCatalogue, StoreCollection, StoreShop } from '@/lib/queries/storefront'
@@ -44,33 +44,33 @@ const DEVANAGARI = /[ऀ-ॿ]/
 const drawable = (s: string | null) => (s && !DEVANAGARI.test(s) ? s : null)
 const inr = (p: number) => formatInr(paise(p))
 const photo = (img: { base: string; widths: number[] } | undefined) => (img ? urlFor(img.base, pick(img.widths, 1200)) : null)
-const coloursOf = (theme: ResolvedTheme) => ({ bg: theme.schemes.tint.bg, text: theme.schemes.tint.text, sub: theme.schemes.tint.sub })
+const coloursOf = (tint: Tint) => ({ bg: tint.bg, text: tint.text, sub: tint.sub })
 
-export function productCard(shop: StoreShop, p: StoreCard, theme: ResolvedTheme, now: Date): CardContent {
+export function productCard(shop: StoreShop, p: StoreCard, tint: Tint, now: Date): CardContent {
   const o = offerFor(p, now)
   return {
     kind: 'product', title: drawable(p.title), shopName: drawable(shop.shopName),
     price: o ? inr(o.pricePaise) : null, was: o?.wasPaise ? inr(o.wasPaise) : null, soldOut: !o || o.availability === 'out of stock',
-    cod: shop.codOn, line: null, photos: [photo(p.images[0])].filter((x): x is string => !!x), colours: coloursOf(theme),
+    cod: shop.codOn, line: null, photos: [photo(p.images[0])].filter((x): x is string => !!x), colours: coloursOf(tint),
   }
 }
 
-export function collectionCard(shop: StoreShop, c: StoreCollection, cat: StoreCatalogue, theme: ResolvedTheme, now: Date): CardContent {
+export function collectionCard(shop: StoreShop, c: StoreCollection, cat: StoreCatalogue, tint: Tint, now: Date): CardContent {
   const items = inCollection(c, cat.products, now)
   const prices = items.map((p) => priceOf(p)?.min ?? 0).filter((x) => x > 0)
   const line = items.length ? `${prices.length ? `From ${inr(Math.min(...prices))} · ` : ''}${items.length} ${items.length === 1 ? 'style' : 'styles'}` : null
   return {
     kind: 'collection', title: drawable(c.title), shopName: drawable(shop.shopName), price: null, was: null, soldOut: false, cod: shop.codOn,
-    line, photos: items.slice(0, 4).map((p) => photo(p.images[0])).filter((x): x is string => !!x), colours: coloursOf(theme),
+    line, photos: items.slice(0, 4).map((p) => photo(p.images[0])).filter((x): x is string => !!x), colours: coloursOf(tint),
   }
 }
 
-export function shopCard(shop: StoreShop, products: StoreCard[], theme: ResolvedTheme, now: Date): CardContent {
+export function shopCard(shop: StoreShop, products: StoreCard[], tint: Tint, now: Date): CardContent {
   const listed = products.filter((p) => isListed(p, now))
   const bits = [shop.codOn ? 'Pay on delivery' : null, shop.returnKind !== 'none' && shop.returnDays > 0 ? `${shop.returnDays}-day returns` : null].filter(Boolean)
   return {
     kind: 'shop', title: null, shopName: drawable(shop.shopName), price: null, was: null, soldOut: false, cod: shop.codOn,
-    line: bits.length ? bits.join(' · ') : null, photos: listed.slice(0, 3).map((p) => photo(p.images[0])).filter((x): x is string => !!x), colours: coloursOf(theme),
+    line: bits.length ? bits.join(' · ') : null, photos: listed.slice(0, 3).map((p) => photo(p.images[0])).filter((x): x is string => !!x), colours: coloursOf(tint),
   }
 }
 
@@ -93,10 +93,10 @@ export type CardSource =
 
 /** A code-site store's card wears its brand record (one-address P1·5, spec § 5): the panel behind, its text and secondary
  *  text; a theme shop's keeps its look's tint. The colours are in the hash, so a new record is a new card address. */
-export function cardOf(shop: StoreShop, src: CardSource, theme: ResolvedTheme, now: Date, brand: { palette: { panel: string; text: string; muted: string } } | null = null): CardContent {
-  const c = src.kind === 'product' ? productCard(shop, src.product, theme, now)
-    : src.kind === 'collection' ? collectionCard(shop, src.collection, src.cat, theme, now)
-    : shopCard(shop, src.cat.products, theme, now)
+export function cardOf(shop: StoreShop, src: CardSource, tint: Tint, now: Date, brand: { palette: { panel: string; text: string; muted: string } } | null = null): CardContent {
+  const c = src.kind === 'product' ? productCard(shop, src.product, tint, now)
+    : src.kind === 'collection' ? collectionCard(shop, src.collection, src.cat, tint, now)
+    : shopCard(shop, src.cat.products, tint, now)
   return brand ? { ...c, colours: { bg: brand.palette.panel, text: brand.palette.text, sub: brand.palette.muted } } : c
 }
 

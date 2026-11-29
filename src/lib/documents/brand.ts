@@ -1,7 +1,7 @@
 import 'server-only'
 import { paperAccent } from '@/domains/documents/paper'
 import { shopSettingsFor } from '@/lib/queries/storefront'
-import { shopTheme } from '@/lib/themes/page-look'
+import { shopLookColours } from '@/lib/theme-seam/colours'
 import type { Paper } from '@/lib/orders/documents'
 import { docImage } from './images'
 import type { Brand } from './pdf/blocks'
@@ -15,9 +15,9 @@ import type { Brand } from './pdf/blocks'
 export async function brandFor(tenantId: string, paper: Paper | null): Promise<{ brand: Brand; contact: string } | null> {
   const shop = await shopSettingsFor(tenantId)
   if (!shop) return null
-  const [theme, logo] = await Promise.all([shopTheme(shop), docImage(paper?.logo ?? null, tenantId)])
+  const [colours, logo] = await Promise.all([shopLookColours(shop), docImage(paper?.logo ?? null, tenantId)])
   const contact = [shop.supportEmail, shop.supportPhone].filter(Boolean).join(' · ') || shop.legalName || shop.shopName
-  return { brand: { name: shop.shopName, accent: paperAccent(theme.schemes.paper.accent), logo, signatory: paper?.signatory || undefined, note: paper?.note || undefined }, contact }
+  return { brand: { name: shop.shopName, accent: paperAccent(colours.accent), logo, signatory: paper?.signatory || undefined, note: paper?.note || undefined }, contact }
 }
 
 /** Each invoice as it froze at packing (orders.invoice_*): its logo as bytes, its signatory and note. */

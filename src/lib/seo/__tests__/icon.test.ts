@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { ResolvedTheme } from '@/domains/themes/types'
+import type { Tint } from '@/lib/theme-seam/colours'
 import type { StoreShop } from '@/lib/queries/storefront'
 import type { ShopBrand } from '@/lib/queries/brand'
 
@@ -10,7 +10,7 @@ vi.mock('@/lib/env', async (orig) => ({ ...(await orig<typeof import('@/lib/env'
 const T = '11111111-1111-1111-1111-111111111111'
 const MEDIA = 'https://icontest.public.blob.vercel-storage.com'
 const shop = { id: T, shopName: 'House of Ayuda', logoUrl: null } as unknown as StoreShop
-const theme = { schemes: { tint: { bg: '#F3E7D7', text: '#1C1917' } } } as unknown as ResolvedTheme
+const theme: Tint = { bg: '#F3E7D7', text: '#1C1917', sub: '#57534e' }
 const palette = { bg: '#FBF7F1', panel: '#F2EADF', text: '#221A14', muted: '#665A4E', accent: '#8C1D2C', on: '#FBF7F1', edge: '#9A8B7A', line: '#DDD0BE', good: '#2F6B3B', warn: '#8A5300', bad: '#A3261B' } as const
 const brand = (main: string | null): ShopBrand => ({ saved: true, seasons: [], record: { logos: { main, mark: null, stacked: null, reversed: null }, palette, display: 'tiro', body: 'mukta', radius: 4, density: 'standard' } })
 

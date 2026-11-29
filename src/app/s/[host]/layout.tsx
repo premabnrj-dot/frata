@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: { params: Promise<{ host: str
   const shop = await shopForRoute(params).catch(() => null)
   if (!shop) return base
   const [theme, brand] = await Promise.all([shopTheme(shop), shopBrand(shop.id).catch((e: unknown) => { console.error('[shop brand]', e instanceof Error ? e.name : 'error'); return null })])
-  const c = iconContent(shop, theme, brand)
+  const c = iconContent(shop, theme.schemes.tint, brand)
   return { ...base, icons: { icon: [{ url: iconPath(c, 32), sizes: '32x32', type: 'image/png' }, { url: iconPath(c, 192), sizes: '192x192', type: 'image/png' }], apple: [{ url: iconPath(c, 180), sizes: '180x180' }] } }
 }
 export async function generateViewport({ params }: { params: Promise<{ host: string }> }): Promise<Viewport> {

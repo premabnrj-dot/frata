@@ -38,7 +38,7 @@ export async function GET(req: Request, { params }: { params: Params }) {
   if (!shop) return new Response('Not found', { status: 404, headers: NO_STORE })
   const now = new Date() // clock-ok: a route handler, run per request on the server
   const [theme, brand] = await Promise.all([shopTheme(shop), shopBrand(shop.id).catch((e: unknown) => { console.error('[shop brand]', e instanceof Error ? e.name : 'error'); return null })])
-  const c = iconContent(shop, theme, brand)
+  const c = iconContent(shop, theme.schemes.tint, brand)
   const current = iconHash(c) === m[1]
   // A stale or made-up hash goes to the current icon before it can spend the shop's drawing budget (security review).
   if (!current) return new Response(null, { status: 302, headers: { location: `/icon/${size}/${iconHash(c)}.png`, 'cache-control': 'public, max-age=300' } })
