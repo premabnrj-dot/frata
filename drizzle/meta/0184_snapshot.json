@@ -1,5 +1,5 @@
 {
-  "id": "ba53c498-21a0-4aad-a8a9-e6688e343047",
+  "id": "28ccd51b-6196-4806-9369-3a2b50763591",
   "prevId": "c16fe605-8b65-4c97-a86f-6b0b7278da6f",
   "version": "7",
   "dialect": "postgresql",
@@ -7872,7 +7872,7 @@
           "name": "code_hash",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "created_at": {
           "name": "created_at",
@@ -7890,31 +7890,6 @@
         "opens_at": {
           "name": "opens_at",
           "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "allowed_by": {
-          "name": "allowed_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "allowed_at": {
-          "name": "allowed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "self_ok": {
-          "name": "self_ok",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "ended_reason": {
-          "name": "ended_reason",
-          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -8026,10 +8001,6 @@
         "partner_passkey_requests_kind": {
           "name": "partner_passkey_requests_kind",
           "value": "\"partner_passkey_requests\".\"approved_kind\" is null or \"partner_passkey_requests\".\"approved_kind\" in ('owner','staff')"
-        },
-        "partner_passkey_requests_ended": {
-          "name": "partner_passkey_requests_ended",
-          "value": "\"partner_passkey_requests\".\"ended_reason\" is null or \"partner_passkey_requests\".\"ended_reason\" in ('stopped','twice','checked','release')"
         }
       },
       "isRLSEnabled": false
@@ -8416,13 +8387,7 @@
           "name": "passkey_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
-        },
-        "staff_stepup_id": {
-          "name": "staff_stepup_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "token_hash": {
           "name": "token_hash",
@@ -8480,21 +8445,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "partner_stepups_staff": {
-          "name": "partner_stepups_staff",
-          "columns": [
-            {
-              "expression": "staff_stepup_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -8523,30 +8473,12 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
-        },
-        "partner_stepups_staff_stepup_id_staff_stepups_id_fk": {
-          "name": "partner_stepups_staff_stepup_id_staff_stepups_id_fk",
-          "tableFrom": "partner_stepups",
-          "tableTo": "staff_stepups",
-          "columnsFrom": [
-            "staff_stepup_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "partner_stepups_one_source": {
-          "name": "partner_stepups_one_source",
-          "value": "num_nonnulls(\"partner_stepups\".\"passkey_id\", \"partner_stepups\".\"staff_stepup_id\") = 1"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.partner_webauthn_challenges": {
@@ -16439,6 +16371,10 @@
         "shop_customers_name": {
           "name": "shop_customers_name",
           "value": "length(\"shop_customers\".\"name\") between 1 and 80"
+        },
+        "shop_customers_source": {
+          "name": "shop_customers_source",
+          "value": "\"shop_customers\".\"source\" is null or \"shop_customers\".\"source\" in ('ekcode', 'email', 'checkout', 'import')"
         }
       },
       "isRLSEnabled": false
@@ -17586,7 +17522,7 @@
           "name": "code_hash",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "created_at": {
           "name": "created_at",
@@ -17600,18 +17536,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
-        },
-        "allowed_by": {
-          "name": "allowed_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "allowed_at": {
-          "name": "allowed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         },
         "approved_by": {
           "name": "approved_by",
@@ -17628,18 +17552,6 @@
         "used_at": {
           "name": "used_at",
           "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "declined_at": {
-          "name": "declined_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "ended_reason": {
-          "name": "ended_reason",
-          "type": "text",
           "primaryKey": false,
           "notNull": false
         }
@@ -17681,19 +17593,6 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "staff_enrolment_requests_allowed_by_platform_staff_user_id_fk": {
-          "name": "staff_enrolment_requests_allowed_by_platform_staff_user_id_fk",
-          "tableFrom": "staff_enrolment_requests",
-          "tableTo": "platform_staff",
-          "columnsFrom": [
-            "allowed_by"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
         "staff_enrolment_requests_approved_by_platform_staff_user_id_fk": {
           "name": "staff_enrolment_requests_approved_by_platform_staff_user_id_fk",
           "tableFrom": "staff_enrolment_requests",
@@ -17711,12 +17610,7 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "staff_enrolment_requests_ended": {
-          "name": "staff_enrolment_requests_ended",
-          "value": "\"staff_enrolment_requests\".\"ended_reason\" is null or \"staff_enrolment_requests\".\"ended_reason\" in ('stopped','twice','checked','release')"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.staff_notices": {
@@ -17818,7 +17712,7 @@
       "checkConstraints": {
         "staff_notices_kind": {
           "name": "staff_notices_kind",
-          "value": "\"staff_notices\".\"kind\" in ('staff_added','staff_removed','request_approved','passkey_added','passkey_removed','partner_passkey_added','partner_passkey_removed','partner_request_made','partner_request_approved','partner_role_changed','passkeys_off','passkeys_on','store_invite','store_partner_invite','passkey_request_closed')"
+          "value": "\"staff_notices\".\"kind\" in ('staff_added','staff_removed','request_approved','passkey_added','passkey_removed','partner_passkey_added','partner_passkey_removed','partner_request_made','partner_request_approved','partner_role_changed','passkeys_off','passkeys_on','store_invite','store_partner_invite')"
         }
       },
       "isRLSEnabled": false

@@ -137,6 +137,7 @@ for (const file of walk('src')) {
   if (file.startsWith('src/app/(admin)/') && /\bwithTenant\(/.test(text)) {
     failures.push(`${file}  Admin calls withTenant — staff reach a store only through a support session (ADR-0007)`)
   }
+  const apiFile0 = (f) => f.startsWith('src/app/api/storefront/') || f.startsWith('src/lib/storefront-api/') || /^src\/lib\/modules\/[^/]+\/api\.ts$/.test(f) || f.startsWith('src/app/(lookpreview)/') || f.startsWith('src/app/(lookeditor)/')
   // 6. A MERCHANT'S COST NEVER REACHES A SHOPPER (ADR-0003): storefront code never names it.
   // Shopper-facing code: pages, views, shop API routes and their reads (checkout review 2026-11-07 adds the API and checkout reads).
   const shopperRead = /^src\/lib\/(queries\/(storefront|checkout)|storefront\/|storefront-api\/)|^src\/domains\/storefront-api\//.test(file) // lib/storefront: the shop's cached reads' helpers (showcase)
@@ -147,6 +148,9 @@ for (const file of walk('src')) {
     const named = [...SENTINELS, 'keySecret', 'webhookSecret', 'key_secret', 'webhook_secret', 'cancelReason', 'cancel_reason', 'cancelNote', 'cancel_note', 'orderNotes', 'order_notes', 'orderEvents', 'order_events'].filter((x) => text.includes(x))
     if (named.length) failures.push(`${file}  shopper code names a merchant cost or secret (${named.join(', ')}) — select only what a shopper sees`)
   }
+  // 6f. Customers CM·1: a shop's customer list (names, phones, what they spent) is console-only. Shopper code, the Storefront API,
+  // modules' API files and a Builder's preview never import it (docs/plans/2026-11-29-customers.md task 5).
+  if ((shopper || apiFile0(file)) && /queries\/customers-list['"]/.test(text)) failures.push(`${file}  shopper or API code imports the console's customer list — it is the merchant's own`)
   // 6b. Shopper reads name their columns: a bare select() or returning() would carry unit_cost along (storefront review 2026-11-07).
   if ((shopperRead || file.startsWith('src/app/api/shop/')) && (/\.select\(\s*\)/.test(text) || /\.selectDistinct\(\s*\)/.test(text) || /\.returning\(\s*\)/.test(text) || /getTableColumns/.test(text))) {
     failures.push(`${file}  shopper read with a bare select() or returning() — name the columns a shopper sees`)

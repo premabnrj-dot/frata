@@ -4,7 +4,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const s = {
-  open: 'staff' as 'staff' | 'off', configured: true,
+  open: 'staff' as 'staff' | 'partners' | 'off', configured: true,
   staff: { ok: true, userId: 'u1', email: 'a@x.in', role: 'support', sessionId: 'b1', confirmedAt: new Date() } as Record<string, unknown>,
   partner: { ok: true, userId: 'u1', email: 'a@x.in', sessionId: 'b1', stepup: 'ph' } as Record<string, unknown>,
   member: { ok: true, userId: 'u1', membership: { tenantId: 't1', tenantName: 'Kesar', role: 'partner', supportSessionId: null } } as Record<string, unknown>,
@@ -15,7 +15,7 @@ const s = {
   reads: 0,
   off: false,
 }
-vi.mock('@/lib/env', () => ({ get STUDIO_OPEN() { return s.open }, isStudioConfigured: () => s.configured }))
+vi.mock('@/lib/env', () => ({ get STUDIO_OPEN() { return s.open }, studioOpen: () => s.open !== 'off', isStudioConfigured: () => s.configured }))
 vi.mock('@/lib/auth/require-staff', () => ({ ANY_STAFF: ['admin', 'support'], requireStaff: vi.fn(async () => s.staff) }))
 vi.mock('@/lib/auth/require-partner', () => ({ requirePartner: vi.fn(async () => s.partner) }))
 vi.mock('@/lib/auth/require-member', () => ({ requireMember: vi.fn(async (roles: string[]) => (s.member.ok && !roles.includes((s.member.membership as { role: string }).role) ? { ok: false } : s.member)) }))
@@ -66,6 +66,36 @@ describe('requireStudio', () => {
     expect((await requireStudio()).ok).toBe(false)
     Object.assign(s, structuredClone(base)); s.staff = { ...s.staff, sessionId: 'b3' }
     expect((await requireStudio()).ok).toBe(false)
+  })
+})
+
+// STUDIO_OPEN=partners (V3b K6): a live partner person with their check, staff or not; no staff step-up asked or sent.
+describe('requireStudio under partners', () => {
+  beforeEach(() => { Object.assign(s, structuredClone(base)); s.open = 'partners'; s.staff = { ok: false }; s.staffProof = null })
+  it('opens for a partner person who is not staff, with the partner hash only', async () => {
+    expect(await requireStudio()).toMatchObject({ ok: true, userId: 'u1', tenantId: 't1', authSession: 'b1', staffHash: '', partnerHash: 'ph' })
+  })
+  it('staff keep their own staff check (the database binds them as staff with its switch off)', async () => {
+    s.staffProof = { sessionId: 'b1', hash: 'sh' }
+    expect(await requireStudio()).toMatchObject({ ok: true, staffHash: 'sh', partnerHash: 'ph' })
+    s.staffProof = { sessionId: 'b2', hash: 'sh' }
+    expect(await requireStudio()).toMatchObject({ ok: true, staffHash: '' })
+  })
+  it('refuses without the partner check, another person, a store role other than partner (a Builder), a support visit', async () => {
+    s.partner = { ok: false, reason: 'needs_passkey', identity: { userId: 'u1', sessionId: 'b1' } }
+    expect((await requireStudio()).ok).toBe(false)
+    Object.assign(s, structuredClone(base)); s.open = 'partners'; s.partner = { ...s.partner, userId: 'u2' }
+    expect((await requireStudio()).ok).toBe(false)
+    Object.assign(s, structuredClone(base)); s.open = 'partners'; (s.member.membership as { role: string }).role = 'builder'
+    expect((await requireStudio()).ok).toBe(false)
+    Object.assign(s, structuredClone(base)); s.open = 'partners'; (s.member.membership as { supportSessionId: string | null }).supportSessionId = 'sv1'
+    expect((await requireStudio()).ok).toBe(false)
+  })
+  it('the entry asks a partner person for their check, or offers their own partner stores', async () => {
+    s.partner = { ok: false, reason: 'needs_passkey', identity: { userId: 'u1', sessionId: 'b1' } }
+    expect(await studioEntry()).toMatchObject({ ok: false, reason: 'step', step: { kind: 'check', staff: true, partner: false } })
+    Object.assign(s, structuredClone(base)); s.open = 'partners'; (s.member.membership as { role: string }).role = 'owner'
+    expect(await studioEntry()).toMatchObject({ ok: false, reason: 'step', step: { kind: 'store', stores: [{ tenantId: 't1', name: 'Kesar' }] } })
   })
 })
 

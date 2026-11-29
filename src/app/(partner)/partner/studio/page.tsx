@@ -7,8 +7,8 @@ import { Toaster } from '@/components/ui/toast'
 import { STUDIO_WORDS as W } from '@/domains/studio/words'
 import { requirePartner } from '@/lib/auth/require-partner'
 import { brandPage } from '@/lib/queries/brand'
-import { EMPTY_CHAT, studioChat } from '@/lib/queries/studio'
-import { studioEntry, type StudioStep } from '@/lib/studio/with-studio'
+import { EMPTY_CHAT, studioChat, studioCredits } from '@/lib/queries/studio'
+import { studioEntry, StudioUnbound, type StudioStep } from '@/lib/studio/with-studio'
 import { errName } from '@/lib/log'
 import { StudioApp } from './_live/studio-app'
 import { BrandRead } from './_live/brand-read'
@@ -65,14 +65,18 @@ export default async function StudioPage() {
   if (!partner.ok && partner.reason !== 'needs_passkey') return <Closed />
   const auth = await studioEntry()
   if (!auth.ok) return auth.reason === 'step' ? <Step step={auth.step} /> : <Closed />
-  const [chat, brand] = await Promise.all([
-    studioChat(auth, null).catch((e) => { console.error('[studio] page', errName(e)); return EMPTY_CHAT }),
+  if (!partner.ok) return <Closed /> // the door passed, so the partner check is made: narrows the type
+  const [chat, brand, credits] = await Promise.all([
+    // The database won't bind this person (V3b K6: Studio open to partners in the code, its own switch still off): Closed.
+    studioChat(auth, null).catch((e) => e instanceof StudioUnbound ? null : (console.error('[studio] page', errName(e)), EMPTY_CHAT)),
     brandPage(auth.tenantId, new Date()),
+    studioCredits(auth, partner),
   ])
+  if (!chat) return <Closed />
   return (
     <Toaster>
       <h1 className="sr-only">Studio</h1>
-      <StudioApp store={auth.tenantName} storeId={auth.tenantId} chat={chat} version={brand.version} design={<BrandRead brand={brand.brand?.record ?? null} />} empty={{
+      <StudioApp store={auth.tenantName} storeId={auth.tenantId} chat={chat} credits={credits} version={brand.version} design={<BrandRead brand={brand.brand?.record ?? null} />} empty={{
         feed: <Empty title={W.empty}><span className="text-muted-foreground">{auth.tenantName} · test store</span></Empty>,
         code: <Empty title={W.noCode.title}><span className="text-muted-foreground">{W.noCode.line}</span></Empty>,
         checks: <Empty title={W.noChecks.title}><span className="text-muted-foreground">{W.noChecks.line}</span></Empty>,

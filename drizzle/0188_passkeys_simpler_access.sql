@@ -1,7 +1,7 @@
 -- =============================================================================
 -- PASSKEYS, SIMPLER — P1, P2a and P2b's database functions and the release step, in one migration (spec
 -- docs/specs/2026-11-23-passkeys-simpler.md; owner-approved mockup https://claude.ai/artifact/85e3WTLUVDFYjMnJYC2JG4;
--- plan docs/plans/2026-11-23-passkeys-simpler.md). Hand-written; its columns are drizzle/0184. Three parts, in order:
+-- plan docs/plans/2026-11-23-passkeys-simpler.md). Hand-written; its columns are drizzle/0187. Three parts, in order:
 --   P1   one way: a staff check also makes the partner check;
 --   P2a  a partner's first passkey at the first sign-in, nobody approves, nobody calls;
 --   P2b  a lost passkey (and a staff person's first) with no call: Allow passkey and a code the approver sends.
@@ -15,7 +15,7 @@
 -- A staff passkey is approved only by another master admin or added with a staff passkey, so letting its check count in
 -- the partner workspace weakens nothing; a partner passkey still never counts as staff (nothing here writes a staff row).
 --   1. app_partner_pk_from_staff: after a REAL staff check (a staff_stepups row, never the passkeys-off switch), a partner
---      check for the person's one live membership, tied to that staff row (0184: staff_stepup_id, on delete cascade), its
+--      check for the person's one live membership, tied to that staff row (0187: staff_stepup_id, on delete cascade), its
 --      expiry the staff row's. Staff sign-out, expiry or removal from staff ends it. frata_admin only (security M2).
 --   2. One credential id across staff_passkeys and partner_passkeys (security M2): a trigger on each refuses an id the
 --      other holds ('duplicate', as the add definers already say).
@@ -70,15 +70,17 @@ create trigger staff_passkeys_credential_once before insert or update of credent
 create trigger partner_passkeys_credential_once before insert or update of credential_id on partner_passkeys
   for each row execute function app_passkey_credential_once();--> statement-breakpoint
 
--- ── 3. Studio: as 0171, and a partner row made from a staff check counts only with that staff row ────────────────────
+-- ── 3. Studio: as 0186 (K6: partners who are not staff), and a partner row made from a staff check counts only with that staff row ────────────────────
 create or replace function app_studio_proved(p_uid uuid, p_tenant uuid, p_staff uuid, p_partner_stepup uuid) returns table (member_id uuid, partner_id uuid)
   language sql stable security definer set search_path = '' as $$
   select p.member_id, p.partner_id from public.app_studio_person(p_uid, p_tenant) p
-   where exists (select 1 from public.platform_staff ps where ps.user_id = p_uid)
-     and ((p_staff is null and p_partner_stepup is null and public.app_passkeys_off())
-       or (exists (select 1 from public.staff_stepups s where s.id = p_staff and s.user_id = p_uid and s.expires_at > now())
-           and exists (select 1 from public.partner_stepups s where s.id = p_partner_stepup and s.user_id = p_uid and s.partner_member_id = p.member_id
-                         and s.expires_at > now() and (s.staff_stepup_id is null or s.staff_stepup_id = p_staff))))
+   where (exists (select 1 from public.platform_staff ps where ps.user_id = p_uid) or public.app_studio_partners_open())
+     and ((p_staff is null and p_partner_stepup is null and public.app_passkeys_off() and exists (select 1 from public.platform_staff ps where ps.user_id = p_uid))
+       or (exists (select 1 from public.partner_stepups s where s.id = p_partner_stepup and s.user_id = p_uid and s.partner_member_id = p.member_id and s.expires_at > now()
+                     and (s.staff_stepup_id is null or s.staff_stepup_id = p_staff))
+           and ((p_staff is null and public.app_studio_partners_open())
+             or exists (select 1 from public.staff_stepups s where s.id = p_staff and s.user_id = p_uid and s.expires_at > now()
+                          and exists (select 1 from public.platform_staff ps where ps.user_id = p_uid)))))
 $$;--> statement-breakpoint
 
 -- ── 4. The gates' states: as 0109 and 0129, with `saved` (where each passkey is saved; screen 2) ─────────────────────
@@ -137,7 +139,7 @@ grant execute on function app_partner_pk_from_staff(uuid, uuid, text, text) to f
 
 -- The release marker the window counts from (once).
 insert into audit_events (tenant_id, actor_kind, action, target, detail)
-  select null, 'system', 'platform.passkeys_first_window', 'release', jsonb_build_object('migration', '0185')
+  select null, 'system', 'platform.passkeys_first_window', 'release', jsonb_build_object('migration', '0188')
    where not exists (select 1 from audit_events a where a.action = 'platform.passkeys_first_window');--> statement-breakpoint
 
 create or replace function app_partner_first_open(p_uid uuid) returns boolean
@@ -558,7 +560,7 @@ begin
                  order by r.created_at desc limit 1));
 end $$;--> statement-breakpoint
 
--- The partner gate's state: as 0184, with why a request ended, whether it is allowed, and the self path's time.
+-- The partner gate's state: as in P2a above, with why a request ended, whether it is allowed, and the self path's time.
 create or replace function app_partner_pk_state(p_uid uuid, p_session uuid) returns jsonb
   language sql stable security definer set search_path = '' as $$
   select case when me.member_id is null then null else jsonb_build_object(

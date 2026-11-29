@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm'
 import type { Tx } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant'
 import { builderActor, type BuilderActor } from '@/lib/db/actor'
-import { isStudioConfigured, STUDIO_OPEN } from '@/lib/env'
+import { isStudioConfigured, studioOpen } from '@/lib/env'
 import { DbUrlError, urlProblem } from '@/lib/db/url'
 
 // =============================================================================
@@ -51,7 +51,7 @@ export function withTurnBound<T>(tenantId: string, turnId: string, work: (tx: Tx
 }
 
 export async function asTurn<T>(turn: TurnRef, work: (ctx: TurnContext) => Promise<T>): Promise<{ ok: true; value: T } | { ok: false; why: TurnRefusal }> {
-  if (STUDIO_OPEN !== 'staff' || !isStudioConfigured()) return { ok: false, why: 'switch' }
+  if (!studioOpen() || !isStudioConfigured()) return { ok: false, why: 'switch' }
   if (!(await actorLive(turn))) return { ok: false, why: 'actor' }
   const ctx: TurnContext = {
     turn,

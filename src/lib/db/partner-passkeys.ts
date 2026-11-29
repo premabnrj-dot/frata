@@ -116,7 +116,7 @@ export async function redeemCode(p: PartnerIdentity | PartnerOk, code: string): 
 }
 
 /** "That wasn't me" (passkeys, simpler screen 6a): this browser lost the race for the person's first passkey and they
- *  did not make it. The definer deletes it with its checks and tells everyone (drizzle/0185); no check needed. */
+ *  did not make it. The definer deletes it with its checks and tells everyone (drizzle/0188); no check needed. */
 export async function disownPasskey(p: PartnerIdentity | PartnerOk): Promise<Result<null>> {
   const w = who(p)
   if (!w) return signInAgain

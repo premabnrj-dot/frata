@@ -132,7 +132,8 @@ export const platformSwitches = pgTable('platform_switches', {
   setBy: text('set_by').notNull(),
   reason: text('reason').notNull(),
 }, (t) => [
-  check('platform_switches_key', sql`${t.key} in ('passkeys_off')`),
+  // studio_partners (V3b K6): while set, Studio's database admits a partner person who is not Frrata staff (app_studio_proved).
+  check('platform_switches_key', sql`${t.key} in ('passkeys_off', 'studio_partners')`),
   check('platform_switches_reason', sql`length(${t.reason}) between 1 and 200`),
   // At most 30 days a time when it has an end (owner, 2026-11-16; was 7, security review M2); none when set from Admin
   // › Staff (owner, 2026-11-23: "let it be just email … just wish to get started for now"), its banner on every page.

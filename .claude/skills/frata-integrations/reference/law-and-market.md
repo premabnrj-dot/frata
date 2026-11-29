@@ -116,3 +116,21 @@ data for another needs a separate decision (CLAUDE.md § deliberately absent).
   gateway fee 2 / 1 / 0.6 / 0.2% on top of the gateway's own; COD exempt [V, shopify.com/in/pricing as of 2026-11-09].
   No Shopify Payments in India [V-u]. "Shopify doesn't create a GST-compliant bill" [U, guide 2025-09-22].
 - Agency price signal for a Hydrogen build: $50k–$250k+, 3–6 months; a Liquid theme under $10k [secondary, 2026-10-27].
+
+## Store import sources (Shopify, WooCommerce) — checked 2026-11-29 (integration-researcher; woocommerce.com read with curl)
+- Shopify exports: customer CSV emailed above 50 rows, 15 MB cap, SMS-consent and address columns; order CSV emailed above 50,
+  extra line items on separate rows, Financial and Fulfillment Status columns; URL redirects have a CSV export; product CSV
+  excludes collections [U, help.shopify.com pages undated].
+- Shopify API: admin-made custom apps not creatable from 2026-01-01 [U, changelog 2025-10-30]; client credentials reach only
+  the app's own organisation; a merchant's store needs an app it installs (authorization code grant, custom distribution, an
+  IP allowlist from 2026-11-20); `read_all_orders` lifts the 60-day window [U, shopify.dev undated].
+- WooCommerce products: a built-in CSV importer and exporter [V, woocommerce.com/document/product-csv-importer-exporter/,
+  modified 2026-11-17].
+- WooCommerce customers: Analytics › Customers › Download exports the view as CSV, with Billing phone and Shipping phone; large
+  exports are emailed [V, woocommerce.com/document/woocommerce-analytics/customers-report/, modified 2026-10-09].
+- WooCommerce orders: the Orders report CSV includes a Payment method column; a refunded order has two rows [V,
+  woocommerce.com/document/woocommerce-analytics/orders-report/, modified 2026-11-13]. It carries no phone, so past orders
+  cannot be matched to a customer from a file: WooCommerce past orders wait for Connect.
+- WooCommerce REST API keys: Read, Write or Read/Write, made in the admin; Consumer Key and Secret shown once [V,
+  woocommerce.com/document/woocommerce-rest-api/, modified 2026-05-19].
+

@@ -2,7 +2,7 @@
 name: frata-verify
 description: Use before saying a Frata change works - to run the gates, typecheck, tests and production build, run the end-to-end browser flows (npm run e2e), check a mockup, prove tenant isolation on a real Postgres, run the built app locally against that database with storefront and console Host headers, and exercise webhooks and cron with curl.
 metadata:
-  version: 1.13.1
+  version: 1.14.0
   owner: owner
   verified: 2026-11-23
   covers: ["scripts/verify/**", "e2e/run.mjs", "e2e/stack.mjs", "scripts/check-mockup.mjs"]
@@ -67,9 +67,12 @@ loopback (`PORTS.anthropic`) and sets the Studio settings for `next start`; a fl
 `POST /_test/fail`. Its clock follows real time: a turn adopts only a message created no earlier than it was sent.
 
 ```bash
-# the throwaway Postgres above, its role passwords set (alter role frata_app/frata_admin/frata_builder password 'x')
+# the throwaway Postgres above, its role passwords set (alter role frata_app/frata_admin/frata_builder/frata_studio_cron
+# password 'x'; the Studio files log in as frata_studio_cron for the cron, V3b K6). The bind reads auth.sessions: the
+# fixture and e2e's signedIn write the browser session there (apply-migrations.sh makes a stand-in table).
 INT_DB_HOST=localhost:54330 ADMIN_URL=postgres://postgres@localhost:54330/frata_proof npx vitest run src/lib/studio   # or 54340, the e2e stack's cluster
-npm run e2e -- --only studio-agent,studio     # the live screen on the fake, and the workbench fixture
+npm run e2e -- --only studio-agent,studio     # the live screen on the fake, and the workbench fixture (99 also drives a
+                                              # second `next start` on PORTS.appPartners with STUDIO_OPEN=partners)
 ```
 The int tests share one database: `runStudioCron(…, onlyStore)` keeps a file's cron to its own store, and each file ends
 its store's sessions after (the open-session cap is platform-wide). Run them on a **fresh** database: a reused one keeps ended

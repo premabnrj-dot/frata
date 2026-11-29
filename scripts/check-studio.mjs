@@ -60,8 +60,11 @@ const DEFINERS = {
   app_studio_open_turn: ['src/lib/studio/sessions.ts'],
   app_studio_spend_of: ['src/lib/studio/measure.ts'],
   app_studio_close_turn: ['src/lib/studio/advance.ts', 'src/lib/studio/sessions.ts'],
-  app_studio_end_session: ['src/lib/studio/sessions.ts', 'src/lib/studio/cron.ts'],
-  app_studio_settle_ended: ['src/lib/studio/sessions.ts', 'src/lib/studio/cron.ts'],
+  app_studio_end_session: ['src/lib/studio/sessions.ts'],
+  app_studio_settle_ended: ['src/lib/studio/sessions.ts'],
+  // V3b K6: the cron's ends and settles, the runner's login only (drizzle/0186).
+  app_studio_end_unbound: ['src/lib/studio/cron.ts'],
+  app_studio_settle_ended_unbound: ['src/lib/studio/cron.ts'],
   app_studio_session_facts: ['src/lib/studio/cron.ts'],
   app_studio_cleanup_of: ['src/lib/studio/cron.ts'],
   app_studio_delete_of: ['src/lib/studio/cron.ts'],
@@ -77,6 +80,8 @@ const IMPORTERS = {
   // The cron's side acts without a person's bind (tenancy audits of R6 and R7): the cron route only.
   // The credits run's stale sweep settles an ended session from ids the database gave it (V3b K5, settleEnded).
   'src/lib/studio/cron': ['src/app/api/cron/studio/route.ts', 'src/lib/studio/run.ts'],
+  // The runner's own login (V3b K6): sets a store from any id, so only the cron's two files open it.
+  'src/lib/db/studio-cron': ['src/lib/db/studio.ts', 'src/lib/studio/cron.ts'],
   // asTurn and its bind step (withTurnBound) are reached only through this module: the advance, and the tools, which
   // only ever get the turn asTurn hands them (their exemption is this module's only).
   'src/lib/studio/as-turn': ['src/lib/studio/advance.ts'],

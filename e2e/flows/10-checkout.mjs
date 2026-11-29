@@ -131,6 +131,7 @@ export default {
       assert.equal(await stock('{M,Rust}'), before - 1)
       const o = await lastOrder()
       assert.equal(o.payment_method, 'cod'); assert.equal(Number(o.total), 253900)
+      assert.ok(o.customer_id, 'a COD order joins its phone\'s customer at placement (Customers CM·1)')
       const ls = await db`select stock_taken_at, charge_taxable, charge_gst from order_lines where order_id = ${o.id}`
       assert.ok(ls.every((l) => l.stock_taken_at), 'each line stamped when its stock was taken')
       assert.equal(ls.reduce((a, l) => a + Number(l.charge_taxable) + Number(l.charge_gst), 0), Number(o.shipping) + Number(o.cod_charge), 'charge shares add up')
@@ -197,6 +198,7 @@ export default {
       const done = await until(async () => { const x = await lastOrder(); return x.gateway_fee !== null && x })
       assert.equal(Number(done.gateway_fee), pay.fee, 'Razorpay fee kept')
       assert.equal(done.paid_at.getTime(), paid.paid_at.getTime(), 'paid once')
+      assert.ok(done.customer_id, 'an online order joins its customer once paid (Customers CM·1)')
       assert.equal((await db`select count(*)::int n from orders`)[0].n, orders, 'no second order')
       assert.equal(await stock('{S,Rust}'), before - 1, 'stock taken once')
     })

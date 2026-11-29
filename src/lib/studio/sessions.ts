@@ -4,7 +4,7 @@ import { and, desc, eq, isNull, sql } from 'drizzle-orm'
 import { budgetFor, studioCaps } from '@/domains/studio/spend'
 import { LINE_MAX, studioMessages, studioSessions, studioTurns } from '@/lib/db/schema-studio'
 import { LIMITS, withinLimit } from '@/lib/db/rate-limit'
-import { STUDIO_OPEN } from '@/lib/env'
+import { studioOpen } from '@/lib/env'
 import { errName } from '@/lib/log'
 import { buildKeyLimitOk, buildKeyUncount, mintBuildKey } from '@/lib/storefront-api/build-keys'
 import { withTenant } from '@/lib/db/tenant'
@@ -115,7 +115,7 @@ export async function send(auth: StudioOk, raw: string, deps: Deps = DEFAULT): P
   const text = sendText(raw)
   const caps = studioCaps()
   if (!text) return { ok: false, why: 'input' }
-  if (!caps || STUDIO_OPEN !== 'staff') return { ok: false, why: 'closed' }
+  if (!caps || !studioOpen()) return { ok: false, why: 'closed' }
   if (!(await withinLimit(LIMITS.studioSendUser, auth.userId, new Date(), true))) return { ok: false, why: 'limit' }
   // Credits first (V3b K3): held for the partner and this store, then tied to the turn in the transaction that opens it.
   // Any refusal or failure before the turn opens gives every credit back; after, the turn's end settles or returns them
@@ -273,15 +273,10 @@ export async function stop(auth: StudioOk, rt: StudioRuntime = managedRuntime): 
   return { ok: ended }
 }
 
-/** The chat's poll (src/app/(partner)/partner/studio/rows/route.ts, in after()): the person's own open turn, read under
- *  their bind, advanced; skipped when an advance read it in the last 5 s (the lease statement checks, in the database). */
-export async function pollAdvance(auth: StudioOk, rt: StudioRuntime = managedRuntime): Promise<void> {
-  if (STUDIO_OPEN !== 'staff') return
-  const open = await withStudio(auth, (tx) => tx.select({ id: studioTurns.id }).from(studioTurns)
-    .innerJoin(studioSessions, and(eq(studioSessions.id, studioTurns.sessionId), eq(studioSessions.tenantId, studioTurns.tenantId)))
-    .where(and(eq(studioTurns.tenantId, auth.tenantId), eq(studioSessions.userId, auth.userId), isNull(studioSessions.endedAt),
-      isNull(studioTurns.endedAt), isNull(studioTurns.pausedAt), isNull(studioTurns.failedAt))).limit(1)).catch(() => [])
-  const turn = open[0]
-  if (!turn) return
-  await advance({ tenantId: auth.tenantId, turnId: turn.id }, { runtime: rt, minGapMs: 5_000, deadline: Date.now() + 25_000 }).catch((e) => console.error('[studio] poll', errName(e)))
+/** The chat's poll (src/app/(partner)/partner/studio/rows/route.ts, in after()): the person's own open turn, as the poll
+ *  read it under their bind (one bind a request, V3b K6), advanced under the turn's own bind (asTurn re-checks its person);
+ *  skipped when an advance read it in the last 5 s (the lease statement checks, in the database). */
+export async function pollAdvance(auth: StudioOk, turnId: string, rt: StudioRuntime = managedRuntime): Promise<void> {
+  if (!studioOpen()) return
+  await advance({ tenantId: auth.tenantId, turnId }, { runtime: rt, minGapMs: 5_000, deadline: Date.now() + 25_000 }).catch((e) => console.error('[studio] poll', errName(e)))
 }

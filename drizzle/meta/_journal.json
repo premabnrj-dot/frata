@@ -1293,15 +1293,36 @@
     {
       "idx": 184,
       "version": "7",
-      "when": 1795922433872,
-      "tag": "0184_passkeys_simpler",
+      "when": 1795923077567,
+      "tag": "0184_customers_source",
       "breakpoints": true
     },
     {
       "idx": 185,
       "version": "7",
-      "when": 1795922458378,
-      "tag": "0185_passkeys_simpler_access",
+      "when": 1795923776014,
+      "tag": "0185_studio_partners_switch",
+      "breakpoints": true
+    },
+    {
+      "idx": 186,
+      "version": "7",
+      "when": 1795923778667,
+      "tag": "0186_studio_partners_door",
+      "breakpoints": true
+    },
+    {
+      "idx": 187,
+      "version": "7",
+      "when": 1795925014271,
+      "tag": "0187_passkeys_simpler",
+      "breakpoints": true
+    },
+    {
+      "idx": 188,
+      "version": "7",
+      "when": 1795925021594,
+      "tag": "0188_passkeys_simpler_access",
       "breakpoints": true
     }
   ]

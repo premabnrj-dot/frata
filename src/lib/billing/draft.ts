@@ -61,6 +61,10 @@ export async function draftInvoiceIn(tx: Tx, tenantId: string, monthStart: Date,
   // so a shop's first invoice is not its whole history (impact review 2026-11-08). Nothing in the future is billed.
   const oldest = monthStartIST(new Date(prevMonthStart.getTime() - 1))
   const upTo = new Date(Math.min(monthStart.getTime(), now.getTime()))
+  // Two runs at once (the daily cron and Admin's Run drafts, or two cron fires) both found no row and both inserted; the
+  // second failed on frrata_invoices_tenant_period (production, 2026-11-29). One lock per shop and month, held to the end
+  // of this transaction, makes the second wait and then redraft the first's row.
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${'billing:' + tenantId + ':' + monthStart.toISOString()}, 0))`)
   const [existing] = await tx.select({ id: frrataInvoices.id, issuedAt: frrataInvoices.issuedAt }).from(frrataInvoices)
     .where(and(eq(frrataInvoices.tenantId, tenantId), eq(frrataInvoices.periodStart, monthStart))).for('update')
   // Locked: an issue (B2) cannot land between this read and the redraft below.

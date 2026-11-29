@@ -114,6 +114,6 @@ The source spec's § Owner decisions 2, 3, 4, 5, 13, 15, 17, 25 and 27 (all yes,
 
 ## Amendment (owner, 2026-11-23): one prompt, still two rows
 
-Since passkeys, simpler P1 (drizzle/0185) a staff passkey check also writes the partner step-up (tied to the staff row), so
+Since passkeys, simpler P1 (drizzle/0188) a staff passkey check also writes the partner step-up (tied to the staff row), so
 Studio's entry asks once. The bind still names two real step-up rows; `app_studio_proved` accepts a staff-made partner row
 only with the very staff row that made it, so a staff sign-out or a new staff check ends the turn as before.

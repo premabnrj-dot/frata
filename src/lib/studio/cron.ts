@@ -3,9 +3,10 @@ import { and, eq, isNull, sql } from 'drizzle-orm'
 import { endReason, type EndReason } from '@/domains/studio/session'
 import { auditEvents } from '@/lib/db/schema'
 import { storefrontKeys } from '@/lib/db/schema-storefront-api'
+import { withCronTenant } from '@/lib/db/studio-cron'
 import { withTenant } from '@/lib/db/tenant'
 import { studioDue, sweepStudioBinds, type DueRow } from '@/lib/db/studio'
-import { STUDIO_OPEN } from '@/lib/env'
+import { DATABASE_URL_STUDIO_CRON, studioOpen } from '@/lib/env'
 import { errName } from '@/lib/log'
 import type { MicroUsd } from '@/domains/money/usd'
 import { advance } from './advance'
@@ -25,7 +26,7 @@ import { RuntimeError, type StudioRuntime } from './runtime'
 const one = <T>(rows: unknown) => (rows as T[])[0]
 
 type Facts = { created_at: string; last_activity_at: string; ended_at: string | null; person_live: boolean; turn_open: boolean; turn_sent_at: string | null; turn_started: boolean; runtime_id: string | null; spent_micro: string | number }
-const factsOf = (tenantId: string, sessionId: string) => withTenant(tenantId, async (tx) =>
+const factsOf = (tenantId: string, sessionId: string) => withCronTenant(tenantId, async (tx) =>
   one<Facts>(await tx.execute(sql`select created_at, last_activity_at, ended_at, person_live, turn_open, turn_sent_at, turn_started, runtime_id, spent_micro from app_studio_session_facts(${sessionId}::uuid)`)))
 
 /** Ends a session for a reason the cron decides (no bind). Its open turn holds its reserve until the clean-up has
@@ -36,8 +37,8 @@ async function endUnbound(tenantId: string, sessionId: string, reason: EndReason
   const facts = f ?? (await factsOf(tenantId, sessionId))
   if (!facts) return false
   const measured = facts.turn_open && !facts.runtime_id ? 0 : null
-  return withTenant(tenantId, async (tx) =>
-    one<{ ok: boolean }>(await tx.execute(sql`select app_studio_end_session(${sessionId}::uuid, ${reason}, ${measured}::bigint) as ok`))?.ok === true)
+  return withCronTenant(tenantId, async (tx) =>
+    one<{ ok: boolean }>(await tx.execute(sql`select app_studio_end_unbound(${sessionId}::uuid, ${reason}, ${measured}::bigint) as ok`))?.ok === true)
 }
 
 /** Why the cron ends this open session now, or null (the facts read now: a turn may have closed since the work list). */
@@ -45,7 +46,7 @@ function dueEnd(f: Facts | undefined): EndReason | null {
   if (!f || f.ended_at) return null
   return endReason({
     now: new Date(), createdAt: new Date(f.created_at), lastActivityAt: new Date(f.last_activity_at), turnOpen: f.turn_open,
-    studioOpen: STUDIO_OPEN === 'staff', actorLive: f.person_live, turnSentAt: f.turn_sent_at ? new Date(f.turn_sent_at) : null, turnStarted: f.turn_started,
+    studioOpen: studioOpen(), actorLive: f.person_live, turnSentAt: f.turn_sent_at ? new Date(f.turn_sent_at) : null, turnStarted: f.turn_started,
   })
 }
 
@@ -54,15 +55,15 @@ function dueEnd(f: Facts | undefined): EndReason | null {
  *  Anthropic): the key is revoked and the rest waits. `room`: no call begins unless it can end before the cron's deadline. */
 export async function cleanSession(tenantId: string, sessionId: string, rt: StudioRuntime = managedRuntime, vendor = true,
   room: (ms: number) => boolean = () => true): Promise<boolean> {
-  const ids = await withTenant(tenantId, async (tx) => {
-    const r = one<{ runtime_id: string | null; vault_id: string | null; file_id: string | null; build_key_id: string | null }>(
-      await tx.execute(sql`select runtime_id, vault_id, file_id, build_key_id from app_studio_cleanup_of(${sessionId}::uuid)`))
-    if (r?.build_key_id) {
-      const gone = await tx.update(storefrontKeys).set({ revokedAt: sql`now()`, revokedBy: sql`${storefrontKeys.createdBy}` })
-        .where(and(eq(storefrontKeys.tenantId, tenantId), eq(storefrontKeys.id, r.build_key_id), isNull(storefrontKeys.revokedAt))).returning({ id: storefrontKeys.id })
-      if (gone.length) await tx.insert(auditEvents).values({ tenantId, actorKind: 'system', action: 'storefront_key.delete', target: r.build_key_id, detail: { fields: ['revoked_at'], why: 'studio_session_end' } })
-    }
-    return r
+  // The ids as the runner (K6), then the key revoked as the app's login (a store's own row, under its policy).
+  const ids = await withCronTenant(tenantId, async (tx) =>
+    one<{ runtime_id: string | null; vault_id: string | null; file_id: string | null; build_key_id: string | null }>(
+      await tx.execute(sql`select runtime_id, vault_id, file_id, build_key_id from app_studio_cleanup_of(${sessionId}::uuid)`)))
+  const keyId = ids?.build_key_id
+  if (keyId) await withTenant(tenantId, async (tx) => {
+    const gone = await tx.update(storefrontKeys).set({ revokedAt: sql`now()`, revokedBy: sql`${storefrontKeys.createdBy}` })
+      .where(and(eq(storefrontKeys.tenantId, tenantId), eq(storefrontKeys.id, keyId), isNull(storefrontKeys.revokedAt))).returning({ id: storefrontKeys.id })
+    if (gone.length) await tx.insert(auditEvents).values({ tenantId, actorKind: 'system', action: 'storefront_key.delete', target: keyId, detail: { fields: ['revoked_at'], why: 'studio_session_end' } })
   })
   if (!ids || !vendor) return false
   const next = () => { if (!room(CALL_MS.control)) throw new RuntimeError('timeout') }
@@ -81,7 +82,7 @@ export async function cleanSession(tenantId: string, sessionId: string, rt: Stud
     if (!room(CALL_MS.control)) return false
     if ((await settleEnded(tenantId, sessionId, ids.runtime_id, rt)) === null) return false
   }
-  return withTenant(tenantId, async (tx) => one<{ ok: boolean }>(await tx.execute(sql`select app_studio_mark(${sessionId}::uuid, 'cleaned') as ok`))?.ok === true)
+  return withCronTenant(tenantId, async (tx) => one<{ ok: boolean }>(await tx.execute(sql`select app_studio_mark(${sessionId}::uuid, 'cleaned') as ok`))?.ok === true)
 }
 
 /** An ended session's last unsettled turn settled with what the runtime measured (its cumulative list cost less what is
@@ -92,18 +93,18 @@ export async function settleEnded(tenantId: string, sessionId: string, runtimeId
   const f = await factsOf(tenantId, sessionId)
   const measured = f ? measuredOf(Number(f.spent_micro) as MicroUsd, listCost) : null
   if (measured === null) return null
-  return withTenant(tenantId, async (tx) => one<{ ok: boolean }>(await tx.execute(sql`select app_studio_settle_ended(${sessionId}::uuid, ${measured}::bigint) as ok`))?.ok === true)
+  return withCronTenant(tenantId, async (tx) => one<{ ok: boolean }>(await tx.execute(sql`select app_studio_settle_ended_unbound(${sessionId}::uuid, ${measured}::bigint) as ok`))?.ok === true)
 }
 
 /** A session 30 days past its end deleted at Anthropic, then marked deleted. */
 async function deleteSession(tenantId: string, sessionId: string, rt: StudioRuntime): Promise<boolean> {
-  const due = await withTenant(tenantId, async (tx) => one<{ runtime_id: string | null }>(await tx.execute(sql`select runtime_id from app_studio_delete_of(${sessionId}::uuid)`)))
+  const due = await withCronTenant(tenantId, async (tx) => one<{ runtime_id: string | null }>(await tx.execute(sql`select runtime_id from app_studio_delete_of(${sessionId}::uuid)`)))
   if (!due) return false // not due (the mark refuses it too)
   const runtimeId = due.runtime_id
   if (runtimeId) {
     try { await rt.remove(runtimeId) } catch (err) { console.error('[studio] delete', err instanceof RuntimeError ? err.code : errName(err)); return false }
   }
-  return withTenant(tenantId, async (tx) => one<{ ok: boolean }>(await tx.execute(sql`select app_studio_mark(${sessionId}::uuid, 'deleted') as ok`))?.ok === true)
+  return withCronTenant(tenantId, async (tx) => one<{ ok: boolean }>(await tx.execute(sql`select app_studio_mark(${sessionId}::uuid, 'deleted') as ok`))?.ok === true)
 }
 
 export type CronReport = { advanced: number; ended: number; cleaned: number; deleted: number; errors: number }
@@ -127,6 +128,8 @@ async function pool<T>(items: T[], n: number, work: (t: T) => Promise<void>): Pr
 export async function runStudioCron(deadline: number, rt: StudioRuntime = managedRuntime, onlyStore?: string, vendor = true): Promise<CronReport> {
   const out: CronReport = { advanced: 0, ended: 0, cleaned: 0, deleted: 0, errors: 0 }
   const room = (ms: number) => Date.now() + ms < deadline
+  // The runner's own login (V3b K6): without it nothing is listed, never through the app's login.
+  if (!DATABASE_URL_STUDIO_CRON) { console.error('[studio] cron: DATABASE_URL_STUDIO_CRON is not set'); return out }
   await sweepStudioBinds().catch((e) => { out.errors++; console.error('[studio] sweep', errName(e)) })
   // `onlyStore`: the int tests share one database across files; the route never passes it.
   const due = (await studioDue(20)).filter((d) => !onlyStore || d.tenantId === onlyStore)
