@@ -1,8 +1,9 @@
 import 'server-only'
 import { mainHostFor } from './addresses'
-import { and, eq, getTableColumns, gte } from 'drizzle-orm'
+import { and, eq, getTableColumns, gte, sql } from 'drizzle-orm'
 import { members, pincodes, planVersions, shopPolicies, shopSettings, tenantPlans, tenants } from '@/lib/db/schema'
 import { notices } from '@/lib/db/schema-email'
+import { products, productTypes } from '@/lib/db/schema-catalogue'
 import { istDayStart } from '@/domains/time/day'
 import { lockedFor, lockOf, type AskPage } from '@/domains/settings/owner-only'
 import { formValues, sectionFor, type SectionKey, type Values } from '@/domains/settings/sections'
@@ -30,13 +31,22 @@ export async function shopWithSettings(tenantId: string) {
   })
 }
 
-/** Settings › Store: where the saved pickup PIN code is (India Post's directory), or null when unset or unknown. One
- *  statement, read beside the page's other reads (O1·5). */
-export async function pickupPlace(tenantId: string): Promise<{ city: string; state: string } | null> {
-  const [row] = await withTenant(tenantId, (tx) => tx.select({ city: pincodes.city, state: pincodes.state })
-    .from(shopSettings).innerJoin(pincodes, eq(pincodes.pincode, shopSettings.pickupPincode))
-    .where(eq(shopSettings.tenantId, tenantId)).limit(1))
-  return row ?? null
+/**
+ * Settings › Store details, read beside the page's other reads in one transaction: where the saved pickup PIN code is
+ * (India Post's directory; null when unset or unknown, O1·5), and how many products have each type, by type name (the
+ * warn line when a pack is un-ticked, C1b·4; one grouped read on products_type).
+ */
+export async function storeDetailsFacts(tenantId: string): Promise<{ place: { city: string; state: string } | null; typeUse: Record<string, number> }> {
+  return withTenant(tenantId, async (tx) => {
+    const [place, uses] = await Promise.all([
+      tx.select({ city: pincodes.city, state: pincodes.state }).from(shopSettings).innerJoin(pincodes, eq(pincodes.pincode, shopSettings.pickupPincode))
+        .where(eq(shopSettings.tenantId, tenantId)).limit(1),
+      tx.select({ name: productTypes.name, n: sql<number>`count(*)::int` }).from(products)
+        .innerJoin(productTypes, and(eq(productTypes.tenantId, products.tenantId), eq(productTypes.id, products.typeId)))
+        .where(eq(products.tenantId, tenantId)).groupBy(productTypes.name),
+    ])
+    return { place: place[0] ?? null, typeUse: Object.fromEntries(uses.map((u) => [u.name, u.n])) }
+  })
 }
 
 /** Policy pages the merchant rewrote by hand, by kind. */

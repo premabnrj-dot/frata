@@ -31,9 +31,12 @@ import { STATES, STATE_CODE } from '@/domains/checkout/states'
 import { Badge } from '@/components/ui/badge'
 import { OWNER_ONLY_WORDS, type AskPage } from '@/domains/settings/owner-only'
 import { AskOwner } from './ask-owner'
+import type { Tile } from '@/domains/catalogue/packs'
 // Only the Policies section draws the five pages (their templates are the heaviest part of this page): loaded when shown.
 // Store details only: the Pickup PIN code field and its city lookup (O1·5), kept out of every other page's first load.
 const PincodeField = dynamic(() => import('./pincode-field').then((m) => m.PincodeField))
+// Store details only: What you sell's tiles and its own save (C1b·4); the tiles themselves come from the server.
+const SellField = dynamic(() => import('./sell-field').then((m) => m.SellField))
 // Only a partner of a store with an owner sees locked fields (PP1): drawn on the server, its script loads when shown.
 const LockedFacts = dynamic(() => import('./locked-facts').then((m) => m.LockedFacts))
 const PolicyPages = dynamic(() => import('./policy-pages').then((m) => m.PolicyPages))
@@ -45,7 +48,7 @@ const ContactPreview = dynamic(() => import('@/components/shop-preview/policy-pr
  * "Unsaved changes" bar on the first edit, a guard on leaving, and the shop
  * beside it as shoppers will see it (frata-design-language § Phase 1).
  */
-export function SettingsForm({ sectionKey, head, initial, version: startVersion, facts, fiscalYear, overrides, tenantId, unrated = null, held = [], suggest = null, lock = null, ask = null, place = null }: {
+export function SettingsForm({ sectionKey, head, initial, version: startVersion, facts, fiscalYear, overrides, tenantId, unrated = null, held = [], suggest = null, lock = null, ask = null, place = null, sell = null }: {
   sectionKey: string
   /** The page's head (Settings › group, title, the group's tabs): drawn by the server page. */
   head: React.ReactNode
@@ -68,6 +71,8 @@ export function SettingsForm({ sectionKey, head, initial, version: startVersion,
   ask?: { page: AskPage; asked: boolean } | null
   /** Store details: the saved pickup PIN code's city and state, read with the page (O1·5). */
   place?: { city: string; state: string } | null
+  /** Store details' What you sell (C1b·4): the registry's tiles and, per pack, the products its charts are on. */
+  sell?: { tiles: readonly Tile[]; inUse: Readonly<Record<string, number>> } | null
 }) {
   const section = sectionFor(sectionKey)!
   const router = useRouter()
@@ -145,13 +150,21 @@ export function SettingsForm({ sectionKey, head, initial, version: startVersion,
           {section.blocks.some((b) => b.fields.some((f) => held.includes(f.key))) && (
             <Section title="Set in Delivery Zones" action={<Link href="/console/apps/delivery_zones" className={button({ variant: 'secondary' })}>Open Delivery Zones</Link>} />
           )}
-          {section.blocks.map((b) => ({ b, all: b.fields.filter((f) => !held.includes(f.key) && f.kind !== 'packs' /* C1b·4 draws What you sell */).filter((f) => !f.showIf || f.showIf.in.includes(String(values[f.showIf.key] ?? ''))) })).filter(({ all }) => all.length).map(({ b, all }) => {
+          {section.blocks.map((b) => ({ b, all: b.fields.filter((f) => !held.includes(f.key)).filter((f) => !f.showIf || f.showIf.in.includes(String(values[f.showIf.key] ?? ''))) })).filter(({ all }) => all.length).map(({ b, all }) => {
             // PP1: what this person may not change reads as facts; a block locked whole carries the chip (and Ask the
             // owner) beside its title, unless the whole page is locked (the header says it once).
             const locked = !lock ? [] : lock.whole ? all : all.filter((f) => lock.fields.includes(f.key))
             const shown = all.filter((f) => !locked.includes(f))
             const blockLocked = !!lock && !lock.whole && !shown.length
             const title = <h2 className={section.blocks.length === 1 && b.title === section.title ? 'sr-only' : 'flex items-center text-section font-semibold'}>{b.title}{b.tip ? <InfoTip about={b.title.toLowerCase()}>{b.tip}</InfoTip> : null}</h2>
+            // What you sell is its own card with its own save, as drawn (C1b·4): the page's save bar keeps its saved list.
+            const packs = all.find((f) => f.kind === 'packs')
+            if (packs) return sell ? (
+              <Section key={b.title} ariaLabel={b.title}>
+                <SellField tiles={sell.tiles} saved={(saved[packs.key] as string[] | undefined) ?? []} inUse={sell.inUse} locked={locked.includes(packs)} version={version}
+                  onSaved={(v, list) => { setVersion(v); setSaved((x) => ({ ...x, [packs.key]: list })); setValues((x) => ({ ...x, [packs.key]: list })) }} />
+              </Section>
+            ) : null
             return (
             <Section key={b.title}>
               {/* A page of one block named as the page: its name is the page's, said to a screen reader only (Settings board). */}

@@ -83,7 +83,7 @@ export function BrandPreview({ f }: { f: ShopFacts }) {
       <div data-store-theme="" data-accent={f.accent} style={f.look?.vars}>
         <div className="flex items-center justify-between border-b border-store-line px-4 py-2.5">
           <span className="text-[15px] font-semibold tracking-[0.14em]" style={{ fontFamily: f.look?.display ?? displayFamily(f.displayFont) }}>{f.shopName.toUpperCase()}</span>
-          <span className="size-2 rounded-full bg-store-accent" aria-label="Your accent colour" />
+          <span role="img" className="size-2 rounded-full bg-store-accent" aria-label="Your accent colour" />
         </div>
         <div className="space-y-2 p-4">
           <div className="aspect-[4/5] w-full rounded-sm bg-store-chip" aria-hidden="true" />
