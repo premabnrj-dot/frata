@@ -2,7 +2,9 @@
 // customers by phone (an existing one kept, never renamed), past orders once per name, rows to fix without the cell,
 // chunks in order (again is a no-op), staff and a support visit refused, Undo of a run deleting only what nothing touched,
 // and COD risk counting the old store's orders.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('@/lib/queries/storefront', () => ({ shopCached: (_n: string, _s: string, fn: (...a: unknown[]) => unknown) => fn }))
 
 const host = process.env.INT_DB_HOST
 const dbName = process.env.INT_DB_NAME ?? 'frata_proof'
@@ -65,6 +67,18 @@ describe.skipIf(!host)('Bring your store: customers and past orders', () => {
     const facts = (await run((tx) => riskFactsWith(tx, A, { ids: [order!.id] }, now))).get(order!.id)!
     expect(facts.earlierOrders).toBe(2)
     expect(facts.fromOldStore).toEqual({ earlier: 2, cameBack: 0 })
+
+    // Customers counts her old store's uncancelled orders (one delivered; the cancelled one left out) and shows them.
+    const { customersPage, customerView } = await import('@/lib/queries/customers-list')
+    const listed = (await customersPage(A, { chip: 'all', q: ph(2), page: 1, now })).rows[0]!
+    expect(listed).toMatchObject({ orders: 1, delivered: 1, spent: 0 })
+    expect((await customerView(A, listed.id, now))!.oldStore).toBe(2)
+
+    // The daily erase: a past order placed over two years ago goes; a recent one stays.
+    await run((tx) => tx.insert(pastOrders).values({ tenantId: A, jobId: o.job.id, source: 'shopify', orderName: `#OLD${tag}`, phone: ph(2), placedAt: new Date(now.getTime() - 800 * 86_400_000), cod: true, outcome: 'delivered' }))
+    expect(await run((tx) => store.erasePastOrders(tx, A, now))).toBeGreaterThanOrEqual(1)
+    const kept2 = await run((tx) => tx.select({ n: pastOrders.orderName }).from(pastOrders).where(and(eq(pastOrders.tenantId, A), eq(pastOrders.jobId, o.job.id))))
+    expect(kept2.map((x) => x.n).sort()).toEqual([`#${tag}1`, `#${tag}2`])
 
     // Undo: past orders go; the new customer has an order now (above, not linked) — link it so it's touched, then undo.
     const u = await run((tx) => store.undoRun(tx, owner, runId, now))

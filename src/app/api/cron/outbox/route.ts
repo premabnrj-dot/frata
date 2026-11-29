@@ -9,6 +9,7 @@ import { addonTrialNotices, deleteEndedBuildKeys, shopsToErase, shopsWithOldPast
 import { processEvents } from '@/lib/orders/payment'
 import { ERASE_AFTER_DAYS, eraseAbandoned } from '@/lib/orders/erase'
 import { erasePastOrdersOf } from '@/lib/import/store'
+import { PAST_ORDER_KEEP_MS } from '@/domains/import/store'
 import { errName } from '@/lib/log'
 import { runDrafts } from '@/lib/billing/run'
 import { collectDue } from '@/lib/billing/collect'
@@ -38,7 +39,7 @@ export async function GET(request: Request) {
   // Bring your store's past orders go two years after they were placed (spec § DPDP), shop by shop, whatever happens below.
   try {
     const now = new Date()
-    await eachLimited(await shopsWithOldPastOrders(new Date(now.getTime() - 2 * 365.25 * 86_400_000)), SHOPS_AT_ONCE, async (tenantId) => {
+    await eachLimited(await shopsWithOldPastOrders(new Date(now.getTime() - PAST_ORDER_KEEP_MS)), SHOPS_AT_ONCE, async (tenantId) => {
       await erasePastOrdersOf(tenantId, now).catch((e) => { console.error('[cron] past orders', tenantId, errName(e)) })
     })
   } catch (e) { console.error('[cron] past orders list', errName(e)) }

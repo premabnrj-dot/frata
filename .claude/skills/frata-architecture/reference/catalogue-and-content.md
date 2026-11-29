@@ -136,6 +136,16 @@ Part of `frata-architecture` (SKILL.md holds the rules every change obeys: layer
   and "Publish the N ready" read nothing else. Drafts never reach shoppers, so a chunk revalidates `/console/products`
   only; only a publish purges the catalogue. `import_jobs`/`import_rows`: no frata_admin grant, no delete for anyone,
   column-level updates (tenancy.sql § 72).
+- **Bring your store (SI·1, 2026-11-29; drizzle/0185, proof § 109)**: `import_jobs.kind` (products, customers, past_orders) and
+  `run_id` (a composite self-FK to the run's first job; Undo removes a run, and a run continues only from a fresh, unfinished root).
+  Customers and past orders have their own writer (`src/lib/import/store.ts`): no re-read of earlier chunks, `import_rows` only for
+  rows to fix (by row number, words that never quote a cell, no cells), never past the Check's count. `past_orders` is history
+  outside `orders` (select, insert, delete for `frata_app`; read only by COD risk and Customers; `check:tenant` 6f keeps it off
+  shop and API code; erased after two years through `app_shops_with_old_past_orders`). An imported customer may be deleted only by
+  its run's Undo while untouched (`import_undo_only`, a restrictive policy: `frata_app`'s first delete on `shop_customers`).
+  Who: `shop.import` and `importsPeople` (never staff or a support visit). Photo links: the product importer's Photos field queues
+  `photo.fetch` (`src/lib/catalogue/photo-fetch.ts`: public addresses through the connection's own lookup, no redirects, 15 s a
+  link, three links a row, a daily cap per shop, the decoded format checked, files deleted if not attached).
 
 ## Catalogue links (Signal S3, 2026-11-09; plan docs/plans/2026-11-09-signal-s3.md)
 

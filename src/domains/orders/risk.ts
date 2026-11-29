@@ -34,7 +34,7 @@ export type RiskFacts = {
   earlierOrders: number
   /** Of those counts, how many came from the store the shop moved from (Bring your store's past orders): the order page
    *  says so. Counting them means an order's risk can change after an import (it is otherwise fixed by its own placed_at). */
-  fromOldStore?: { earlier: number; cameBack: number }
+  fromOldStore: { earlier: number; cameBack: number }
   /** This shop's median COD order over the last 90 days; null below MIN_FOR_MEDIAN orders. */
   medianCod: number | null
 }

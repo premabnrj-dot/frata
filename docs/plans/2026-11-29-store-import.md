@@ -50,6 +50,10 @@ Each task ends with `npm test`, `npm run typecheck` and `impact-reviewer` on its
 | Mockup's "Photos for 12 products · links didn't open" | Photos arrive after the import; a draft whose links fail stays "Needs photos" in Products | The fetch runs after the import commits (outbox), so Done can't count failures yet | Told in the build report, 2026-11-29 |
 | Mockup Done's GST and photo rows | One "Review and publish the drafts" row (Products shows what each draft needs) | Products' own readiness list already says it per draft | Told in the build report, 2026-11-29 |
 | A step strip on every step | The page's steps change in place with no strip | Fewer things on screen; the buttons name the next step | Told in the build report, 2026-11-29 |
+| The platform cards' round logo tiles (green S, purple W) | Cards with the platform's name only | Brand colours would be literals outside the design tokens (check:hex) | Told in the build report, 2026-11-29 |
+| "Keep my shop as it is" | "Keep my store as it is" | The glossary says store, never shop | Told in the build report, 2026-11-29 |
+| Importing's "You can close this page" | "Keep this page open until it finishes" | The browser sends each part: closing pauses the import (a fact the mockup got wrong) | Told in the build report, 2026-11-29 |
+| A step strip and per-step titles exactly as drawn | Each view has its own title, back link, meta and actions as drawn; no step strip | (above) | Told in the build report, 2026-11-29 |
 
 ## Built differently from the tasks (reasons)
 - Task 1: the product importer is not moved into a kind-free module; customers and past orders have their own writer on the same job table

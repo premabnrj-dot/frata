@@ -25,4 +25,9 @@ describe('photo links', () => {
     expect(put.map((x) => x.type)).toEqual(['image/webp', 'image/webp'])
     expect(put.every((x) => x.path.startsWith(`tenants/${T}/products/`))).toBe(true)
   })
+  it('refuses what is not a photo by its decoded bytes, whatever the server called it', async () => {
+    const { storePhoto } = await import('../photo-fetch')
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="900" height="900"><rect width="900" height="900"/></svg>')
+    await expect(storePhoto('11111111-1111-1111-1111-111111111111', svg)).rejects.toMatchObject({ name: 'NotAPhoto' })
+  })
 })

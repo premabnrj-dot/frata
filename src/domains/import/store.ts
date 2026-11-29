@@ -62,6 +62,8 @@ export type PastOrderIn = { row: number; orderName: string; phone: string; place
 export type PastOrdersRead = { orders: PastOrderIn[]; problems: RowProblem[]; older: number }
 
 export const PAST_ORDER_YEARS = 2
+/** How long a past order is kept, and how far back an import reads (the daily erase and the reader share it). */
+export const PAST_ORDER_KEEP_MS = PAST_ORDER_YEARS * 365.25 * 86_400_000
 
 /**
  * What became of an old order, from Shopify's own columns. "Came back" (a refused or returned COD parcel) is never inferred:
@@ -91,7 +93,7 @@ export function readWhen(s: string): string | null {
 export function readPastOrders(headers: readonly string[], rows: readonly { n: number; cells: readonly string[] }[], now: Date, seen = new Set<string>()): PastOrdersRead {
   const name = col(headers, 'name'), fin = col(headers, 'financial status'), ful = col(headers, 'fulfillment status'), created = col(headers, 'created at'),
     cancelled = col(headers, 'cancelled at'), method = col(headers, 'payment method'), phones = [col(headers, 'phone'), col(headers, 'shipping phone'), col(headers, 'billing phone')]
-  const since = new Date(now.getTime() - PAST_ORDER_YEARS * 365.25 * 86_400_000)
+  const since = new Date(now.getTime() - PAST_ORDER_KEEP_MS)
   const out: PastOrdersRead = { orders: [], problems: [], older: 0 }
   for (const r of rows) {
     const orderName = at(r.cells, name).slice(0, 40)

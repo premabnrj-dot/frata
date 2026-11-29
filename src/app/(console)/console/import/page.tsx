@@ -17,23 +17,20 @@ import { StoreImporter } from './_components/store-importer'
 export const metadata = { title: 'Bring your store' }
 export const dynamic = 'force-dynamic'
 
-export default async function BringYourStorePage() {
+export default async function BringYourStorePage({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
   const auth = await requireMember(ANY_MEMBER)
   if (!auth.ok) return <Panel title={auth.message} />
   const { tenantId, role, supportSessionId } = auth.membership
+  const sp = await searchParams
+  const from = sp.from === 'shopify' || sp.from === 'woocommerce' ? sp.from : null
   const { may, costs } = await mayBringStore(tenantId, role, supportSessionId).catch((e) => { console.error('[import]', errName(e)); return { may: false, costs: false } })
   if (!may) return (
     <>
       <PageHeader title="Bring your store" />
-      <Panel title="The store’s owner or a Manager brings the store over">
+      <Panel title="Ask the store’s owner or a Manager to bring the store over">
         <Link href="/console/products/import" className={button({ variant: 'secondary' })}>Import products</Link>
       </Panel>
     </>
   )
-  return (
-    <>
-      <PageHeader title="Bring your store" />
-      <StoreImporter costs={costs} />
-    </>
-  )
+  return <StoreImporter key={from ?? 'start'} costs={costs} from={from} />
 }

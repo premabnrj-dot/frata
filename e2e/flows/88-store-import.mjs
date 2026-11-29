@@ -29,7 +29,7 @@ export default {
       const ctx = await signedIn(t.browser, 'staff')
       const p = await ctx.newPage(); p.setDefaultTimeout(10_000)
       await p.goto(CONSOLE + '/console/import')
-      await p.getByText('The store’s owner or a Manager brings the store over').waitFor()
+      await p.getByText('Ask the store’s owner or a Manager to bring the store over').waitFor()
       await ctx.close()
     })
 
@@ -37,14 +37,15 @@ export default {
       const ctx = await signedIn(t.browser, 'owner')
       const p = await ctx.newPage(); p.setDefaultTimeout(15_000); p.on('pageerror', (e) => t.errors.push(e.message))
       await p.goto(CONSOLE + '/console/import')
-      await p.getByRole('button', { name: /^Shopify/ }).click()
+      await p.getByRole('link', { name: /^Shopify/ }).click()
+      await p.getByRole('heading', { name: 'Your Shopify files' }).waitFor()
       await p.locator('input[type=file]').setInputFiles([
         { name: 'customers_export.csv', mimeType: 'text/csv', buffer: Buffer.from(customers) },
         { name: 'orders_export_1.csv', mimeType: 'text/csv', buffer: Buffer.from(orders) },
       ])
       await p.getByRole('button', { name: 'Check 2 files' }).click()
       const what = p.getByRole('group', { name: 'What will arrive' })
-      await what.getByText('older left out').waitFor()
+      await what.getByText('Older, left out').waitFor()
       await p.getByText('Not an Indian mobile number').waitFor()
       await p.screenshot({ path: t.out('check'), fullPage: true })
       await p.getByRole('button', { name: 'Import everything' }).click()

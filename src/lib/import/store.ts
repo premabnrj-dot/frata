@@ -1,7 +1,7 @@
 import 'server-only'
 import { and, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm'
 import { IMPORTS_PER_DAY } from '@/domains/catalogue/import/limits'
-import { readCustomers, readPastOrders, type FileKind, type Platform } from '@/domains/import/store'
+import { PAST_ORDER_KEEP_MS, readCustomers, readPastOrders, type FileKind, type Platform } from '@/domains/import/store'
 import type { Tx } from '@/lib/db'
 import { shopCustomers } from '@/lib/db/schema-customers'
 import { importJobs, importRows, pastOrders } from '@/lib/db/schema-imports'
@@ -54,8 +54,11 @@ export async function startStoreJob(tx: Tx, who: StoreWho, input: StoreStart, no
       .where(and(eq(importJobs.tenantId, tenantId), gt(importJobs.createdAt, new Date(now.getTime() - 86_400_000)), or(isNull(importJobs.runId), eq(importJobs.runId, importJobs.id))))
     if ((day?.n ?? IMPORTS_PER_DAY) >= IMPORTS_PER_DAY) throw new Refused(`Up to ${IMPORTS_PER_DAY} imports a day. Try again tomorrow.`)
   } else {
-    const [run] = await tx.select({ id: importJobs.id }).from(importJobs).where(and(eq(importJobs.tenantId, tenantId), eq(importJobs.id, input.runId)))
-    if (!run) throw new Refused('This import isn’t in your store.')
+    // A run continues only from its own first job: this shop's, started in the last day, not undone (security review: a
+    // caller naming any old job would skip the daily cap).
+    const [run] = await tx.select({ id: importJobs.id }).from(importJobs).where(and(eq(importJobs.tenantId, tenantId), eq(importJobs.id, input.runId),
+      isNull(importJobs.runId), isNull(importJobs.draftsDeletedAt), gt(importJobs.createdAt, new Date(now.getTime() - 86_400_000))))
+    if (!run) throw new Refused('This import has ended. Start again from your files.')
   }
   const [job] = await tx.insert(importJobs).values({
     tenantId, fileName: input.fileName, fileHash: input.hash, source: input.platform, kind: input.kind, runId: input.runId,
@@ -81,11 +84,14 @@ export async function writeStoreChunk(tx: Tx, who: StoreWho, jobId: string, n: n
   const headers = job.mapping.headers
   if (rows.some((r) => r.cells.length !== headers.length)) throw new Refused('This part of the file doesn’t match its columns. Choose the file again.')
   const platform = job.source as Platform
+  // Never more than the file's check counted (security review): a chunk that would write past it is refused.
+  const over = (valid: number) => { if (job.added + job.inShop + valid > job.planned) throw new Refused('This file is larger than its check. Choose the file again.') }
 
   let added = 0, inShop = 0, older = 0
   let problems: { row: number; column: string; message: string }[]
   if (job.kind === 'customers') {
     const read = readCustomers(platform, headers, rows)
+    over(read.customers.length)
     problems = read.problems
     if (read.customers.length) {
       const made = await tx.insert(shopCustomers).values(read.customers.map((c) => ({ tenantId, phone: c.phone, name: c.name, source: 'import', importJobId: jobId })))
@@ -94,6 +100,7 @@ export async function writeStoreChunk(tx: Tx, who: StoreWho, jobId: string, n: n
     }
   } else {
     const read = readPastOrders(headers, rows, now)
+    over(read.orders.length)
     problems = read.problems; older = read.older
     if (read.orders.length) {
       const made = await tx.insert(pastOrders).values(read.orders.map((o) => ({ tenantId, jobId, source: platform, orderName: o.orderName, phone: o.phone, placedAt: new Date(o.placedAt), cod: o.cod, outcome: o.outcome })))
@@ -143,7 +150,7 @@ export async function undoRun(tx: Tx, who: StoreWho, runId: string, now: Date): 
 
 /** Past orders placed more than two years ago go (the daily erase; spec § DPDP). */
 export async function erasePastOrders(tx: Tx, tenantId: string, now: Date): Promise<number> {
-  const before = new Date(now.getTime() - 2 * 365.25 * 86_400_000)
+  const before = new Date(now.getTime() - PAST_ORDER_KEEP_MS)
   const r = await tx.delete(pastOrders).where(and(eq(pastOrders.tenantId, tenantId), sql`${pastOrders.placedAt} < ${before.toISOString()}::timestamptz`)).returning({ id: pastOrders.id })
   return r.length
 }
