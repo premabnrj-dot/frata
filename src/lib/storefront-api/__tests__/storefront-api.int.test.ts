@@ -184,4 +184,70 @@ describe.skipIf(!host)('the Storefront API door', () => {
       await su.end()
     }
   })
+
+  it('2027-01 answers policies from the key’s own store only; 2026-12 has no such resource (S5a·6)', async () => {
+    process.env.DATABASE_URL = `postgresql://frata_app:${pass}@${host}/${dbName}`
+    const { newKey, shownPrefix } = await import('@/domains/storefront-api/keys')
+    const { keyHash } = await import('@/lib/queries/storefront-keys')
+    const { apiRequest } = await import('../request')
+    const { RESOURCES, RESOURCES_2027_01 } = await import('../resources')
+    const { SENTINELS } = await import('../../../../scripts/cost-sentinels.mjs')
+    const { existsSync } = await import('node:fs')
+    const postgres = (await import('postgres')).default
+    const su = postgres(process.env.ADMIN_URL ?? `postgresql://postgres@${host}/${dbName}`, { max: 1, onnotice: () => {} })
+    const rnd = (n: number) => new Uint8Array(randomBytes(n))
+    const tag = String(Date.now() % 1_000_000)
+    const shops = [randomUUID(), randomUUID()] as const
+    const keys: string[] = [], tests: string[] = []
+    try {
+      for (const [i, t] of shops.entries()) {
+        const apex = `pol${tag}-${i}.in`, d = randomUUID()
+        await su`insert into tenants (id, slug, name) values (${t}, ${`pol${tag}-${i}`}, ${`Pol ${i}`})`
+        await su`insert into shop_settings (tenant_id, pickup_pincode, legal_name, return_kind, refund_days_min, refund_days_max, ship_cost_return)
+          values (${t}, '452009', ${`Legal ${i}`}, 'refund_only', ${3 + i * 4}, ${5 + i * 5}, 98765)`
+        await su`insert into shop_domains (id, tenant_id, host, apex, with_www, claimed_by, proved_at, cert_ok_at) values (${d}, ${t}, ${`checkout.${apex}`}, ${apex}, false, ${randomUUID()}, now(), now())`
+        await su`update shop_settings set site_origin = ${`https://${apex}`}, site_domain_id = ${d} where tenant_id = ${t}`
+        await su`insert into shop_policies (tenant_id, kind, body, updated_by) values (${t}, 'terms', ${`# Terms ${i}\n\nOnly store ${i}'s words.`}, ${randomUUID()})`
+        const k = newKey('public', rnd), tk = newKey('test', rnd)
+        keys.push(k); tests.push(tk)
+        await su`insert into storefront_keys (tenant_id, kind, name, hash, prefix, created_by, expires_at) values
+          (${t}, 'public', 'Website', ${keyHash(k)}, ${shownPrefix(k)}, ${randomUUID()}, null),
+          (${t}, 'test', 'Preview', ${keyHash(tk)}, ${shownPrefix(tk)}, ${randomUUID()}, ${new Date(Date.now() + 86_400_000)})`
+      }
+      const at = (key: string) => ({ params: Promise.resolve({ key }) })
+      const r = () => new Request('https://api.frrata.shop/2027-01/k/x/policies')
+      const P = RESOURCES_2027_01.policies
+      const live = apiRequest({ version: '2027-01', tree: 'live', mode: 'isr', resource: 'policies', schema: P.schema, run: P.run })
+      const test = apiRequest({ version: '2027-01', tree: 'test', mode: 'dynamic', resource: 'policies', schema: P.schema, run: P.run })
+      const read = async (p: Promise<Response>) => { const res = await p; return { status: res.status, body: await res.text(), version: res.headers.get('frrata-api-version') } }
+      const terms = (body: string) => (JSON.parse(body) as { policies: { kind: string; words: string; updatedAt: string | null; sections: { heading: string | null; paragraphs: { text: string }[][] }[] }[] }).policies.find((p) => p.kind === 'terms')!
+
+      for (const [i] of shops.entries()) {
+        const a = await read(live(r(), at(keys[i]!)))
+        expect(a.status).toBe(200)
+        expect(a.version).toBe('2027-01')
+        const t = terms(a.body)
+        expect(t.words).toBe('own')
+        expect(t.updatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/)
+        expect(t.sections).toEqual([{ heading: `Terms ${i}`, paragraphs: [[{ kind: 'text', text: `Only store ${i}'s words.` }]] }])
+        // Each store's own refund promise, never another's; no cost leaves (ship_cost_return set on both rows).
+        expect(JSON.parse(a.body).returns).toEqual({ kind: 'refund_only', days: 7, refundWorkingDays: { min: 3 + i * 4, max: 5 + i * 5 } })
+        expect(a.body).not.toContain(`store ${1 - i}'s`)
+        expect(a.body).not.toContain('98765')
+        for (const s of SENTINELS) expect(a.body).not.toContain(s)
+        expect((await read(test(r(), at(tests[i]!)))).body).toContain(`Only store ${i}'s words.`)
+      }
+      // A live key on the test tree, an unknown key: the one 404.
+      expect(await read(test(r(), at(keys[0]!)))).toMatchObject({ status: 404, body: '{"error":"not_found"}' })
+      expect(await read(live(r(), at(newKey('public', rnd))))).toMatchObject({ status: 404, body: '{"error":"not_found"}' })
+      // 2026-12 names no policies resource and serves no such route (its path is no route: api-isr.mjs reads it under next start).
+      expect('policies' in RESOURCES).toBe(false)
+      for (const tree of ['k/[key]', 't/[key]', 'h']) expect(existsSync(`src/app/api/storefront/2026-12/${tree}/policies/route.ts`)).toBe(false)
+    } finally {
+      await su`delete from storefront_keys where tenant_id in ${su(shops)}`
+      await su`delete from shop_policies where tenant_id in ${su(shops)}`
+      await su`update shop_settings set site_origin = null, site_domain_id = null where tenant_id in ${su(shops)}`
+      await su.end()
+    }
+  })
 })

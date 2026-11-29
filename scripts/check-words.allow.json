@@ -234,6 +234,12 @@
     "why": "The Storefront API's published description (developers read it): a preview token is the developers' term for what the console signs (ADR-0018 § 12)"
   },
   {
+    "file": "src/domains/storefront-api/2027-01/schemas.ts",
+    "rule": "W5",
+    "text": "/k/{key}/shop",
+    "why": "An address in the Storefront API's published description (the resource's path, as developers call it), not a word a store owner reads (api-contract review 2026-11-29, MINOR 5)"
+  },
+  {
     "file": "src/app/(partner)/partner/(workspace)/_components/bills.tsx",
     "rule": "W4",
     "text": "Website",

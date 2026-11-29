@@ -9,6 +9,7 @@ import { markKeySeen, siteOriginFor } from '@/lib/queries/storefront-api'
 import { LIMITS, overLimit, withinLimit } from '@/lib/db/rate-limit'
 import { ipFrom } from '@/lib/http/client-ip'
 import { errName } from '@/lib/log'
+import { closedHere, NOT_FOUND } from './released'
 
 // =============================================================================
 // FILE: src/lib/storefront-api/request.ts — THE ONE DOOR OF THE STOREFRONT API (ADR-0018 § 5; V1 plan § SA0·4).
@@ -51,8 +52,6 @@ type Params = Promise<Record<string, string | string[] | undefined>>
 
 const LOCALHOST = /^http:\/\/localhost(:\d{1,5})?$/
 
-const NOT_FOUND = JSON.stringify({ error: 'not_found' })
-
 function answer(status: number, body: string, headers: Record<string, string>): Response {
   return new Response(body, { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff', ...headers } })
 }
@@ -89,7 +88,9 @@ export function apiRequest<P, S extends z.ZodType>(opts: {
     if (header) base.Vary = KEY_HEADER
     const refuse = (status = 404, body = NOT_FOUND, extra: Record<string, string> = {}) => answer(status, body, { ...base, ...extra })
 
-    if (!(API_VERSIONS as readonly string[]).includes(opts.version)) return refuse()
+    // A version this build doesn't serve, or one not released yet on production (released.ts: the edge's rule is the
+    // first lock, this the second). VERCEL_ENV is the deployment's, never the request's: the cached tree stays untouched.
+    if (!(API_VERSIONS as readonly string[]).includes(opts.version) || closedHere(opts.version)) return refuse()
     const raw = await route.params
     // The key: in the path on the two key trees, in the Frrata-Key header on the header tree, never both.
     const key = header ? (req.headers.get(KEY_HEADER) ?? '') : typeof raw.key === 'string' ? raw.key : ''

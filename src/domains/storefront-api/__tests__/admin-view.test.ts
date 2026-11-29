@@ -17,6 +17,9 @@ describe('Admin › Storefront API (SA1b D·8)', () => {
     expect(got).toEqual(['Z', 'A', 'B'])
   })
   it('a version counts the stores that read it in the last 7 days', () => {
-    expect(versionRows([row({}), row({ lastRead: '2026-11-10' }), row({ lastRead: '2026-11-09' }), row({ lastVersion: null })], '2026-11-16')).toEqual([{ version: '2026-12', stores: 2 }])
+    expect(versionRows([row({}), row({ lastRead: '2026-11-10' }), row({ lastRead: '2026-11-09' }), row({ lastVersion: null })], '2026-11-16')).toEqual([{ version: '2026-12', released: '2026-11-15', stores: 2 }])
+  })
+  it('lists a version only once it is released (S5a·5: 2027-01 waits for S5a·14)', () => {
+    expect(versionRows([row({ lastVersion: '2027-01' })], '2026-11-16').map((v) => v.version)).toEqual(['2026-12'])
   })
 })

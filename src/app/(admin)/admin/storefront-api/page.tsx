@@ -10,7 +10,7 @@ import { ViewTabs } from '@/components/ui/view-tabs'
 import { Icon } from '@/components/icons/icon'
 import { ANY_STAFF, requireStaff } from '@/lib/auth/require-staff'
 import { apiShopListed, apiShops } from '@/lib/admin/storefront-api'
-import { ADMIN_PAGE_SIZE, apiShopState, sortApiShops, VERSION_RELEASED, versionRows, type ApiShopRow } from '@/domains/storefront-api/admin-view'
+import { ADMIN_PAGE_SIZE, apiShopState, sortApiShops, versionRows, type ApiShopRow } from '@/domains/storefront-api/admin-view'
 import { istDayKey } from '@/domains/time/day'
 import { shopHost } from '@/lib/public-env'
 import { formatCount } from '@/lib/format'
@@ -50,7 +50,7 @@ export default async function StorefrontApiPage({ searchParams }: { searchParams
           <th scope="col">Version</th><th scope="col">Released</th><th scope="col" className="!text-right">Stores that read, last 7 days</th><th scope="col" className="max-md:hidden">Ends</th></tr></thead>
         <tbody>{versionRows(rows, today).map((v) => (
           <tr key={v.version} className="border-t border-line-soft [&>td]:h-12 [&>td]:px-4">
-            <td className="font-mono text-small">{v.version}</td><td className="font-num">{dayIN(new Date(`${VERSION_RELEASED[v.version as keyof typeof VERSION_RELEASED]}T12:00:00+05:30`))}</td>
+            <td className="font-mono text-small">{v.version}</td><td className="font-num">{dayIN(new Date(`${v.released}T12:00:00+05:30`))}</td>
             <td className="text-right font-num">{formatCount(v.stores)}</td><td className="max-md:hidden">—</td></tr>))}</tbody>
       </table></div></Section>
     </>

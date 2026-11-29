@@ -35,6 +35,7 @@ import { SENTINELS } from './cost-sentinels.mjs'
 import { adminBrandGrantProblems } from './lib/admin-brand-grants.mjs'
 import { cacheRuleFailures } from './lib/cache-rule.mjs'
 import { adminFenceFailures } from './lib/admin-fence.mjs'
+import { openApiRoutes } from './lib/api-versions.mjs'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 
@@ -60,10 +61,9 @@ const ANALYTICS_DB = /(?:from\s+|import\(\s*)['"]@\/lib\/db\/analytics['"]/
 const ANALYTICS_IN_APP = {
   'src/lib/analytics/ingest.ts': 'the visit beacon\'s ingest (A·2): one ingestBatch per beacon, the shop from requireShop (the host), never the body',
 }
-/** Storefront API routes with no key, and why (rule 9). */
-const API_ENTRY_POINTS = new Set([
-  'src/app/api/storefront/2026-12/openapi.json/route.ts', // the published schema: generated from the closed output schemas, no shop data
-])
+/** Storefront API routes with no key, and why (rule 9): each version's published schema, generated from the closed
+ *  output schemas, no shop data. The versions come from versions.ts (S5a·5); a parse that finds none fails the gate. */
+const API_ENTRY_POINTS = new Set(openApiRoutes())
 /** App files that may open withTenant themselves, with why. */
 const TENANT_IN_APP = {
   'src/app/api/shop/orders/view/route.ts': 'the shopper\'s order page: tenant from the host, order from a signed token',

@@ -6,8 +6,14 @@
 // Examples carry no merchant cost (check:api greps this folder) and no real key.
 // =============================================================================
 
-import { openApi } from './2026-12/openapi'
-import { CURRENT_API_VERSION } from './versions'
+import { openApi as openApi2612 } from './2026-12/openapi'
+import { openApi as openApi2701 } from './2027-01/openapi'
+import { CURRENT_API_VERSION, type ApiVersion } from './versions'
+
+/** Each version's published description; the docs read the current one's (S5a·5), and the current version is always a
+ *  released one (docs.test.ts): a version is named in the docs only once VERSION_RELEASED has its date. */
+const OPEN_API: Record<ApiVersion, () => unknown> = { '2026-12': openApi2612, '2027-01': openApi2701 }
+const openApi = () => OPEN_API[CURRENT_API_VERSION]()
 
 /** Text in `p` and table cells may mark names in backticks (shown in code type). `get`: an address with its method. */
 export type Block = { p: string } | { code: string } | { get: string } | { h: string } | { rows: [string, string][]; head: [string, string] }
@@ -34,7 +40,7 @@ export const GUIDES: Guide[] = [
   ] },
   { slug: 'keys', title: 'Keys', lead: 'A key names one store. Put the live key in your site’s server settings, never in its code.', body: [
     { rows: [['frs_pub_…', 'Live. Reads what the store’s own pages show. Answers are cached copies.'], ['frs_test_…', 'Test. Before the store opens: drafts too, never cached, from your site or localhost. Ends after 30 days or when the store opens.'],
-      ['frs_build_…', 'Build. Sent in the Frrata-Key header to /2026-12/<resource>, never in the address. Reads drafts and hidden pages. Never cached. Answers no browser. Ends after 24 hours, a preview’s after 30 days at most.']], head: ['Key', 'Reads'] },
+      ['frs_build_…', `Build. Sent in the Frrata-Key header to /${CURRENT_API_VERSION}/<resource>, never in the address. Reads drafts and hidden pages. Never cached. Answers no browser. Ends after 24 hours, a preview’s after 30 days at most.`]], head: ['Key', 'Reads'] },
     { p: 'Every refusal is the same 404: an unknown, deleted or expired key, a product of another store, a draft under a live key.' },
     { p: 'A test key works before any domain is connected.' },
     { p: 'A live key works once the Website points at a connected domain.' },
