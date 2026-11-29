@@ -6,7 +6,7 @@ page engine, the gate, the look cache, the preview seam and the close; Opus revi
 **Review:** architecture-reviewer 3 blockers, 5 major and 4 minor fixed (review-s7a-arch), 2026-11-29
 **Review:** security-reviewer 3 MED and 2 LOW fixed (review-s7a-sec), 2026-11-29
 **Review:** impact-reviewer and speed-reviewer stood in for by architecture-reviewer (review-s7a-arch), 2026-11-29
-**Review:** tenancy-auditor pending (the `check:tenant` 6d change, S7a·13)
+**Review:** tenancy-auditor 3 MED and 3 LOW fixed (the `check:tenant` 6d change, S7a·13, and the admin-import fence, S7a·17; review-tenancy-s5a-s7a), 2026-11-29
 
 Spec: [`docs/specs/2026-11-29-studio-core.md`](../specs/2026-11-29-studio-core.md) § Themes end (S7a now), § Phases (S7a:
 no dependency, Sonnet, Opus review), § Design review (Modularity: `src/domains/sections` absorbs theme sections),
@@ -316,23 +316,33 @@ lowered. impact-reviewer.
 
 **S7a·13 — The storefront loader's look block → D11** (Opus). What: move `LookEntry`, `coreLook`, `withdrawnList`,
 `withdrawnNow`, `shopRevision`, `shopLookEntry`, `shopLook` from `src/lib/queries/storefront.ts` to
-`src/lib/queries/shop-look.ts`, which imports `shopCached` and `Miss` (now exported) from `storefront.ts` (storefront no
-longer imports `shop-look`: no cycle). `refreshThemeVersions` (a global `revalidateTag('themes')`) **stays in
+`src/lib/queries/shop-look.ts`, which imports `shopCached` from `storefront.ts` (storefront no
+longer imports `shop-look`: no cycle). `Miss` is **not** exported: `class Miss extends Error {}` is declared again
+in `shop-look.ts` (`instanceof` works on a class local to it), and storefront's own stays private, so the host lookup's
+"never cache" sentinel is not exported from the module the preview pin admits. `refreshThemeVersions` (a global `revalidateTag('themes')`) **stays in
 `storefront.ts`** and out of `shop-look.ts` (security review LOW: the preview pin below admits the whole `shop-look`
 module, so nothing a Builder-reachable render imports may purge every shop's look). Cache names and tags unchanged
 (`look-v2`, `shop:<t>:look`, `sf-theme-withdrawn`, tag `themes`, `['sf','revision',…]`), so no entry is orphaned by the
 deploy. **`check:tenant` 6d** (`scripts/check-tenant.mjs:170`, "one cache helper") fails on `withdrawnList` and
-`shopRevision`, which call `unstable_cache` directly: the rule's allowed files gain `src/lib/queries/shop-look.ts`, with a
-comment saying it is theme code S7b deletes with this entry; its keys and tags keep the tenant as today
-(`shopRevision`: tenant in key and tags; `withdrawnList`: one platform list, no tenant, as today). `tenancy-auditor`
+`shopRevision`, which call `unstable_cache` directly: the rule allows **exactly two `unstable_cache` calls in `src/lib/queries/shop-look.ts`**, pinned by key and tag, under a
+comment saying it is theme code S7b deletes with this entry: one with key `['sf-theme-withdrawn']`, tag `themes` and a
+body that reads only `themeVersionRows()` (`withdrawnList`: one platform list, no tenant, as today); the other with key
+`['sf', 'revision', tenantId, …]` and first tag `` `shop:${tenantId}` `` (`shopRevision`: tenant in key and tags). A third
+call, or one of these with another key, fails; S7b deletes the entry. The rule is exported as a pure
+`cacheRuleFailures(file, text)` from `scripts/check-tenant.mjs` (as check-actions exports `exactExportProblems`), with
+`scripts/__tests__/check-tenant-6d.test.ts`: `storefront.ts` and `shop-look.ts` pass as they are; a planted
+`unstable_cache` in `src/lib/queries/pages.ts` fails; a third one in `shop-look.ts` fails; one keyed
+`['sf','revision',revisionId]` (no tenant) fails. `tenancy-auditor`
 reads the 6d change before this task is built. **`check:capabilities`**: the "both previews" now import
 `@/lib/queries/shop-look`, so `PREVIEW_DATA` gains it in this task (not ·16), with its comment and this plan's security
-review as the sign-off (else the commit hook stops ·13). `storefront.ts` drops the look re-exports and its imports of
+review as the sign-off (else the commit hook stops ·13). The comments are rewritten: `shop-look.ts:7` ("uncached; the shop's cached look is in storefront.ts, the one home of
+cached loaders") and `storefront.ts:41` ("The one cache wrapper (check:tenant 6d)"). `export type { StoredLook }` may stay
+in `storefront.ts`; a value re-export (`:319`) would bring back the cycle. `storefront.ts` drops the look re-exports and its imports of
 `lib/themes/look` and `domains/themes/release`. Update `lib/themes/page-look.ts`, `theme-preview` page,
 `admin/themes/actions.ts` (still `refreshThemeVersions` from `storefront.ts`), and, until the seam tasks, the
 `ALLOW`-listed `previewLook` and `shopLook` importers (content page, settings page, both previews, both email files).
-Test first: existing tests unchanged and passing (`look.int`, `look-p4.test.ts`); `check-tenant`'s self-test: an
-`unstable_cache` in any other `src/lib/queries/` file still fails. Verify: `ALLOW 20`; `node scripts/check-tenant.mjs`;
+Test first: existing tests unchanged and passing (`look.int`, `look-p4.test.ts`); the 6d self-test above (check-tenant had
+none): an `unstable_cache` in any other `src/lib/queries/` file still fails. Verify: `ALLOW 20`; `node scripts/check-tenant.mjs`;
 `node scripts/check-capabilities.mjs`; `npm run e2e -- --only shop-look,look,themes-admin,themes-v4`. impact-reviewer;
 speed-reviewer (cache keys and tags read line by line); tenancy-auditor; security-reviewer (the pin entry).
 
@@ -380,9 +390,14 @@ existing tests unchanged and passing; `check:capabilities` passes. Verify: `ALLO
 impact-reviewer; security-reviewer reads the `check:capabilities` change before it is built (S7a ruling 4).
 
 **S7a·17 — Admin Today's theme source** (Sonnet). What: the `theme_new` source's body to `src/lib/admin/theme-today.ts`
-`themeNewItems()` (reads `theme_versions` through `adminDb()`, as today; inside `src/lib/admin/` so `check:tenant:111`
+`themeNewItems(staff: StaffOk)` (frata-architecture § Admin: `src/lib/admin` functions take `StaffOk`; called only from
+`READERS.theme_new`, after the `TODAY_SOURCES` role filter; `theme_versions` is platform data, so this is clarity, not a
+leak; reads `theme_versions` through `adminDb()`, as today; inside `src/lib/admin/` so `check:tenant:111`
 holds and `check:tenant:114` keeps it Admin-only; `import 'server-only'`); it is in the gate's `SEAM` list, so it may
-import theme code; `lib/admin/today.ts` calls it. Test first: existing tests unchanged and passing (`npx vitest run
+import theme code; `lib/admin/today.ts` calls it. **The admin-import fence catches dynamic `import()`**: `ADMIN_LIB` and `ADMIN_DB`
+(`scripts/check-tenant.mjs:54-55`) match only `from '…'` today, so a dynamic `import('@/lib/admin/theme-today')` passes;
+they match `(?:from\s+|import\(\s*)` as `DATA_MODULE` (`:70`) does. Self-test: a dynamic import of
+`@/lib/admin/theme-today` from `src/app/(console)/` fails. Test first: existing tests unchanged and passing (`npx vitest run
 src/lib/admin src/domains/admin`, int on the throwaway Postgres). Verify: `ALLOW 5`; `node scripts/check-tenant.mjs`;
 `npm run e2e -- --only neel-admin,themes-admin`. impact-reviewer.
 

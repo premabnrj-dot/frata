@@ -7,8 +7,8 @@ Status: draft
 **Review:** api-contract-reviewer 1 blocker, 5 major and 4 minor fixed (review-s5a-api), 2026-11-29
 **Review:** speed-reviewer pending
 **Review:** design-system-reviewer pending
-**Review:** tenancy-auditor pending (S5a·1 and the menus proposal, as the architecture review asks)
-**Review:** unit-economics-reviewer pending (the return pickup charge)
+**Review:** tenancy-auditor 1 HIGH, 3 MED and 4 LOW fixed (review-tenancy-s5a-s7a), 2026-11-29
+**Review:** unit-economics-reviewer 2 rulings folded, and the return pickup charge dropped by the owner (review-ue-s5a), 2026-11-29
 Spec: `docs/specs/2026-11-29-studio-core.md` § Policies, § Checkout, bag and order pages, § Phases (S5a), § Design review,
 § Stress test (rows 3 and 8), § Reviews; owner calls 5 and 6 (both "yes", 2026-11-29). Builds on ADR-0003, ADR-0014
 decision 3, ADR-0018, ADR-0019 § 2 and § 4; P2 (`checkout_design`, `brand_proposals`) and PP1 (owner-only pages after
@@ -82,21 +82,21 @@ runs the reviewers (Opus for architecture, security, API contract, speed; Sonnet
 **What:** § Regression net. **Files:** the tests named there. **Verify:** every command green; each planted bug red.
 **impact-reviewer** on the diff.
 
-### S5a·1 · One migration: the return pickup charge, the refund time, the checkout slots, a third proposal kind  [Opus]
+### S5a·1 · One migration: the refund time, the checkout slots, a third proposal kind  [Opus]
 **What:** rebased onto C1b once it merges (§ Depends on). `npm run db:generate` for the columns, then a `--custom`
 migration for grants and the definer; the number is the next free one after 0191, generated after C1b merges:
-1. `shop_settings.return_pickup_charge bigint not null default 0` (paise; CHECK `between 0 and 100000`; ADR-0004). What the
-   SHOPPER's refund loses for a return pickup, shown before purchase. It is **not** `ship_cost_return`
-   (`schema.ts:304`, a merchant cost and a sentinel); the schema comment says so beside `codCharge`'s (`schema.ts:265`).
-2. `shop_settings.refund_days_min smallint not null default 5`, `refund_days_max smallint not null default 7` (owner's
+1. `shop_settings.refund_days_min smallint not null default 5`, `refund_days_max smallint not null default 7` (owner's
    ruling: a setting per store, default 5–7 working days); CHECK `1 <= refund_days_min and refund_days_min <=
-   refund_days_max and refund_days_max <= 30`. The store's promise: what the policy, checkout's trust block, the emails and
-   the API's `refundWorkingDays` read (§ S5a·2). Not Razorpay's bank time after a refund is sent (a separate, dated
-   figure, § S5a·2).
-3. Grants for 1 and 2: `frata_app` is covered by the table's grants (read them at build: if `shop_settings` update is
-   column-granted, add the three); `frata_builder`: the three join the column grant of `drizzle/0161:60` (the Builder's
-   preview words the returns block and the policy).
-4. `checkout_design` (`schema-brand.ts:121-143`): `site_links boolean not null default false` (links back to the website,
+   refund_days_max and refund_days_max <= 30`. The store's promise of when it SENDS a refund after getting the item back:
+   what the policy, checkout's trust block, the emails and the API's `refundWorkingDays` read (§ S5a·2). Not Razorpay's
+   bank time after a refund is sent (a separate, dated figure, § S5a·2). No pickup charge column: the owner dropped it
+   (§ Owner's answers, 2026-11-29).
+2. Grants for 1: `frata_app` needs none (its update on `shop_settings` is table-wide, `0008:57`); `frata_builder`: the two
+   columns join the column grant of `drizzle/0161:60` (the Builder's preview words the returns block, the trust line and
+   the policy). `frata_admin` reads both under 0008's table-level read with `admin_read using (true)` (`0008:62-64`; new
+   columns fall under it, per 0046:7 and 0070:28): public facts the policy states, no change. It reads no
+   `checkout_design` column and no `brand_proposals` row (the proof asserts `insufficient_privilege` on both).
+3. `checkout_design` (`schema-brand.ts:121-143`): `site_links boolean not null default false` (links back to the website,
    header and footer); `placed_photo uuid null` (the order-placed photo: a Frrata media id only, never a URL; the file is
    derived as `tenants/<t>/brand/<uuid>-{400,800}.jpg`); `site_links_approved jsonb null` (**the menus the owner approved
    for Frrata's pages**: `{ main: { version, links } | null, footer: { version, links } | null }`, `siteLinks`' output for
@@ -106,53 +106,72 @@ migration for grants and the definer; the number is the next free one after 0191
    (`schema-brand.ts:140`) widens to the new key `freeship` (S5a·7). Grants: `frata_app` update on the three columns
    (`drizzle/0161:47` names columns); `frata_builder` select on all three (`0161:51`): the approved links are labels and
    store paths the live pages already show, and the Builder's preview draws what the live page draws.
+   **`site_links_approved` stays out of `designColumns`, `DesignInput` and every proposal's `record`** (S5a·8): Postgres
+   cannot hold "one writer" (the column grant is `frata_app`'s), so the code and a gate line do.
+4. **Gate and proof for the Builder's grants** (tenancy finding HIGH: gate 7b, `scripts/check-tenant.mjs:386`, `:356`,
+   `:358`, and proof § 82, `scripts/verify/tenancy.sql:4087-4088`, accept a `frata_builder` grant only in
+   `0187_studio_builders.sql` or a file ending `_builders_access.sql`, `_brand_record.sql` or `_checkout_design.sql`, and
+   only for columns in `BUILDER_COLUMNS`; without this item S5a·1 goes red, and the quick fix of a looser filename pattern
+   would let any migration grant a Builder any column, with `ship_cost_return` beside the new ones):
+   `BUILDER_COLUMNS.shop_settings` gains `refund_days_min refund_days_max` and `.checkout_design` gains `site_links
+   placed_photo site_links_approved` (five Builder columns), each under a comment that names S5a and the date. Gate 7b's
+   file test gains **this migration's exact file name**, never a looser pattern. `tenancy.sql` § 82's `allowed` JSON gains
+   the same five names. Never `previous`, `updated_by` or `ship_cost_*`. Test: a planted `grant select (ship_cost_return)
+   on shop_settings to frata_builder` in the new file fails 7b (plant it, watch it go red, restore). The Builder's Policy
+   preview page keeps blank contact, grievance and own-words facts (`brand/_builder/checkout.tsx:25-26` passes `policy:
+   null`): `shop_policies` and `support_*`/`grievance_*` are not granted to `frata_builder`, and any further column needs
+   ADR-0015's owner sign-off.
 5. `brand_proposals.kind` (`schema-brand.ts:62,85`): `'menus'` joins `PROPOSAL_KINDS`; the CHECK is dropped and re-added.
    `app_brand_notice(uuid)` (`0161:62-74`): same signature (`create or replace`, its grants stay), a `menus` change
    points to Brand › Checkout as a checkout change does.
-6. `scripts/verify/tenancy.sql` (rebased onto C1b's section): a new § (next free number): `return_pickup_charge`,
-   `refund_days_min/max` readable by `frata_builder` only in its own store; `checkout_design`'s new columns updatable by
-   `frata_app` only, readable by `frata_builder` only in its own store; a `menus` proposal visible only to its store;
-   `frata_admin` reads none of them.
+6. `scripts/verify/tenancy.sql` (rebased onto C1b's section): a new § (next free number): `refund_days_min/max` readable by
+   `frata_builder` only in its own store; `checkout_design`'s new columns updatable by `frata_app` only, readable by
+   `frata_builder` only in its own store; a `menus` proposal visible only to its store; `frata_admin` reads
+   `refund_days_min/max` (0008's table read) and gets `insufficient_privilege` on every `checkout_design` column and on
+   `brand_proposals`.
 **Test first:** the proof section (red before the migration); `src/lib/content/__tests__/save-checkout.int.test.ts`: a
 row with `placed_photo` = a random uuid saves, a `trust` with `freeship` saves, `foo` is refused by the CHECK; a
 `site_links_approved` over 4096 bytes is refused; `refund_days_min = 8, refund_days_max = 7` and `refund_days_max = 31`
-are refused.
-**Verify:** `npm run verify:tenancy` (throwaway Postgres, frata-verify) green; `node scripts/merge-main.mjs --journal`
-clean; `node scripts/prod-migrate.mjs <file>` prints the SQL and the drizzle row, applied by the release agent **before
-S5a·1's own push** (frata-architecture § Additive migrations). **impact-reviewer** on the diff; **security-reviewer**
-(grants); **tenancy-auditor** (the new columns, the proposal kind, the proof).
+are refused; the planted `ship_cost_return` grant (item 4).
+**Verify:** `npm run verify:tenancy` (throwaway Postgres, frata-verify) green; `node scripts/check-tenant.mjs` clean;
+`node scripts/merge-main.mjs --journal` clean; `node scripts/prod-migrate.mjs <file>` prints the SQL and the drizzle row,
+applied by the release agent **before S5a·1's own push** (frata-architecture § Additive migrations). **impact-reviewer** on
+the diff; **security-reviewer** (grants); **tenancy-auditor** (the new columns, the proposal kind, the proof).
 
-### S5a·2 · The two refund times, the pickup fact, fact keys (pure)  [Opus]
+### S5a·2 · The two refund times, fact keys (pure)  [Opus]
 **What:**
 1. **Two facts, never merged** (orchestrator's ruling, 2026-11-29). `src/domains/orders/refund-time.ts` (new, pure):
-   - **The store's promise**: `refundTimeWords({ min, max })` ("5–7 working days"; "5 working days" when equal), worded
-     from `refund_days_min/max` (S5a·1). Read by: the returns policy (`policies/render.ts:97`, today "within 7 working
+   - **The store's promise** (when the store SENDS the refund, orchestrator's ruling 2026-11-29): `refundTimeWords({ min,
+     max })` ("5–7 working days"; "5 working days" when equal), worded from `refund_days_min/max` (S5a·1) and always set in
+     a sentence about sending: "We send your refund within 5–7 working days of getting the item back." Read by: the returns policy (`policies/render.ts:97`, today "within 7 working
      days", S5a·3), Settings › Policies' facts (S5a·4), checkout's trust block (S5a·7), the API's `refundWorkingDays`
      (S5a·6), and the cancelled email's default message (`email/words.ts:45`, today "5–7 working days": the words gain a
-     `[Refund time]` placeholder filled from the setting, as `[Order number]` is; a store's own override stays as written).
+     `[Refund time]` placeholder, "we send your refund within [Refund time]" filled from the setting, as `[Order number]` is; a store's own override stays as written).
    - **Razorpay's bank time after a refund is sent**: `RAZORPAY_REFUND_DAYS = { min: 5, max: 10 }` with its source and the
      date it was checked in the comment beside it, rechecked first in `frata-integrations` § Razorpay refunds (older than
      90 days → `integration-researcher`); `bankTimeWords()`. Read only by the "on its way" rows: the order page
      (`order-view.tsx:162`), the order email's pay line (`lib/email/compose.ts:61`), the console's refund line
      (`domains/orders/refunds.ts:166`) and the order editor's refund row (`orders/_components/edit/what-changes.tsx:73`).
-2. `PolicyFacts` (`render.ts:17-48`) gains `returnPickupCharge: number` (paise) and `refundDays: { min; max }`.
-   `coreShop` (`store-shop.ts:25-40`) selects `return_pickup_charge`, `refund_days_min/max` and `shop_policies.updated_at`
+2. `PolicyFacts` (`render.ts:17-48`) gains `refundDays: { min; max }`.
+   `coreShop` (`store-shop.ts:25-40`) selects `refund_days_min/max` and `shop_policies.updated_at`
    (`:42`); never `shop_settings.updated_at` (a cost save moves it, api-contract review 2). `StoreShop` carries
-   `returnPickupCharge`, `refundDays` and `policyUpdatedAt: Partial<Record<PolicyPage, string>>` (ISO). No cost column
+   `refundDays` and `policyUpdatedAt: Partial<Record<PolicyPage, string>>` (ISO). No cost column
    joins the select (the sentinel test from S5a·0 holds it). **Cache names change with the shape** (the entries outlive a
    deploy): `shop-v3` → `shop-v4` (`storefront.ts:326`) and `api-shop-v2` → `api-shop-v3` (`:362`), each with a comment
    saying what joined, as the EkCode change did.
 3. A `Piece`'s fact becomes a key: `{ fact: FactKey; value }` (`render.ts:78-81`), `FACT_KEYS` a closed list
-   (`return_window`, `return_pickup`, `refund_time`, `care_email`, `care_phone`, `grievance_officer`, `grievance_email`,
+   (`return_window`, `refund_time`, `care_email`, `care_phone`, `grievance_officer`, `grievance_email`,
    `grievance_phone`, `legal_name`, `registered_address`, `shop_name`, `dispatch_time`, `metro_time`, `rest_time`,
    `delivery_zone`, `shipping_charge`, `free_above`, `delivery_time`, `cod_limit`, `cod_charge`; `cod_charge`, not
-   `cod_fee`: `codFee` is the cost sentinel for the courier's fee) and `FACT_LABEL` the console's words for each (today's
+   `cod_fee`: `codFee` is the cost sentinel for the courier's fee; and the shopper words follow the key: `render.ts:107,115`
+   say "charge" where they say "Pay on delivery fee" and " fee" today, as does § Words) and `FACT_LABEL` the console's words for each (today's
    strings: "return window", "customer care email", …). Callers move with it: `missingFacts` (`:146-148`), `policyState`
    (`:70-75`), `Pieces` (`policy.tsx:13-23`, "add your <label>"), `asText` (`policy-pages.tsx:18-19`), `boundAnswer` and
    `answerText` (`answers.ts:27-40`).
-4. `TrustFacts` (`checkout.ts:86-97`) gains `returnPickupCharge` and `refundDays`; `trustFactsOf` (`:101-105`) passes them.
+4. `TrustFacts` (`checkout.ts:86-97`) gains `refundDays`; `trustFactsOf` (`:101-105`) passes them.
 **Test first:** `render.test.ts`: S5a·0's snapshots unchanged except the console label text routed through `FACT_LABEL`
-(identical strings) and the returns page's refund time now from the setting; `FACT_KEYS` covers every fact
+(identical strings), the returns page's refund time now from the setting and worded as the store sending it, and the
+shipping page's "fee" now "charge" (`render.ts:107,115`; both diffs on purpose); `FACT_KEYS` covers every fact
 `renderPolicy` emits (a walk over every case); `refund-time.test.ts`: both words, min = max; `email.test.ts`: the cancelled
 email fills `[Refund time]` from a store set to 3–4. `refund-literals.test.ts` (S5a·0) now pins an empty list: a grep over
 **all of `src/`** finds no refund-time literal (`\d+(–\d+)? working days` beside "refund", "back" or "on its way", and
@@ -168,7 +187,7 @@ page, the Builder's preview, the emails, the order editor).
    the one rendering; `paragraphsOf(sections)` flattens for callers that need paragraphs only (`missingFacts`, `boundAnswer`,
    `asText`). Four pages keep one section with `heading: null` and their words as they are. **Returns** becomes, for the
    refund kinds (words final in § Words, mockup `PO.ours`): section 1 (no heading: the page's own title is the h1) the
-   window and condition, how to start a return and the pickup, the refund, damaged items; section 2 "Questions", the
+   window and condition, how to start a return (the courier's pickup, no charge line), the refund, damaged items; section 2 "Questions", the
    grievance officer. `exchange_only` and `none` as § Words. "What can't be returned" is not drawn by S5a (§ Deviations 3).
 2. `ownSections(body)` (new, `src/domains/policies/own.ts`, pure): the owner's words as sections of plain paragraphs. A
    blank line ends a paragraph; a paragraph of one line that starts with `# ` is a heading (≤ 60 characters after the
@@ -185,7 +204,7 @@ page, the Builder's preview, the emails, the order editor).
    updatedAt }`, the one value the storefront page, the Settings preview and the API map. `updatedAt`: the override's
    `shop_policies.updated_at` when the owner's words are used, else `null` (a page that follows the settings has no
    honest single date: a cost save moves `shop_settings.updated_at` and a zone edit does not; api-contract review 2).
-**Test first:** `render.test.ts`: the returns page per kind × pickup 0 / 8000 × refund kinds gives § Words exactly; four
+**Test first:** `render.test.ts`: the returns page per kind × refund kinds gives § Words exactly; four
 other pages equal S5a·0's snapshots; `own.test.ts`: `# Sizes` → a heading, `#Sizes` → a paragraph, a 61-character heading
 → a paragraph, `<script>` stays text, a single newline stays inside its paragraph, a U+202E and a U+200B are removed while a
 ZWJ stays, 31 sections capped at 30, a 20,001-character body refused upstream.
@@ -202,11 +221,11 @@ ZWJ stays, 31 sections capped at 30, a 20,001-character body refused upstream.
   with a gap (`policyState`), with "Needs: …" as today.
 - Card "From your settings" with **Change** (scrolls to and focuses the page's fields block): a facts list per page
   (§ Words), each value from `policyDoc`'s facts. "Grievance officer" carries the drawn (i) ("Set in Settings › Contact.").
-- The Returns fields block gains **Return pickup, ₹** (`kind: 'rupees'`, hint "0 for free") and **Refund time** (a closed
-  select of the ranges in § Words, default "5–7 working days"; owner's ruling; not drawn, § Deviations 10), both shown
+- The Returns fields block gains **Refund time** (a closed
+  select of the ranges in § Words, default "5–7 working days"; owner's ruling; not drawn, § Deviations 10), shown
   while refunds are offered (`returnKind` `refund_only` or `exchange_or_refund`); `sections.ts:92-101` and its parse
   (`check`: the select's value must be one of the listed ranges), saved with the section as today (`refreshShop(t,
-  'shop')`, `settings/actions.ts:79`). Both sit in the `policies` section, so PP1's whole-page lock (`owner-only.ts:14`,
+  'shop')`, `settings/actions.ts:79`). It sits in the `policies` section, so PP1's whole-page lock (`owner-only.ts:14`,
   `save-locks.ts:55`) makes them owner or Manager only after handover, and a support visit is refused as today.
 - **Write your own words** opens "Your words" (textarea, prefilled with the page's words as text, `#` marks on headings)
   and the warning line "These words stop following your settings."; it joins the page's save bar; Save calls
@@ -215,7 +234,8 @@ ZWJ stays, 31 sections capped at 30, a 20,001-character body refused upstream.
 - `savePolicyText` (`settings/actions.ts:137-162`) is hardened (security review LOW 1): Zod `{ kind: z.enum(POLICY_KINDS),
   body: z.string().max(20000).nullable() }` parsed first (a non-string body is refused inside the `try`, never thrown);
   the body is NFC and its Cc/Cf characters (except ZWNJ, ZWJ) removed on save by the same function `ownSections` uses
-  (`<` kept); a per-tenant rate limit (`rate-limit.ts`, a new bucket beside the existing ones) that fails closed with
+  (`<` kept); a per-tenant rate limit (`rate-limit.ts`, a new bucket beside the existing ones; its subject is `auth.membership.tenantId`
+  from `requireMember` before the transaction, the `saveCheckout` pattern, `withinLimit(…, true)`, never `kind`) that fails closed with
   "Too many saves. Try again in a minute. Nothing was changed."
 - The preview beside it: a code-site store draws the page with `PolicyView`/`PolicyBody` (`pages.tsx:97`, already inside
   `BrandFrame` with Contact's line and its WhatsApp button; S5a·9 makes them draw sections for both kinds of store; no
@@ -231,7 +251,7 @@ ZWJ stays, 31 sections capped at 30, a 20,001-character body refused upstream.
 "Your own words", the live page shows an `<h2>Sizes</h2>`; own words holding `<script>alert(1)</script>` show those
 characters as text on the live page and in the preview, and no script runs (security review LOW 4); Use my settings again
 → Undo restores them; a partner after handover sees no Write button and no Refund time field; `88-neel-settings.mjs`:
-Return pickup ₹80 → the returns page says "₹80 is taken from your refund for the pickup."; Refund time "7–10 working days"
+Refund time "7–10 working days"
 → the returns page and the checkout's trust block say it; both hidden when "Exchanges only".
 `settings/__tests__/policy-text.test.ts`: a number as body is refused with the field's words; the limit's eleventh save
 in a minute is refused.
@@ -259,7 +279,8 @@ owner's ruling on open question 1, so S4's section values and C2a's typed `field
    description and `docs.ts:37` builds `/<CURRENT_API_VERSION>/<resource>` instead of the literal `/2026-12/`. `/docs` and
    `llms.txt` list a version only once `VERSION_RELEASED` has its date (so 2027-01 is not announced before S5a·14).
 4. The lists that name 2026-12's keyless route: `check-tenant.mjs:64`, `check-actions.mjs:59` read the versions from
-   `versions.ts` (as `check-api.mjs:20-23` does) instead of a literal. `ops/firewall.json` is **not** changed here: it
+   `versions.ts` (as `check-api.mjs:20-23` does) instead of a literal; the gate fails when its parse finds no version, the
+   entry stays the exact `<v>/openapi.json/route.ts` path, and 9's banned list still applies. `ops/firewall.json` is **not** changed here: it
    records the dashboard, which gains `/2027-01/` only before S5a·14's push (§ Depends on), so the path regex
    `(2026-12|2027-01)` and its dated `_why` land in S5a·14 with `waf.test.ts`'s case.
 5. `released-api.test.ts`: one describe per version in `API_VERSIONS`, each against `released/<v>.json` and its own
@@ -286,16 +307,16 @@ per key and resource: the hour and the tags unchanged), **impact-reviewer** on t
    `Run = { kind: 'text', text: text(20000) } | { kind: 'fact', fact: enum(FACT_KEYS) (may grow), text: text(200) }`
    (one flat union on `kind`, as `StorePage`'s blocks, `2026-12/schemas.ts:203-217`: "Skip a kind you don't know");
    `ReturnFacts = { kind: enum(RETURN_KINDS) (may grow, `MAY_GROW` as 2026-12's enums, `schemas.ts:155`), days: int ≥ 0,
-   pickupCharge: paise | null, refundWorkingDays: { min, max } | null }` ("for a returns summary beside a product;
-   delivery, Pay on delivery and the legal facts are in shop"). `pickupCharge` and `refundWorkingDays` are `null` for
-   `exchange_only` and `none` (no refund is offered; never 0). `refundWorkingDays` is the store's setting
-   (`refund_days_min/max`), never Razorpay's bank time. A fact the store has not filled is left out of the paragraph, as
+   refundWorkingDays: { min, max } | null }` ("for a returns summary beside a product;
+   delivery, Pay on delivery and the legal facts are in shop"). `refundWorkingDays` is `null` for
+   `exchange_only` and `none` (no refund is offered; never 0). It is the store's setting (`refund_days_min/max`: working
+   days until the store sends the refund), never Razorpay's bank time. A fact the store has not filled is left out of the paragraph, as
    on the shopper's page (`Pieces` shopper mode); the owner's own words are text runs only, never HTML.
 2. Mapper `policiesOut(m, s, origins)` in `2027-01/policies-map.ts` from `policyDoc` per page (S5a·3), field by field;
    `url` = `${checkout}/policies/<kind>`, as `shopOut` (`2026-12/map.ts:215`). **Every run is clipped to its schema's cap
    with `plain(…, cap)`** before the parse (`text(n)` refuses, `schemas.ts:18`, so an over-long fact such as a
    `registered_address` past 200 characters, uncapped at `schema.ts:238`, would otherwise answer 500 for that store). Its
-   input is a named pick of `StoreShop` (`PoliciesIn`, naming `returnPickupCharge` and `refundDays`), never the row; a test
+   input is a named pick of `StoreShop` (`PoliciesIn`, naming `refundDays`), never the row; a test
    pins its keys.
 3. `resources.ts`: `RESOURCES_2027_01 = { ...RESOURCES, policies }`, `policies.run` reads only `loaders(ctx).shop`
    (`resources.ts:39-41`: `apiShop` on the live tree, the hour, tags `shop:<t>` and `shop:<t>:settings`; on test and build
@@ -305,12 +326,11 @@ per key and resource: the hour and the tags unchanged), **impact-reviewer** on t
 4. **Freshness by purge, no new tag:** a Settings save and an own-words save purge `shop:<t>` (`settings/actions.ts:79`,
    `savePolicyText`); a delivery-zone save already purges what `apiShop` reads (confirm at build by reading
    `refreshShop`'s tags against `apiShop`'s; else add `refreshShop(t, 'settings')` there: the security review left it
-   unconfirmed); a pickup charge or refund time change is a Settings save. Proof under `next start` (below).
+   unconfirmed); a refund time change is a Settings save. Proof under `next start` (below).
 **Test first:** `src/domains/storefront-api/__tests__/policies-map.test.ts`: a store with every fact → five policies, the
 returns paragraphs as § Words with `fact` runs keyed; a missing grievance email → that run left out; own words with `#`
 → a heading and text runs; a `<b>` in own words is answered as the four characters; a planted 500-character
-`registered_address` → the run clipped to 200 and the parse passes; `exchange_only` → `pickupCharge` and
-`refundWorkingDays` null; a page that follows the settings → `updatedAt` null; a planted `shipCostReturn` in the input is
+`registered_address` → the run clipped to 200 and the parse passes; `exchange_only` → `refundWorkingDays` null; a page that follows the settings → `updatedAt` null; a planted `shipCostReturn` in the input is
 not answered (sentinels); `PoliciesIn`'s keys pinned. `storefront-api.int.test.ts`: `/2027-01/k/<pub>/policies` answers;
 `/2026-12/k/<pub>/policies` is the one 404 body; another store's key never reads this store's words.
 **Verify:** `npx vitest run src/domains/storefront-api`; `npm run check:api`; under `next start`, `api-isr.mjs`:
@@ -328,9 +348,9 @@ MISS with the new words; `PERIOD=1` still a HIT 65 s later without a write; `npm
    the deploy stays answerable), a record with a wrong type for one reads as null as today. The approved menus are not a
    design part the partner edits: they are written only by `pinMenus` (S5a·8).
 2. Trust: `TRUST_KEYS` (`:22`) gains `freeship` ("Free delivery above ₹1,999": `shippingFlat > 0`, `freeShippingAbove > 0`,
-   no zones; else not drawn); `TRUST_NAMES` "Free delivery above". The returns block (`:134-135`) adds the pickup and the
-   store's refund time (owner's ruling: checkout's trust block reads the setting; § Deviations 10): "7-day returns · ₹80
-   pickup · refund in 5–7 working days" or "· free pickup · …" for the refund kinds; `exchange_only` as today.
+   no zones; else not drawn); `TRUST_NAMES` "Free delivery above". The returns block (`:134-135`) adds the
+   store's refund time (owner's ruling: checkout's trust block reads the setting; § Deviations 10): "7-day returns ·
+   refund sent in 5–7 working days" for the refund kinds; `exchange_only` as today.
    `returnsWords(…, 'line')` (the order page's "7-day returns") unchanged.
 3. `src/domains/brand/site-links.ts` (new, pure):
    - `siteLinks(menus, home)`: the header's links = the main menu's top-level items (children dropped), the first 4; the
@@ -342,9 +362,10 @@ MISS with the new words; `PERIOD=1` still a HIT 65 s later without a write; `npm
      is dropped, never drawn), and each href is `${home}${path}` when `home` is the website's origin, else the path. The
      pages draw only from it, never from the live `site_content` row.
 4. `placedPhotoUrls(host, tenantId, uuid)`: the 400 and 800 JPEG paths in the store's brand folder (`PATH_SHAPE`,
-   `media/sizes.ts:59`), derived, never stored.
+   `media/sizes.ts:59`), derived, never stored. It always gets the tenant of the row being rendered (`checkoutLook`'s entry;
+   the outbox row's `tenantId` in `order-sender.ts:60`), never a payload field.
 **Test first:** `checkout.test.ts`: old-shape record → defaults; `photo: 'https://x'` → refused and renders null;
-`freeship` words; the returns block with pickup 0 / 8000 and refund 5–7 / 3–3 per kind; `designChangeRows` for each new
+`freeship` words; the returns block with refund 5–7 / 3–3 per kind; `designChangeRows` for each new
 part; `site-links.test.ts`: 6 top-level items → 4; a child dropped; a `/policies/returns` footer item deduped;
 `javascript:`/`//evil` never pass (`SHOP_PATH`); a stored snapshot with 6 header items or a `javascript:` path → 4 items, the
 bad one dropped; links off → none.
@@ -355,9 +376,12 @@ schema CHECKs generated from these constants).
 ### S5a·8 · Saving the slots, the photo and the approved menus  [Opus]
 **What:** `src/lib/content/save.ts`:
 1. `DesignInput` (`:296-301`) gains `links`, `photo` (uuid or null); `designColumns` (`:312`) and `heldDesign` map
-   `site_links`, `placed_photo`. A photo that changed is checked before the transaction, as logos are (`logoProblems`
+   `site_links`, `placed_photo`. **`designColumns`, `DesignInput` and a proposal's `record` never carry
+   `site_links_approved`, and `readDesign` drops it** (else approving a partner's `checkout` proposal, `record: next`,
+   `save.ts:357`, would write the links the partner chose). A photo that changed is checked before the transaction, as logos are (`logoProblems`
    `:61-72`): the uuid's two JPEG sizes in this store's brand folder, read by `photosAreMade(…, 'brand')`
-   (`lib/media/uploaded.ts:16-40`), **strictly**: an unset storage host refuses (today `uploaded.ts:18` passes), each file's
+   (`lib/media/uploaded.ts:16-40`), **strictly** (the tenant whose brand folder `photosAreMade`, which calls its own `requireMember`, `uploaded.ts:17`,
+   checked equals the `asMember` tenant that writes `placed_photo`; refuse if they differ): an unset storage host refuses (today `uploaded.ts:18` passes), each file's
    type is sniffed as JPEG and its size is within the upload's cap; a miss refuses with the field's words. The upload route
    (`api/console/upload/route.ts:41-45`) lets the checkout's savers upload to `brand/` (today `editorsOf('store')`; read it
    at build) and refuses a support visit (`route.ts:43` lets one upload to `brand/` today; this closes it). CSP `img-src`
@@ -366,6 +390,15 @@ schema CHECKs generated from these constants).
    architecture review 2, security review MED 2 and 3). It reads the named menus' `site_content` rows `FOR SHARE`, refuses
    with "The menu changed since. Reload to see it." when a row's version is not the version the approver saw (`seen`), and
    writes `siteLinks`' output with each version into `checkout_design.site_links_approved`, in the caller's transaction.
+   Its rules (tenancy review): `t` is always `auth.membership.tenantId` of the same `asMember` transaction, never an
+   input; `keys` ⊆ `['main','footer']` (never `tabs`, never a row id), and for Undo the key comes from the row `rowOf`
+   read, not the input; rows are read `where tenant_id = t and kind = 'menu' and key = any(keys)`; a `menus` proposal's
+   record `{ key, version }[]` is re-parsed on read (`z.enum(['main','footer'])`, int version) and refused when malformed.
+   A gate line in `check:actions` names it the one writer: `siteLinksApproved` / `site_links_approved` appears in a
+   `.set(` or `.values(` only inside `pinMenus` in `save.ts`. A pin purges the checkout look's own tag too
+   (`shop:<t>:settings`, `brand.ts:107`; `refresh.ts:81` purges only `shop:<t>:content`, which would show pinned links up
+   to 60 s late); whether a pin bumps the design's version, so `undoCheckout` cannot restore an older snapshot within the
+   minute, is for security-reviewer and speed-reviewer to settle.
    Every menu writer calls it:
    - Content's menu save (`content/actions.ts:180-186` → `saveOne`) and Content's **Undo** (`content/actions.ts:220`) by the
      owner or a Manager, or by a partner before the store opens: pin the menu they just wrote (`seen` = the new version).
@@ -378,10 +411,12 @@ schema CHECKs generated from these constants).
    - `saveCheckout` turning `links` on: the form sends the menu versions its preview drew; the owner's or Manager's save
      pins them (approval covers the exact menu shown). A partner's checkout proposal after opening records the versions at
      proposal time in its record.
-   - `decideBrand` (`:220-265`): approving a `menus` proposal, or a checkout proposal that turns links on, calls `pinMenus`
+   - `decideBrand` (`:220-265`) branches on every kind by name (`menus` explicitly; an unknown kind is refused;
+     `DecideInput.kind` gains `menus`), never falling through to the brand record: approving a `menus` proposal, or a checkout proposal that turns links on, calls `pinMenus`
      with the versions the proposal recorded; a moved menu refuses ("The menu changed since. Reload to see it.") and
      nothing changes; decline settles it.
-   `undoCheckout` covers `links`, `photo` and `site_links_approved` (the design's `previous`).
+   `undoCheckout` covers `links` and `photo` through the design's `previous`; it restores `site_links_approved` only through
+   `pinMenus`' own column write, the restored value re-parsed by `approvedLinks`, never through `putDesign`.
 3. **Cache name:** the checkout look entry changes shape, so `checkout-look-v1` (`brand.ts:107`) becomes `checkout-look-v2`
    (comment: links, photo and the approved menus joined).
 4. A support visit is refused before any transaction for all of these (`saveCheckout` `:331-333` pattern); a Builder never
@@ -396,7 +431,8 @@ same; a second save replaces the proposal; partner after opening proposes links 
 approval of the checkout proposal refuses ("The menu changed since"), the `menus` proposal stays (the security review's
 exploit); owner approves the `menus` proposal → pinned at its versions; an owner's Content Undo → re-pinned; a photo uuid
 from another store's folder, a PNG renamed `.jpg`, an unset host → refused; a support visit → refused, no audit row;
-Undo restores `links` and the snapshot. `content/__tests__/actions.int.test.ts`: the existing notice still fires; a
+Undo restores `links` and, through `pinMenus`, the snapshot; a planted `site_links_approved` in a proposal's record is
+not written on approval; the `check:actions` line fails a `.set(` of it outside `pinMenus`. `content/__tests__/actions.int.test.ts`: the existing notice still fires; a
 partner's Undo after opening opens a proposal.
 **Verify:** `INT_DB_HOST=localhost:54330 INT_DB_NAME=frata_proof npx vitest run src/lib/content "src/app/(console)/console/content"`;
 `npm run verify:tenancy`; `npm run e2e -- --only brand,content,partners,builders`. **security-reviewer** (uploads, the
@@ -475,7 +511,7 @@ path, version and Undo); `BrandTabs` (`brand-tabs.tsx`) gains **Pages**; `Policy
 store's own override in Settings › Emails to shoppers stays as written). For a code-site store the confirmed email
 (`lib/email/compose.ts`, `order-sender.ts`) draws the order-placed photo (the 800 JPEG: mail clients read JPEG) above the
 heading and the order-placed message in place of the default message when the design has one; `emailBrand`
-(`lib/email/brand.ts:16-27`) is unchanged. The photo's `src` is built only from `placedPhotoUrls` and passed through
+(`lib/email/brand.ts:16-27`) is unchanged. The photo's `src` is built only from `placedPhotoUrls` (given the outbox row's `tenantId`) and passed through
 `safeHref` (`html.ts:23`), as are the email's order links; the photo and message come from the live `renderDesign`
 value, never a waiting proposal. Escaping holds as today (the `html` tagged template, `lines()`). The refund pay line reads
 `bankTimeWords()` (S5a·2). The Settings › Emails preview and Brand › Checkout's Email preview read one composer through
@@ -512,9 +548,9 @@ Settings › Policies and the API host within the hour and the next day.
 | | own words saving / refused | the save bar's pending state; refusal toast "We couldn’t save the page. Nothing was changed." (`actions.ts:160`) |
 | | own words saved too often | "Too many saves. Try again in a minute. Nothing was changed." |
 | | own words with `<script>` | the characters shown as text, on the live page and in the preview |
-| | refunds off ("Exchanges only", "None") | Return pickup and Refund time hidden |
+| | refunds off ("Exchanges only", "None") | Refund time hidden |
 | | Use my settings again | toast "Following your settings again." with Undo |
-| | PP1 locked (a partner after handover) | facts and preview only; no Change, no Write, no Return pickup or Refund time field; a save opened before handover is refused in the owner-only words with Reload (`policy-pages.tsx:46`) |
+| | PP1 locked (a partner after handover) | facts and preview only; no Change, no Write, no Refund time field; a save opened before handover is refused in the owner-only words with Reload (`policy-pages.tsx:46`) |
 | | support visit | read only, as locked |
 | | theme store | the theme's policy preview, as today |
 | | phone | one column: title and chip, the card, Your words, the preview |
@@ -536,7 +572,7 @@ Settings › Policies and the API host within the hour and the next day.
 | | phone | one column: review card, preview, then the cards |
 | Checkout (shopper) | Pay on delivery / online | "Place order · ₹2,490" / "Pay · ₹2,490" |
 | | trust facts missing | that block not drawn |
-| | returns with refunds | "7-day returns · ₹80 pickup · refund in 5–7 working days" (the store's setting) |
+| | returns with refunds | "7-day returns · refund sent in 5–7 working days" (the store's setting) |
 | Order page (shopper) | placed / not yet paid / cancelled | "Order KS-5012 is placed" with photo, message, trust, Keep shopping / "Your order" as today / no placed heading |
 | | no photo, no message | those parts not drawn |
 | | a refund sent | "Refund on its way · 5–10 working days" (Razorpay's dated figure, every store) |
@@ -546,7 +582,7 @@ Settings › Policies and the API host within the hour and the next day.
 | | a partner's menu edit waiting | the last approved links |
 | | phone | the header links wrap under the logo; one column |
 | API `policies` | live key / test or build key / 2026-12 path / another store | cached copy / drafts as they stand, never cached / the one 404 / the one 404 |
-| | follows settings / own words / exchanges only | `updatedAt` null / the override's date / `pickupCharge` and `refundWorkingDays` null |
+| | follows settings / own words / exchanges only | `updatedAt` null / the override's date / `refundWorkingDays` null |
 | | before S5a·14 on production | 403 at the edge (the dashboard rule) |
 
 ## Words
@@ -555,14 +591,12 @@ outside the gate.
 
 **Settings › Policies:** "Settings › Policies" · chips "Follows your settings", "Your own words", "Missing details" ·
 "Needs: <facts>" · card "From your settings" · button "Change" · Returns facts: "Returns" → "Within 7 days of delivery"
-(the kinds: "Returns or exchanges within 7 days", "Exchanges within 7 days", "Returns within 7 days", "None"), "Return
-pickup" → "₹80, taken from the refund" or "Free", "Refund to" → "The way they paid, in 5–7 working days" (the store's
-setting), "Grievance
+(the kinds: "Returns or exchanges within 7 days", "Exchanges within 7 days", "Returns within 7 days", "None"), "Refund to" →
+"The way they paid, sent within 5–7 working days" (the store's setting), "Grievance
 officer" → the name, its (i) "Set in Settings › Contact." · Shipping facts: "Dispatch" → "Within 2 days", "Delivery" →
 "Up to 4 days to metros, 7 elsewhere", "Shipping" → "₹79 · free above ₹1,999", "Pay on delivery" → "Up to ₹3,000 · ₹49
-fee" · Privacy facts: "Legal name", "Grievance officer", "Grievance email" · Terms facts: "Legal name", "Registered
-address", "Prices" → "Include GST" or "GST added at checkout" · Contact facts: "Customer care", "Grievance officer" · field
-"Return pickup, ₹", hint "0 for free" · field "Refund time", options "3–5 working days", "5–7 working days" (default),
+charge" · Privacy facts: "Legal name", "Grievance officer", "Grievance email" · Terms facts: "Legal name", "Registered
+address", "Prices" → "Include GST" or "GST added at checkout" · Contact facts: "Customer care", "Grievance officer" · field "Refund time", options "3–5 working days", "5–7 working days" (default),
 "7–10 working days", "10–14 working days", "14–21 working days", "21–30 working days" · "Write your own words" · "Your words" with its (i) "A blank line starts a
 paragraph. A line starting with # is a heading." · "These words stop following your settings." · "Use my settings again" ·
 toasts "Saved.", "Following your settings again." (Undo) · refusals "We couldn’t save the page. Nothing was changed.",
@@ -571,9 +605,8 @@ toasts "Saved.", "Following your settings again." (Undo) · refusals "We couldn�
 **The returns page (refund kinds; facts in braces):** title "Returns and exchanges" (§ Deviations 6) ·
 "You can return an item within {7 days} of delivery. {condition}" (`exchange_or_refund`: "You can return or exchange an
 item within …"; `exchange_only`: "You can exchange an item within …") · "Write to {care@…} with your order number. We pick
-it up from your address where the courier serves your PIN code." then, with a charge, "{₹80} is taken from your refund for
-the pickup." or, with none (and always for `exchange_only`), "The pickup is free." · "We refund the way you paid, in
-{5–7 working days} after the item reaches us. Pay on delivery orders are refunded by UPI or bank transfer." · "Damaged,
+it up from your address where the courier serves your PIN code." · "We send your refund within {5–7 working days} of
+getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer." · "Damaged,
 faulty or wrong items are always taken back, whatever the window." · heading "Questions" · "Write to our grievance
 officer, {Meera Rathore}, at {grievance email}." · `none`: today's paragraph, then Questions.
 
@@ -587,19 +620,18 @@ change "The website’s menus on checkout and policy pages." · "The menu change
 "Saved. Checkout waits for the owner." · part names in `designSummary`: "the website links", "the order placed photo",
 "the order placed message".
 
-**Store pages:** "Place order · ₹2,490" · "Pay · ₹2,490" · trust "Free delivery above ₹1,999", "7-day returns · ₹80
-pickup · refund in 5–7 working days", "7-day returns · free pickup · refund in 5–7 working days", "7-day exchange
-or returns · ₹80 pickup · refund in 5–7 working days", "Pay on delivery" · order page "Order
+**Store pages:** "Place order · ₹2,490" · "Pay · ₹2,490" · trust "Free delivery above ₹1,999", "7-day returns ·
+refund sent in 5–7 working days", "7-day exchange or returns · refund sent in 5–7 working days", "Pay on delivery" · order page "Order
 KS-5012 is placed" (never "confirmed"), "7-day returns", "Track on WhatsApp", "Keep shopping" · refunds row "Refund on its
-way · 5–10 working days" (Razorpay's figure, `RAZORPAY_REFUND_DAYS`) · cancelled email "If you paid online, the refund
-reaches you in [Refund time]." (the store's setting) · email subject "Order [Order number] is placed", heading "Thank you, [First name]", button "See
+way · 5–10 working days" (Razorpay's figure, `RAZORPAY_REFUND_DAYS`) · cancelled email "If you paid online, we send your
+refund within [Refund time]." (the store's setting) · email subject "Order [Order number] is placed", heading "Thank you, [First name]", button "See
 your order".
 
 **API descriptions (openapi):** Policies "The store’s policy pages as data, written from its settings or in the owner’s
 own words. Show them as text. Link to url for the full page." · words "settings follows the store’s facts. own is the
 owner’s own words." · Run "Skip a kind you don’t know." · fact "Which fact this text is. New values may appear." ·
 updatedAt "When the owner last changed their own words. Null when the page follows the store’s settings." ·
-refundWorkingDays "The store’s refund promise, in working days. Null when it offers no refunds." · returns "For a returns summary beside a product.
+refundWorkingDays "How many working days the store takes to send a refund once it has the item back. Null when it offers no refunds." · returns "For a returns summary beside a product.
 Delivery, Pay on delivery and legal facts are in shop."
 
 ## Practices recorded in skills
@@ -607,7 +639,7 @@ Delivery, Pay on delivery and legal facts are in shop."
 |---|---|---|
 | `frata-storefront-api` | Rule 6 grows: a new version is made by `scripts/api-version.mjs <new> --from <old>` and kept equal by `--check`; its schemas re-export the predecessor's; released only when its snapshot is written on purpose. New rule 17: `policies` (2027-01): one `policyDoc` rendering, runs keyed by `FACT_KEYS`, own words as text runs, freshness by the `shop:<t>` purge | minor |
 | `frata-design-language` `reference/shop.md` § Checkout and order pages | the slots: links back to the website (main menu ≤ 4, footer menu, pinned until the owner says yes), the order-placed message and photo, Keep shopping to the website; "Order <n> is placed", never "confirmed"; policy pages in the brand with sections | minor |
-| `frata-design-language` SKILL § Glossary | "Order placed" on shopper emails and pages; two refund times, never merged: the store's promise (its setting) and Razorpay's bank time once a refund is sent ("on its way") | patch |
+| `frata-design-language` SKILL § Glossary | "Order placed" on shopper emails and pages; two refund times, never merged: the store's promise (its setting, when the store SENDS the refund) and Razorpay's bank time once a refund is sent ("on its way") | patch |
 | `frata-architecture` | a menu reaches Frrata's pages only as the snapshot the owner approved (`checkout_design.site_links_approved`, one writer `pinMenus`, the versions the approver saw, `FOR SHARE`); a new fact, not a second menu; a media id, never a URL, for a photo on Frrata's pages; a cached entry whose shape changes gets a new name | minor |
 | `frata-integrations` | Razorpay's bank time after a refund is sent, dated and sourced (`RAZORPAY_REFUND_DAYS`, S5a·2) | patch |
 | `frata-verify` | the 2027-01 lines in the API proofs (`api-isr.mjs`, the released test per version) | patch |
@@ -635,20 +667,27 @@ Delivery, Pay on delivery and legal facts are in shop."
 | 7 | Returns words without "Write to … with your order number", the PIN code clause, the Pay on delivery refund line and the damaged-items line | Kept (§ Words) | A broken flow (how to start a return) and facts the mockup got wrong | no |
 | 8 | Footers as one line ("Kesar Studio LLP · Jaipur, Rajasthan · GSTIN …") | The P2 legal block (Sold by, Customer care, Grievance officer) | The legal block is fixed by P2 and the law; the mockup abbreviates it | no |
 | 9 | The order-placed page as photo, heading, message, trust, Keep shopping | Those, in that order, then the receipt as today | A broken flow: status, lines, totals, invoice and payment actions | no |
-| 10 | Settings › Policies' Returns block draws no refund time field; checkout's trust block shows no refund time | A **Refund time** select in the Returns block (§ Words) and "· refund in 5–7 working days" in the returns trust block | The owner's ruling (a setting per store, read by the policy, checkout's trust block, the emails and the API) came after the mockup; words-reviewer checks the trust line at 390 px, and if it wraps past two lines the owner picks which part drops | no |
+| 10 | Settings › Policies' Returns block draws no refund time field; checkout's trust block shows no refund time | A **Refund time** select in the Returns block (§ Words) and "· refund sent in 5–7 working days" in the returns trust block | The owner's ruling (a setting per store, read by the policy, checkout's trust block, the emails and the API) came after the mockup; words-reviewer checks the trust line at 390 px, and if it wraps past two lines the owner picks which part drops | no |
 | 11 | The Brand › Checkout review card's menu row "Changed" | Each changed menu's labels and paths, live beside proposed | Security review MED 2: the owner approves the exact menu shown | no |
+| 12 | The Return pickup fact ("₹80, taken from the refund", `#policies`, `PO.ours`) and the returns words about it | Not built: no pickup charge setting, field, trust-line part or API field | The owner dropped it (2026-11-29, § Owner's answers); the words say when the store sends the refund instead | yes |
 
 ## Open questions for the orchestrator
 All ten are answered in § Owner's answers and orchestrator's rulings below; the body above follows those answers. Kept
 here as asked: 1 the version's name and release; 2 the kit; 3 the refund time; 4 "Not returnable"; 5 the pickup charge
-for exchanges; 6 "Track on WhatsApp"; 7 the menu pin; 8 the owner's firewall step; 9 `SHOP_PATH`; 10 headings in own
+for exchanges (withdrawn: the owner dropped the charge, 2026-11-29); 6 "Track on WhatsApp"; 7 the menu pin; 8 the owner's firewall step; 9 `SHOP_PATH`; 10 headings in own
 words.
 
 ## Owner's answers and orchestrator's rulings (2026-11-29)
 - **Refund time (owner):** "A setting, default 5–7 days". Each store sets its refund time in Settings (default 5–7 working
   days); the policy, checkout's trust block and the order page all read that one value.
-- **Return pickup charge (owner):** "Yes, from refunds only". A new shopper-facing setting `return_pickup_charge`, ₹0 by
-  default, taken from a refund only; exchanges stay free. Never derived from `ship_cost_return` (the store's own cost).
+- **Owner 2026-11-29: pickup charge dropped from S5a; it comes back only with a real deduction mechanism, recorded
+  reverse freight, and a CA answer on GST.** It replaces the earlier "Yes, from refunds only" (`return_pickup_charge`):
+  no column, setting, words, checkout trust part, API field (`pickupCharge`) or test remains in this plan.
+- **Refund wording (orchestrator, 2026-11-29, unit-economics review):** the store's promise is worded as when the store
+  SENDS the refund ("We send your refund within 5–7 working days of getting the item back."). Bank time stays Razorpay's
+  separate dated figure; the owner confirmed on 2026-11-29 that "on its way" rows show Razorpay's bank time.
+- **`cod_fee` → `cod_charge` (orchestrator, 2026-11-29):** the fact key and the shopper words ("Pay on delivery charge",
+  `render.ts:107,115`; § Words) say "charge"; `codFee` stays the cost sentinel.
 - Open question 1: yes, the new version is `2027-01` and S5a releases it. 2: the starter kit stays on `2026-12` until S4.
   4: "Not returnable" waits (signal: three stores ask). 6: "Track on WhatsApp" shows only while the Communication app is
   connected. 7: no — after opening, Frrata's pages keep showing the last menu the owner approved until the owner approves
