@@ -486,3 +486,22 @@ and speed-reviewer on the whole diff.
    `src/domains/designs/`, section-only helpers stay in theme code (§ Deviations rows; `ALLOW` recounted).
 10. S7a builds in its own git worktree and branch; the ·0 baseline is recorded again after each merge of `main`.
 11. S7a·18's edit of C1's pinned `sells-today.test.ts` needs the C1b build's agreement first.
+
+## Build log
+Each task's figures against the latest ·0 baseline. Logs, shots and hashes in `/var/tmp/s7a/` (outside the repo).
+
+**S7a·0 — baseline** (2026-11-29, worktree branch `worktree-agent-a4a46b96ee16acecd` at `81accaf4`, the plan's commit on
+`claude/wizardly-tesla-3sv2gw`: C1b·3b and earlier, not yet `ace080d5`; re-record after merging it).
+- `npm test`: every gate clean; vitest **Test Files 322 passed | 78 skipped (400)**, **Tests 2514 passed | 288 skipped
+  (2802)** (`test-0.log`). `npm run typecheck`: exit 0.
+- Int tests (`src/lib`, own throwaway Postgres on :54350 with `max_connections = 500`; 100 runs out of slots):
+  **Test Files 2 failed | 141 passed | 1 skipped (144)**, **Tests 10 failed | 604 passed | 2 skipped (616)**
+  (`int-0.log`). The 10 are `imports.int` (5) and `import-rules.int` (5), all `[importChunk] Error`: already failing at the
+  baseline, not theme code; compared as "the same 10" in later tasks. `verify:tenancy` passed (`tenancy-0.log`).
+- `npx drizzle-kit generate`: `No schema changes, nothing to migrate`; `git status --short drizzle/` empty.
+- `npm run build` passed (`build-0.log`); check:client-bundle clean; check:storefront-build clean, closest:
+  checkout 118.5/120 kB (own 17.33/17.9), pages/[handle] 109.0/110.3 kB (own 7.82/8.4), partner/studio 132.2/133.4 kB;
+  check:pdf-trace clean.
+- `npm run weight` (gzipped first-load script, `weight-0.log`): /console/content 155.5 kB · /console/look/customize
+  147.6 · /console/settings/brand 149.3 · /console/preview 148.4 · /console/studio-preview 128.1 · /s/…/pages/about
+  109.0 · /s/…/checkout 118.5 · /s/…/products 109.0 · /s/…/bag 112.7.
