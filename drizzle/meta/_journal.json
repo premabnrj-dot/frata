@@ -1310,6 +1310,13 @@
       "when": 1795923778667,
       "tag": "0186_studio_partners_door",
       "breakpoints": true
+    },
+    {
+      "idx": 187,
+      "version": "7",
+      "when": 1795924262828,
+      "tag": "0187_studio_builders",
+      "breakpoints": true
     }
   ]
 }

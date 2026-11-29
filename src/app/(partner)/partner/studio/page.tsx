@@ -6,9 +6,8 @@ import { Panel } from '@/components/ui/panel'
 import { Toaster } from '@/components/ui/toast'
 import { STUDIO_WORDS as W } from '@/domains/studio/words'
 import { requirePartner } from '@/lib/auth/require-partner'
-import { brandPage } from '@/lib/queries/brand'
 import { EMPTY_CHAT, studioChat, studioCredits } from '@/lib/queries/studio'
-import { studioEntry, StudioUnbound, type StudioStep } from '@/lib/studio/with-studio'
+import { studioBrand, studioEntry, StudioUnbound, type StudioStep } from '@/lib/studio/with-studio'
 import { errName } from '@/lib/log'
 import { StudioApp } from './_live/studio-app'
 import { BrandRead } from './_live/brand-read'
@@ -69,14 +68,14 @@ export default async function StudioPage() {
   const [chat, brand, credits] = await Promise.all([
     // The database won't bind this person (V3b K6: Studio open to partners in the code, its own switch still off): Closed.
     studioChat(auth, null).catch((e) => e instanceof StudioUnbound ? null : (console.error('[studio] page', errName(e)), EMPTY_CHAT)),
-    brandPage(auth.tenantId, new Date()),
+    studioBrand(auth),
     studioCredits(auth, partner),
   ])
   if (!chat) return <Closed />
   return (
     <Toaster>
       <h1 className="sr-only">Studio</h1>
-      <StudioApp store={auth.tenantName} storeId={auth.tenantId} chat={chat} credits={credits} version={brand.version} design={<BrandRead brand={brand.brand?.record ?? null} />} empty={{
+      <StudioApp store={auth.tenantName} storeId={auth.tenantId} chat={chat} credits={credits} version={brand.version} readOnly={auth.builder} design={<BrandRead brand={brand.record} />} empty={{
         feed: <Empty title={W.empty}><span className="text-muted-foreground">{auth.tenantName} · test store</span></Empty>,
         code: <Empty title={W.noCode.title}><span className="text-muted-foreground">{W.noCode.line}</span></Empty>,
         checks: <Empty title={W.noChecks.title}><span className="text-muted-foreground">{W.noChecks.line}</span></Empty>,

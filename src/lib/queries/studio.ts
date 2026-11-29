@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, or } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import { cardState, type CardState } from '@/domains/studio/proposals'
 import { brandProposals } from '@/lib/db/schema-brand'
 import { turnState, type TurnState } from '@/domains/studio/turn'
@@ -8,8 +8,6 @@ import { WORK_WORDS } from '@/domains/studio/words'
 import { studioMessages, studioProposals, studioSessions, studioToolCalls, studioTurns } from '@/lib/db/schema-studio'
 import { withStudio, type StudioOk } from '@/lib/studio/with-studio'
 import { partnerCan } from '@/domains/partners/team'
-import { partnerLinks } from '@/lib/db/schema-partners'
-import { withTenant } from '@/lib/db/tenant'
 import type { PartnerOk } from '@/lib/auth/require-partner'
 
 // =============================================================================
@@ -84,7 +82,7 @@ export function studioChat(auth: StudioOk, after: number | null): Promise<Chat> 
  *  The link is read here by the store's host tenant, never taken from the client; the action re-checks it. */
 export type StudioCredits = { owner: boolean; ownerFirst: string; linkId: string | null }
 export async function studioCredits(auth: StudioOk, partner: PartnerOk): Promise<StudioCredits> {
-  const [link] = await withTenant(auth.tenantId, (tx) => tx.select({ id: partnerLinks.id }).from(partnerLinks)
-    .where(and(eq(partnerLinks.tenantId, auth.tenantId), isNull(partnerLinks.removedAt)))).catch(() => [])
-  return { owner: partnerCan(partner.partner.memberRole, 'credits'), ownerFirst: (partner.partner.name || 'the owner').split(' ')[0] ?? 'the owner', linkId: link?.id ?? null }
+  // The bound partner's live link, in the person's own bind (V3b K7: a Builder reads no partner_links).
+  const linkId = await withStudio(auth, async (tx) => ((await tx.execute(sql`select app_studio_link() as id`)) as unknown as { id: string | null }[])[0]?.id ?? null).catch(() => null)
+  return { owner: partnerCan(partner.partner.memberRole, 'credits'), ownerFirst: (partner.partner.name || 'the owner').split(' ')[0] ?? 'the owner', linkId }
 }

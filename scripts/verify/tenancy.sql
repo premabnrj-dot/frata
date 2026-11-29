@@ -3772,7 +3772,13 @@ do $$ declare r record; allowed jsonb := '{
   "product_attributes": ["tenant_id","product_id","attribute","values"],
   "brand_tokens": ["tenant_id","logo_mark_url","logo_stacked_url","logo_reversed_url","color_bg","color_panel","color_text","color_muted","color_accent","color_on","color_edge","color_line","color_good","color_warn","color_bad","font_display","font_body","radius","density"],
   "checkout_design": ["tenant_id","header","back_link","policy_rows","trust","heading","thanks"],
-  "shop_settings": ["tenant_id","logo_url","dispatch_days","metro_days","rest_days","return_kind","return_days","cod_on","cod_max"]}'; begin
+  "shop_settings": ["tenant_id","logo_url","dispatch_days","metro_days","rest_days","return_kind","return_days","cod_on","cod_max"],
+  "brand_proposals": ["id","tenant_id","decision"],
+  "studio_sessions": ["id","tenant_id","partner_id","user_id","created_at","ended_at","runtime_id"],
+  "studio_turns": ["id","tenant_id","partner_id","session_id","sent_at","started_at","ended_at","paused_at","failed_at","failed_reason"],
+  "studio_messages": ["seq","id","tenant_id","partner_id","session_id","kind","text","proposal_id"],
+  "studio_proposals": ["id","tenant_id","partner_id","session_id","kind","value","applied_at","refused_at","refused_reason","dismissed_at","brand_proposal_id"],
+  "studio_tool_calls": ["tenant_id","partner_id","turn_id","name","executed_at","created_at"]}'; begin
   for r in select c.oid as rel, n.nspname, c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
             where c.relkind in ('r','v','m','p','f') and n.nspname not in ('pg_catalog','information_schema') loop
     if has_table_privilege('frata_builder', r.rel, 'insert') or has_table_privilege('frata_builder', r.rel, 'update')
@@ -3790,7 +3796,10 @@ do $$ declare r record; allowed jsonb := '{
     raise exception 'FAIL: frata_builder may write %.%.%', r.nspname, r.relname, r.attname;
   end loop;
   for r in select n.nspname, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-            where p.prosecdef and n.nspname <> 'proof' and has_function_privilege('frata_builder', p.oid, 'execute') loop
+            where p.prosecdef and n.nspname <> 'proof' and has_function_privilege('frata_builder', p.oid, 'execute')
+              -- V3b K7 (drizzle/*_studio_builders.sql): a Builder's Studio, a person's definers only (§ 110 proves each).
+              and p.proname not in ('app_current_partner', 'app_studio_partner', 'app_studio_new_session', 'app_studio_open_turn', 'app_studio_spend_of',
+                'app_studio_close_turn', 'app_studio_end_session', 'app_studio_settle_ended', 'app_studio_set_vendor', 'app_studio_set_key', 'app_studio_link', 'app_studio_say', 'app_current_studio_user') loop
     raise exception 'FAIL: frata_builder may run the definer %.%', r.nspname, r.proname;
   end loop;
   if has_schema_privilege('frata_builder', 'public', 'create') then raise exception 'FAIL: frata_builder may create in public'; end if;
@@ -3804,7 +3813,7 @@ do $$ declare r record; allowed jsonb := '{
                  where ro.rolname = 'frata_builder' and not (mem.rolname = 'postgres' and m.admin_option))
   then raise exception 'FAIL: frata_builder is in a role, or a role is in it'; end if;
   if exists (select 1 from pg_policies where 'frata_builder' = any(roles) and policyname not in ('builder_rows','builder_only'))
-     or (select count(*) from pg_policies where 'frata_builder' = any(roles)) <> 22
+     or (select count(*) from pg_policies where 'frata_builder' = any(roles)) <> 28 -- 22, and K7's six (Studio's five tables, brand_proposals)
   then raise exception 'FAIL: frata_builder''s policies'; end if;
 end $$;
 -- Billing rework R2: the system issuer (0139) never issues test invoices, never alongside a staff member, and its
@@ -6185,7 +6194,9 @@ do $$ declare n int; begin
   if n <> 1 then raise exception 'FAIL: 98 the Builder sees % settings rows', n; end if;
   begin perform previous from brand_tokens; raise exception 'FAIL: 98 the Builder read previous'; exception when insufficient_privilege then null; end;
   begin perform updated_by from brand_tokens; raise exception 'FAIL: 98 the Builder read updated_by'; exception when insufficient_privilege then null; end;
-  begin perform 1 from brand_proposals; raise exception 'FAIL: 98 the Builder read a proposal'; exception when insufficient_privilege then null; end;
+  -- V3b K7: a waiting change's decision only (Studio's card), never its record, summary or who.
+  begin perform record from brand_proposals; raise exception 'FAIL: 98 the Builder read a proposal''s record'; exception when insufficient_privilege then null; end;
+  begin perform summary, proposed_by, decided_by from brand_proposals; raise exception 'FAIL: 98 the Builder read who proposed'; exception when insufficient_privilege then null; end;
   begin perform 1 from brand_seasons; raise exception 'FAIL: 98 the Builder read a season'; exception when insufficient_privilege then null; end;
   begin perform legal_name from shop_settings; raise exception 'FAIL: 98 the Builder read the legal name'; exception when insufficient_privilege then null; end;
   begin perform doc_logo from shop_settings; raise exception 'FAIL: 98 the Builder read the logo for paper'; exception when insufficient_privilege then null; end;
@@ -6774,6 +6785,55 @@ do $$ begin
     raise exception 'FAIL: 109 a members row named another person''s membership'; exception when foreign_key_violation then null; end;
 end $$;
 rollback;
+-- § 110 · V3b K7 (drizzle/0187; docs/plans/2026-11-24-v3b-first.md § K7). A partner's Builder in Studio: only while the
+-- partners switch is on, assigned to the store, with a live partner step-up; as frata_builder it binds, makes its own
+-- session, says its line and reads its own rows' named columns; never a vendor id, never a write by hand, never a turn
+-- without credits; an unassigned Builder binds nothing.
+begin;
+update partner_links set removed_at = now() where tenant_id = 'c9100000-0000-0000-0000-000000000001' and removed_at is null;
+update partner_links set removed_at = null where partner_id = 'c9100000-0000-0000-0000-0000000000f1';
+insert into partner_members (id, partner_id, user_id, email, role, accepted_at) values
+  ('c9100000-0000-0000-0000-0000000000b7', 'c9100000-0000-0000-0000-0000000000f1', 'a9100000-0000-0000-0000-000000000007', 'bd@p110.test', 'builder', now()),
+  ('c9100000-0000-0000-0000-0000000000b8', 'c9100000-0000-0000-0000-0000000000f1', 'a9100000-0000-0000-0000-000000000008', 'bx@p110.test', 'builder', now());
+insert into partner_assignments (partner_member_id, tenant_id) values ('c9100000-0000-0000-0000-0000000000b7', 'c9100000-0000-0000-0000-000000000001');
+insert into members (tenant_id, user_id, role, partner_member_id) values
+  ('c9100000-0000-0000-0000-000000000001', 'a9100000-0000-0000-0000-000000000007', 'builder', 'c9100000-0000-0000-0000-0000000000b7'),
+  ('c9100000-0000-0000-0000-000000000001', 'a9100000-0000-0000-0000-000000000008', 'builder', 'c9100000-0000-0000-0000-0000000000b8');
+insert into partner_passkeys (partner_member_id, user_id, credential_id, public_key, name) select pm.id, pm.user_id, 'proof110-' || pm.id, 'proof', 'Proof 110' from partner_members pm where pm.email like '%@p110.test';
+insert into partner_stepups (partner_member_id, user_id, session_id, passkey_id, token_hash, expires_at)
+  select k.partner_member_id, k.user_id, 'c9100000-0000-0000-0000-00000000ee01', k.id, 'ph110-' || k.user_id, now() + interval '1 hour' from partner_passkeys k where k.credential_id like 'proof110-%';
+insert into auth.sessions (id, user_id) values ('c9100000-0000-0000-0000-00000000ee01', 'a9100000-0000-0000-0000-000000000007'), ('c9100000-0000-0000-0000-00000000ee01', 'a9100000-0000-0000-0000-000000000008');
+set local role frata_builder;
+do $$ declare bd constant uuid := 'a9100000-0000-0000-0000-000000000007'; ss constant uuid := 'c9100000-0000-0000-0000-00000000ee01'; begin
+  perform set_config('app.tenant_id', 'c9100000-0000-0000-0000-000000000001', true), set_config('app.member_role', 'builder', true);
+  if app_studio_partner(bd, ss, '', 'ph110-' || bd) is not null then raise exception 'FAIL: 110 a Builder bound with the partners switch off'; end if;
+end $$;
+reset role;
+insert into platform_switches (key, until, set_by, reason) values ('studio_partners', null, 'proof@p110.test', 'Proof 110');
+set local role frata_builder;
+do $$ declare bd constant uuid := 'a9100000-0000-0000-0000-000000000007'; bx constant uuid := 'a9100000-0000-0000-0000-000000000008';
+  ss constant uuid := 'c9100000-0000-0000-0000-00000000ee01'; p constant uuid := 'c9100000-0000-0000-0000-0000000000f1'; s uuid; n int; begin
+  perform set_config('app.tenant_id', 'c9100000-0000-0000-0000-000000000001', true), set_config('app.member_role', 'builder', true);
+  if app_studio_partner(bx, ss, '', 'ph110-' || bx) is not null then raise exception 'FAIL: 110 an unassigned Builder bound'; end if;
+  if app_studio_partner(bd, ss, '', 'wrong') is not null then raise exception 'FAIL: 110 a Builder bound on a wrong step-up'; end if;
+  if app_studio_partner(bd, ss, '', 'ph110-' || bd) is distinct from p then raise exception 'FAIL: 110 the assigned Builder did not bind'; end if;
+  if app_studio_link() is null then raise exception 'FAIL: 110 the Builder''s bind names no link'; end if;
+  s := app_studio_new_session();
+  perform app_studio_say(s, 'Make the accent warmer');
+  select count(*) into n from studio_messages where session_id = s; if n <> 1 then raise exception 'FAIL: 110 the Builder reads % of its lines', n; end if;
+  select count(*) into n from (select id, runtime_id, ended_at from studio_sessions) x; if n <> 1 then raise exception 'FAIL: 110 the Builder sees % sessions', n; end if;
+  begin perform vault_id from studio_sessions; raise exception 'FAIL: 110 the Builder read a vault id'; exception when insufficient_privilege then null; end;
+  begin perform input from studio_tool_calls; raise exception 'FAIL: 110 the Builder read a tool''s input'; exception when insufficient_privilege then null; end;
+  begin insert into studio_messages (tenant_id, partner_id, session_id, kind, text) values ('c9100000-0000-0000-0000-000000000001', p, s, 'person', 'x');
+    raise exception 'FAIL: 110 the Builder wrote a line by hand'; exception when insufficient_privilege then null; end;
+  begin perform app_studio_open_turn(s, 500000, 3000000, 10000000, 3); raise exception 'FAIL: 110 a Builder''s turn opened holding no credits';
+  exception when sqlstate 'P0001' then if sqlerrm <> 'no_credits' then raise; end if; end;
+  begin perform app_studio_mark(s, 'cleaned'); raise exception 'FAIL: 110 the Builder ran the cron''s mark'; exception when insufficient_privilege then null; end;
+  -- With the role unset, nothing.
+  perform set_config('app.member_role', '', true);
+  select count(*) into n from studio_sessions; if n <> 0 then raise exception 'FAIL: 110 the Builder read with no role set'; end if;
+end $$;
+rollback;
 -- Undo the committed fixtures.
 delete from studio_sessions where tenant_id in ('c9100000-0000-0000-0000-000000000001', 'c9100000-0000-0000-0000-000000000002');
 delete from studio_spend_people where user_id in ('a9100000-0000-0000-0000-000000000001', 'a9100000-0000-0000-0000-000000000002');
@@ -6798,7 +6858,10 @@ do $$ declare r text; tb text; fn text; begin
     if not (select relrowsecurity from pg_class where oid = ('public.' || tb)::regclass) then raise exception 'FAIL: 91 % has no RLS', tb; end if;
     foreach r in array array['anon', 'authenticated', 'service_role', 'frata_admin', 'frata_builder'] loop
       if has_table_privilege(r, 'public.' || tb, 'select') or has_table_privilege(r, 'public.' || tb, 'insert') or has_table_privilege(r, 'public.' || tb, 'update')
-         or has_table_privilege(r, 'public.' || tb, 'delete') or has_any_column_privilege(r, 'public.' || tb, 'select')
+         or has_table_privilege(r, 'public.' || tb, 'delete')
+         -- V3b K7: a Builder reads named columns of its own Studio rows (§ 82 lists them; § 110 proves the rows)
+         or (has_any_column_privilege(r, 'public.' || tb, 'select')
+             and not (r = 'frata_builder' and tb in ('studio_sessions', 'studio_turns', 'studio_tool_calls', 'studio_proposals', 'studio_messages')))
         then raise exception 'FAIL: 91 % holds a grant on %', r, tb; end if;
     end loop;
     if has_table_privilege('frata_app', 'public.' || tb, 'delete') then raise exception 'FAIL: 91 frata_app may delete from %', tb; end if;
@@ -6823,6 +6886,10 @@ do $$ declare r text; tb text; fn text; begin
     'app_studio_bound()', 'app_studio_write_bind(uuid, uuid, uuid, uuid, uuid, uuid)', 'app_studio_person(uuid, uuid)', 'app_studio_proved(uuid, uuid, uuid, uuid)',
     'app_studio_own_session(uuid)', 'app_studio_settle(uuid, uuid, bigint, bigint, boolean)'] loop
     foreach r in array array['anon', 'authenticated', 'service_role', 'frata_admin', 'frata_builder'] loop
+      -- V3b K7: a Builder runs a person's Studio definers (§ 82 names them).
+      continue when r = 'frata_builder' and fn in ('app_current_partner()', 'app_studio_partner(uuid, uuid, text, text)', 'app_studio_new_session()',
+        'app_studio_open_turn(uuid, bigint, bigint, bigint, integer, uuid)', 'app_studio_spend_of(uuid)', 'app_studio_close_turn(uuid, text, text, bigint, bigint)',
+        'app_studio_end_session(uuid, text, bigint)', 'app_studio_settle_ended(uuid, bigint)', 'app_studio_set_vendor(uuid, text, text)', 'app_studio_set_key(uuid, uuid)');
       if has_function_privilege(r, 'public.' || fn, 'execute') then raise exception 'FAIL: 91 % can run %', r, fn; end if;
     end loop;
     if not coalesce((select p.prosecdef and 'search_path=""' = any(p.proconfig) from pg_proc p where p.oid = ('public.' || fn)::regprocedure), false)
@@ -7354,4 +7421,4 @@ do $$ begin
 end $$;
 rollback;
 delete from shop_customers where id = 'cececece-0000-0000-0000-0000000000a7';
-\echo 'tenancy proof — all checks passed (through § 109)'
+\echo 'tenancy proof — all checks passed (through § 110)'

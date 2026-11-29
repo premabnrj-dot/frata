@@ -7,7 +7,8 @@
     "src/app/(console)/console/collections/page.tsx",
     "src/app/(console)/console/preview/[[...path]]/page.tsx",
     "src/app/(console)/console/brand/page.tsx",
-    "src/app/(console)/console/brand/checkout/page.tsx"
+    "src/app/(console)/console/brand/checkout/page.tsx",
+    "src/lib/studio/with-studio.ts"
   ],
   "routes": [
     "/console",

@@ -23,6 +23,16 @@ vi.mock('@/lib/auth/session', () => ({ staffProof: vi.fn(async () => s.staffProo
   accessOf: vi.fn(async () => { s.reads++; return { memberships: s.memberships } }), passkeys: vi.fn(async () => ({ off: s.off, since: null, by: null })) }))
 vi.mock('@/lib/admin/passkeys', () => ({ gateState: vi.fn(async () => { s.reads++; return { passkeys: s.staffPasskeys, request: null } }) }))
 vi.mock('@/lib/db/tenant', () => ({ withTenant: vi.fn() }))
+// requireCapability('studio.use') from the same store choice: a `partner` member, or a Builder's Actor (V3b K7).
+vi.mock('@/lib/auth/require-capability', () => ({ requireCapability: vi.fn(async () => {
+  const m = s.member as { ok: boolean; userId?: string; membership?: { tenantName: string; role: string } }
+  if (!m.ok) return { ok: false, reason: 'no_access' }
+  if (m.membership!.role === 'builder') return { ok: true, kind: 'builder', actor: { kind: 'builder' }, userId: m.userId, store: { tenantName: m.membership!.tenantName } }
+  return m.membership!.role === 'partner' ? { ok: true, kind: 'member', auth: m } : { ok: false, reason: 'no_access' }
+}) }))
+vi.mock('@/lib/db/actor', () => ({ studioTenantOf: () => 't1', withStudioActor: vi.fn() }))
+vi.mock('@/lib/queries/builder', () => ({ builderBrand: vi.fn() }))
+vi.mock('@/lib/queries/brand', () => ({ brandPage: vi.fn() }))
 const { requireStudio, studioEntry } = await import('../with-studio')
 
 const base = structuredClone({ ...s, staff: { ...s.staff, confirmedAt: 0 } })
@@ -86,9 +96,15 @@ describe('requireStudio under partners', () => {
     expect((await requireStudio()).ok).toBe(false)
     Object.assign(s, structuredClone(base)); s.open = 'partners'; s.partner = { ...s.partner, userId: 'u2' }
     expect((await requireStudio()).ok).toBe(false)
-    Object.assign(s, structuredClone(base)); s.open = 'partners'; (s.member.membership as { role: string }).role = 'builder'
+    Object.assign(s, structuredClone(base)); s.open = 'partners'; (s.member.membership as { role: string }).role = 'owner'
     expect((await requireStudio()).ok).toBe(false)
     Object.assign(s, structuredClone(base)); s.open = 'partners'; (s.member.membership as { supportSessionId: string | null }).supportSessionId = 'sv1'
+    expect((await requireStudio()).ok).toBe(false)
+  })
+  it('a Builder on an assigned store opens as a Builder (V3b K7): no staff hash, read-only, as frata_builder', async () => {
+    (s.member.membership as { role: string }).role = 'builder'
+    expect(await requireStudio()).toMatchObject({ ok: true, tenantId: 't1', staffHash: '', partnerHash: 'ph', builder: true })
+    s.member = { ...s.member, userId: 'u2' }
     expect((await requireStudio()).ok).toBe(false)
   })
   it('the entry asks a partner person for their check, or offers their own partner stores', async () => {

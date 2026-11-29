@@ -385,6 +385,45 @@ export default {
       }
     })
 
+    // V3b K7 (owner 2026-11-29 "builders yes"): the partner's Builder, assigned to the store. Refused under STUDIO_OPEN=staff;
+    // under partners refused until the database switch is on, then their own chat: a request runs on the partner's credits,
+    // and its card shows what the agent proposed with no Apply or Not this (a Builder holds no shop.build).
+    await t.step('K7: a Builder, refused under staff; under partners with the switch, a request and a read-only card', async () => {
+      const B = USERS.builder, PARTNERS = `http://localhost:${PORTS.appPartners}/partner/studio`
+      await db`insert into auth.users (id, email, email_confirmed_at) values (${B.id}, ${B.email}, now()) on conflict (id) do nothing`
+      let [bm] = await db`select id from partner_members where partner_id = ${PID} and user_id = ${B.id} and removed_at is null`
+      if (!bm) [bm] = await db`insert into partner_members (partner_id, user_id, email, role, accepted_at) values (${PID}, ${B.id}, ${B.email}, 'builder', now()) returning id`
+      await db`insert into partner_assignments (partner_member_id, tenant_id) values (${bm.id}, ${S}) on conflict do nothing`
+      await db`insert into members (tenant_id, user_id, role, partner_member_id) values (${S}, ${B.id}, 'builder', ${bm.id}) on conflict (tenant_id, user_id) do update set role = 'builder', partner_member_id = excluded.partner_member_id`
+      try {
+        const c = await signedIn(t.browser, 'builder', { viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' })
+        await c.addCookies([{ name: 'frata_tenant', value: S, domain: 'localhost', path: '/' }])
+        const q = await c.newPage(); q.setDefaultTimeout(15_000); q.on('pageerror', (e) => t.errors.push(e.message))
+        await q.goto(URL)
+        await q.getByRole('heading', { name: 'Studio isn’t open yet' }).waitFor()
+        await q.goto(PARTNERS)
+        await q.getByRole('heading', { name: 'Studio isn’t open yet' }).waitFor() // the database's switch still off
+        await db`insert into platform_switches (key, until, set_by, reason) values ('studio_partners', null, 'e2e@frrata.test', 'e2e 99 K7') on conflict (key) do nothing`
+        await q.goto(PARTNERS)
+        const bchat = q.getByRole('complementary', { name: 'Chat' })
+        await bchat.getByRole('textbox', { name: 'Ask for a change' }).fill('Make the accent warmer')
+        await bchat.getByRole('button', { name: 'Send' }).click()
+        await bchat.getByText('Make the accent warmer').waitFor()
+        const card = bchat.getByRole('region', { name: 'Colours for Brand' })
+        const cronP = () => fetch(`http://localhost:${PORTS.appPartners}/api/cron/studio`, { headers: { authorization: 'Bearer e2e-cron' } })
+        await until(async () => { if (!(await card.isVisible())) { await cronP(); return false } return true }, 30_000)
+        assert.equal(await card.getByRole('button', { name: 'Apply' }).count(), 0, 'a Builder sees Apply')
+        assert.equal(await card.getByRole('button', { name: 'Not this' }).count(), 0, 'a Builder sees Not this')
+        const [u] = await db`select u.reserved from partner_credit_uses u join partner_members m on m.id = u.member_id where m.user_id = ${B.id} order by u.created_at desc limit 1`
+        assert.ok(u && u.reserved > 0, 'the Builder\'s turn held the partner\'s credits')
+        await q.screenshot({ path: 'e2e/.out/99-studio-agent-k7-builder.png' })
+        await c.close()
+      } finally {
+        await db`delete from platform_switches where key = 'studio_partners'`
+        await db`update studio_sessions set ended_at = now(), end_reason = 'stopped' where tenant_id = ${S} and user_id = ${B.id} and ended_at is null`
+      }
+    })
+
     await t.step('390: the chat on a phone, axe clean', async () => {
       const { ctx: c2, p: q } = await open({ width: 390, height: 844 })
       await q.getByRole('complementary', { name: 'Chat' }).getByRole('textbox', { name: 'Ask for a change' }).waitFor()
