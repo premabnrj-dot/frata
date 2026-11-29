@@ -91,7 +91,7 @@ export async function addVerify(identity: StaffIdentity | StaffOk, proof: Proof 
 }
 
 /** Passkeys, simpler P1 (one way): right after a staff check, the partner check for the person's live partner membership,
- *  tied to that staff check in the database (drizzle/0189). Returns the partner cookie's token, or null when the person is
+ *  tied to that staff check in the database (drizzle/0190). Returns the partner cookie's token, or null when the person is
  *  not a live partner member. Never fails the staff check: a refusal is logged by name and reads as null. */
 export async function partnerCheckFromStaff(identity: StaffIdentity | StaffOk, staffToken: string): Promise<string | null> {
   const w = who(identity)

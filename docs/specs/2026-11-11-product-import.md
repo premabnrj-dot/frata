@@ -65,7 +65,7 @@ unreadable price an error, never 0; photos fetched after the import, never holdi
 |---|---|
 | PI·1 | File → check → import as drafts (no photos by URL), history, rows to fix; our template; Shopify and WooCommerce headers |
 | PI·2 | Bulk photos by file name |
-| PI·3 | Photos by URL from an export (outbox + sharp), update existing products |
+| PI·3 | Photos by URL from an export (outbox + sharp) — built in Bring your store SI·1 (2026-11-29); update existing products |
 
 ## Design review
 - **UI/UX:** one primary action per step; counts before detail; errors prevented before writing (dry run); products

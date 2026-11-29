@@ -6,7 +6,8 @@
 // never stored, never acting on its own: it advises; a person confirms or
 // cancels (an RTO alone does not prove fraud — Razorpay, 2026-10-08). Pure.
 // The facts come from one query (src/lib/queries/orders.ts), counted against
-// the order's own placed_at, so an order's risk does not change the next day.
+// the order's own placed_at, so an order's risk does not change the next day (a store import adds the old store's orders,
+// counted the same way, so an import can change it once).
 // =============================================================================
 
 export type RiskFacts = {
@@ -31,6 +32,9 @@ export type RiskFacts = {
   cameBack: number
   /** Earlier orders from this phone, any state. */
   earlierOrders: number
+  /** Of those counts, how many came from the store the shop moved from (Bring your store's past orders): the order page
+   *  says so. Counting them means an order's risk can change after an import (it is otherwise fixed by its own placed_at). */
+  fromOldStore: { earlier: number; cameBack: number }
   /** This shop's median COD order over the last 90 days; null below MIN_FOR_MEDIAN orders. */
   medianCod: number | null
 }

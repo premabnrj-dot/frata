@@ -22,12 +22,13 @@ describe('a Shopify export', () => {
     expect(named(m)).toMatchObject({ handle: 'Handle', title: 'Title', description: 'Body (HTML)', option1Name: 'Option1 Name', option2Value: 'Option2 Value', sku: 'Variant SKU',
       stock: 'Variant Inventory Qty', price: 'Variant Price', compareAt: 'Variant Compare At Price', barcode: 'Variant Barcode', cost: 'Cost per item', tags: 'Tags' })
     expect(m.fields[m.headers.indexOf('Type')]).toBeNull() // its product type, not WooCommerce's row type
-    expect(m.fields[m.headers.indexOf('Image Src')]).toBeNull() // photos by link are PI·3
+    expect(m.fields[m.headers.indexOf('Image Src')]).toBe('photos') // photo links, fetched after the import (Bring your store SI·1)
   })
   it('groups rows by Handle, skips photo-only rows, reads Default Title as no option', () => {
     const r = read(s)
     expect(r.problems).toEqual([])
     expect(r.products.map((p) => [p.handle, p.rows])).toEqual([['linen-kurta-set', [2, 3, 4, 5, 6]], ['silk-dupatta', [7]]])
+    expect(r.products[0]!.photoUrls?.slice(0, 2)).toEqual(['https://cdn.shopify.com/s/files/1/linen-1.jpg', 'https://cdn.shopify.com/s/files/1/linen-2.jpg'])
     const [linen, silk] = r.products.map((p) => p.draft!)
     expect(linen!.options).toEqual([{ name: 'Size', values: ['S', 'M'] }, { name: 'Colour', values: ['Indigo', 'Rust'] }])
     expect(linen!.variants.map((v) => [v.values, v.price, v.compareAt, v.unitCost, v.stock, v.sku])).toEqual([

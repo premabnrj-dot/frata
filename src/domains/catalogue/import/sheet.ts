@@ -14,7 +14,7 @@ import { MAX_COLUMNS, MAX_ROWS } from './limits'
 
 export type Sheet = { headers: string[]; rows: SheetRow[] }
 
-export function sheetOf(grid: readonly (readonly Cell[])[]): { ok: true; sheet: Sheet } | { ok: false; error: string } {
+export function sheetOf(grid: readonly (readonly Cell[])[], maxRows: number = MAX_ROWS): { ok: true; sheet: Sheet } | { ok: false; error: string } {
   const head = grid.findIndex((r) => r.some((c) => textOf(c)))
   if (head < 0) return { ok: false, error: 'This file is empty.' }
   const raw = grid[head]!.map(textOf)
@@ -28,6 +28,6 @@ export function sheetOf(grid: readonly (readonly Cell[])[]): { ok: true; sheet: 
     rows.push({ n: i + 1, cells })
   }
   if (!rows.length) return { ok: false, error: 'This file has no rows under its headers.' }
-  if (rows.length > MAX_ROWS) return { ok: false, error: `Up to ${MAX_ROWS.toLocaleString('en-IN')} rows. Split the file.` }
+  if (rows.length > maxRows) return { ok: false, error: `Up to ${maxRows.toLocaleString('en-IN')} rows. Split the file.` }
   return { ok: true, sheet: { headers: raw.slice(0, width), rows } }
 }

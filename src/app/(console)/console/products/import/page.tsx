@@ -1,6 +1,8 @@
+import Link from 'next/link'
 import { DataTable, DataTableBody, DataTableHead, DataTableRow, Td } from '@/components/data/data-table'
 import { Numeric } from '@/components/data/numeric'
 import { PageHeader } from '@/components/layout/page-header'
+import { button } from '@/components/ui/button'
 import { Section } from '@/components/layout/section'
 import { Badge } from '@/components/ui/badge'
 import { Panel } from '@/components/ui/panel'
@@ -22,7 +24,7 @@ export default async function ImportPage() {
   if (!data) return <Panel title="We couldn’t load this screen">Nothing was changed. Try again in a minute.</Panel>
   return (
     <>
-      <PageHeader title="Import products" back={{ href: '/console/products', label: 'Products' }} />
+      <PageHeader title="Import products" back={{ href: '/console/products', label: 'Products' }} actions={<Link href="/console/import" className={button({ variant: 'secondary' })}>Bring your whole store</Link>} />
       <Importer data={{ shop: data.shop, running: data.running, latest: data.latest, mappings: data.mappings }} />
       {data.history.length > 0 && (
         <Section flush title="Import history">

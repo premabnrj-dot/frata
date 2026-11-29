@@ -21,7 +21,7 @@ import type { PartnerGate } from './types'
 // anywhere (owner, 2026-11-23):
 //   · with a passkey: Confirm it's you, No passkey on this browser, Save a passkey on this device (ConfirmSteps, shared
 //     with Frrata Admin); Frrata staff confirm with their staff passkey, which makes both checks (P1);
-//   · the first passkey in its window: Save a passkey, no approval (screen 4; drizzle/0189), or "A passkey was saved for
+//   · the first passkey in its window: Save a passkey, no approval (screen 4; drizzle/0190), or "A passkey was saved for
 //     you" when another browser won (screen 6a);
 //   · otherwise ask (RequestSteps): the owner allows a Lead or Builder, Frrata allows an owner, with a code they send.
 // A failure is an error toast (§ Feedback 1).
