@@ -1,13 +1,13 @@
 # C1 · Category packs: the task plan
-Status: active (C1a and C1c; C1b blocked on its mockup)
-**Mockup:** none — C1a and C1c are a refactor with no visible change; C1b (Settings › Store details, "What you sell") is to be drawn, and its build tasks wait for its approval
+Status: active (C1a and C1c built; C1b building)
+**Mockup:** https://claude.ai/artifact/G7jWcWRG5Yd1terGfST2EA § What you sell, for C1b (owner, 2026-11-29); C1a and C1c are a refactor with no visible change
 **Approved:** owner, 2026-11-23 (calls 10 and 11)
 **Review:** architecture-reviewer 3 major, 6 minor findings fixed, 2026-11-23
-**Review (C1b):** tenancy-auditor pending
-**Review (C1b):** security-reviewer pending (C1b changes `saveSection` and a lock)
-**Review (C1b):** speed-reviewer pending (C1b adds one read to the Store details page's `Promise.all`)
+**Review (C1b):** tenancy-auditor 2 medium, 5 low findings fixed, 2026-11-29
+**Review (C1b):** security-reviewer 2 medium, 3 low findings fixed, 2026-11-29
+**Review (C1b):** speed-reviewer over budget as drafted; fixed, 2026-11-29
 (The three C1b lines carry "(C1b)" so `check:plans`, which reads `**Review:**` lines once a plan is active, holds C1a and C1c
-to their one review; each becomes a `**Review:**` line with its verdict before C1b executes.)
+to their one review; each carries its verdict, folded into § C1b on 2026-11-29.)
 Spec: `docs/specs/2026-11-23-merchant-onboarding.md` § C1–C3, § What is there today, calls 10 and 11. Builds on
 `docs/plans/2026-11-09-gst-core-and-categories.md` § 4 (phase 6) and `docs/research/2026-11-09-all-categories.md` § 3.
 **api-contract-reviewer is not needed.** No accessor feeds a Storefront API mapper (`src/domains/storefront-api/2026-12/map.ts`
@@ -20,7 +20,7 @@ generated migration, with no edit to any reader; (b) a store's owner or Manager 
 details; (c) a fashion store sees no change when C1 ships.
 
 Lanes: O1 and O2 own migrations 0180–0183 and change `src/app/start/*` first. **C1 needs no migration.** The one exception
-is open question 1: if the owner wants Ask the owner on Store details, that is `0170_ask_owner_store.sql`. C1a·6 changes
+is open question 1: Ask the owner on Store details, one `--custom` migration at the next free number (C1b·3b). C1a·6 changes
 `src/app/start/*` only to take the tiles from the registry, and it rebases onto O1. C1b·2 edits the Store details section after O1 adds the PIN code field there.
 
 ## Regression net (first; green before C1a·2 starts)
@@ -271,7 +271,7 @@ leaves for the packs), `render.ts:82-91`, `lib/catalogue/handles.ts:3,18` (impor
 Delete the bridge test. The test written first is C1a·1, its table and assertions unchanged.
 Verify: `npx vitest run src/domains src/lib/themes` all passed; the diff of `sells-today.test.ts` since C1a·1 is its two import lines
 only; `npm run build`, whose `check:storefront-build` is clean, and `SHOW_BUDGETS=1 node scripts/check-storefront-build.mjs` prints
-`products/[handle]` (pinned 209.1 kB) and `settings/[section]` (pinned 187.0 kB) no larger than before (finding 2):
+`products/[handle]` (pinned 209.1 kB) and `settings/[section]` (pinned 187.0 kB then; 150.9 kB since, `scripts/lib/app-budget.mjs:20`) no larger than before (finding 2):
 
 | Page (first-load JS, gz) | Before C1a | After C1a·3 |
 |---|---|---|
@@ -334,23 +334,26 @@ Verify: `npm run e2e -- --only signup` passed; `npm run build`, then the `/start
 `.claude/skills/frata-architecture/SKILL.md:487` (add "Category packs" to the row's sections), version 3.10.0 → 3.11.0.
 Verify: `node scripts/check-skills.mjs` clean.
 
-### C1b · A store changes what it sells (visible; blocked on its mockup)
-**C1b·0 · The mockup** (the orchestrator draws it; C1b·1–6 wait for the owner's approval). It must draw:
-- Settings › Store details with a "What you sell" block: the field, its tip, and the pack tiles or picker (phone 375 and desktop 1280);
-- the states:
-  - an owner or Manager editing;
-  - none chosen ("treated as clothing");
-  - a pack un-ticked while the store has products, and what that line says: products keep their sizes, charts and labels, and the editor stops asking;
-  - a pack added (new starting charts; the starting HSN changes only if it was never changed, and the HSN shown);
-  - saved;
-  - a version conflict;
-  - a partner after handover: the value as Facts with the chip "Only the owner or a Manager can edit" (`owner-only.ts:73`), with Ask the owner if open question 1 says yes;
-  - a support visit (read-only Facts);
-  - a hand-written returns page (open question 2);
-- the words: label, tip, the removal line and the toast, for words-reviewer.
+### C1b · A store changes what it sells (visible; mockup approved 2026-11-29)
+The three reviews (tenancy-auditor, security-reviewer, speed-reviewer, 2026-11-29) are folded in below; each finding is
+named where it changed the task (TEN-, SEC-, SPD-). Line numbers are origin/main `e3ff0a32`.
 
-**C1b·1 · `packChange`, pure.** File: `packs/index.ts`. `change(before, after, defaultHsn)` returns:
-- `added`: known keys in `after` and not in `before`; `removed`: the reverse;
+**C1b·0 · The mockup. Done:** approved by the owner 2026-11-29, mockup § What you sell of
+https://claude.ai/artifact/G7jWcWRG5Yd1terGfST2EA (`docs/mockups/2026-11-29-studio-core.html`, section `#sell`, its JS
+`SELL` and `slRender`). It draws four states, and the build follows them element for element:
+- **Owner (or Manager) editing:** a "What you sell" card with the tiles (icon and words from the registry, pressed ones in
+  neel), and its own button "Save what you sell" at the card's foot, left-aligned (full width on a phone);
+- **Removing one in use:** a warn line under the tiles, "12 products use Ethnic wear's size charts. They keep them.", with
+  the count of the store's products whose type is one of that pack's starting charts;
+- **None chosen:** the warn line "None chosen. We set up your store for clothing.";
+- **Partner after handover:** the tiles disabled (pressed ones still shown), the chip "Only the owner or a Manager can edit"
+  and Ask the owner (secondary, small), no save button. A support visit sees the same with no Ask the owner.
+Saved and a version conflict use the feedback toasts (§ Feedback 1–2). The plan's other states (a pack added and its HSN,
+a hand-written returns page) were not drawn; nothing is built for them beyond the save itself.
+
+**C1b·1 · `packChange`, pure.** File: `packs/registry.ts` (`change`) and `packs/index.ts` (`packChange`).
+`change(before, after, defaultHsn)` returns:
+- `added`: known keys in `after` and not in `before`; `removed`: the reverse, both in registry order;
 - `hsn`: `startingHsn(after)` when `defaultHsn === startingHsn(before)` and the two differ, else `null`. A merchant's own HSN is never replaced.
 
 Test first, in `packs/__tests__/change.test.ts`:
@@ -363,57 +366,118 @@ Test first, in `packs/__tests__/change.test.ts`:
 Verify: `npx vitest run src/domains/catalogue/packs` passed.
 
 **C1b·2 · The field and its lock.**
-- `src/domains/settings/sections.ts`:
-  - `FieldKind` gains `'packs'`;
-  - the store section (`:59-71`) gains a "What you sell" block with `{ key: 'sells', kind: 'packs', options: SELL_TILES.map(t => [t.key, t.label]) }` and the mockup's words;
-  - `check()` (`:216`) gets a `'packs'` case: an array of known keys, deduplicated, stored in `SELL_KEYS` order, at most `SELL_KEYS.length`; anything else gives 'Choose from the list.';
-  - `formValues` (`:314`) passes arrays through.
-- `src/domains/settings/owner-only.ts:17-20`: `OWNER_ONLY_FIELDS.store = ['sells']`, and a new export `OWNER_ONLY_SECTIONS`, moved from `settings/actions.ts:47`, which then imports it.
+- **SPD (HIGH): no pack data in `sections.ts`.** `settings-form.tsx` (a client file) imports `sections.ts`, and a `.map` over
+  `SELL_TILES` there would defeat the `/*#__PURE__*/` wrapper and carry `PACKS` (charts, returns lines, svg paths) into
+  the Settings chunk. So:
+  - a new `src/domains/catalogue/packs/keys.ts` exports `SELL_KEY_LIST`, the keys as a plain literal array, and imports
+    nothing (a registry-own file: `check:packs` § NOT_PACKS);
+  - `check:packs` gains rule 6: `SELL_KEY_LIST` equals the registry's keys, in PACKS order (planted and watched fail);
+  - `sections.ts`: `FieldKind` gains `'packs'`; the store section (`:59-71`) gains a block "What you sell" with
+    `{ key: 'sells', label: 'What you sell', kind: 'packs' }` and **no options**; the tiles reach the form from the server
+    (`page.tsx` passes `tiles={SELL_TILES}`, as C1a·6 does for sign-up).
+- `check()` (`:216`) gets a `'packs'` case, in this order (SEC LOW-3): a request with no `sells` key writes nothing (never
+  `[]`, which would drop the jewellery and sealed-goods returns lines); anything that is not an array is refused; a raw
+  length over `SELL_KEY_LIST.length` is refused; each item must be a string found by `SELL_KEY_LIST.includes` (never an
+  object lookup, which matches prototype keys); then dedup and put in `SELL_KEY_LIST` order. Refusals say "Choose from the list.".
+- `formValues` (`:314`) passes `'packs'` arrays through as arrays (SEC LOW-4).
+- `src/domains/settings/owner-only.ts:17-20`: `OWNER_ONLY_FIELDS.store = ['sells']`. `OWNER_ONLY_SECTIONS` is already built
+  from `OWNER_ONLY_FIELDS` at `save-locks.ts:28`, so 'store' joins it with no move (SEC LOW-5).
 
 Test first:
-- `sections.test.ts`: the parse orders, refuses an unknown key and accepts `[]`;
-- `owner-only.test.ts`: after handover `lockOf(lockedFor('partner', true, false), 'store')` is `{ whole: false, fields: ['sells'] }`; before handover it is `null`; for `'admin'` it is `null`; for a support visit the field is locked;
+- `sections.test.ts`: the parse orders and dedups, refuses an unknown key, a prototype key (`'constructor'`), a non-array, a
+  raw length over the key count, and accepts `[]`; a request without `sells` has no `sells` in its patch; `formValues` keeps the array;
+- `fields.test.ts` (SEC MED-2): `parseFields(store, ['sells'], { sells }, stored)` returns a patch of `sells` only, so a
+  sells-only save leaves the name, tagline, pickup PIN code and store words as stored;
+- `owner-only.test.ts`: after handover `lockOf(lockedFor('partner', true, false), 'store')` is `{ whole: false, fields: ['sells'] }`;
+  before handover it is `null`; for `'admin'` it is `null`; for a support visit the field is locked;
+- `check-packs.test` (or the gate's own fixture test): a `keys.ts` out of step fails rule 6;
 - the `capabilities.test.ts` snapshot is unchanged.
 
-Verify: `npx vitest run src/domains/settings src/domains/tenancy` passed.
+Verify: `npx vitest run src/domains/settings src/domains/tenancy src/domains/catalogue` passed; `npm run check:packs` clean.
 
 **C1b·3 · The save does what the change means.**
-- File `src/lib/catalogue/handles.ts`: `packTypesIn(tx, tenantId, change)`.
-  - When the store already has product types, insert the starting charts of `added` packs that it lacks by name (`product_types_tenant_name`, `onConflictDoNothing`). With no types yet, do nothing: `ensureTypes` makes them at the first product. Never delete or rename a type.
-  - When `change.hsn` is set, run `update shop_settings set default_hsn = $new where tenant_id = $t and default_hsn = $old`, which is race-safe.
-- File `console/settings/actions.ts:64-141`, `saveSection`, for `section.key === 'store'` when `columns.sells` is present:
-  - select `sells, default_hsn … for update` before the update at `:117`;
+- File `src/lib/catalogue/handles.ts`: `packTypesIn(tx, tenantId, before, after)`.
+  - **TEN (MED):** returns at once when `before` and `after` hold the same keys (`presetsFor([])` falls back to clothing, so a
+    plain tagline save must add nothing). Otherwise, when the store already has product types, it inserts only the
+    starting charts `presetsFor(after)` has and `presetsFor(before)` lacks, matched by name, in **one multi-row insert**
+    `on conflict do nothing` (`product_types_tenant_name`; SPD LOW). With no types yet it does nothing: `ensureTypes` makes them
+    at the first product. Never a delete or a rename.
+  - **TEN (LOW):** `ensureTypes` reads `sells` `for share`, so a first product made during a pack save waits for it and sees the new charts.
+- File `console/settings/actions.ts`, `saveSection`, for `section.key === 'store'` when `columns.sells` is present after
+  `columnsIn` (`:62`; it deletes a locked `sells`, SEC LOW-5):
+  - **TEN (LOW) lock order:** `select sells, default_hsn … for update` runs after `columnsIn`, so the store's row (KEY SHARE,
+    `hasOwnerHeldIn`) is held before `shop_settings`, as `saveSetupFields` takes them; `packChange` reads that locked row,
+    never the page's values;
+  - **SPD (LOW):** the HSN change folds into the update at `:65`:
+    `default_hsn = case when default_hsn = $old then $new else default_hsn end` (one statement fewer);
   - after it, `packTypesIn`;
-  - the audit row at `:124` adds `detail.sells: { added, removed }`.
-  - The purge (`refreshShop(t,'shop')`, `:131`) is already there. Every page that follows Settings (`render.ts`, `answers.ts`) renders the new lines. A hand-written page (`shop_policies`) is left as written.
-- Removing a pack changes nothing that is stored: products, types, charts and labels stay; stored labels keep showing (`product-view.tsx:54`, `map.ts:119`); live products stay live. The editor stops asking what it no longer applies (`[handle]/page.tsx:113`).
+  - the audit row at `:72` adds `detail.sells: { added, removed }` and, when the HSN moved, `detail.hsn: { from, to }` (TEN LOW: a
+    Business and GST fact changed);
+  - the purge (`refreshShop(t,'shop')`, `:79`) is already there. Every page that follows Settings (`render.ts`, `answers.ts`)
+    renders the new lines. A hand-written page (`shop_policies`) is left as written.
+- **SEC (MED-2): "Save what you sell" saves `sells` alone, through the merge path.** `saveSection` takes an optional last
+  argument `only: 'sells'` (the one part a page saves alone, chosen on the server's list, never a list from the client): the
+  store's row FOR KEY SHARE, then the settings row FOR UPDATE, then `parseFields(section, ['sells'], values, stored)`, then
+  `columnsIn`, so the name, tagline, pickup PIN code and store words are never parsed from the request or written. The page's
+  save bar keeps `sells` at its saved value. The button is disabled while the save is pending (SEC: a double click meets the
+  row lock and then the version).
+- Removing a pack changes nothing that is stored: products, types, charts and labels stay; stored labels keep showing
+  (`product-view.tsx:54`, `map.ts:119`); live products stay live. The editor stops asking what it no longer applies (`[handle]/page.tsx:113`).
 
 Test first, `src/lib/catalogue/__tests__/pack-types.int.test.ts` (INT_DB_HOST, Proof A, rolled back):
 - adding kids to a women store with types inserts "Kids" once, and twice inserts nothing;
+- a tagline save (`before` = `after`) inserts nothing, on a `[]` store and on a beauty store; beauty → `[]` inserts the
+  clothing charts once (what `presetsFor([])` has and `presetsFor(['beauty'])` lacks);
 - removing women deletes nothing;
-- HSN 6204 → 6211 on adding ethnic;
-- a merchant's 6109 stays;
+- HSN 6204 → 6211 on adding ethnic; a merchant's 6109 stays;
 - a store with no types gets none.
+And `src/app/(console)/console/settings/__tests__/`: a partner after handover saving the page with `sells` unchanged but
+stored out of order or with duplicates passes (SEC LOW-4); a sells-only save leaves the other Store fields unchanged (SEC MED-2).
 
-Verify: `INT_DB_HOST=… npx vitest run src/lib/catalogue/__tests__/pack-types.int.test.ts` passed against the throwaway Postgres (frata-verify);
-`npm run verify:tenancy` passed, because a write path changed.
+Verify: `INT_DB_HOST=… npx vitest run src/lib/catalogue/__tests__/pack-types.int.test.ts` passed against the throwaway Postgres
+(frata-verify); `npm run verify:tenancy` passed, because a write path changed.
+
+**C1b·3b · Ask the owner on Store details (SEC MED-1, TEN MED; open question 1).**
+- A `--custom` migration made with `npm run db:generate -- --custom` at the **next free number after main's last** (never a
+  hard-coded 0170: `0170_passkeys_off.sql` exists; check with `node scripts/merge-main.mjs --check`). It only
+  `create or replace`s `app_ask_owner(uuid, text)` with 'store' added to its page list, keeps `set search_path = ''` and the
+  store from `app_current_tenant()`, and restates `revoke all … from public, anon, authenticated, service_role, frata_admin,
+  frata_builder` and `grant execute … to frata_app`.
+- `ASK_PAGES` gains 'store'; `notices.ts` `ASKED.store` = "what you sell". The existing limits stay: 20 asks an hour per
+  tenant:user, failing closed; one notice a page an India day.
+- The tenancy proof (`scripts/verify/tenancy.sql` § 87, the line that asserts `app_ask_owner(pia,'store')` is refused, ~6186)
+  becomes: P (has an owner): 'store' true the first time, false a second time the same day; Q (no owner): false; the owner and
+  staff asking on 'store': false; 'payments' still false.
+- **Production order (TEN LOW rollout):** the migration is applied before the push that adds 'store' to `ASK_PAGES` (with the
+  old code live, the widened definer only accepts one more page nobody sends). `node scripts/prod-migrate.mjs <file>`
+  prints the SQL and the journal row.
+
+Verify: `npm run verify:tenancy` passed (its last line); `npx vitest run src/domains/settings src/domains/email` passed.
 
 **C1b·4 · The page as drawn.**
-- `console/settings/[section]/page.tsx:45-51`: read `ownerOnlyFacts` when `OWNER_ONLY_SECTIONS` holds the section, not only `ASK_PAGES`. Today the Store details page would show an input that the save refuses. Ask the owner is offered only when the page is in `ASK_PAGES`.
-- `_components/settings-form.tsx:233-306`: the `'packs'` input as drawn (`SellTiles` if the mockup reuses the tiles).
-- `_components/locked-facts.tsx` `valueOf`: `'packs'` shows the option labels, or "Not set".
+- `console/settings/[section]/page.tsx:45-51`: Store details reads `ownerOnlyFacts` now that 'store' is in `ASK_PAGES` (the
+  read is gated on `ASK_PAGES`; every page in `OWNER_ONLY_SECTIONS` is in it). The store page also reads, in the one
+  `pickupPlace` transaction, how many products use each type (one grouped statement), and passes `tiles={SELL_TILES}` and
+  the per-pack counts (`inUse`) from the server.
+- `_components/sell-field.tsx` (new, client): the tiles, the warn lines and the "Save what you sell" button as drawn; the
+  chip and Ask the owner in the card's header when locked (PP1's block rule).
+- `_components/settings-form.tsx`: the `'packs'` block renders `SellField` instead of the generic inputs and `LockedFacts`.
 
 Test first: `src/app/(console)/console/settings/__tests__/` asserts the lock is computed for 'store'.
-Verify: `npm run e2e -- --only neel-settings,owner-only` passed with the C1b·5 additions.
+Verify: `npm run build` (postbuild `check-storefront-build.mjs` enforces `APP_PINNED`): `settings/[section]` ≤ **150.9 kB**
+(`scripts/lib/app-budget.mjs:20`; SPD MED: not 187); grep the page's first-load chunks for a returns-line phrase and a tile
+svg path (neither may appear); `npm run e2e -- --only neel-settings,owner-only` passed with the C1b·5 additions.
 
 **C1b·5 · Flows and words.**
 - `label.ts:19` comment: "…and Settings › Store details".
-- `e2e/flows/88-neel-settings.mjs`: the owner adds beauty to a women store; the product editor shows "On the pack"; `/policies/returns` shows S after F; an un-tick shows the removal line; phone width.
-- `93-owner-only.mjs`: after handover, a partner sees "What you sell" as Facts with the chip, and a forged save is refused with `OWNER_ONLY_WORDS.refused`. The flow puts the store back.
+- `e2e/flows/88-neel-settings.mjs`: the owner adds beauty to a women store; the product editor shows "On the pack";
+  `/policies/returns` shows S after F; an un-tick shows the removal line; none chosen shows its line; phone width.
+- `93-owner-only.mjs`: after handover, a partner sees "What you sell" locked with the chip and Ask the owner, and a forged
+  save is refused with `OWNER_ONLY_WORDS.refused`. The flow puts the store back.
 
 Verify: `npm run e2e -- --only neel-settings,owner-only,signup,products-pr0` passed.
 
-**C1b·6 · Parity.** Run `mockup-parity-reviewer`, `words-reviewer` and `design-system-reviewer` on the build at 375 and 1280. Every
+**C1b·6 · Parity.** Run `mockup-parity-reviewer`, `words-reviewer` and `design-system-reviewer` on the build at 390 and 1280. Every
 difference is fixed or goes into § Deviations, shown to the owner. Verify: the reviewers' verdicts.
 
 ### C1c · Adding a category (the proof; no new category ships)
@@ -498,7 +562,7 @@ As built, 2026-11-23 (C1a·0–5, C1a·7, C1c):
   are the proof run; `npm run e2e -- --only signup,products-pr0,neel-settings,owner-only,look` is owed before merge.
 
 Answered by architecture-reviewer, 2026-11-23 (the orchestrator accepted every answer; each still goes to the owner where it says so):
-1. Ask the owner on Store details: **yes**, as its own C1b task with `0170_ask_owner_store.sql` and tenancy-auditor on it.
+1. Ask the owner on Store details: **yes**, as its own C1b task (C1b·3b, a migration at the next free number; `0170` is taken) and tenancy-auditor on it.
 2. A hand-written returns page: **a line in the saved state**, drawn in C1b·0.
 3. Partner-made stores: **enough for C1**.
 4. `checklist.ts:52` wording: **O2 reads `sellsSized`** for it.
