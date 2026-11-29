@@ -318,7 +318,10 @@ for (const m of sql.matchAll(/create\s+(?:or\s+replace\s+)?function\b[\s\S]*?\$(
 for (const m of sql.matchAll(/create\s+(?:or\s+replace\s+)?rule\b[^;]*;/g)) if (PROTECTED.test(m[0])) failures.push('a RULE on an Admin-only table  — it could copy a row out of it (check:tenant § 10)')
 for (const m of sql.matchAll(/create\s+(?:or\s+replace\s+)?(?:constraint\s+)?trigger\b[^;]*;/g)) if (PROTECTED.test(m[0])) failures.push('a TRIGGER on an Admin-only table  — its function could copy a row out of it (check:tenant § 10)')
 for (const m of sql.matchAll(/(?:alter|create)\s+publication\b[^;]*;/g)) if (PROTECTED.test(m[0])) failures.push('a publication holds an Admin-only table  — replication would carry its rows (check:tenant § 10)')
-if (/\bbegin\s+atomic\b/.test(sql)) failures.push('a `begin atomic` function body  — this gate cannot read what it depends on; write the body as a string (check:tenant § 10)')
+// One exception, by its whole text: the shop check every policy calls (drizzle/0193, ADR-0002 amendment 2026-11-29). Its body
+// reads no table, only pg_catalog.current_setting, and tenancy.sql § D1 proves its shape on a real Postgres.
+const TENANT_FN_ATOMIC = /create\s+or\s+replace\s+function\s+public\.app_current_tenant\(\)\s+returns\s+uuid\s+language\s+sql\s+stable\s+parallel\s+unsafe\s+begin\s+atomic\s+select\s+nullif\(pg_catalog\.current_setting\('app\.tenant_id',\s*true\),\s*''\)::uuid;\s*end;/g
+if (/\bbegin\s+atomic\b/.test(sql.replace(TENANT_FN_ATOMIC, ''))) failures.push('a `begin atomic` function body  — this gate cannot read what it depends on; write the body as a string (check:tenant § 10)')
 // A role handed another role's powers, or a blanket grant, reaches the tables without naming them.
 for (const m of sql.matchAll(/\bgrant\s+(frata_\w+)\s+to\s+([^;]*);/g)) failures.push(`grant ${m[1]} to ${m[2].trim()}  — a role membership hands over every grant of ${m[1]} (the proofs in § 82 and § 102 name none)`)
 for (const m of sql.matchAll(/\bgrant\s+[^;]*\bon\s+all\s+(?:tables|functions)\s+in\s+schema\b[^;]*;/g)) failures.push('a blanket grant on all tables or functions in a schema  — grant each object by name (check:tenant § 10)')

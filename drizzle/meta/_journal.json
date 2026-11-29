@@ -1352,6 +1352,13 @@
       "when": 1795970830562,
       "tag": "0192_order_lines_untaken",
       "breakpoints": true
+    },
+    {
+      "idx": 193,
+      "version": "7",
+      "when": 1795971107698,
+      "tag": "0193_tenant_fn_atomic",
+      "breakpoints": true
     }
   ]
 }
