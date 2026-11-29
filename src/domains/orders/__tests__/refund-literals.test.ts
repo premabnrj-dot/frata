@@ -1,7 +1,7 @@
 // A REFUND TIME IS WRITTEN IN ONE PLACE (S5a·0, plan docs/plans/2026-11-29-s5a-policies-and-checkout.md § S5a·2). Two
 // facts, never merged: the store's promise of when it sends a refund (its setting) and Razorpay's bank time once a
-// refund is sent. Today both are literals in six files; this pins that list so S5a·2 empties it on purpose, and after
-// that a new literal anywhere in src/ fails here. Comment lines are skipped (a gate must not match its own docs).
+// refund is sent. S5a·0 pinned the six literals that were spread over src/; S5a·2 moved them into refund-time.ts, so a
+// new literal anywhere in src/ fails here. Comment lines are skipped (a gate must not match its own docs).
 import { describe, expect, it } from 'vitest'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
@@ -37,15 +37,8 @@ function refundLiterals(): [string, string][] {
   return out.sort(([a], [b]) => a.localeCompare(b))
 }
 
-describe('refund-time literals (S5a·0; S5a·2 empties the list)', () => {
-  it('are today’s six, in their files', () => {
-    expect(refundLiterals()).toEqual([
-      ['src/app/(console)/console/orders/_components/edit/what-changes.tsx', '5–10 working days'],
-      ['src/components/storefront/order-view.tsx', '5–10 working days'],
-      ['src/domains/email/words.ts', '5–7 working days'],
-      ['src/domains/orders/refunds.ts', '5–10 working days'],
-      ['src/domains/policies/render.ts', '7 working days'],
-      ['src/lib/email/compose.ts', '5–10 working days'],
-    ])
+describe('refund-time literals (S5a·0 pinned six; S5a·2 moved them all to refund-time.ts)', () => {
+  it('none outside src/domains/orders/refund-time.ts', () => {
+    expect(refundLiterals()).toEqual([])
   })
 })

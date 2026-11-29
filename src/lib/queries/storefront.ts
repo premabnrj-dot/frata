@@ -8,7 +8,7 @@ import { cache } from 'react'
 import { freeStock, LOW_STOCK_AT } from '@/domains/catalogue/availability'
 import type { Chart } from '@/domains/catalogue/chart-units'
 import { readStories, type Story } from '@/domains/catalogue/stories'
-import type { PolicyFacts } from '@/domains/policies/render'
+import type { PolicyFacts, PolicyPage } from '@/domains/policies/render'
 import type { DeliveryRules } from '@/domains/checkout/delivery'
 import { allPincodes, tenantForHost, themeVersionRows } from '@/lib/db/platform'
 import { collectionHandleHistory, collectionProducts, collections, productAttributes, productColours, productHandleHistory, productImages, productPairs, products, productTypes, variants } from '@/lib/db/schema-catalogue'
@@ -87,6 +87,9 @@ export type StoreShop = PolicyFacts & DeliveryRules & {
   /** The words Frrata writes on the shop (themes T2). */
   shopLanguage: Lang
   overrides: Record<string, string>; nav: { handle: string; title: string }[]
+  /** When the owner last saved each page's own words (shop_policies.updated_at, ISO; S5a·2): never shop_settings'
+   *  updated_at, which a cost save moves. A page that follows the settings has none. */
+  policyUpdatedAt: Partial<Record<PolicyPage, string>>
   /** The brand's own website (Settings › Website), or null when the store runs on Frrata: its pages move there (SA1b). */
   siteOrigin: string | null
   /** GST at checkout (public facts; tax/gstin.ts checkoutGst). */
@@ -323,7 +326,8 @@ export const shopVideos = shopCached('videos', 'videos', (t, key: string) => pla
 
 // v2: the shop gained seoTitle/seoDescription (S·3); an entry that survives a deploy must not meet the old shape.
 // v3 (SA1b): siteOrigin joined the entry, with its own `settings` tag (setWebsite purges only that).
-export const shopSettingsFor = shopCached('shop-v3', 'settings', (t) => coreShop(t))
+// v4 (S5a·2): the refund time (refundDays) and each own-words page's date (policyUpdatedAt) joined the entry.
+export const shopSettingsFor = shopCached('shop-v4', 'settings', (t) => coreShop(t))
 
 /**
  * The offer in the shop's announcement bar (one at most), as RAW terms and timestamps: whether it is live is decided
@@ -359,7 +363,8 @@ export async function shopProduct(tenantId: string, handle: string): Promise<Loo
 // cached route takes the shortest period of the caches it reads, so the shop's 60 s entries made every API copy stale
 // after a minute). Same tags, so every purge that reaches the shop's pages reaches these; time boundaries are the drain's.
 const API_HOUR = 3600
-export const apiShop = shopCached('api-shop-v2', 'settings', (t) => coreShop(t), API_HOUR)
+// v3 (S5a·2): refundDays and policyUpdatedAt joined the entry, as shop-v4.
+export const apiShop = shopCached('api-shop-v3', 'settings', (t) => coreShop(t), API_HOUR)
 export const apiAnnouncement = shopCached('api-announce-v1', 'catalogue', coreAnnouncement, API_HOUR)
 const apiCatalogueEntry = shopCached('api-catalogue-v1', 'catalogue', (t) => coreCatalogue(t, false), API_HOUR)
 export const apiCatalogue = cache(async (tenantId: string): Promise<StoreCatalogue> => expand(await apiCatalogueEntry(tenantId)))

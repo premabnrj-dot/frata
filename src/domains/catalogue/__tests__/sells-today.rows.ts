@@ -38,7 +38,7 @@ export const TODAY: Row[] = [
 export const factsFor = (sells: readonly string[]) => ({
   shopName: 'Kesar Studio', legalName: 'Kesar Studio LLP', address: '14 Shanti Nagar, Indore 452009', supportEmail: 'hello@kesar.in', supportPhone: '9827041000',
   grievanceName: 'Riya Mehta', grievanceRole: 'Partner', grievanceEmail: 'care@kesar.in', grievancePhone: '9827041001',
-  returnKind: 'exchange_or_refund' as const, returnDays: 7, shippingFlat: 7900, freeShippingAbove: 199900, dispatchDays: 2, metroDays: 4, restDays: 7,
+  returnKind: 'exchange_or_refund' as const, returnDays: 7, refundDays: { min: 5, max: 7 }, shippingFlat: 7900, freeShippingAbove: 199900, dispatchDays: 2, metroDays: 4, restDays: 7,
   codOn: true, codMax: 300000, codCharge: 4900, pricesIncludeGst: true, sells,
 })
 export const LEAD = 'You can ask for an exchange or a refund within 7 days of delivery. '

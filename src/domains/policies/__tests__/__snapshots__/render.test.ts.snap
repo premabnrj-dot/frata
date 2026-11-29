@@ -825,14 +825,14 @@ exports[`policy words today (S5a·0) > returns · exchange_or_refund · zones of
   "complete": [
     "You can ask for an exchange or a refund within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
     "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
-    "Refunds go to the original payment method within 7 working days of the item reaching us. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
   ],
   "missing": [],
   "sparse": [
     "You can ask for an exchange or a refund within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
     "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
-    "Refunds go to the original payment method within 7 working days of the item reaching us. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
   ],
   "sparseMissing": [],
@@ -844,14 +844,14 @@ exports[`policy words today (S5a·0) > returns · exchange_or_refund · zones of
   "complete": [
     "You can ask for an exchange or a refund within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
     "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
-    "Refunds go to the original payment method within 7 working days of the item reaching us. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
   ],
   "missing": [],
   "sparse": [
     "You can ask for an exchange or a refund within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
     "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
-    "Refunds go to the original payment method within 7 working days of the item reaching us. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
   ],
   "sparseMissing": [],
@@ -863,14 +863,14 @@ exports[`policy words today (S5a·0) > returns · exchange_or_refund · zones on
   "complete": [
     "You can ask for an exchange or a refund within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
     "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
-    "Refunds go to the original payment method within 7 working days of the item reaching us. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
   ],
   "missing": [],
   "sparse": [
     "You can ask for an exchange or a refund within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
     "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
-    "Refunds go to the original payment method within 7 working days of the item reaching us. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
   ],
   "sparseMissing": [],
@@ -882,14 +882,14 @@ exports[`policy words today (S5a·0) > returns · exchange_or_refund · zones on
   "complete": [
     "You can ask for an exchange or a refund within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
     "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
-    "Refunds go to the original payment method within 7 working days of the item reaching us. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
   ],
   "missing": [],
   "sparse": [
     "You can ask for an exchange or a refund within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
     "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
-    "Refunds go to the original payment method within 7 working days of the item reaching us. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
   ],
   "sparseMissing": [],
@@ -953,14 +953,14 @@ exports[`policy words today (S5a·0) > returns · refund_only · zones off · Ek
   "complete": [
     "You can ask for a refund within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
     "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
-    "Refunds go to the original payment method within 7 working days of the item reaching us. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
   ],
   "missing": [],
   "sparse": [
     "You can ask for a refund within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
     "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
-    "Refunds go to the original payment method within 7 working days of the item reaching us. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
   ],
   "sparseMissing": [],
@@ -972,14 +972,14 @@ exports[`policy words today (S5a·0) > returns · refund_only · zones off · Ek
   "complete": [
     "You can ask for a refund within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
     "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
-    "Refunds go to the original payment method within 7 working days of the item reaching us. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
   ],
   "missing": [],
   "sparse": [
     "You can ask for a refund within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
     "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
-    "Refunds go to the original payment method within 7 working days of the item reaching us. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
   ],
   "sparseMissing": [],
@@ -991,14 +991,14 @@ exports[`policy words today (S5a·0) > returns · refund_only · zones on · EkC
   "complete": [
     "You can ask for a refund within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
     "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
-    "Refunds go to the original payment method within 7 working days of the item reaching us. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
   ],
   "missing": [],
   "sparse": [
     "You can ask for a refund within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
     "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
-    "Refunds go to the original payment method within 7 working days of the item reaching us. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
   ],
   "sparseMissing": [],
@@ -1010,14 +1010,14 @@ exports[`policy words today (S5a·0) > returns · refund_only · zones on · EkC
   "complete": [
     "You can ask for a refund within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
     "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
-    "Refunds go to the original payment method within 7 working days of the item reaching us. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
   ],
   "missing": [],
   "sparse": [
     "You can ask for a refund within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
     "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
-    "Refunds go to the original payment method within 7 working days of the item reaching us. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.",
     "Damaged, faulty or wrong items are always taken back, whatever the window.",
   ],
   "sparseMissing": [],
@@ -1029,13 +1029,13 @@ exports[`policy words today (S5a·0) > shipping · exchange_only · zones off ·
   "complete": [
     "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
     "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
-    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} fee shown before you order.",
+    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} charge shown before you order.",
   ],
   "missing": [],
   "sparse": [
     "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
     "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
-    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} fee shown before you order.",
+    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} charge shown before you order.",
   ],
   "sparseMissing": [],
 }
@@ -1046,13 +1046,13 @@ exports[`policy words today (S5a·0) > shipping · exchange_only · zones off ·
   "complete": [
     "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
     "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
-    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} fee shown before you order.",
+    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} charge shown before you order.",
   ],
   "missing": [],
   "sparse": [
     "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
     "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
-    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} fee shown before you order.",
+    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} charge shown before you order.",
   ],
   "sparseMissing": [],
 }
@@ -1062,14 +1062,14 @@ exports[`policy words today (S5a·0) > shipping · exchange_only · zones on · 
 {
   "complete": [
     "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
-    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} fee.",
+    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} charge.",
     "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
     "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
   ],
   "missing": [],
   "sparse": [
     "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
-    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} fee.",
+    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} charge.",
     "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
     "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
   ],
@@ -1081,14 +1081,14 @@ exports[`policy words today (S5a·0) > shipping · exchange_only · zones on · 
 {
   "complete": [
     "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
-    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} fee.",
+    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} charge.",
     "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
     "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
   ],
   "missing": [],
   "sparse": [
     "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
-    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} fee.",
+    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} charge.",
     "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
     "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
   ],
@@ -1101,13 +1101,13 @@ exports[`policy words today (S5a·0) > shipping · exchange_or_refund · zones o
   "complete": [
     "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
     "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
-    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} fee shown before you order.",
+    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} charge shown before you order.",
   ],
   "missing": [],
   "sparse": [
     "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
     "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
-    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} fee shown before you order.",
+    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} charge shown before you order.",
   ],
   "sparseMissing": [],
 }
@@ -1118,13 +1118,13 @@ exports[`policy words today (S5a·0) > shipping · exchange_or_refund · zones o
   "complete": [
     "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
     "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
-    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} fee shown before you order.",
+    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} charge shown before you order.",
   ],
   "missing": [],
   "sparse": [
     "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
     "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
-    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} fee shown before you order.",
+    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} charge shown before you order.",
   ],
   "sparseMissing": [],
 }
@@ -1134,14 +1134,14 @@ exports[`policy words today (S5a·0) > shipping · exchange_or_refund · zones o
 {
   "complete": [
     "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
-    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} fee.",
+    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} charge.",
     "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
     "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
   ],
   "missing": [],
   "sparse": [
     "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
-    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} fee.",
+    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} charge.",
     "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
     "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
   ],
@@ -1153,14 +1153,14 @@ exports[`policy words today (S5a·0) > shipping · exchange_or_refund · zones o
 {
   "complete": [
     "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
-    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} fee.",
+    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} charge.",
     "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
     "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
   ],
   "missing": [],
   "sparse": [
     "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
-    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} fee.",
+    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} charge.",
     "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
     "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
   ],
@@ -1173,13 +1173,13 @@ exports[`policy words today (S5a·0) > shipping · none · zones off · EkCode o
   "complete": [
     "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
     "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
-    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} fee shown before you order.",
+    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} charge shown before you order.",
   ],
   "missing": [],
   "sparse": [
     "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
     "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
-    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} fee shown before you order.",
+    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} charge shown before you order.",
   ],
   "sparseMissing": [],
 }
@@ -1190,13 +1190,13 @@ exports[`policy words today (S5a·0) > shipping · none · zones off · EkCode o
   "complete": [
     "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
     "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
-    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} fee shown before you order.",
+    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} charge shown before you order.",
   ],
   "missing": [],
   "sparse": [
     "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
     "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
-    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} fee shown before you order.",
+    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} charge shown before you order.",
   ],
   "sparseMissing": [],
 }
@@ -1206,14 +1206,14 @@ exports[`policy words today (S5a·0) > shipping · none · zones on · EkCode of
 {
   "complete": [
     "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
-    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} fee.",
+    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} charge.",
     "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
     "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
   ],
   "missing": [],
   "sparse": [
     "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
-    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} fee.",
+    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} charge.",
     "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
     "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
   ],
@@ -1225,14 +1225,14 @@ exports[`policy words today (S5a·0) > shipping · none · zones on · EkCode on
 {
   "complete": [
     "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
-    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} fee.",
+    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} charge.",
     "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
     "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
   ],
   "missing": [],
   "sparse": [
     "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
-    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} fee.",
+    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} charge.",
     "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
     "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
   ],
@@ -1245,13 +1245,13 @@ exports[`policy words today (S5a·0) > shipping · refund_only · zones off · E
   "complete": [
     "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
     "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
-    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} fee shown before you order.",
+    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} charge shown before you order.",
   ],
   "missing": [],
   "sparse": [
     "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
     "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
-    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} fee shown before you order.",
+    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} charge shown before you order.",
   ],
   "sparseMissing": [],
 }
@@ -1262,13 +1262,13 @@ exports[`policy words today (S5a·0) > shipping · refund_only · zones off · E
   "complete": [
     "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
     "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
-    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} fee shown before you order.",
+    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} charge shown before you order.",
   ],
   "missing": [],
   "sparse": [
     "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
     "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
-    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} fee shown before you order.",
+    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} charge shown before you order.",
   ],
   "sparseMissing": [],
 }
@@ -1278,14 +1278,14 @@ exports[`policy words today (S5a·0) > shipping · refund_only · zones on · Ek
 {
   "complete": [
     "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
-    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} fee.",
+    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} charge.",
     "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
     "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
   ],
   "missing": [],
   "sparse": [
     "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
-    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} fee.",
+    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} charge.",
     "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
     "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
   ],
@@ -1297,14 +1297,14 @@ exports[`policy words today (S5a·0) > shipping · refund_only · zones on · Ek
 {
   "complete": [
     "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
-    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} fee.",
+    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} charge.",
     "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
     "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
   ],
   "missing": [],
   "sparse": [
     "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
-    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} fee.",
+    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} charge.",
     "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
     "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
   ],

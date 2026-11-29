@@ -4,7 +4,7 @@ import { LINE_WORDS } from '../lines'
 
 // House of Ayuda's test store (P2 mockup, 2026-11-16): dispatch 1, metro 3, elsewhere 6; 7-day exchange or returns;
 // Pay on delivery up to ₹3,000; no regular GSTIN yet.
-const AYUDA: TrustFacts = { dispatchDays: 1, metroDays: 3, restDays: 6, returnKind: 'exchange_or_refund', returnDays: 7, codOn: true, codMax: 300000, gstInvoice: false }
+const AYUDA: TrustFacts = { dispatchDays: 1, metroDays: 3, restDays: 6, returnKind: 'exchange_or_refund', returnDays: 7, refundDays: { min: 5, max: 7 }, codOn: true, codMax: 300000, gstInvoice: false }
 const drawn: CheckoutDesign = { header: 'left', back: true, rows: 1, trust: ['delivery', 'returns', 'cod', 'secure'], heading: 'Almost yours', thanks: 'We’re glad this one found you. For the days you’ll keep.' }
 
 describe('trust blocks', () => {

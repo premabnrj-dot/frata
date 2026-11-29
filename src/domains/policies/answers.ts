@@ -7,16 +7,8 @@ import { renderPolicy, type Piece, type PolicyFacts, type PolicyPage } from './r
 // Pure.
 // =============================================================================
 
-export const BOUND = ['cod', 'delivery', 'returns'] as const
-export type Bound = (typeof BOUND)[number]
-/** The question a bound answer starts with (the owner may reword the question, never the answer). */
-export const BOUND_QUESTION: Record<Bound, string> = {
-  cod: 'Can I pay on delivery?',
-  delivery: 'How fast do you ship?',
-  returns: 'Can I return or exchange?',
-}
-/** The policy each answer comes from. */
-export const BOUND_POLICY: Record<Bound, PolicyPage> = { cod: 'shipping', delivery: 'shipping', returns: 'returns' }
+import { BOUND_POLICY, type Bound } from './answers-facts'
+export * from './answers-facts'
 
 export type Answer = { pieces: Piece[] } | { policy: PolicyPage } | null
 

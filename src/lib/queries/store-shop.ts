@@ -29,6 +29,8 @@ export async function coreShop(tenantId: string): Promise<StoreShop | null> {
       grievanceName: shopSettings.grievanceName, grievanceRole: shopSettings.grievanceRole, grievanceEmail: shopSettings.grievanceEmail, grievancePhone: shopSettings.grievancePhone,
       accent: shopSettings.accent, displayFont: shopSettings.displayFont, tagline: shopSettings.tagline, seoTitle: shopSettings.seoTitle, seoDescription: shopSettings.seoDescription, logoUrl: shopSettings.logoUrl, shopLanguage: shopSettings.shopLanguage,
       returnKind: shopSettings.returnKind, returnDays: shopSettings.returnDays, sells: shopSettings.sells,
+      // The store's promise of when it sends a refund (S5a·2): public, the returns policy states it.
+      refundDaysMin: shopSettings.refundDaysMin, refundDaysMax: shopSettings.refundDaysMax,
       // COD limits are public: the Shipping policy states them.
       codOn: shopSettings.codOn, codMin: shopSettings.codMin, codMax: shopSettings.codMax, codCharge: shopSettings.codCharge,
       shippingFlat: shopSettings.shippingFlat, freeShippingAbove: shopSettings.freeShippingAbove,
@@ -37,7 +39,7 @@ export async function coreShop(tenantId: string): Promise<StoreShop | null> {
     }).from(tenants).innerJoin(shopSettings, eq(shopSettings.tenantId, tenants.id)).where(eq(tenants.id, tenantId)).limit(1)
     if (!r) return null
     const [pol, nav, pause, mainDomain, zoneRows, access] = await Promise.all([
-      tx.select({ kind: shopPolicies.kind, body: shopPolicies.body }).from(shopPolicies).where(eq(shopPolicies.tenantId, tenantId)),
+      tx.select({ kind: shopPolicies.kind, body: shopPolicies.body, updatedAt: shopPolicies.updatedAt }).from(shopPolicies).where(eq(shopPolicies.tenantId, tenantId)),
       // The header's collections: the first five by name (spec § Review findings).
       tx.select({ handle: collections.handle, title: collections.title }).from(collections).where(eq(collections.tenantId, tenantId)).orderBy(asc(collections.title)).limit(5),
       shopPauseIn(tx, tenantId),
@@ -53,13 +55,15 @@ export async function coreShop(tenantId: string): Promise<StoreShop | null> {
     const zones = zoneRows.length && access?.delivery_zones.usable
       ? zoneRows.map((z) => ({ ...z, charge: Number(z.charge), freeAbove: z.freeAbove === null ? null : Number(z.freeAbove), codCharge: Number(z.codCharge), codMax: z.codMax === null ? null : Number(z.codMax) }))
       : null
-    const { gstin, gstScheme, homeState, b2bInvoices, turnoverBand, ...facts } = r
+    const { gstin, gstScheme, homeState, b2bInvoices, turnoverBand, refundDaysMin, refundDaysMax, ...facts } = r
     return {
       ...facts, shopName: r.name, id: tenantId, gst: checkoutGst({ gstin, gstScheme, homeState, b2bInvoices, turnoverBand }), host: mainAddress(shopHost(r.slug), mainDomain), publishedAt: r.publishedAt ? r.publishedAt.toISOString() : null,
       pause: pause ? { from: pause.from.toISOString(), to: pause.to ? pause.to.toISOString() : null } : null,
       returnKind: r.returnKind as PolicyFacts['returnKind'], shopLanguage: r.shopLanguage === 'hi' ? 'hi' : 'en',
       codMin: Number(r.codMin), codMax: Number(r.codMax), codCharge: Number(r.codCharge), shippingFlat: Number(r.shippingFlat), freeShippingAbove: Number(r.freeShippingAbove),
       overrides: Object.fromEntries(pol.map((p) => [p.kind, p.body])), nav,
+      refundDays: { min: refundDaysMin, max: refundDaysMax },
+      policyUpdatedAt: Object.fromEntries(pol.map((p) => [p.kind, p.updatedAt.toISOString()])),
       // Visits are counted (A·2): the privacy policy says so (src/domains/policies/render.ts).
       countsVisits: isCountingVisits(),
       offersEkcode: !!access && ekcodeOffered(access),

@@ -4,7 +4,8 @@
 // § Stress test).
 // =============================================================================
 
-export const PLACEHOLDERS = ['First name', 'Order number', 'Total', 'Store name', 'Pay on delivery', 'Courier', 'Tracking number'] as const
+// 'Refund time' (S5a·2): the store's promise of when it sends a refund, from its setting (src/domains/orders/refund-time.ts).
+export const PLACEHOLDERS = ['First name', 'Order number', 'Total', 'Store name', 'Pay on delivery', 'Courier', 'Tracking number', 'Refund time'] as const
 export type Placeholder = (typeof PLACEHOLDERS)[number]
 export type Values = Partial<Record<Placeholder, string>>
 

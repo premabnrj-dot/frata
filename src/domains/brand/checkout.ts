@@ -13,6 +13,7 @@
 import { rupeesWords } from '@/domains/money/rupees'
 import { lineProblem } from './lines'
 import { zoneDays, type PublicZone } from '@/domains/delivery/public'
+import type { DayRange } from '@/domains/orders/refund-time'
 
 export const HEADERS = ['left', 'centre'] as const
 export type HeaderAlign = (typeof HEADERS)[number]
@@ -90,6 +91,8 @@ export const headingOf = (d: CheckoutDesign) => d.heading || 'Checkout'
 export type TrustFacts = {
   dispatchDays: number; metroDays: number; restDays: number
   returnKind: 'exchange_or_refund' | 'exchange_only' | 'refund_only' | 'none'; returnDays: number
+  /** The store's promise: working days from getting a return back to sending its refund (S5a·2; S5a·7 words it). */
+  refundDays: DayRange
   codOn: boolean
   /** Paise; 0 means no limit. */
   codMax: number
@@ -105,7 +108,7 @@ export type TrustBlock = { key: TrustKey; words: string }
 export const trustFactsOf = (s: Omit<TrustFacts, 'gstInvoice'> & { gst: { invoice: boolean } }): TrustFacts => ({
   zones: s.zones ?? null,
   dispatchDays: s.dispatchDays, metroDays: s.metroDays, restDays: s.restDays, returnKind: s.returnKind, returnDays: s.returnDays,
-  codOn: s.codOn, codMax: s.codMax, gstInvoice: s.gst.invoice,
+  refundDays: s.refundDays, codOn: s.codOn, codMax: s.codMax, gstInvoice: s.gst.invoice,
 })
 
 /**

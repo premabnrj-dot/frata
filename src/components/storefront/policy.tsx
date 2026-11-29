@@ -1,4 +1,4 @@
-import { renderPolicy, type Piece, type PolicyFacts, type PolicyPage } from '@/domains/policies/render'
+import { FACT_LABEL, renderPolicy, type Piece, type PolicyFacts, type PolicyPage } from '@/domains/policies/render'
 import { formatInr } from '@/lib/format'
 import { paise } from '@/domains/money/paise'
 
@@ -15,7 +15,7 @@ export function Pieces({ paragraphs, shopper = false }: { paragraphs: Piece[][];
     <>
       {paragraphs.map((para, i) => (
         <p key={i}>{para.map((p, j) => ('text' in p ? <span key={j}>{p.text}</span>
-          : p.value === null ? (shopper ? null : <span key={j} className="rounded-sm bg-danger px-1 text-danger-text">add your {p.fact}</span>)
+          : p.value === null ? (shopper ? null : <span key={j} className="rounded-sm bg-danger px-1 text-danger-text">add your {FACT_LABEL[p.fact]}</span>)
           : shopper ? <span key={j}>{p.value}</span> : <span key={j} className="rounded-sm bg-store-chip px-0.5">{p.value}</span>))}</p>
       ))}
     </>

@@ -15,6 +15,7 @@
 
 import { paise } from '@/domains/money/paise'
 import { estimateGatewayFee, RAZORPAY_STANDARD_BPS } from './profit'
+import { bankTimeWords } from './refund-time'
 
 /** Razorpay's smallest payment and refund: ₹1. */
 export const MIN_PAISE = 100
@@ -153,7 +154,7 @@ export function refundChains<T extends Pick<RefundRow, 'id' | 'retryOf' | 'super
 
 /**
  * A refund on the order page, after its amount: "refund · sends at 10:52" (waiting out the Undo window), "refund · with
- * Razorpay", "refunded · 5–10 working days to reach the shopper", or "not sent" (its cause beside it). Why, when it was
+ * Razorpay", "refunded · <Razorpay's bank time> to reach the shopper", or "not sent" (its cause beside it). Why, when it was
  * not an edit's lower total: a payment that came after its change was dropped, or one at the order's old total.
  */
 export function refundLine(r: RefundMoments & { cause: string; failure: string | null; gatewayFee?: number | null }, sendsAt: string, inr: (p: number) => string): { words: string; failed: string | null } {
@@ -163,7 +164,7 @@ export function refundLine(r: RefundMoments & { cause: string; failure: string |
   const s = refundStage(r)
   if (s === 'failed') return { words: `not sent${why}`, failed: FAILURE_WORDS[r.failure ?? 'failed'] ?? FAILURE_WORDS.failed! }
   if (s === 'queued') return { words: `refund · sends ${sendsAt}${why}`, failed: null }
-  if (s === 'processed') return { words: `refunded · 5–10 working days to reach the shopper${why}`, failed: null }
+  if (s === 'processed') return { words: `refunded · ${bankTimeWords()} to reach the shopper${why}`, failed: null }
   return { words: `refund · with Razorpay${why}`, failed: null }
 }
 
