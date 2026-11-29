@@ -28,7 +28,7 @@ const n = { name: 'n', in: 'path', required: true, schema: { type: 'integer', mi
 const handle = { name: 'handle', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 100 } }
 const pageHandle = { name: 'handle', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$', maxLength: 60 } }
 const preview = { name: 'Frrata-Preview', in: 'header', required: true, description: 'The preview token from the store’s console. It opens one page or the FAQ, under one key, for 10 minutes. A page’s token never opens the FAQ. A missing or old one gets the same 404.', schema: { type: 'string' } }
-const get = (summary: string, schema: z.ZodType, params: object[] = []) => ({ get: { summary, parameters: [key, ...params], responses: { 200: ok(schema, summary), 404: notFound, 429: busy, 500: unavailable } } })
+export const get = (summary: string, schema: z.ZodType, params: object[] = []) => ({ get: { summary, parameters: [key, ...params], responses: { 200: ok(schema, summary), 404: notFound, 429: busy, 500: unavailable } } })
 
 /** The header tree (G·2; ADR-0018's build-key amendment): the same resources, a build key in the Frrata-Key header in
  *  place of the key in the path. Drafts included, never cached, read from a server only (no CORS headers). */
@@ -38,18 +38,22 @@ const byHeader = (paths: Record<string, { get: { summary: string; parameters: ob
     { get: { ...v.get, summary: `${v.get.summary}. ${BUILD_NOTE}`, parameters: v.get.parameters.filter((x) => x !== key), security: [{ buildKey: [] }] } }]))
 
 export function openApi() {
-  const keyed = keyPaths()
+  return describeVersion('2026-12', keyPaths())
+}
+
+/** One version's description from its paths under a key (S5a·5: a later version passes 2026-12's with its own added). */
+export function describeVersion(version: string, keyed: Record<string, { get: { summary: string; parameters: object[] } }>) {
   return {
     openapi: '3.1.0',
-    info: { title: 'Frrata Storefront', version: '2026-12', description: 'Read a store’s public catalogue, content and pages. Prices are in paise. Render text as text, never as HTML. Objects may gain fields. Lists of values may grow. New block kinds may appear. Ignore what you don’t know. A test key also opens a draft product by its handle. A hidden page opens under preview/ with the Frrata-Preview header, or under a build key. Checkout stays on the store’s checkout address. The bag link in the store’s cart field sends a shopper’s bag there.' },
-    servers: [{ url: 'https://api.frrata.shop/2026-12' }],
+    info: { title: 'Frrata Storefront', version, description: 'Read a store’s public catalogue, content and pages. Prices are in paise. Render text as text, never as HTML. Objects may gain fields. Lists of values may grow. New block kinds may appear. Ignore what you don’t know. A test key also opens a draft product by its handle. A hidden page opens under preview/ with the Frrata-Preview header, or under a build key. Checkout stays on the store’s checkout address. The bag link in the store’s cart field sends a shopper’s bag there.' },
+    servers: [{ url: `https://api.frrata.shop/${version}` }],
     components: { securitySchemes: { buildKey: { type: 'apiKey', in: 'header', name: 'Frrata-Key', description: BUILD_NOTE } } },
     paths: { ...keyed, ...byHeader(keyed) },
   }
 }
 
 /** The paths under a key in the path (live and test keys). */
-function keyPaths() {
+export function keyPaths() {
   return {
       '/k/{key}/shop': get('The store, with the legal details every page must show', S.Shop),
       '/k/{key}/products/page/{n}': get('Listed products, 48 a page', S.Page, [n]),

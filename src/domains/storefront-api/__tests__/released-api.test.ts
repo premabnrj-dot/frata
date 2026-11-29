@@ -1,20 +1,31 @@
 // A released Storefront API version only grows (spec § 7): every field it ever answered is still answered, with the same
 // type, and stays required; an enum keeps every value it had. A new optional field, or a new enum value (documented as
 // "unknown values may appear"), passes. A removal, a rename, a narrowing or a field turning optional fails: that is a
-// new dated version. The snapshot is written once per version and changed only on purpose (UPDATE_API=1, reviewed).
+// new dated version. The snapshot is written once per version and changed only on purpose (UPDATE_API=<version>, which
+// writes that version's file only, reviewed). S5a·5: one describe per version in API_VERSIONS; a version with a release
+// date must have its snapshot; a version not released yet (VERSION_RELEASED null) is held to its predecessor only.
 import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
-import * as S from '../2026-12/schemas'
-import { openApi } from '../2026-12/openapi'
-import { API_VERSIONS } from '../versions'
+import * as S2612 from '../2026-12/schemas'
+import * as S2701 from '../2027-01/schemas'
+import { openApi as openApi2612 } from '../2026-12/openapi'
+import { openApi as openApi2701 } from '../2027-01/openapi'
+import { API_VERSIONS, type ApiVersion } from '../versions'
+import { VERSION_RELEASED } from '../admin-view'
 import { SENTINELS } from '../../../../scripts/cost-sentinels.mjs'
 
 type J = Record<string, unknown>
-const RESOURCES = { Shop: S.Shop, Page: S.Page, Product: S.Product, Collections: S.Collections, CollectionPage: S.CollectionPage, Offers: S.Offers, Search: S.Search, Content: S.Content, StorePage: S.StorePage, Faq: S.Faq, Facets: S.Facets, FilterPage: S.FilterPage }
-const now = () => Object.fromEntries(Object.entries(RESOURCES).map(([k, s]) => [k, z.toJSONSchema(s, { io: 'output' }) as J]))
-const FILE = join(__dirname, 'released', '2026-12.json')
+const of = (S: typeof S2612) => ({ Shop: S.Shop, Page: S.Page, Product: S.Product, Collections: S.Collections, CollectionPage: S.CollectionPage, Offers: S.Offers, Search: S.Search, Content: S.Content, StorePage: S.StorePage, Faq: S.Faq, Facets: S.Facets, FilterPage: S.FilterPage })
+/** What each version answers, resource by resource, and its published description. */
+const VERSIONS: Record<ApiVersion, { resources: Record<string, z.ZodType>; openApi: () => unknown }> = {
+  '2026-12': { resources: of(S2612), openApi: openApi2612 },
+  '2027-01': { resources: of(S2701), openApi: openApi2701 },
+}
+const shapes = (v: ApiVersion) => Object.fromEntries(Object.entries(VERSIONS[v].resources).map(([k, s]) => [k, z.toJSONSchema(s, { io: 'output' }) as J]))
+const fileOf = (v: string) => join(__dirname, 'released', `${v}.json`)
+const read = (v: string) => JSON.parse(readFileSync(fileOf(v), 'utf8')) as Record<string, J>
 
 /** Problems with `next` as a successor of `old`, by path. */
 export function narrowed(old: J, next: J, at = '$'): string[] {
@@ -51,21 +62,47 @@ export function narrowed(old: J, next: J, at = '$'): string[] {
   return out
 }
 
-describe('released version 2026-12 only grows (spec § 7)', () => {
-  it('every field it answered is still answered, the same', () => {
-    const current = now()
-    // A missing snapshot fails (api-contract review 8): it is written only on purpose, and never over a narrowing
-    // (api-contract review 2026-11-16 B3: writing first and comparing after proved nothing).
-    if (process.env.UPDATE_API === '1') {
-      const before = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')) as Record<string, J> : {}
-      const lost = Object.entries(before).flatMap(([k, s]) => (current[k] ? narrowed(s, current[k]!, k) : [`${k}: resource removed`]))
-      expect(lost, 'UPDATE_API refuses to write a snapshot that narrows the released one').toEqual([])
-      writeFileSync(FILE, JSON.stringify(current, null, 1) + '\n')
-    }
-    expect(existsSync(FILE), 'the released snapshot is missing: UPDATE_API=1 writes it, on purpose').toBe(true)
-    const released = JSON.parse(readFileSync(FILE, 'utf8')) as Record<string, J>
-    const problems = Object.entries(released).flatMap(([k, s]) => (current[k] ? narrowed(s, current[k]!, k) : [`${k}: resource removed`]))
-    expect(problems).toEqual([])
+/** Problems with `current` as a successor of `before`, resource by resource. */
+const lostFrom = (before: Record<string, J>, current: Record<string, J>) =>
+  Object.entries(before).flatMap(([k, s]) => (current[k] ? narrowed(s, current[k]!, k) : [`${k}: resource removed`]))
+
+for (const [i, v] of API_VERSIONS.entries()) {
+  const released = VERSION_RELEASED[v]
+  const before = i > 0 ? API_VERSIONS[i - 1]! : null
+  describe(`version ${v} (${released ? `released ${released}` : 'not released'}) only grows (spec § 7)`, () => {
+    if (released) it('every field it answered is still answered, the same', () => {
+      const current = shapes(v)
+      // A missing snapshot fails (api-contract review 8): it is written only on purpose, and never over a narrowing
+      // (api-contract review 2026-11-16 B3: writing first and comparing after proved nothing). UPDATE_API names the one
+      // version whose file it writes: S5a·14 releasing 2027-01 never rewrites 2026-12.json.
+      if (process.env.UPDATE_API === v) {
+        const was = existsSync(fileOf(v)) ? read(v) : {}
+        expect(lostFrom(was, current), 'UPDATE_API refuses to write a snapshot that narrows the released one').toEqual([])
+        writeFileSync(fileOf(v), JSON.stringify(current, null, 1) + '\n')
+      }
+      expect(existsSync(fileOf(v)), `released/${v}.json is missing: a released version always has its snapshot (UPDATE_API=${v} writes it, on purpose)`).toBe(true)
+      expect(lostFrom(read(v), current)).toEqual([])
+    })
+    else it('is not released: no snapshot yet, and none written before its release date', () => {
+      expect(process.env.UPDATE_API === v, `give ${v} its date in VERSION_RELEASED before writing its snapshot`).toBe(false)
+      expect(existsSync(fileOf(v)), `released/${v}.json exists but ${v} has no release date`).toBe(false)
+    })
+    if (before) it(`answers everything ${before} answers`, () => {
+      const current = shapes(v)
+      expect(lostFrom(shapes(before), current)).toEqual([])
+      if (VERSION_RELEASED[before]) expect(lostFrom(read(before), current)).toEqual([])
+    })
+    it('the published description names no merchant cost', () => {
+      const doc = JSON.stringify(VERSIONS[v].openApi())
+      for (const k of SENTINELS) expect(doc).not.toContain(k)
+    })
+  })
+}
+
+describe('released versions', () => {
+  it('UPDATE_API names a version this build serves', () => {
+    const u = process.env.UPDATE_API
+    if (u) expect(API_VERSIONS as readonly string[], `UPDATE_API=${u}: name the version, e.g. UPDATE_API=2026-12`).toContain(u)
   })
   it('the checker catches a removal, a narrowing and a field turning optional', () => {
     const a = z.toJSONSchema(z.strictObject({ x: z.string(), k: z.enum(['a', 'b']), n: z.number() })) as J
@@ -74,11 +111,12 @@ describe('released version 2026-12 only grows (spec § 7)', () => {
     expect(narrowed(a, z.toJSONSchema(z.strictObject({ x: z.string().optional(), k: z.enum(['a', 'b']), n: z.number() })) as J)).toEqual(['$.x: no longer always answered'])
     expect(narrowed(a, z.toJSONSchema(z.strictObject({ x: z.string(), k: z.enum(['a', 'b', 'c']), n: z.number(), more: z.string().optional() })) as J)).toEqual([])
   })
-  it('every version this build serves has its released snapshot (S5a·0; S5a·5 runs the comparison per version)', () => {
-    for (const v of API_VERSIONS) expect(existsSync(join(__dirname, 'released', `${v}.json`)), `released/${v}.json`).toBe(true)
+  it('a successor whose Shop drops a field of its predecessor’s fails (S5a·5)', () => {
+    const planted = { ...shapes('2026-12'), Shop: z.toJSONSchema(S2612.Shop.omit({ tagline: true }), { io: 'output' }) as J }
+    expect(lostFrom(shapes('2026-12'), planted)).toEqual(['Shop.tagline: removed'])
   })
-  it('the published description names no merchant cost', () => {
-    const doc = JSON.stringify(openApi())
-    for (const k of SENTINELS) expect(doc).not.toContain(k)
+  it('every version this build serves has its release entry and its schemas here', () => {
+    expect(Object.keys(VERSION_RELEASED).sort()).toEqual([...API_VERSIONS].sort())
+    expect(Object.keys(VERSIONS).sort()).toEqual([...API_VERSIONS].sort())
   })
 })

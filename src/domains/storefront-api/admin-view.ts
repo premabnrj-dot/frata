@@ -6,7 +6,7 @@
 // Counts and dates only: Admin never sees a key, its name or its hash (ADR-0018 § 3).
 // =============================================================================
 
-import { API_VERSIONS } from './versions'
+import { API_VERSIONS, type ApiVersion } from './versions'
 
 export type ApiShopRow = {
   tenantId: string; name: string; slug: string; siteHost: string | null; mainHost: string | null
@@ -29,13 +29,19 @@ const dayBefore = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) - 86_
 export const sortApiShops = (rows: readonly ApiShopRow[], today: string) =>
   [...rows].sort((a, b) => Number(apiShopState(b, today) === 'no_reads') - Number(apiShopState(a, today) === 'no_reads') || a.name.localeCompare(b.name))
 
-/** Versions: each released one with the stores that read it in the last 7 days (India). */
-export function versionRows(rows: readonly ApiShopRow[], today: string): { version: string; stores: number }[] {
+/** Versions: each released one, with its release date and the stores that read it in the last 7 days (India). A version
+ *  not released yet (S5a·5: 2027-01 until S5a·14) is not listed: no store can read it. */
+export function versionRows(rows: readonly ApiShopRow[], today: string): { version: string; released: string; stores: number }[] {
   const from = new Date(Date.parse(`${today}T00:00:00Z`) - 6 * 86_400_000).toISOString().slice(0, 10)
-  return API_VERSIONS.map((v) => ({ version: v, stores: rows.filter((r) => r.lastVersion === v && r.lastRead !== null && r.lastRead >= from).length }))
+  return releasedVersions().map(({ version: v, released }) => ({ version: v, released, stores: rows.filter((r) => r.lastVersion === v && r.lastRead !== null && r.lastRead >= from).length }))
 }
 
-/** When each version was released (the date its contract froze). */
-export const VERSION_RELEASED: Record<(typeof API_VERSIONS)[number], string> = { '2026-12': '2026-11-15' }
+/** When each version was released (the date its contract froze), or null until it is (S5a·5): a dated version must have
+ *  its snapshot (released-api.test.ts), and the docs and Admin list a version only once it has its date. */
+export const VERSION_RELEASED: Record<ApiVersion, string | null> = { '2026-12': '2026-11-15', '2027-01': null }
+
+/** The released versions, oldest first, with their dates. */
+export const releasedVersions = (): { version: ApiVersion; released: string }[] =>
+  API_VERSIONS.flatMap((v) => { const released = VERSION_RELEASED[v]; return released ? [{ version: v, released }] : [] })
 
 export const ADMIN_PAGE_SIZE = 50

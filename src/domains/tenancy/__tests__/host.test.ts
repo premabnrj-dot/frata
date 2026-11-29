@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { routeFor, shopRewrites, shopSlugFromHost, platformHost, surfaceFor } from '../host'
+import { API_VERSIONS } from '../../storefront-api/versions'
 
 describe('surfaceFor', () => {
   it('knows the console', () => {
@@ -176,7 +177,21 @@ describe('the Storefront API host (ADR-0018; V1 plan § SA0·1)', () => {
       has: [{ type: 'host', value: 'api\\.frrata\\.shop' }, { type: 'header', key: 'frrata-key' }], missing: [] })
     // no other versioned rewrite (a cached tree among them) ever takes a request that carries the header
     for (const x of versioned.slice(1)) expect(x.missing, x.source).toContainEqual({ type: 'header', key: 'frrata-key' })
-    expect(r.filter((x) => x.destination.includes('/h/'))).toHaveLength(1)
+    expect(r.filter((x) => x.destination.includes('/2026-12/h/'))).toHaveLength(1)
+    expect(r.filter((x) => x.destination.includes('/h/'))).toHaveLength(API_VERSIONS.length) // one a version (S5a·5)
+  })
+  it('maps 2027-01 as it maps 2026-12: the header tree first, the two key trees without the header, openapi.json (S5a·5)', async () => {
+    const { apiRewrites, KEY_BODY } = await import('../host')
+    const v = apiRewrites('api.frrata.shop').filter((x) => x.source.startsWith('/2027-01/'))
+    const has = { type: 'host', value: 'api\\.frrata\\.shop' }, header = { type: 'header', key: 'frrata-key' }
+    expect(v).toEqual([
+      { source: '/2027-01/:rest*', destination: '/api/storefront/2027-01/h/:rest*', has: [has, header], missing: [] },
+      { source: `/2027-01/k/:key(frs_test_${KEY_BODY})/:rest*`, destination: '/api/storefront/2027-01/t/:key/:rest*', has: [has], missing: [header] },
+      { source: `/2027-01/k/:key(frs_pub_${KEY_BODY})/:rest*`, destination: '/api/storefront/2027-01/k/:key/:rest*', has: [has], missing: [header] },
+      { source: '/2027-01/openapi.json', destination: '/api/storefront/2027-01/openapi.json', has: [has], missing: [header] },
+    ])
+    expect(routeFor(A, '/2027-01/k/x/shop', C, false, D, E, A)).toEqual({ kind: 'api' })
+    expect(routeFor(C, '/api/storefront/2027-01/k/frs_pub_x/shop', C, true, D, E, A)).toEqual({ kind: 'not_found' })
   })
   it('serves its docs on the API host only, by their public paths (SA1b D·9; security review M1)', async () => {
     const { apiRewrites, apiRedirects } = await import('../host')
