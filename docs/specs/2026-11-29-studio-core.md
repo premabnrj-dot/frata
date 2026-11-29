@@ -1,6 +1,6 @@
 # Studio is the core: how every store's website is planned, built, published and kept
-Status: draft (awaiting the owner's calls; four reviews folded in, § Reviews; nothing built) · Date: 2026-11-29 · Mockup: https://claude.ai/artifact/G7jWcWRG5Yd1terGfST2EA
-(`docs/mockups/2026-11-29-studio-core.html`) · Approved: pending
+Status: active (owner, 2026-11-29: "approve all, go with your recommendations. start with opus agents"; all 14 calls as recommended; four reviews folded in, § Reviews; nothing built) · Date: 2026-11-29 · Mockup: https://claude.ai/artifact/G7jWcWRG5Yd1terGfST2EA
+(`docs/mockups/2026-11-29-studio-core.html`) · Approved: owner, 2026-11-29 (all 14 calls as recommended)
 Builds on: ADR-0007, ADR-0014 (and amendments 2, 3, 6, 8, 9), ADR-0015, ADR-0016, ADR-0017, ADR-0018, ADR-0019, ADR-0020;
 plans `2026-11-12-studio-build.md`, `2026-11-22-studio-workbench.md`, `2026-11-24-v2a-builds-and-previews.md` (draft),
 `2026-11-24-domains.md` (draft), `2026-11-23-c1-category-packs.md` (C1b); spec `2026-11-23-merchant-onboarding.md`
