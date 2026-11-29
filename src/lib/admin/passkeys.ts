@@ -1,5 +1,5 @@
 import 'server-only'
-import { randomInt } from 'node:crypto'
+import { randomBytes, randomInt } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server'
 import { adminDb } from '@/lib/db/admin'
@@ -8,6 +8,7 @@ import { tokenHash, type PasskeySite } from '@/lib/auth/staff-cookie'
 import { enrolCodeHash, passkeyCeremony, type PasskeyStore, type Result, type StoredKey, type Who } from '@/lib/auth/webauthn'
 import type { GateState } from '@/domains/auth/gate-state'
 import { passkeyProvider } from '@/domains/auth/passkey-providers'
+import { errName } from '@/lib/log'
 
 // =============================================================================
 // FILE: src/lib/admin/passkeys.ts — STAFF PASSKEYS (docs/specs/2026-11-12-staff-passkeys.md; ADR-0007 amended).
@@ -59,7 +60,7 @@ const signInAgain = { ok: false as const, error: 'Sign in again.' }
 const stepupOf = (w: Who, proof: Proof | null) => (proof?.sessionId === w.sessionId ? proof.hash : null)
 
 /** What the gate screen shows: confirm, ask, or add. */
-export async function gateState(identity: StaffIdentity): Promise<GateState | null> {
+export async function gateState(identity: StaffIdentity | StaffOk): Promise<GateState | null> {
   const w = who(identity)
   if (!w) return null
   return one<GateState | null>(sql`select app_staff_state(${w.userId}::uuid, ${w.sessionId}::uuid) as r`)
@@ -85,6 +86,19 @@ export async function addVerify(identity: StaffIdentity | StaffOk, proof: Proof 
   const w = who(identity)
   if (!w) return signInAgain
   return ceremony.addVerify(w, stepupOf(w, proof), response, name, site)
+}
+
+/** Passkeys, simpler P1 (one way): right after a staff check, the partner check for the person's live partner membership,
+ *  tied to that staff check in the database (drizzle/0183). Returns the partner cookie's token, or null when the person is
+ *  not a live partner member. Never fails the staff check: a refusal is logged by name and reads as null. */
+export async function partnerCheckFromStaff(identity: StaffIdentity | StaffOk, staffToken: string): Promise<string | null> {
+  const w = who(identity)
+  if (!w) return null
+  const token = randomBytes(32).toString('base64url')
+  try {
+    const at = await one<string | null>(sql`select app_partner_pk_from_staff(${w.userId}::uuid, ${w.sessionId}::uuid, ${tokenHash(staffToken)}, ${tokenHash(token)}) as r`)
+    return at ? token : null
+  } catch (err) { console.error('[passkeys] partner from staff', errName(err)); return null }
 }
 
 /** "Let me add a passkey": the code this session shows; another admin types it to approve (15 minutes). */

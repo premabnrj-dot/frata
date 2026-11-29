@@ -88,7 +88,7 @@ export function PasskeyGate({ email, state, signOut, endpoint = '/admin/passkey'
       </>
     )
   } else {
-    body = <ConfirmSteps endpoint={endpoint} canSave={state.passkeys < 10} headingClass="text-xl font-semibold" tile={false} focusOnMount={back}
+    body = <ConfirmSteps endpoint={endpoint} canSave={state.passkeys < 10} headingClass="text-xl font-semibold" tile={false} focusOnMount={back} saved={state.saved ?? []}
       onDone={() => router.refresh()} onAsk={() => setAsking(true)} />
   }
   return (

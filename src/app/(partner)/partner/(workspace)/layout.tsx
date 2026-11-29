@@ -38,7 +38,10 @@ export default async function PartnerLayout({ children }: { children: React.Reac
     const state = await gateState(auth.identity).catch(() => 'error' as const)
     if (state === 'error') return <main data-shell data-neel="" className="p-6"><Panel title="We couldn’t load this screen">Nothing was changed. Try again in a minute.</Panel></main>
     const p = auth.identity.partner
-    return <Toaster calm><PartnerFrame><PartnerGate state={state} ownerName={(p.name || p.businessName).split(' ')[0] || 'your partner owner'} phone={maskPhone(p.phone)} signOut={signOut} /></PartnerFrame></Toaster>
+    // Passkeys, simpler P1 (one way): Frrata staff with a staff passkey confirm here with it, which makes both checks.
+    const staff = state?.staff && state.staff.passkeys > 0 ? state.staff : null
+    return <Toaster calm><PartnerFrame><PartnerGate state={state} ownerName={(p.name || p.businessName).split(' ')[0] || 'your partner owner'} phone={maskPhone(p.phone)} signOut={signOut}
+      staff={staff} /></PartnerFrame></Toaster>
   }
   // Signed out (mockup screen 16): back to the same page after signing in again.
   if (!auth.ok && auth.reason === 'signed_out') {

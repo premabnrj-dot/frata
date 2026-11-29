@@ -5,9 +5,10 @@ import { z } from 'zod'
 import { ANY_STAFF, requireStaff } from '@/lib/auth/require-staff'
 import { staffProof } from '@/lib/auth/session'
 import { passkeySite, staffCookieName, staffCookieSecure } from '@/lib/auth/staff-cookie'
+import { partnerCookieName, partnerCookieOptions } from '@/lib/auth/partner-cookie'
 import { PASSKEY_BODY_MAX, PasskeyResponse, readCapped } from '@/lib/auth/webauthn'
 import {
-  addOptions, addVerify, approveRequest, confirmOptions, confirmVerify, removePasskey, requestPasskey, type Result,
+  addOptions, addVerify, approveRequest, partnerCheckFromStaff, confirmOptions, confirmVerify, removePasskey, requestPasskey, type Result,
 } from '@/lib/admin/passkeys'
 
 // =============================================================================
@@ -56,7 +57,11 @@ export async function POST(request: Request) {
       if (!parsed.response) return no('Bad request')
       const r = await confirmVerify(identity, parsed.response as never, site)
       if (!r.ok) return no(r.error, 409)
-      ;(await cookies()).set(staffCookieName(), r.value, { httpOnly: true, secure: staffCookieSecure(), sameSite: 'strict', path: '/', maxAge: 12 * 3600 })
+      const jar = await cookies()
+      jar.set(staffCookieName(), r.value, { httpOnly: true, secure: staffCookieSecure(), sameSite: 'strict', path: '/', maxAge: 12 * 3600 })
+      // Passkeys, simpler P1: one staff check, the partner check too (one way; staff and partner Studio in one prompt).
+      const partner = await partnerCheckFromStaff(identity, r.value)
+      if (partner) jar.set(partnerCookieName(), partner, partnerCookieOptions())
       return NextResponse.json({ ok: true }, { headers: { 'cache-control': 'no-store' } })
     }
     case 'add-options': return send(await addOptions(identity, proof, site))

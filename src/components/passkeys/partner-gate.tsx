@@ -11,6 +11,7 @@ import { passkeyClient } from './passkey-client'
 import { JoinSteps, PasskeyTile, ReadCode } from './partner-frame'
 import { ConfirmSteps } from './confirm-steps'
 import type { PartnerGate } from './types'
+import type { SavedPasskey } from '@/domains/auth/gate-state'
 
 // =============================================================================
 // FILE: src/components/passkeys/partner-gate.tsx — what a partner person sees instead of the workspace until this
@@ -28,6 +29,9 @@ export type GateProps = {
   /** The owner's phone on file, masked ("+91 98450 •••21"): Frrata calls it. */
   phone: string | null
   signOut: React.ReactNode
+  /** Frrata staff with a staff passkey (passkeys, simpler P1): they confirm with it here, which makes both checks; the
+   *  partner ask screens step aside, and "Ask for a new passkey" is Frrata Admin's. */
+  staff?: { passkeys: number; saved: SavedPasskey[] } | null
 }
 
 const { addPasskey, call } = passkeyClient('/partner/passkey')
@@ -46,7 +50,7 @@ function Heading({ children, ref }: { children: React.ReactNode; ref: React.Ref<
   return <h1 ref={ref} tabIndex={-1} className="font-display text-title font-semibold outline-none">{children}</h1>
 }
 
-export function PartnerGate({ state, ownerName, phone, signOut }: GateProps) {
+export function PartnerGate({ state, ownerName, phone, signOut, staff = null }: GateProps) {
   const router = useRouter()
   const toast = useToast()
   const [busy, setBusy] = useState(false)
@@ -62,7 +66,7 @@ export function PartnerGate({ state, ownerName, phone, signOut }: GateProps) {
   const waiting = !!request && !request.approved && !request.declined
   // "Use my passkey" from an ask screen: back to screens 1–3 while a request may still wait (P2 ends it on a check).
   const [mine, setMine] = useState(false)
-  const wantsCode = !!state && !done && !mine && (firstTime || lost || waiting) && !request?.approved && !request?.declined
+  const wantsCode = !!state && !done && !mine && !staff && (firstTime || lost || waiting) && !request?.approved && !request?.declined
 
   const ask = useCallback(async () => {
     setBusy(true); toast.dismiss()
@@ -175,8 +179,10 @@ export function PartnerGate({ state, ownerName, phone, signOut }: GateProps) {
     )
   } else {
     // Passkeys, simpler screens 1–3 (shared with Frrata Admin's gate).
-    body = <ConfirmSteps endpoint="/partner/passkey" canSave={(state.passkeys ?? 0) < 10} headingClass="font-display text-title font-semibold"
-      onDone={() => router.refresh()} focusOnMount={back}
+    body = staff ? <ConfirmSteps endpoint="/admin/passkey" canSave={staff.passkeys < 10} headingClass="font-display text-title font-semibold"
+      saved={staff.saved} tag="Staff" onDone={() => router.refresh()} onAsk={() => router.push('/admin')} />
+    : <ConfirmSteps endpoint="/partner/passkey" canSave={(state.passkeys ?? 0) < 10} headingClass="font-display text-title font-semibold"
+      saved={state.saved ?? []} tag="Partner" onDone={() => router.refresh()} focusOnMount={back}
       // "Ask for a new passkey": a Lead's code at once (screen 7); an owner presses "Request a call" first (screen 21).
       onAsk={() => { setLost(true); setMine(false); setBack(false); asked.current = owner }} />
   }

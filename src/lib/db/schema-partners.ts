@@ -10,6 +10,7 @@ import { BRANDS_NOW, PARTNER_SERVICES } from '@/domains/partners/terms'
 import { PARTNER_ROLES } from '@/domains/partners/team'
 import { sqlList } from '@/domains/tenancy/roles'
 import { at, createdAt, id, money, tenants } from './schema'
+import { staffStepups } from './schema-staff'
 import { MAX_BILL_PAISE } from '@/domains/partners/bills'
 
 
@@ -185,13 +186,18 @@ export const partnerStepups = pgTable('partner_stepups', {
   partnerMemberId: uuid('partner_member_id').notNull().references(() => partnerMembers.id, { onDelete: 'cascade' }),
   userId: uuid('user_id').notNull(),
   sessionId: uuid('session_id').notNull(),
-  passkeyId: uuid('passkey_id').notNull().references(() => partnerPasskeys.id, { onDelete: 'cascade' }),
+  /** The partner passkey that made this check; null when a staff check made it (passkeys, simpler P1: one way). */
+  passkeyId: uuid('passkey_id').references(() => partnerPasskeys.id, { onDelete: 'cascade' }),
+  /** The staff check that made this one: it ends with it (staff sign-out, expiry, removal from staff). */
+  staffStepupId: uuid('staff_stepup_id').references(() => staffStepups.id, { onDelete: 'cascade' }),
   tokenHash: text('token_hash').notNull(),
   createdAt: createdAt(),
   expiresAt: at('expires_at').notNull(),
 }, (t) => [
   uniqueIndex('partner_stepups_token').on(t.tokenHash),
   index('partner_stepups_user').on(t.userId, t.sessionId),
+  index('partner_stepups_staff').on(t.staffStepupId),
+  check('partner_stepups_one_source', sql`num_nonnulls(${t.passkeyId}, ${t.staffStepupId}) = 1`),
 ])
 
 export const partnerPasskeyTries = pgTable('partner_passkey_tries', {
