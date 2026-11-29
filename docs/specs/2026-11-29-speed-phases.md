@@ -60,13 +60,22 @@ a test; **Haiku** for inventories and one-line config.
 | 2·7 | Limits by /64 and bag token (M5); EkCode replies at enqueue (M6); limiter sweep in `after()` | Opus | security-reviewer; e2e ekcode |
 
 ## SP·3 · Database and background at festive scale — mockup none — no screen
-Tasks come from `docs/research/2026-11-29-speed/database.md` (the 10× seed, EXPLAIN ANALYZE of the hot reads, RLS cost,
-`withTenant` round trips, outbox and crons at 10× peak), each with its measured number. Plus:
+From `docs/research/2026-11-29-speed/database.md` (10× seed enriched to 500 shops; numbers in the spec's D1–D10).
+**D2 is a bug and is not held for sign-off** (frata-planning: a bug fix needs no spec): fix first, its own commit.
 | # | Task | Model | Verify |
 |---|---|---|---|
-| 3·1 | Measure the dedicated pooler against Supavisor from a bom1 function (`select 1` round trip, a page's transaction); keep the faster (call 6) | Opus | numbers in this plan |
-| 3·2 | Indexes for the foreign keys the 10× seed shows on a hot path (not all 70) | Opus | EXPLAIN before/after in this plan |
-| 3·3 | Owner: confirm the Data API is off; if PostgREST must run, its schema reload interval | owner | `authenticator` calls stop growing |
+| 3·0 | **D2 bug:** `withFreshPool`'s deadline starts when `onePerConnection` grants the slot; `recyclePool` drops the pool from `db()` and lets it drain (`end({ timeout: 30 })`) | Opus | int test: 10 transactions holding every slot for 6 s all commit; a truly dead connection still recycles; `pipeline.int.test.ts` |
+| 3·1a | D3: partial index for "stock not taken" (migration with its own verify) | Opus | EXPLAIN before/after at 10×: Orders list ≤ 5 ms; `npm run verify:tenancy` |
+| 3·1b | D1: `app_current_tenant()` as `BEGIN ATOMIC`, no `SET`, parallel-unsafe; accepted-findings row for lint 0011 (owner) | Opus | the five reads in D1 at their measured "after"; `verify:tenancy` incl. the search_path attack the 0003 pin guarded |
+| 3·1c | D4: `order_events` restocked partial index; credit notes pre-aggregated; `analytics-speed` passes on the enriched seed | Opus | `SPEED=1 … analytics-speed` ≤ 1 s at 7 and 30 days |
+| 3·1d | D5, D7: keyset paging for Customers and Orders | Sonnet | page 1000 ≤ 100 ms; e2e 13-paging |
+| 3·1e | D6: risk median cached per shop per hour (`shopCached`, tag) | Sonnet | Orders view statements −1 |
+| 3·1f | D8: outbox batched claim and concurrent sends; drain after `enqueue`; prune sent rows | Opus | 10× peak simulation ≥ 17 rows/s; P5 closed |
+| 3·1g | D9, D10: fold only changed shops; async commit on analytics ingest; prune webhook rows after reconciliation window | Opus | fold ≤ 1 s at 2M visitor-days; ingest throughput |
+| 3·1h | Seed: commit the lane's enrichment (`scripts/verify/seed-10x.sql` gains catalogue, order events, linked customers, outbox, webhooks) so every later review measures the same shape | Sonnet | `analytics-speed` reproduces 1,068 ms at baseline |
+| 3·2 | Measure the dedicated pooler against Supavisor from a bom1 function (`select 1` round trip, a page's transaction); keep the faster (call 6) | Opus | numbers in this plan |
+| 3·3 | Indexes for the foreign keys the 10× seed shows on a hot path (not all 70) | Opus | EXPLAIN before/after in this plan |
+| 3·4 | Owner: confirm the Data API is off; if PostgREST must run, its schema reload interval | owner | `authenticator` calls stop growing |
 
 ## SP·4 · Platform, by measurement — owner calls 3 and 6
 - Speed Insights Plus only as a cross-check (call 3). Vercel Performance CPU only if SP·0 shows render time leads
