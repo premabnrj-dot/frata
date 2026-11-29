@@ -261,9 +261,10 @@ export function PoliciesForm({ head, initial, version: startVersion, facts, over
       <Tabs base={tabs} label="Policy pages" variant="line" tabs={POLICY_PAGES.map(([id, label]) => ({ id, label }))} value={page} onChange={pick}
         className="mt-3 gap-3 overflow-x-auto border-b border-border [&>button]:-mb-px [&>button]:shrink-0" />
       <TabPanel base={tabs} id={page} value={page} className="outline-none">
-      {/* The title takes the row, the chips sit at its right end on one line (mockup .ph h3 flex:1). */}
+      {/* The title takes the row, the chips sit at its right end on one line (mockup .ph h3 flex:1). On a phone the title is
+          the card size: at 20 px "Returns and exchanges" and its chip need 388 px of the 358 a 390 screen has. */}
       <div className="mt-4 flex items-center gap-2">
-        <h2 className="min-w-0 flex-1 text-title font-semibold">{title}</h2>
+        <h2 className="min-w-0 flex-1 text-title font-semibold max-md:text-section">{title}</h2>
         <Badge tone={writing || own[page] ? 'warn' : 'ok'} className="shrink-0">{writing || own[page] ? 'Your own words' : 'Follows your settings'}</Badge>
         {state.gaps.length > 0 && <Badge tone="warn" className="shrink-0">Missing details</Badge>}
       </div>

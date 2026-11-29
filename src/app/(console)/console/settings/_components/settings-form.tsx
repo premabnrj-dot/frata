@@ -26,7 +26,6 @@ import type { PinSuggestion } from '@/domains/orders/pin-suggest'
 import { CodPreview } from './cod-preview'
 import { FieldInput } from './field-input'
 import { Badge } from '@/components/ui/badge'
-import { Skeleton } from '@/components/ui/empty'
 import { OWNER_ONLY_WORDS, type AskPage } from '@/domains/settings/owner-only'
 import { AskOwner } from './ask-owner'
 import type { Tile } from '@/domains/catalogue/packs'
@@ -44,7 +43,16 @@ const LockedFacts = dynamic(() => import('./locked-facts').then((m) => m.LockedF
 // page below does not jump while its script loads (the console has no loading.tsx).
 const PoliciesForm = dynamic(() => import('./policies-form').then((m) => m.PoliciesForm), {
   // Busy, with the card's lines drawn (design-system review 3); a chunk that fails to load falls to console/error.tsx.
-  loading: () => <div aria-busy="true"><Section className="mt-4 h-[36rem] max-md:h-[44rem]"><Skeleton lines={[30, 70, 55, 62, 40]} className="border-0 p-0" /></Section></div>,
+  // The lines are ui/empty's Skeleton drawn here: importing it brings every pictogram into this page's first load.
+  loading: () => (
+    <div aria-busy="true">
+      <Section className="mt-4 h-[36rem] max-md:h-[44rem]">
+        <div aria-hidden="true" className="grid gap-2">
+          {[30, 70, 55, 62, 40].map((w, i) => <i key={i} className="block h-3 rounded-sm bg-line-soft" style={{ width: `${w}%` }} />)}
+        </div>
+      </Section>
+    </div>
+  ),
 })
 const ContactPreview = dynamic(() => import('@/components/shop-preview/policy-preview').then((m) => m.ContactPreview))
 

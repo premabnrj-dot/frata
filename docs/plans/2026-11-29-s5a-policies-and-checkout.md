@@ -300,6 +300,8 @@ this same task, `scripts/lib/app-budget.mjs:20`);
 "≤ S5a·0's figure"; the pin stays 150.9. The plan assumed the policies form sat inline in the Settings form; on this tree it was
 already loaded with next/dynamic, so extracting it freed nothing, and the Refund time options and the wrapper add 0.3 kB. Under the
 pin by 1.2 kB. Accepted by the orchestrator 2026-11-29 (a gate exception, not a parity matter; S5a·4c's limit: never past 149.9).
+S5a·4c: 149.8 kB. The loading lines are drawn inline in `settings-form.tsx`: `Skeleton` from `ui/empty` brought every
+pictogram into the page's chunk (151.3 kB with it).
 
 ### S5a·5 · API version 2027-01, answering exactly what 2026-12 answers  [Opus]
 **What:** a new dated version, additive (spec § Design review "Storefront API"; frata-storefront-api rule 6). This task
@@ -781,6 +783,7 @@ Delivery, Pay on delivery and legal facts are in shop."
 | 15 | "Your words" as a label and the field only | The hint "Start a line with # for a heading.", the n/20000 counter under the field, and the save bar (no (i): the hint says it) | The hint and counter are in § S5a·4 (a limit a person must meet stays visible, Rule 0); the save bar is every settings page's one save | yes, 2026-11-29 |
 | 16 | The store preview in the brand (header, footer) | Theme stores keep the old PolicyPreview (address bar, "Live preview", the theme's page) | § Scope: theme stores keep their look until they move (S5b); only code-site stores draw in the brand | yes, 2026-11-29 |
 | 17 | The preview header's menu links ("New", "Kurtas") | The header draws the store name and "Back to …" only, in Settings' preview and on the live page | The main menu arrives in S5a·9 with the approved menu copy | yes, 2026-11-29 |
+| 18 | The page title "Returns and refunds" at 22 px, its chip wrapping under it at phone width (`.ph` flex-wrap) | Below 768 px the title is the card size (`text-section`, 16/24); "Returns and exchanges" and its chip stay on one line at 390 (flow 88 asserts it) | The built title is longer than the drawn one (§ Words); at 20 px it and the chip need 388 px of the 358 a 390 screen has, and the brief was one line | no — show the owner |
 
 ## Open questions for the orchestrator
 All ten are answered in § Owner's answers and orchestrator's rulings below; the body above follows those answers. Kept
