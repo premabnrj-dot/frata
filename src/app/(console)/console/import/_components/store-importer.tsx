@@ -17,7 +17,7 @@ import { useToast } from '@/components/ui/toast'
 import { matchColumns } from '@/domains/catalogue/import/fields'
 import { compactMapping } from '@/domains/catalogue/import/limits'
 import { fileChunks, type Checked } from '@/domains/catalogue/import/plan'
-import type { SheetRow } from '@/domains/catalogue/import/group'
+import { groupRows, type SheetRow } from '@/domains/catalogue/import/group'
 import type { Sheet } from '@/domains/catalogue/import/sheet'
 import { csvCell } from '@/domains/csv'
 import { columnsToSend, readCustomers, readPastOrders, recognise, type FileKind, type Platform } from '@/domains/import/store'
@@ -34,7 +34,7 @@ import { startStoreFile, storeFileChunk, undoStoreRun } from '../actions'
 // them again. One run: the first job's id groups the rest, and Undo removes the run.
 // =============================================================================
 
-type Item = { name: string; hash: string; sheet: Sheet; kind: FileKind | null; platform: Platform }
+type Item = { name: string; hash: string; sheet: Sheet; kind: FileKind | null; platform: Platform; count?: number }
 type Kinded = Item & { kind: FileKind }
 type Plan = { item: Kinded; on: boolean; count: number; fix: { row: number; column: string; message: string }[]; extra?: { inShop?: number; older?: number; leftOut?: number; cameBack?: number }; product?: { mapping: ReturnType<typeof matchColumns>; chunks: SheetRow[][]; checked: Checked } }
 type Progress = Record<FileKind, { done: number; total: number; added: number } | undefined>
@@ -50,6 +50,16 @@ const EXPORTS: Record<Platform, { kind: FileKind; path: string; emailed?: string
 }
 const PLATFORM: Record<Platform, string> = { shopify: 'Shopify', woocommerce: 'WooCommerce' }
 const ADMIN: Record<Platform, string> = { shopify: 'https://admin.shopify.com', woocommerce: 'https://wordpress.com/wp-admin' }
+
+/** What a file holds, in its own units: products (by the importer's grouping), customers with a phone, orders by name. */
+function countOf(it: Item): number {
+  if (it.kind === 'products') return groupRows(matchColumns(it.sheet.headers, { costs: false }), it.sheet.rows).length
+  if (!it.kind) return it.sheet.rows.length
+  const c = compact(it as Kinded)
+  if (it.kind === 'customers') return readCustomers(it.platform, c.headers, c.rows).customers.length
+  const r = readPastOrders(c.headers, c.rows, new Date(0)) // clock-ok: a fixed day, so every order counts whatever its age
+  return r.orders.length + r.older
+}
 
 /** Rows packed into chunks of at most 400 kB and 2,000 rows, never splitting an order's rows (they share its Name). */
 function packRows(rows: SheetRow[], keyAt: number | null): SheetRow[][] {
@@ -91,7 +101,9 @@ export function StoreImporter({ costs, from }: { costs: boolean; from: Platform 
       if (!picked.ok) { toast.error(picked.error); continue }
       if (items.some((i) => i.hash === picked.hash)) continue
       const rec = recognise(picked.sheet.headers)
-      setItems((xs) => [...xs.filter((x) => !(rec && x.kind === rec.kind)), { name: picked.name, hash: picked.hash, sheet: picked.sheet, kind: rec?.kind ?? null, platform: rec?.platform ?? step.platform }])
+      const it: Item = { name: picked.name, hash: picked.hash, sheet: picked.sheet, kind: rec?.kind ?? null, platform: rec?.platform ?? step.platform }
+      it.count = countOf(it)
+      setItems((xs) => [...xs.filter((x) => !(rec && x.kind === rec.kind)), it])
       announce(rec ? `Added ${KIND_WORDS[rec.kind]}, ${n(picked.sheet.rows.length)} rows.` : `Added ${picked.name}. Say what it is.`)
     }
   }
@@ -219,7 +231,7 @@ export function StoreImporter({ costs, from }: { costs: boolean; from: Platform 
   if (step.at === 'files') {
     const exports = EXPORTS[step.platform]
     const ready = items.filter((i) => i.kind)
-    const counted = (it: Item) => it.kind === 'customers' ? `${n(it.sheet.rows.length)} rows of customers` : it.kind === 'past_orders' ? `${n(it.sheet.rows.length)} rows of orders` : `${n(it.sheet.rows.length)} rows of products`
+    const counted = (it: Item) => { const c = it.count ?? it.sheet.rows.length; return `${n(c)} ${it.kind === 'customers' ? (c === 1 ? 'customer' : 'customers') : it.kind === 'past_orders' ? (c === 1 ? 'order' : 'orders') : c === 1 ? 'product' : 'products'}` }
     return (
       <div className="space-y-4">
         {head({ title: `Your ${PLATFORM[step.platform]} files`, back: backLink('/console/import', 'Bring your store'), meta: 'Nothing is sent until you import',
@@ -230,7 +242,7 @@ export function StoreImporter({ costs, from }: { costs: boolean; from: Platform 
               {exports.map((e) => { const it = items.find((i) => i.kind === e.kind); return (
                 <li key={e.kind} className="flex items-center gap-3 py-2.5 text-sm">
                   <Tick state={it ? 'ok' : 'wait'} label={it ? 'Added' : 'Not added'} />
-                  <span className="min-w-0 flex-1"><b>{KIND_WORDS[e.kind]}</b><span className="block font-num text-small text-muted-foreground [overflow-wrap:anywhere]">{it ? `${it.name} · ${counted(it)}` : 'Optional'}</span></span>
+                  <span className="min-w-0 flex-1"><b>{e.kind === 'past_orders' ? 'Orders' : KIND_WORDS[e.kind]}</b><span className="block font-num text-small text-muted-foreground [overflow-wrap:anywhere]">{it ? `${it.name} · ${counted(it)}` : 'Optional'}</span></span>
                   {it ? <Button variant="ghost" size="sm" onClick={() => setItems((xs) => xs.filter((x) => x !== it))}>Remove<span className="sr-only"> {it.name}</span></Button> : null}
                 </li>) })}
               {items.filter((i) => !i.kind).map((it) => (
@@ -239,7 +251,7 @@ export function StoreImporter({ costs, from }: { costs: boolean; from: Platform 
                   <span className="min-w-0 flex-1"><b>We can’t tell what this file is</b><span className="block font-num text-small text-muted-foreground [overflow-wrap:anywhere]">{it.name}</span></span>
                   <label className="sr-only" htmlFor={`kind-${it.hash}`}>What is {it.name}?</label>
                   <select id={`kind-${it.hash}`} className={`${FIELD} w-auto`} defaultValue=""
-                    onChange={(ev) => { const k = ev.target.value as FileKind; setItems((xs) => xs.filter((x) => x.kind !== k).map((x) => (x === it ? { ...x, kind: k } : x))) }}>
+                    onChange={(ev) => { const k = ev.target.value as FileKind; setItems((xs) => xs.filter((x) => x.kind !== k).map((x) => { if (x !== it) return x; const y: Item = { ...x, kind: k }; y.count = countOf(y); return y })) }}>
                     <option value="" disabled>It is…</option>{ORDER.filter((k) => step.platform === 'shopify' || k !== 'past_orders').map((k) => <option key={k} value={k}>{KIND_WORDS[k]}</option>)}
                   </select>
                   <Button variant="ghost" size="sm" onClick={() => setItems((xs) => xs.filter((x) => x !== it))}>Remove<span className="sr-only"> {it.name}</span></Button>
@@ -299,10 +311,10 @@ export function StoreImporter({ costs, from }: { costs: boolean; from: Platform 
           <DataTable label="Rows to fix">
             <DataTableHead><th>File</th><th>Row</th><th>Column</th><th>What to fix</th></DataTableHead>
             <DataTableBody>
-              {fixRows.slice(0, 10).map((f) => <DataTableRow key={`${f.kind}${f.row}${f.column}`}><Td cell="a">{KIND_WORDS[f.kind]}</Td><Td cell="b" className="font-num">{f.row}</Td><Td cell="c">{f.column}</Td><Td cell="full">{f.message}</Td></DataTableRow>)}
+              {fixRows.slice(0, 3).map((f) => <DataTableRow key={`${f.kind}${f.row}${f.column}`}><Td cell="a">{KIND_WORDS[f.kind]}</Td><Td cell="b" className="font-num">{f.row}</Td><Td cell="c">{f.column}</Td><Td cell="full">{f.message}</Td></DataTableRow>)}
+              {fixRows.length > 3 ? <DataTableRow><Td cell="full" colSpan={4} className="text-small text-muted-foreground">{n(fixRows.length - 3)} more in the file</Td></DataTableRow> : null}
             </DataTableBody>
           </DataTable>
-          {fixRows.length > 10 ? <p className="text-small text-muted-foreground">{n(fixRows.length - 10)} more in the file</p> : null}
         </Section> : null}
       </div>
     )
