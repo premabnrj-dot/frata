@@ -466,6 +466,7 @@ and speed-reviewer on the whole diff.
 | `src/lib/themes/videos.ts`, `src/lib/themes/__tests__/` | theme code gains moved lines and tests | code that reads theme tables lives with theme code, so S7b deletes it with the folder | no — with the plan |
 | `src/lib/queries/videos.ts` (S7a·10) | exports `ROW` and `UUID`, which `src/lib/themes/videos.ts` imports | one definition of each, rather than a second `UUID` in the moved file | no — with the plan |
 | `scripts/check-tenant.mjs` 6d (S7a·13) | `src/lib/queries/shop-look.ts` may call `unstable_cache` | the look loaders move out of `storefront.ts` with their caches; tenancy-auditor reads it; S7b deletes the file and the entry | no — with the plan |
+| `/console/look/customize` first load (S7a·11) | +0.4 kB, over the 0.2 kB tolerance; `CUSTOMIZER_KB` 149.2 unchanged | no module added: `section-form.tsx` and `controls.tsx` now sit in two chunks instead of one shared with Content, and gzip compresses them a little worse apart; Content fell 4.6 kB in the same task. Accepted by the orchestrator 2026-11-29; a chunk-splitting change in next.config is out of scope | no — with the plan |
 | Mockup | none | nothing a person sees changes; § Regression net proves it (0 pixels) | — |
 
 ## Open questions (for the reviewers; each with a recommendation)
