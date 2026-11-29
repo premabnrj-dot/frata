@@ -7,7 +7,7 @@ import { liveSeason, seasonProblem, withSeason, type Season } from '../seasons'
 import { accentOf } from '../accent'
 import { hasCodeSite } from '../code-site'
 import { changeSummary, changesOf } from '../diff'
-import { PAIRINGS } from '@/domains/themes/types'
+import { PAIRINGS } from '@/domains/brand/pairings'
 import { PLAIN_WORDS } from '@/domains/content/plain-text'
 
 // House of Ayuda's eleven colours (its design system v1, 2026-11-16; the mockup's AYUDA).

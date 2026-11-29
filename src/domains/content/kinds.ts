@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { ICON_NAMES } from '../icons/names'
-import { SHOP_PATH } from '../themes/sections'
+import { SHOP_PATH } from './paths'
 import { MENU_LIMITS, MenusSchema, type MenuItem } from '../themes/site'
 import { layerBytes } from '../themes/layer'
 import { plainText } from './plain-text'

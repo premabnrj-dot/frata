@@ -6,7 +6,7 @@
 // plain ASCII with a UTF-8 copy for a Hindi name (RFC 6266 / 5987).
 // =============================================================================
 
-import { contrast } from '@/domains/themes/contrast'
+import { contrast } from '@/domains/colour/contrast'
 
 export const PAPER = { white: '#FFFFFF', ink: '#1C1917', sub: '#57514C', line: '#DEDAD5', stamp: '#B42318' } as const
 

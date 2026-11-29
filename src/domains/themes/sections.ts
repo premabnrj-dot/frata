@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { ALL_PRODUCT_LAYOUTS, ALL_SECTION_SCHEMES, BLOCK_ID, MAX_CARDS, MAX_TABS, MAX_TILES, PROMISES, SHOP_PATH } from './sections-facts'
+import { ALL_PRODUCT_LAYOUTS, ALL_SECTION_SCHEMES, BLOCK_ID, MAX_CARDS, MAX_TABS, MAX_TILES, PROMISES } from './sections-facts'
+import { shopPath } from '../content/path-schema'
 
 // =============================================================================
 // FILE: src/domains/themes/sections.ts — the section library's SAVE schemas (shape and limits only).
@@ -20,7 +21,8 @@ const scheme = z.enum(ALL_SECTION_SCHEMES).default('paper')
 const label = text(24).default('')
 const hidden = z.boolean().default(false)
 
-export const shopPath = z.string().regex(SHOP_PATH)
+/** A shop path's zod wrapper: its one home is content/path-schema.ts (S7a·2); the section library keeps the name. */
+export { shopPath }
 /** One handle rule per kind (TS1b: architecture 12): a product's address is 1–100 characters, a collection's 1–80. */
 export const productHandle = z.string().regex(/^[a-z0-9-]{1,100}$/)
 export const collectionHandle = z.string().regex(/^[a-z0-9-]{1,80}$/)

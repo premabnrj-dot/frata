@@ -486,3 +486,44 @@ and speed-reviewer on the whole diff.
    `src/domains/designs/`, section-only helpers stay in theme code (§ Deviations rows; `ALLOW` recounted).
 10. S7a builds in its own git worktree and branch; the ·0 baseline is recorded again after each merge of `main`.
 11. S7a·18's edit of C1's pinned `sells-today.test.ts` needs the C1b build's agreement first.
+
+## Build log
+Each task's figures against the latest ·0 baseline. Logs, shots and hashes in `/var/tmp/s7a/` (outside the repo).
+
+**S7a·0 — baseline** (2026-11-29, worktree branch `worktree-agent-a4a46b96ee16acecd` at `81accaf4`, the plan's commit on
+`claude/wizardly-tesla-3sv2gw`: C1b·3b and earlier, not yet `ace080d5`; re-record after merging it).
+- `npm test`: every gate clean; vitest **Test Files 322 passed | 78 skipped (400)**, **Tests 2514 passed | 288 skipped
+  (2802)** (`test-0.log`). `npm run typecheck`: exit 0.
+- Int tests (`src/lib`, own throwaway Postgres on :54350 with `max_connections = 500`; 100 runs out of slots):
+  **Test Files 2 failed | 141 passed | 1 skipped (144)**, **Tests 10 failed | 604 passed | 2 skipped (616)**
+  (`int-0.log`). The 10 are `imports.int` (5) and `import-rules.int` (5), all `[importChunk] Error`: already failing at the
+  baseline, not theme code; compared as "the same 10" in later tasks. `verify:tenancy` passed (`tenancy-0.log`).
+- `npx drizzle-kit generate`: `No schema changes, nothing to migrate`; `git status --short drizzle/` empty.
+- `npm run build` passed (`build-0.log`); check:client-bundle clean; check:storefront-build clean, closest:
+  checkout 118.5/120 kB (own 17.33/17.9), pages/[handle] 109.0/110.3 kB (own 7.82/8.4), partner/studio 132.2/133.4 kB;
+  check:pdf-trace clean.
+- `npm run weight` (gzipped first-load script, `weight-0.log`): /console/content 155.5 kB · /console/look/customize
+  147.6 · /console/settings/brand 149.3 · /console/preview 148.4 · /console/studio-preview 128.1 · /s/…/pages/about
+  109.0 · /s/…/checkout 118.5 · /s/…/products 109.0 · /s/…/bag 112.7.
+- e2e, the regression net's 32 flows (`e2e-0.log`, `e2e-0-out/`; the stack on its own Postgres through `E2E_ADMIN_URL`,
+  :54350, so the shared :54340 cluster is untouched; the app and fake ports are the fixed `PORTS`, so no other e2e run
+  may overlap): **244 steps passed, 3 failed, all failing at the baseline**: `shop-look` › the console preview matches
+  its baseline (`console-preview-desktop`, 6257 px: the console nav gained Customers and Analytics since the baseline
+  was drawn; a failed step ends its flow, so the next step's 7 console, public-site and login baselines are not reached);
+  `neel-settings` › O1·5 Pickup PIN code (waits for "Jaipur, Rajasthan"); `brand` › a theme shop keeps Look … Brand
+  takes Look's place (a 15 s wait). The 12 shop baselines (6 pages × phone, desktop): 0 px. `ux` known list unchanged.
+- Screens with no pixel baseline (`shots-0/`, by `/var/tmp/s7a/s7a-shots.mjs` on a fresh seeded stack, no build: Content
+  with a page open, the customizer on Classic's draft, a page in the console preview, each at 390 and 1280 px; compare
+  with `compare-shots.cjs`): a second run gave 0 px on all six. Studio's preview is not in the set (it needs Studio's
+  staff and partner fixture): ·16 adds it, shot before its change.
+- Email and document colours (`hashes-0.txt`, by `zz-s7a-hash.int.test.ts`, run from `/var/tmp/s7a/`, never committed;
+  the clock fixed at 2026-11-29T06:30Z): the six order emails' preview and the documents' brand for the seeded Classic
+  store (accent `#8A3B1F`); the same hashes from `81accaf4`'s tree and from S7a·4's. No Signal store in the seed: ·15
+  publishes one before its change and hashes it then.
+
+| Task | Commit | Vitest files · tests | Typecheck | ALLOW | Other |
+|---|---|---|---|---|---|
+| ·1 the gate | `c6f10fa6` | 323 · 2524 passed | 0 | 44 | `--file` on the gate and its test: 0 findings; a planted import fails |
+| ·2 `SHOP_PATH` | `0d9d8027` | 324 · 2526 | 0 | 44 | check:layers follows `paths.ts` through `sections-facts.ts` (a planted zod import fails) |
+| ·3 contrast | `b22e937a` | 324 · 2526 | 0 | 41 | |
+| ·4 pairings | `1ec89680` | 324 · 2526 | 0 | 39 | build at ·4: storefront-build clean, no page grew (settings and Studio preview −0.1 kB); email and document hashes = ·0's |
