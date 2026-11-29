@@ -10,14 +10,12 @@ import type { Chart } from '@/domains/catalogue/chart-units'
 import { readStories, type Story } from '@/domains/catalogue/stories'
 import type { PolicyFacts, PolicyPage } from '@/domains/policies/render'
 import type { DeliveryRules } from '@/domains/checkout/delivery'
-import { allPincodes, tenantForHost, themeVersionRows } from '@/lib/db/platform'
+import { allPincodes, tenantForHost } from '@/lib/db/platform'
 import { collectionHandleHistory, collectionProducts, collections, productAttributes, productColours, productHandleHistory, productImages, productPairs, products, productTypes, variants } from '@/lib/db/schema-catalogue'
 import { heldByVariant, owedSql } from '@/lib/db/order-predicates'
 import { priorPriceSql } from '@/lib/db/price-predicates'
-import { publishCandidates, revisionBody, UUID } from '@/lib/themes/look'
 import { coreBestSellers } from './best-sellers'
 import { collectionMembersIn } from '@/lib/catalogue/collection-members'
-import { liveFromEntry, withdrawnKeys } from '@/domains/themes/release'
 import { withTenant } from '@/lib/db/tenant'
 import { shopHost } from '@/lib/public-env'
 import { playableVideosFor } from './videos'
@@ -39,7 +37,8 @@ import { showcase } from '@/lib/storefront/showcase'
 
 type Loader<A extends unknown[], R> = (tenantId: string, ...a: A) => Promise<R>
 
-/** The one cache wrapper (check:tenant 6d). Built per call so the tags carry this tenant. */
+/** The one cache wrapper for a shop's reads (check:tenant 6d; its one named exception is the theme look's two caches in
+ *  shop-look.ts, pinned by key and tag, which S7b deletes). Built per call so the tags carry this tenant. */
 /** `revalidate`: the backstop in seconds (default 60; Best sellers 3600: unit-economics review 2026-11-08). */
 // React cache() on top (speed review P3): unstable_cache does not merge misses already in flight, and layout,
 // generateMetadata and page render in parallel — each ran the same queries on its own connection.
@@ -267,59 +266,19 @@ async function lookup(handles: { current: string[]; old: Record<string, string> 
   return to ? { kind: 'moved', to } : { kind: 'none' }
 }
 
-// ── The shop's look (themes T1): the latest publish row, never a draft ──────────
+// ── The shop's look: src/lib/queries/shop-look.ts (theme code, S7a·13) ─────────
+// shopLook, previewLook and previewRevision live there and import shopCached from here; nothing here imports them back.
 
-export type { StoredLook } from './shop-look'
-import type { StoredLook } from './shop-look'
-
-// Which revision is live (liveOf), and which revision an id names, are src/lib/themes/look.ts's and release.ts's rules.
-// The shop caches its recent publishes; which versions are withdrawn is one platform read for every shop (tag
-// `themes`), so a withdraw is one revalidation, whatever the number of shops (T3 review).
-// TS0a (speed review): the entry holds the candidates (ids) and the newest one's body, in one transaction.
-type LookEntry = { candidates: { revisionId: string; themeKey: string; themeVersion: string }[]; first: StoredLook | null }
-const coreLook = (tenantId: string): Promise<LookEntry> => withTenant(tenantId, async (tx) => {
-  const cands = await publishCandidates(tx, tenantId)
-  const first = cands[0] ? await revisionBody(tx, tenantId, cands[0].revisionId) : null
-  return { candidates: cands.map((c) => ({ revisionId: c.revisionId, themeKey: c.themeKey, themeVersion: c.themeVersion })), first }
-})
-// Withdrawn versions only (all withdrawnKeys used), as a string[]: the cache hands back JSON, and a Set comes back as {}.
 /** India Post's PIN codes (≈19,500, the same for every shop): Delivery Zones' per-zone counts. Once a day. */
 export const directoryPins = unstable_cache(allPincodes, ['pincodes-all'], { revalidate: 86_400 })
 
-const withdrawnList = unstable_cache(async () => [...withdrawnKeys(await themeVersionRows())], ['sf-theme-withdrawn'], { tags: ['themes'], revalidate: 300 })
-const withdrawnNow = cache(async () => new Set(await withdrawnList()))
-/** A published revision's body (frozen: app_theme_revision_frozen), cached by tenant and id; a miss is never cached. */
-const shopRevision = cache(async (tenantId: string, revisionId: string): Promise<StoredLook | null> => {
-  if (!UUID.test(revisionId)) return null
-  try {
-    return await unstable_cache(async () => {
-      const body = await withTenant(tenantId, (tx) => revisionBody(tx, tenantId, revisionId))
-      if (!body) throw new Miss()
-      return body
-    }, ['sf', 'revision', tenantId, revisionId], { tags: [`shop:${tenantId}`, `shop:${tenantId}:revision:${revisionId}`], revalidate: 86_400 })()
-  } catch (e) {
-    if (e instanceof Miss) return null
-    throw e
-  }
-})
-/** After Admin withdraws or recalls a version: every shop re-reads which versions it may render. */
+/** After Admin withdraws or recalls a version: every shop re-reads which versions it may render (the `themes` tag on
+ *  shop-look.ts's withdrawn list). It stays here, out of the module the Builder's preview may import (S7a·13). */
 export const refreshThemeVersions = () => revalidateTag('themes')
-
-
-
 
 // ── Exports: cached for shoppers, uncached for the merchant's preview ──────────
 
-// 'look-v2' (TS0a): a reshaped entry gets a new name (the cache outlives a deploy); Publish purges only shop:<t>:look (P11).
-const shopLookEntry = shopCached('look-v2', 'look', (t) => coreLook(t))
-/** The shop's live look: its newest publish not withdrawn (liveOf); a second body only when the newest is withdrawn. */
-export const shopLook = async (tenantId: string): Promise<StoredLook | null> => {
-  const [entry, bad] = await Promise.all([shopLookEntry(tenantId), withdrawnNow()])
-  const live = liveFromEntry(entry, bad)
-  return !live ? null : 'body' in live ? live.body : shopRevision(tenantId, live.fetch)
-}
 export const shopBestSellers = shopCached('best', 'catalogue', (t, days: number) => coreBestSellers(t, days), 3600)
-export { previewLook, previewRevision } from './shop-look'
 export const previewBestSellers = (tenantId: string, days: number) => coreBestSellers(tenantId, days)
 // V1: the live look's playable videos, keyed by its sorted ids (never a draft's); its own tag, so a video turning ready never rebuilds the shop.
 export const shopVideos = shopCached('videos', 'videos', (t, key: string) => playableVideosFor(t, key), 3600)

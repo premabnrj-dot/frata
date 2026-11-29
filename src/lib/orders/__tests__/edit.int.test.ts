@@ -39,8 +39,9 @@ const sent: string[] = []
 vi.mock('@/lib/email/ses', async (orig) => ({ ...(await orig<typeof import('@/lib/email/ses')>()), sendEmail: async (m: { subject: string }) => { sent.push(m.subject); return { ok: true as const, providerId: `p-${sent.length}` } } }))
 vi.mock('@/lib/themes/page-look', async (orig) => ({ ...(await orig<typeof import('@/lib/themes/page-look')>()), themeOf: () => ({ schemes: { paper: { accent: '#1C1917' } } }) }))
 vi.mock('@/lib/themes/manifests', async (orig) => ({ ...(await orig<typeof import('@/lib/themes/manifests')>()), manifestsFor: async () => ({}) }))
+vi.mock('@/lib/queries/shop-look', async (orig) => ({ ...(await orig<typeof import('@/lib/queries/shop-look')>()), shopLook: async () => null }))
 vi.mock('@/lib/queries/storefront', async (orig) => ({ ...(await orig<typeof import('@/lib/queries/storefront')>()), refreshSoldOut: async () => 'now' as const,
-  shopSettingsFor: async () => ({ publishedAt: new Date(), supportEmail: 'help@kesar.test', shopName: 'Int order edit', slug: 'int-ed', host: 'int-ed.frata.test' }), shopLook: async () => null,
+  shopSettingsFor: async () => ({ publishedAt: new Date(), supportEmail: 'help@kesar.test', shopName: 'Int order edit', slug: 'int-ed', host: 'int-ed.frata.test' }),
   collectionMembers: async (t: string) => (await import('@/lib/db/tenant')).withTenant(t, async (tx) => (await import('@/lib/catalogue/collection-members')).collectionMembersIn(tx, t)) }))
 
 const shops: string[] = []

@@ -9,7 +9,8 @@ import type { ManifestSource } from '@/domains/themes/source'
 import { manifestsFor } from './manifests'
 import { VIDEO_KEYS } from '@/domains/themes/sections'
 import type { ResolvedTheme } from '@/domains/themes/types'
-import { shopLook, type StoreCatalogue, type StoreShop, type StoredLook } from '@/lib/queries/storefront'
+import type { StoreCatalogue, StoreShop } from '@/lib/queries/storefront'
+import { shopLook, type StoredLook } from '@/lib/queries/shop-look'
 
 // =============================================================================
 // FILE: src/lib/themes/page-look.ts — what a shop page needs from its look, shared by the shop and the console's
