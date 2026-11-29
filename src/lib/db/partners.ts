@@ -179,7 +179,7 @@ export async function shopPeople(tenantId: string): Promise<Person[]> {
 
 export type TeamStore = { tenantId: string; name: string }
 /** An open passkey request waiting for the owner's approval, with its context (mockup screen 10). */
-export type OpenRequest = { id: string; createdAt: Date; expiresAt: Date; device: string | null; city: string | null; allowedUntil: string | null; selfAt: string | null }
+export type OpenRequest = { id: string; createdAt: Date; expiresAt: Date; device: string | null; city: string | null; allowedUntil: string | null }
 export type TeamPerson = {
   memberId: string; email: string; role: 'owner' | 'lead' | 'builder'; invitedAt: Date; inviteExpiresAt: Date | null
   acceptedAt: Date | null; isYou: boolean; stores: TeamStore[]; passkeys: number; request: OpenRequest | null
@@ -188,13 +188,13 @@ export type TeamPerson = {
 export async function partnerTeam(c: Caller): Promise<TeamPerson[]> {
   const rows = await db().execute<Record<string, unknown>>(sql`select * from app_partner_team(${c.userId}::uuid, ${c.sessionId}::uuid, ${c.stepup})`)
   return rows.map((r) => {
-    const q = r.request as { id: string; createdAt: string; expiresAt: string; device: string | null; city: string | null; allowedUntil?: string | null; selfAt?: string | null } | null
+    const q = r.request as { id: string; createdAt: string; expiresAt: string; device: string | null; city: string | null; allowedUntil?: string | null } | null
     return {
       memberId: r.member_id as string, email: r.email as string, role: r.role as TeamPerson['role'], invitedAt: new Date(r.invited_at as string),
       inviteExpiresAt: d(r.invite_expires_at as string | null), acceptedAt: d(r.accepted_at as string | null), isYou: r.is_you === true,
       stores: ((r.stores as { tenantId: string; name: string }[]) ?? []).map((x) => ({ tenantId: x.tenantId, name: x.name })),
       passkeys: Number(r.passkeys ?? 0),
-      request: q ? { id: q.id, createdAt: new Date(q.createdAt), expiresAt: new Date(q.expiresAt), device: q.device ?? null, city: q.city ?? null, allowedUntil: q.allowedUntil ?? null, selfAt: q.selfAt ?? null } : null,
+      request: q ? { id: q.id, createdAt: new Date(q.createdAt), expiresAt: new Date(q.expiresAt), device: q.device ?? null, city: q.city ?? null, allowedUntil: q.allowedUntil ?? null } : null,
     }
   })
 }

@@ -39,7 +39,7 @@ export function OwnerPasskeysPanel({ partnerId, s, admin }: { partnerId: string;
       {r && !r.approved && (
         <div className="rounded-lg border border-border p-3">
           {admin
-            ? <RequestCard who={s.owner} first={s.owner.split('@')[0] ?? s.owner} createdAt={r.createdAt} device={r.device} city={r.city} allowedUntil={r.allowedUntil}
+            ? <RequestCard who={s.owner} first={s.owner.split('@')[0] ?? s.owner} createdAt={r.createdAt} device={r.device} city={r.city} allowedUntil={r.allowedUntil} title="Asked for a new passkey" asked="Waiting"
                 allow={async () => { const c = await confirmPasskey(); if (!c.ok) return c; const a = await allowOwnerPasskeyAction({ id: partnerId, requestId: r.id }); return a.ok ? { ok: true as const, value: { code: a.code } } : a }}
                 stop={async () => { const c = await confirmPasskey(); if (!c.ok) return c; const a = await stopOwnerPasskeyAction({ id: partnerId }); return a.ok ? { ok: true as const } : a }}
                 onDone={() => settle(router)} />

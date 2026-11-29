@@ -18,14 +18,14 @@ import { settle } from '@/lib/settle'
 
 export type Waiting = {
   memberId: string; requestId: string; email: string; role: string; name: string; device: string | null; city: string | null
-  createdAt: string; allowedUntil: string | null; selfAt: string | null
+  createdAt: string; allowedUntil: string | null
 }
 
 export function ApprovePasskey({ w }: { w: Waiting }) {
   const router = useRouter()
   return (
     <RequestCard who={w.email} role={w.role} first={w.name} createdAt={w.createdAt} device={w.device} city={w.city}
-      allowedUntil={w.allowedUntil} selfAt={w.selfAt}
+      allowedUntil={w.allowedUntil} title={null}
       allow={() => freshly(() => partnerPasskeys.call<{ code: string; email: string }>('allow', { memberId: w.memberId, requestId: w.requestId }))}
       stop={() => partnerPasskeys.call('decline', { memberId: w.memberId })}
       onDone={() => settle(router)} />

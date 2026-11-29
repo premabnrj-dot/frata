@@ -9,7 +9,6 @@ import { deviceLabel } from '@/domains/partners/passkeys'
 import { dateTimeIN, momentIN } from '@/lib/format-date'
 import type { GateRequest } from '@/domains/auth/gate-state'
 import { passkeyClient, type PasskeyEndpoint } from './passkey-client'
-import { PasskeyTile } from './partner-frame'
 import { rememberSaved } from './passkey-saved'
 
 // =============================================================================
@@ -17,7 +16,7 @@ import { rememberSaved } from './passkey-saved'
 // mockup https://claude.ai/artifact/85e3WTLUVDFYjMnJYC2JG4 screens 6, 6b, 7–10). The same in Frrata Admin's gate (another
 // master admin allows) and the partner gate (the owner allows a Lead or Builder; Frrata allows an owner).
 //   ask      Ask {who} for a new passkey · Send request · Use my passkey
-//   waiting  Waiting for {who} · Code from {who} · Save passkey (the code, then the device's prompt) · Asked · Or save one
+//   waiting  Waiting for {who} · Code from {who} · Save passkey (the code, then the device's prompt) · Asked · Or save one (screen 8: no other way out)
 //   twice    Someone else also asked · Send request          (a second browser asked: both requests ended)
 //   self     Waited 24 hours · Save a passkey · Save passkey  (a Lead or Builder alone; the database decides)
 //   stopped  {Who} stopped this request · Ask {who} again
@@ -101,7 +100,6 @@ export function RequestSteps({ endpoint, who, codeFrom, request, firstTime, join
   if (step === 'self' || step === 'approved') return (
     <>
       {step === 'self' && <span className="justify-self-start rounded-full bg-ok px-2.5 py-0.5 text-small font-medium text-ok-text">Waited 24 hours</span>}
-      <PasskeyTile />
       {heading('Save a passkey')}
       <Button size="lg" busy={busy} onClick={() => save(false)}>Save passkey</Button>
     </>
@@ -113,12 +111,11 @@ export function RequestSteps({ endpoint, who, codeFrom, request, firstTime, join
         <input inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
           className={`${FIELD} text-center font-mono text-title tracking-widest`} />
       </label>
-      <Button size="lg" busy={busy} reason={/^\d{6}$/.test(code) ? undefined : 'Type the 6-digit code'} onClick={() => save(true)}>Save passkey</Button>
+      <Button size="lg" busy={busy} onClick={() => (/^\d{6}$/.test(code) ? save(true) : toast.error('Type the 6-digit code.'))}>Save passkey</Button>
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
         {request?.createdAt && <><dt className="text-muted-foreground">Asked</dt><dd className="font-num">{now === null ? '' : momentIN(request.createdAt, new Date(now))}</dd></>}
         {request?.selfAt && <><dt className="text-muted-foreground">Or save one</dt><dd className="font-num">{dateTimeIN(new Date(request.selfAt))}</dd></>}
       </dl>
-      {onUseMine && <Button variant="link" className="justify-self-start" onClick={onUseMine}>Use my passkey</Button>}
     </>
   )
   return (

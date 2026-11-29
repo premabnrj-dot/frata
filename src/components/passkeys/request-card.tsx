@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
 import { ReadCode } from '@/components/passkeys/partner-frame'
-import { dateTimeIN, momentIN, timeIN } from '@/lib/format-date'
+import { momentIN, timeIN } from '@/lib/format-date'
 
 // =============================================================================
 // FILE: src/components/passkeys/request-card.tsx — the one approver card (passkeys-simpler mockup screens 11, 11a, 12):
@@ -26,8 +26,10 @@ export type RequestCardProps = {
   device?: string | null
   city?: string | null
   allowedUntil: string | null
-  /** A Lead who may save one alone after 24 hours (Team only). */
-  selfAt?: string | null
+  /** Under Team's own person row the card drops its name line (screen 11: one row); Admin › Partners titles it (screen 12). */
+  title?: string | null
+  /** The chip while not yet allowed: 'Asked for a new passkey' (screens 11, Staff) or 'Waiting' (screen 12). */
+  asked?: string
   /** Confirms the approver's passkey, then allows. Returns the code to send. */
   allow: () => Promise<Answer<{ code: string }>>
   /** Confirms the approver's passkey, then stops the request. */
@@ -36,7 +38,7 @@ export type RequestCardProps = {
   onDone?: () => void
 }
 
-export function RequestCard({ who, role, first, createdAt, device, city, allowedUntil, selfAt, allow, stop, onDone }: RequestCardProps) {
+export function RequestCard({ who, role, first, createdAt, device, city, allowedUntil, title, asked = 'Asked for a new passkey', allow, stop, onDone }: RequestCardProps) {
   const toast = useToast()
   const [now, setNow] = useState<Date | null>(null)
   const [busy, setBusy] = useState<'allow' | 'stop' | null>(null)
@@ -65,11 +67,10 @@ export function RequestCard({ who, role, first, createdAt, device, city, allowed
     <div className="grid gap-2.5 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <div className="min-w-0">
-          <p className="truncate font-medium">{who}{role ? ` · ${role}` : ''}</p>
+          {title !== null && <p className="truncate font-medium">{title ?? `${who}${role ? ` · ${role}` : ''}`}</p>}
           {facts && <p className="text-small text-muted-foreground">{facts}</p>}
-          {selfAt && <p className="text-small text-muted-foreground">Can save one alone from {dateTimeIN(new Date(selfAt))}</p>}
         </div>
-        <Badge tone={allowed ? 'info' : 'warn'}>{allowed ? 'Allowed' : 'Asked for a new passkey'}</Badge>
+        <Badge tone={allowed ? 'info' : 'warn'}>{allowed ? 'Allowed' : asked}</Badge>
       </div>
       {sent ? (
         <div className="grid gap-2 rounded-mid border border-border px-3 py-2.5">
