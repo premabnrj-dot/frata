@@ -204,6 +204,7 @@ export default {
         assert.equal(await phone.p.evaluate(() => document.activeElement?.tagName), 'H1', 'back from the ask flow, focus is on the heading')
       })
     } finally {
+      await db`delete from partner_billing where partner_id in (select id from partners where user_id = ${F.id} and name = 'Meera Partners')`
       await db`delete from partner_members where partner_id in (select id from partners where user_id = ${F.id} and name = 'Meera Partners')`
       await db`delete from partners where user_id = ${F.id} and name = 'Meera Partners'`
       await db`delete from platform_staff where user_id in (${O.id}, ${USERS.accountant.id})`

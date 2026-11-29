@@ -17,6 +17,8 @@ import { PartnerFrame } from '@/components/passkeys/partner-frame'
 import { PartnerGate } from '@/components/passkeys/lazy-gates'
 import { CheckTimer } from '@/components/passkeys/check-timer'
 import { gateState } from '@/lib/db/partner-passkeys'
+import { gateState as staffGateState } from '@/lib/admin/passkeys'
+import { ANY_STAFF, requireStaff } from '@/lib/auth/require-staff'
 import { partnerReturnPath, returnLabel } from '@/domains/partners/passkeys'
 import { signOutAction } from '@/app/(admin)/admin/sign-out/actions'
 
@@ -38,8 +40,12 @@ export default async function PartnerLayout({ children }: { children: React.Reac
     const state = await gateState(auth.identity).catch(() => 'error' as const)
     if (state === 'error') return <main data-shell data-neel="" className="p-6"><Panel title="We couldn’t load this screen">Nothing was changed. Try again in a minute.</Panel></main>
     const p = auth.identity.partner
-    // Passkeys, simpler P1 (one way): Frrata staff with a staff passkey confirm here with it, which makes both checks.
-    const staff = state?.staff && state.staff.passkeys > 0 ? state.staff : null
+    // Passkeys, simpler P1 (one way): Frrata staff with a staff passkey confirm here with it, which makes both checks. Their
+    // OWN staff passkeys are read as frata_admin (gateState), never through the partner side's frata_app (security LOW-1).
+    const staffAuth = await requireStaff(ANY_STAFF)
+    const staffWho = staffAuth.ok ? staffAuth : staffAuth.reason === 'needs_passkey' ? staffAuth.identity : null
+    const staffState = staffWho && staffWho.userId === auth.identity.userId ? await staffGateState(staffWho).catch(() => null) : null
+    const staff = staffState && staffState.passkeys > 0 ? { passkeys: staffState.passkeys, saved: staffState.saved ?? [] } : null
     return <Toaster calm><PartnerFrame><PartnerGate state={state} ownerName={(p.name || p.businessName).split(' ')[0] || 'your partner owner'} phone={maskPhone(p.phone)} signOut={signOut}
       staff={staff} /></PartnerFrame></Toaster>
   }

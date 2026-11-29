@@ -9,8 +9,8 @@
 --   2. One credential id across staff_passkeys and partner_passkeys (security M2): a trigger on each refuses an id the
 --      other holds ('duplicate', as the add definers already say).
 --   3. Studio's proof: a partner row made from a staff check counts only with THAT staff row (tenancy review).
---   4. The gates' states list where each passkey is saved (screen 2): names and dates, never key material; the partner
---      gate's state also says whether the person holds staff passkeys (and where), so a staff person confirms with one.
+--   4. The gates' states list where each passkey is saved (screen 2): names and dates, never key material. A staff
+--      person's own staff list reaches the partner gate through frata_admin (gateState), never through frata_app.
 -- =============================================================================
 
 -- ── 1. The partner check made by a staff check ───────────────────────────────────────────────────────────────────────
@@ -31,6 +31,9 @@ begin
   insert into public.partner_stepups (partner_member_id, user_id, session_id, passkey_id, staff_stepup_id, token_hash, expires_at)
     values (me.member_id, p_uid, p_session, null, v_staff.id, p_token_hash, v_staff.expires_at)
   returning created_at into v_at;
+  insert into public.audit_events (tenant_id, actor_user_id, actor_email, actor_kind, action, target, detail)
+    select null, p_uid, pm.email, 'member', 'partner.passkey.confirm', pm.id::text, '{"via":"staff"}'::jsonb
+      from public.partner_members pm where pm.id = me.member_id;
   return v_at;
 end $$;--> statement-breakpoint
 
@@ -38,11 +41,18 @@ end $$;--> statement-breakpoint
 create or replace function app_passkey_credential_once() returns trigger
   language plpgsql security definer set search_path = '' as $$
 begin
+  -- Two registrations of one id, one per table, at the same moment: the second waits and then sees the first.
+  perform pg_advisory_xact_lock(hashtextextended('passkey-credential:' || new.credential_id, 0));
   if (tg_table_name = 'staff_passkeys' and exists (select 1 from public.partner_passkeys k where k.credential_id = new.credential_id))
      or (tg_table_name = 'partner_passkeys' and exists (select 1 from public.staff_passkeys k where k.credential_id = new.credential_id)) then
     raise exception 'duplicate' using errcode = 'P0001';
   end if;
   return new;
+end $$;--> statement-breakpoint
+do $$ begin
+  if exists (select 1 from public.staff_passkeys s join public.partner_passkeys p on p.credential_id = s.credential_id) then
+    raise exception 'a credential id is in both staff_passkeys and partner_passkeys: settle it before this migration';
+  end if;
 end $$;--> statement-breakpoint
 create trigger staff_passkeys_credential_once before insert or update of credential_id on staff_passkeys
   for each row execute function app_passkey_credential_once();--> statement-breakpoint
@@ -83,13 +93,6 @@ create or replace function app_partner_pk_state(p_uid uuid, p_session uuid) retu
     'saved', coalesce((select jsonb_agg(jsonb_build_object('name', k.name, 'createdAt', k.created_at, 'lastUsedAt', k.last_used_at)
                          order by k.last_used_at desc nulls last, k.created_at desc)
                          from public.partner_passkeys k where k.partner_member_id = me.member_id), '[]'::jsonb),
-    -- Frrata staff confirm here with a staff passkey (one way): how many they hold and where they are saved, for the gate
-    -- (names and dates of the person's OWN passkeys only; never key material, credential ids or counters).
-    'staff', case when exists (select 1 from public.platform_staff ps where ps.user_id = p_uid) then jsonb_build_object(
-      'passkeys', (select count(*) from public.staff_passkeys k where k.user_id = p_uid),
-      'saved', coalesce((select jsonb_agg(jsonb_build_object('name', k.name, 'createdAt', k.created_at, 'lastUsedAt', k.last_used_at)
-                           order by k.last_used_at desc nulls last, k.created_at desc)
-                           from public.staff_passkeys k where k.user_id = p_uid), '[]'::jsonb)) end,
     'request', (select jsonb_build_object('expiresAt', r.expires_at, 'approved', r.approved_at is not null, 'declined', r.declined_at is not null,
                          'approvedUntil', r.approved_at + interval '10 minutes', 'opensAt', r.opens_at,
                          'approvedBy', case when r.approved_kind = 'staff' then 'Frrata' else (select o.email from public.partner_members o where o.user_id = r.approved_by and o.partner_id = me.partner_id and o.removed_at is null limit 1) end)

@@ -7179,13 +7179,13 @@ do $$ declare po constant uuid := 'a1070000-0000-0000-0000-000000000001'; ss con
   hs constant text := encode(sha256('s107-1'), 'hex'); hp constant text := encode(sha256('p107-1'), 'hex'); ok boolean;
 begin
   -- A wrong staff hash, another session, a person with no staff check: refused.
-  begin perform app_partner_pk_from_staff(po, ss, encode(sha256('nope'), 'hex'), hp); ok := true; exception when others then ok := sqlerrm = 'confirm_first' and false; end;
+  begin perform app_partner_pk_from_staff(po, ss, encode(sha256('nope'), 'hex'), hp); ok := true; exception when others then ok := sqlerrm <> 'confirm_first'; end;
   if ok then raise exception 'FAIL: 107 a partner check from a staff hash that is not live'; end if;
-  begin perform app_partner_pk_from_staff(po, gen_random_uuid(), hs, hp); ok := true; exception when others then ok := false; end;
+  begin perform app_partner_pk_from_staff(po, gen_random_uuid(), hs, hp); ok := true; exception when others then ok := sqlerrm <> 'confirm_first'; end;
   if ok then raise exception 'FAIL: 107 a partner check on another browser session'; end if;
-  begin perform app_partner_pk_from_staff('a1070000-0000-0000-0000-000000000002', ss, hs, hp); ok := true; exception when others then ok := false; end;
+  begin perform app_partner_pk_from_staff('a1070000-0000-0000-0000-000000000002', ss, hs, hp); ok := true; exception when others then ok := sqlerrm <> 'confirm_first'; end;
   if ok then raise exception 'FAIL: 107 a Lead who is not staff made a partner check from a staff hash'; end if;
-  begin perform app_partner_pk_from_staff(po, ss, hs, 'not-a-hash'); ok := true; exception when others then ok := false; end;
+  begin perform app_partner_pk_from_staff(po, ss, hs, 'not-a-hash'); ok := true; exception when others then ok := sqlerrm <> 'bad_input'; end;
   if ok then raise exception 'FAIL: 107 a token hash that is not a sha256 was stored'; end if;
   -- Staff with no partner membership: no partner check, no error.
   if app_partner_pk_from_staff('a1070000-0000-0000-0000-000000000004', ss, encode(sha256('s107-4'), 'hex'), encode(sha256('p107-4'), 'hex')) is not null then raise exception 'FAIL: 107 a partner check for staff with no membership'; end if;
@@ -7206,6 +7206,8 @@ begin
   if a->>'partnerConfirmedAt' is null then raise exception 'FAIL: 107 the partner check made from staff does not count'; end if;
   a := app_access_for(po, ss, hp, null);
   if a->>'staffConfirmedAt' is not null then raise exception 'FAIL: 107 a partner hash counted as a staff check'; end if;
+  a := app_access_for(po, ss, null, hs);
+  if a->>'partnerConfirmedAt' is not null or app_partner_live_stepup(po, ss, hs) is not null then raise exception 'FAIL: 107 a staff hash counted as the partner hash'; end if;
   if app_partner_live_stepup('a1070000-0000-0000-0000-000000000003', ss, hp) is not null then raise exception 'FAIL: 107 the check counted for another partner''s owner'; end if;
   -- The partner row needs a source, one only.
   begin insert into partner_stepups (partner_member_id, user_id, session_id, token_hash, expires_at)
@@ -7223,21 +7225,44 @@ begin
   if ok then raise exception 'FAIL: 107 a staff passkey took a partner passkey''s credential id'; end if;
   -- The gates' states: names and dates only; the staff list only for staff.
   st := app_partner_pk_state(po, ss);
-  if (st->'staff'->>'passkeys')::int <> 1 or st->'staff'->'saved'->0->>'name' <> 'iCloud Keychain' then raise exception 'FAIL: 107 the partner gate does not see the person''s staff passkeys'; end if;
-  if st::text ~ 'proof107-|public_key|publicKey|credential|counter' then raise exception 'FAIL: 107 a gate state carries key material'; end if;
-  if app_partner_pk_state('a1070000-0000-0000-0000-000000000002', ss)->'staff' <> 'null'::jsonb then raise exception 'FAIL: 107 a Lead who is not staff got a staff list'; end if;
+  if st ? 'staff' or st::text ~ 'iCloud Keychain' then raise exception 'FAIL: 107 the partner gate (frata_app) reads staff passkeys'; end if;
+  if (app_partner_pk_state('a1070000-0000-0000-0000-000000000002', ss)->'saved'->0->>'name') <> 'Proof 107' then raise exception 'FAIL: 107 the partner gate''s list'; end if;
+  if app_partner_pk_state('a1070000-0000-0000-0000-000000000002', ss)::text ~ 'proof107-|public_key|publicKey|credential|counter' then raise exception 'FAIL: 107 a gate state carries key material'; end if;
+  if not exists (select 1 from audit_events where action = 'partner.passkey.confirm' and actor_user_id = po and detail->>'via' = 'staff') then raise exception 'FAIL: 107 the staff-made partner check is not audited'; end if;
   if (app_staff_state(po, ss)->'saved'->0->>'name') <> 'iCloud Keychain' or app_staff_state(po, ss)::text ~ 'proof107-' then raise exception 'FAIL: 107 the staff gate''s list'; end if;
-  -- The membership ends: the check counts for nothing.
-  update partner_members set removed_at = now() where id = 'c1070000-0000-0000-0000-0000000000a1';
-  if app_partner_live_stepup(po, ss, hp) is not null then raise exception 'FAIL: 107 the check outlived the membership'; end if;
-  update partner_members set removed_at = null where id = 'c1070000-0000-0000-0000-0000000000a1';
-  -- Staff sign-out (its row deleted, as app_staff_signout does) ends the partner check; a partner sign-out leaves staff.
-  delete from partner_stepups where token_hash = hp;
+  -- A partner sign-out (its definer) ends the partner check and leaves the staff one.
+  perform app_partner_pk_signout(hp);
+  if exists (select 1 from partner_stepups where token_hash = hp) then raise exception 'FAIL: 107 the partner sign-out left the partner check'; end if;
   if not exists (select 1 from staff_stepups where id = 'c1070000-0000-0000-0000-0000000000c1') then raise exception 'FAIL: 107 a partner sign-out ended the staff check'; end if;
+  -- Staff sign-out ends it.
   insert into partner_stepups (partner_member_id, user_id, session_id, staff_stepup_id, token_hash, expires_at)
     values ('c1070000-0000-0000-0000-0000000000a1', po, ss, 'c1070000-0000-0000-0000-0000000000c1', hp, now() + interval '1 hour');
   perform app_staff_signout(hs);
   if exists (select 1 from partner_stepups where token_hash = hp) then raise exception 'FAIL: 107 the partner check outlived the staff sign-out'; end if;
+  -- A removed staff passkey and removal from staff end it (their step-ups go, and the partner row with them).
+  insert into staff_stepups (id, user_id, session_id, passkey_id, token_hash, expires_at) values
+    ('c1070000-0000-0000-0000-0000000000c2', po, ss, 'c1070000-0000-0000-0000-0000000000b1', hs, now() + interval '1 hour');
+  insert into partner_stepups (partner_member_id, user_id, session_id, staff_stepup_id, token_hash, expires_at)
+    values ('c1070000-0000-0000-0000-0000000000a1', po, ss, 'c1070000-0000-0000-0000-0000000000c2', hp, now() + interval '1 hour');
+  delete from staff_passkeys where id = 'c1070000-0000-0000-0000-0000000000b1';
+  if exists (select 1 from partner_stepups where token_hash = hp) then raise exception 'FAIL: 107 the partner check outlived the staff passkey'; end if;
+  -- An expired staff check makes nothing.
+  insert into staff_passkeys (id, user_id, credential_id, public_key, name) values ('c1070000-0000-0000-0000-0000000000b2', po, 'proof107-s2', 'proof', 'Proof 107');
+  insert into staff_stepups (id, user_id, session_id, passkey_id, token_hash, expires_at) values
+    ('c1070000-0000-0000-0000-0000000000c3', po, ss, 'c1070000-0000-0000-0000-0000000000b2', hs, now() - interval '1 second');
+  begin perform app_partner_pk_from_staff(po, ss, hs, hp); ok := true; exception when others then ok := sqlerrm <> 'confirm_first'; end;
+  if ok then raise exception 'FAIL: 107 a partner check from an expired staff check'; end if;
+  update staff_stepups set expires_at = now() + interval '1 hour' where id = 'c1070000-0000-0000-0000-0000000000c3';
+  insert into partner_stepups (partner_member_id, user_id, session_id, staff_stepup_id, token_hash, expires_at)
+    values ('c1070000-0000-0000-0000-0000000000a1', po, ss, 'c1070000-0000-0000-0000-0000000000c3', hp, now() + interval '1 hour');
+  -- Leave and rejoin (a new membership row): the old check counts for nothing.
+  update partner_members set removed_at = now() where id = 'c1070000-0000-0000-0000-0000000000a1';
+  if app_partner_live_stepup(po, ss, hp) is not null then raise exception 'FAIL: 107 the check outlived the membership'; end if;
+  insert into partner_members (id, partner_id, user_id, email, role, accepted_at) values
+    ('c1070000-0000-0000-0000-0000000000a5', 'c1070000-0000-0000-0000-0000000000f2', po, 'po@p107.test', 'lead', now());
+  if app_partner_live_stepup(po, ss, hp) is not null or (app_access_for(po, ss, null, hp))->>'partnerConfirmedAt' is not null then
+    raise exception 'FAIL: 107 a check from the old membership counted in the new one'; end if;
+
 end $$;
 rollback;
 \echo 'tenancy proof — all checks passed (through § 107)'

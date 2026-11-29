@@ -16,5 +16,4 @@ export type GateState = {
 
 /** The partner gate's state (app_partner_pk_state): the person's role, and whether the owner declined the request. */
 export type PartnerGate = GateState & { role: 'owner' | 'lead'; request: (NonNullable<GateState['request']> & { declined?: boolean }) | null
-  /** Frrata staff only (drizzle/0183): their staff passkeys, which answer the partner check too (one way). */
-  staff?: { passkeys: number; saved: SavedPasskey[] } | null }
+}
