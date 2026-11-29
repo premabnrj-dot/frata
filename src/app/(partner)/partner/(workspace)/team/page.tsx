@@ -60,7 +60,7 @@ export default async function TeamPage() {
                     {p.role === 'owner' && <Badge tone="info">{PARTNER_ROLE_LABEL[p.role]}</Badge>}
                   </p>
                   {!p.isYou && <p className="truncate text-small text-muted-foreground">{PARTNER_ROLE_LABEL[p.role]} · {
-                    state === 'active' ? (p.request ? 'waiting for your approval' : p.passkeys === 0 ? 'joined, no passkey' : `${p.passkeys} ${p.passkeys === 1 ? 'passkey' : 'passkeys'}`)
+                    state === 'active' ? (p.request ? (p.request.allowedUntil ? 'allowed' : 'waiting for your approval') : p.passkeys === 0 ? 'joined, no passkey' : `${p.passkeys} ${p.passkeys === 1 ? 'passkey' : 'passkeys'}`)
                       : state === 'invited' && p.inviteExpiresAt ? `invited · ${daysLeft(p.inviteExpiresAt, now)} ${daysLeft(p.inviteExpiresAt, now) === 1 ? 'day' : 'days'} left` : state === 'expired' ? 'invite ended' : ''}</p>}
                 </div>
               </div>
