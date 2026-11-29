@@ -1,5 +1,5 @@
 # Passkeys, simpler: the task plan (lane G)
-Status: paused by the owner, 2026-11-23 (approved, not built; resume from P0) · Date: 2026-11-23 · Spec: `docs/specs/2026-11-23-passkeys-simpler.md` · P0 on the branch, paused.
+Status: active (resumed by the owner 2026-11-29: "resume passkey pending plan") · Date: 2026-11-23 · Spec: `docs/specs/2026-11-23-passkeys-simpler.md` · P0 and P1 on the branch.
 **Mockup:** https://claude.ai/artifact/85e3WTLUVDFYjMnJYC2JG4 (`docs/mockups/2026-11-23-passkeys-simpler.html`)
 **Approved:** owner, 2026-11-23 (mockup version 2; call 8 reversed, the switch stays)
 **Review:** security-reviewer FIX THE SPEC (2 high, 5 medium, 2 low; all folded into the spec), 2026-11-23
@@ -11,7 +11,7 @@ Status: paused by the owner, 2026-11-23 (approved, not built; resume from P0) ·
 **Review:** design-system-reviewer P0 FAIL minor (6; fixed or in Deviations), 2026-11-23
 **Review:** mockup-parity-reviewer P0 FAIL on one unlisted row (the browser's own sheet; now in Deviations), 2026-11-23
 
-**Paused by the owner, 2026-11-23: approved, not built; resume from P0.** Owner: "for the passkey rework/simplification, please put a pause and park it. it's a long plan. we don't have much tokens budget for it. I would want switch to be live in order to turn it on/off for now. can resume passkey work later?"
+**Paused by the owner, 2026-11-23, then resumed 2026-11-29** ("resume passkey pending plan"). History of the pause: Owner: "for the passkey rework/simplification, please put a pause and park it. it's a long plan. we don't have much tokens budget for it. I would want switch to be live in order to turn it on/off for now. can resume passkey work later?"
 
 Where it stands:
 1. On `claude/lane-g-passkeys`: spec, approved mockup (v2), this plan, and P0's code (shared screens 1–3 in `src/components/passkeys/confirm-steps.tsx`, both gates, lazy-loaded gates, staff passkeys named by password manager, the B6 heading fix, tests). Not merged, not released.

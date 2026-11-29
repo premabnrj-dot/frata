@@ -1,10 +1,10 @@
 # Passkeys, simpler: one check for a person, no phone calls, a clear way in on a new device
-Status: paused by the owner, 2026-11-23 (approved, not built; resume from P0) · Date: 2026-11-23 · Mockup: https://claude.ai/artifact/85e3WTLUVDFYjMnJYC2JG4 (`docs/mockups/2026-11-23-passkeys-simpler.html`) · Approved: owner, 2026-11-23 (call 8 reversed) ·
+Status: active (resumed by the owner 2026-11-29) · Date: 2026-11-23 · Mockup: https://claude.ai/artifact/85e3WTLUVDFYjMnJYC2JG4 (`docs/mockups/2026-11-23-passkeys-simpler.html`) · Approved: owner, 2026-11-23 (call 8 reversed) ·
 Owner (2026-11-23): "Please simplify the process, see the complexities issues with passcodes and make it simpler,
 easier. remove redundancies." · Owner (2026-11-23): "there is no calling feature setup, neither we want one." ·
 Fits with lane D's Studio entry card (https://claude.ai/artifact/8gL1SMBEUifHiqV6PRPTak, approved).
 
-**Paused by the owner, 2026-11-23: approved, not built; resume from P0.** Owner: "for the passkey rework/simplification, please put a pause and park it. it's a long plan. we don't have much tokens budget for it. I would want switch to be live in order to turn it on/off for now. can resume passkey work later?"
+**Paused by the owner, 2026-11-23, then resumed 2026-11-29** ("resume passkey pending plan"). History of the pause: Owner: "for the passkey rework/simplification, please put a pause and park it. it's a long plan. we don't have much tokens budget for it. I would want switch to be live in order to turn it on/off for now. can resume passkey work later?"
 
 Where it stands:
 1. On `claude/lane-g-passkeys`: spec, approved mockup (v2), this plan, and P0's code (shared screens 1–3 in `src/components/passkeys/confirm-steps.tsx`, both gates, lazy-loaded gates, staff passkeys named by password manager, the B6 heading fix, tests). Not merged, not released.
