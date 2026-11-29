@@ -1,0 +1,114 @@
+<title>Your Studio steps</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: one narrow column for a phone. Steps are tickable (kept in this browser only). Neel tokens. */
+:root { --page:#FFFFFF; --surface:#FFFFFF; --sunk:#F6F5F3; --line:#E3E1DD; --soft:#EEEDEA; --text:#171615; --text-2:#67625C; --text-3:#8F8A84;
+  --action:#3A44C2; --focus:#4C57D6; --ok:#1A6B43; --ok-bg:#E7F5EC; --warn:#85500B; --warn-bg:#FDF3DC; --bad:#A82828; --bad-bg:#FDECEC; --info:#1F5BA8; --info-bg:#E8F1FD;
+  --font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif; --mono:'JetBrains Mono',ui-monospace,Menlo,monospace }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page:#141312; --surface:#191817; --sunk:#1F1E1C; --line:#302E2B; --soft:#272523; --text:#F3F1EE; --text-2:#A39E98; --text-3:#7A756F;
+  --action:#7C86EE; --focus:#8A93F0; --ok:#7FD3A6; --ok-bg:#12291C; --warn:#F2C14E; --warn-bg:#33270B; --bad:#F59A9C; --bad-bg:#3A1617; --info:#9DC0F7; --info-bg:#132341; color-scheme:dark } }
+:root[data-theme="dark"] { --page:#141312; --surface:#191817; --sunk:#1F1E1C; --line:#302E2B; --soft:#272523; --text:#F3F1EE; --text-2:#A39E98; --text-3:#7A756F;
+  --action:#7C86EE; --focus:#8A93F0; --ok:#7FD3A6; --ok-bg:#12291C; --warn:#F2C14E; --warn-bg:#33270B; --bad:#F59A9C; --bad-bg:#3A1617; --info:#9DC0F7; --info-bg:#132341; color-scheme:dark }
+* { box-sizing:border-box }
+body { background:var(--page); color:var(--text); font:400 15px/23px var(--font); margin:0;
+  padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); padding-block:0 56px }
+.doc { max-width:720px; margin:0 auto; display:grid; gap:22px }
+h1 { font:600 26px/32px var(--font); margin:28px 0 4px; text-wrap:balance } h2 { font:600 19px/26px var(--font); margin:0; text-wrap:balance }
+p { margin:0 } .sub { color:var(--text-2) } code { font:500 13px var(--mono); overflow-wrap:anywhere }
+:focus-visible { outline:2px solid var(--focus); outline-offset:2px }
+.alert { background:var(--bad-bg); color:var(--bad); border-radius:12px; padding:12px 14px; font-weight:500 }
+.chips { display:flex; flex-wrap:wrap; gap:8px } .chip { border-radius:999px; padding:3px 11px; font:500 13px/20px var(--font) }
+.chip.b { background:var(--warn-bg); color:var(--warn) } .chip.n { background:var(--ok-bg); color:var(--ok) } .chip.d { background:var(--info-bg); color:var(--info) }
+section { display:grid; gap:12px }
+.step { border:1px solid var(--line); border-radius:12px; background:var(--surface); padding:14px; display:grid; grid-template-columns:28px minmax(0,1fr); gap:4px 12px }
+.step input { width:22px; height:22px; margin:2px 0 0; accent-color:var(--action) }
+.step b { font-weight:600 } .step .meta { grid-column:2; color:var(--text-2); font-size:13.5px; line-height:20px; display:grid; gap:2px }
+.step .send { grid-column:2; background:var(--sunk); border-radius:8px; padding:6px 10px; font-size:13.5px }
+.step:has(input:checked) { opacity:.55 } .step:has(input:checked) b { text-decoration:line-through }
+.q { border-top:1px solid var(--soft); padding-top:12px; display:grid; gap:4px } .q:first-of-type { border-top:0; padding-top:0 }
+.q .rec { color:var(--ok); font-weight:500 }
+ul { margin:0; padding-left:20px; display:grid; gap:6px } li { color:var(--text-2) } li b { color:var(--text); font-weight:500 }
+.prog { height:6px; border-radius:3px; background:var(--soft); overflow:hidden } .prog i { display:block; height:100%; background:var(--action); width:0; transition:width 200ms cubic-bezier(.2,0,0,1) }
+@media (prefers-reduced-motion: reduce) { .prog i { transition:none } }
+</style>
+<div class="doc">
+  <div><h1>Your Studio steps</h1><p class="sub">29 Nov 2026 · What only you can do to unblock the Studio core plan</p></div>
+  <p class="alert">Never send a password, key, token or private key in chat. Send names and ids. A secret goes into the secure form or straight into Vercel (Production, Sensitive).</p>
+  <div class="chips"><span class="chip b">Blocked on you: previews and versions</span><span class="chip n">Starting now without you: 4 pieces</span><span class="chip d">Decided: hosting allowance ₹500 / ₹1,500 / ₹4,500</span></div>
+
+  <section aria-labelledby="h-do">
+    <h2 id="h-do">Do first</h2>
+    <div class="prog" aria-hidden="true"><i id="bar"></i></div>
+    <p class="sub" id="count" aria-live="polite">0 of 8 done</p>
+    <label class="step"><input type="checkbox" data-k="1"><b>Put FrrataGit on GitHub Team</b><span class="meta"><span>github.com/FrrataGit › Settings › Billing and plans · 5 min</span><span>About $4 a member a month. Check the price on the page.</span></span><span class="send">Send: "Team, 1 member"</span></label>
+    <label class="step"><input type="checkbox" data-k="2"><b>Make the session App's private key</b><span class="meta"><span>FrrataGit › Settings › Developer settings › GitHub Apps › Frrata session (App ID 5899215) › Generate a private key · 5 min · free</span><span>The .pem file goes only into the secure form.</span></span><span class="send">Send: its Client ID</span></label>
+    <label class="step"><input type="checkbox" data-k="3"><b>Set the fleet App</b><span class="meta"><span>Same screen, Frrata fleet (App ID 5899250) · 10 min · free</span><span>Deployments: read only. Webhook on, deployment_status only. No private key yet.</span></span><span class="send">Send: its Client ID and "done"</span></label>
+    <label class="step"><input type="checkbox" data-k="4"><b>Create the Vercel team frrata-sites</b><span class="meta"><span>vercel.com › team switcher › Create Team › Pro · 10 min</span><span>Then Settings › Deployment Protection › Standard Protection on, and spend management on. Accept the connector's access request. Make no token.</span><span>$20 a month plus usage. Check the price on the page.</span></span><span class="send">Send: the team's slug and id</span></label>
+    <label class="step"><input type="checkbox" data-k="5"><b>Buy frratapreview.online</b><span class="meta"><span>Any registrar · 10 min · check the price</span><span>One year is enough to start.</span></span><span class="send">Send: registrar and expiry date</span></label>
+    <label class="step"><input type="checkbox" data-k="6"><b>Name the pilot</b><span class="meta"><span>Which partner and which store · 2 min</span><span>And yes or no to Frrata paying pilot agent turns, up to $100 a month (about ₹10,340).</span></span><span class="send">Send: two names and yes or no</span></label>
+    <label class="step"><input type="checkbox" data-k="7"><b>Point frrata.online at Vercel</b><span class="meta"><span>At its registrar, set the nameservers to the two Vercel names we send you · 10 min</span><span>Needed for publishing. Start now.</span></span><span class="send">Send: registrar, expiry, "nameservers set"</span></label>
+    <label class="step"><input type="checkbox" data-k="8"><b>Confirm the Studio runner's login</b><span class="meta"><span>Staff Studio stays closed until DATABASE_URL_STUDIO_CRON is in Vercel (see docs/setup.md).</span></span><span class="send">Send: "set" or "not yet"</span></label>
+  </section>
+
+  <section aria-labelledby="h-dec">
+    <h2 id="h-dec">Decide: moving to the new addresses</h2>
+    <div class="q"><b>1. How long old addresses keep working</b><p class="rec">Recommended: 12 months for store links; the old API address until 30 days with no traffic.</p><p class="sub">Shorter breaks old emails and Google links sooner.</p></div>
+    <div class="q"><b>2. The day of the move</b><p class="rec">Recommended: a quiet week with no sale or festival.</p><p class="sub">Every cache starts empty and shoppers' bags reset.</p></div>
+    <div class="q"><b>3. Does the console move off frata.vercel.app?</b><p class="rec">Recommended: not now.</p><p class="sub">Moving it re-registers every passkey and webhook.</p></div>
+    <div class="q"><b>4. Spare names</b><p class="rec">Recommended: tell us which you own and keep them.</p><p class="sub">frrata.com, frratamail.com, ekcode.com, frata.in, frata.store. A dropped name can be bought to pose as you.</p></div>
+    <div class="q"><b>5. Where frrata.online is registered</b><p class="rec">Recommended: nameservers to Vercel (step 7).</p><p class="sub">Without it there's no wildcard certificate and the move waits.</p></div>
+    <div class="q"><b>6. Addresses brands gave Razorpay, Search Console, Merchant Center</b><p class="rec">Recommended: we check from Admin, then ask each brand.</p><p class="sub">Skipped, a listing may point at an old address.</p></div>
+    <div class="q"><b>7. The routing token</b><p class="rec">Recommended: no new token. Please confirm.</p><p class="sub">Other options put a token that could repoint any store into the main team.</p></div>
+  </section>
+
+  <section aria-labelledby="h-ppl">
+    <h2 id="h-ppl">People to brief</h2>
+    <ul>
+      <li><b>A CA, before wave 1.</b> Read and sign the GST table in <code>src/domains/tax/rates.ts</code>. Ask about 3304 and 3307: flat 18% there, but talcum, face powder and shaving cream are reported at 5% (unverified).</li>
+      <li><b>A lawyer, before wave 2.</b> For packaged food, supplements, toys and baby, electronics accessories: confirm each list of declarations is complete. Also whether the 2027 e-commerce returns rules apply to your own store.</li>
+      <li><b>A pen tester, before partners use Studio.</b> Studio's door, agent and tools, partner branches, preview links, the Website page's actions, storefront and build keys.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="h-later">
+    <h2 id="h-later">Later, not now</h2>
+    <ul>
+      <li><b>Before partners use Studio:</b> the studio Anthropic workspace with its own key ($300 spend limit suggested), the pen test, passkeys back on.</li>
+      <li><b>Before partners buy credits:</b> the Razorpay billing webhook in Live mode with its nine events, recurring payments on.</li>
+      <li><b>Second and third site:</b> the fleet's token and key in frrata-sites.</li>
+      <li><b>Before partners' code goes live:</b> split frrata-sites into three Pro teams.</li>
+      <li><b>Every 4 days:</b> type the dollar rate in Admin › Money › Dollar rate, or Studio stops.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="h-done">
+    <h2 id="h-done">Already done</h2>
+    <ul>
+      <li>FrrataGit created; both GitHub Apps made and installed, no keys yet.</li>
+      <li>The studio-eval workspace and its key in Vercel; DATABASE_URL_BUILDER.</li>
+      <li>frrata.shop at Hostinger, nameservers at Vercel.</li>
+      <li><b>Please confirm:</b> frrata-sites exists (we only see your main team); you hold frrata.online; the dollar rate typed this week.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="h-next">
+    <h2 id="h-next">What starts when you send each</h2>
+    <ul>
+      <li><b>Steps 1–6</b> → previews and versions for the pilot (S1).</li>
+      <li><b>Step 7 and the 7 answers</b> → the address move, then publish and roll back (S2).</li>
+      <li><b>Step 8</b> → staff Studio works for the pilot.</li>
+      <li><b>CA signs</b> → wave 1. <b>Lawyer confirms</b> → wave 2.</li>
+      <li><b>Workspace, pen test, passkeys</b> → Studio opens to partners, then Frrata by invitation (S3).</li>
+    </ul>
+  </section>
+</div>
+<script>
+(() => {
+  const boxes = [...document.querySelectorAll('input[data-k]')]
+  let saved = {}; try { saved = JSON.parse(localStorage.getItem('owner-steps') || '{}') } catch {}
+  const paint = () => { const n = boxes.filter((b) => b.checked).length; document.getElementById('count').textContent = `${n} of ${boxes.length} done`; document.getElementById('bar').style.width = `${(n / boxes.length) * 100}%` }
+  boxes.forEach((b) => { b.checked = !!saved[b.dataset.k]; b.addEventListener('change', () => { saved[b.dataset.k] = b.checked; try { localStorage.setItem('owner-steps', JSON.stringify(saved)) } catch {} paint() }) })
+  paint()
+})()
+</script>
