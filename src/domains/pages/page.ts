@@ -1,8 +1,8 @@
 import { answerText, boundAnswer, type Bound } from '@/domains/policies/answers'
 import type { PolicyFacts, PolicyPage } from '@/domains/policies/render'
-import { pruneFill, resolveDesign, type RNode } from '@/domains/themes/blocks'
-import { fillableOf } from '@/domains/themes/design-tree'
-import type { Fill, SectionOf } from '@/domains/themes/sections'
+import { pruneFill, resolveDesign, type RNode } from '@/domains/designs/designs'
+import { fillableOf } from '@/domains/designs/design-tree'
+import type { DesignSection, Fill } from '@/domains/designs/fill'
 import { FAQ_DEFAULT, FAQ_ID, TEMPLATES, TEMPLATE_NAMES, type FaqItem, type PageDraft, type PageFill, type PageTemplate } from './templates'
 
 // =============================================================================
@@ -46,7 +46,7 @@ export function resolvePage(template: PageTemplate, fill: Record<string, PageFil
 
 /** A page's words kept only where its template has a block of their kind (the save prunes; resolve ignores). */
 export function prunePage(template: PageTemplate, d: PageDraft): PageDraft {
-  const asSection = { id: 'p', key: 'design', hidden: false, scheme: 'paper', label: '', design: template, fill: themeFill(d.fill) } as SectionOf<'design'>
+  const asSection = { id: 'p', key: 'design', hidden: false, scheme: 'paper', label: '', design: template, fill: themeFill(d.fill) } as DesignSection
   const kept = pruneFill(TEMPLATES[template], asSection).fill as Record<string, PageFill>
   const fill: Record<string, PageFill> = { ...kept }
   if (template === 'faq' && Object.hasOwn(d.fill, FAQ_ID) && d.fill[FAQ_ID]!.kind === 'faq') fill[FAQ_ID] = d.fill[FAQ_ID]!

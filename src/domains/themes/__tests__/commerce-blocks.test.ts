@@ -3,10 +3,9 @@ import { DesignSchema, MAX_LOOPS, designProblems, designsCheck, designsForSave, 
 import { signal_1_4_0 } from '../catalogue/signal/1.4.0'
 import { signal_1_5_0 } from '../catalogue/signal/1.5.0'
 import { themeCheck } from '../check'
-import { cleanFill } from '../clean-images'
 import { readinessOf } from '../readiness'
 import { resolveTheme } from '../resolve'
-import { FillSchema, SectionSchema, type SectionOf } from '../sections'
+import { SectionSchema, type SectionOf } from '../sections'
 import { PageDraftSchema } from '@/domains/pages/templates'
 import { prunePage } from '@/domains/pages/page'
 
@@ -16,7 +15,7 @@ import { prunePage } from '@/domains/pages/page'
 const designs = signal_1_5_0.designs!.map((d) => DesignSchema.parse(d))
 const by = (id: string) => designs.find((d) => d.id === id)!
 const VID = { id: '6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b' }
-const T = '11111111-1111-4111-8111-111111111111', OTHER = '22222222-2222-4222-8222-222222222222'
+const T = '11111111-1111-4111-8111-111111111111'
 const HOST = 'abc.public.blob.vercel-storage.com'
 const photo = (t = T) => ({ base: `https://${HOST}/tenants/${t}/theme/a1b2c3d4-0000-4000-8000-000000000001`, widths: [400], width: 4, height: 5, alt: 'On the bench', decorative: false, focus: null })
 const sec = (design: string, fill: object = {}, extra: object = {}): SectionOf<'design'> => SectionSchema.parse({ id: `d-${design}`, key: 'design', design, fill, ...extra }) as SectionOf<'design'>
@@ -80,6 +79,8 @@ describe('the video rule (architecture blocker 1)', () => {
   })
 })
 
+// The fill's own cases (a grid's 4, a poster's photo) moved with FillSchema and cleanFill to
+// src/domains/designs/__tests__/fill.test.ts (S7a·7).
 describe('the page\'s limits', () => {
   const hero = (i: number) => ({ id: `h${i}`, key: 'hero', layout: 'image', heading: { text: 'x' }, video: VID })
   it(`a Home plays at most ${MAX_LOOPS} loops: the save refuses a 4th, and a look already past it keeps its loops`, () => {
@@ -100,11 +101,6 @@ describe('the page\'s limits', () => {
     const far = sec('the-drop', { date: { kind: 'date', at: '2028-01-01T19:00:00+05:30' } })
     expect(designsForSave(designs, [far], SAVE)).toEqual({ error: 'A drop date can be at most 400 days away. Pick a nearer one.' })
     expect('home' in designsForSave(designs, [sec('the-drop', { date: { kind: 'date', at: '2026-12-01T19:00:00+05:30' } })], SAVE)).toBe(true)
-  })
-  it('a product grid shows the board\'s 4: no count to send', () => {
-    expect(FillSchema.safeParse({ kind: 'product_grid', source: { kind: 'newest' }, count: 24 }).data).toEqual({ kind: 'product_grid', source: { kind: 'newest' } })
-    expect(FillSchema.safeParse({ kind: 'collection_tiles', mode: 'picked', handles: ['a', 'b', 'c', 'd', 'e'] }).success).toBe(false)
-    expect(FillSchema.safeParse({ kind: 'collection_tiles', mode: 'picked', handles: ['a', 'a'] }).success).toBe(false)
   })
 })
 
@@ -127,10 +123,6 @@ describe('themeCheck (architecture 10)', () => {
 })
 
 describe('photos and readiness', () => {
-  it('a poster is a photo: from another shop, the save is refused', () => {
-    expect(cleanFill({ video: { kind: 'video', poster: photo(OTHER) } }, T, HOST)).toBeNull()
-    expect(cleanFill({ video: { kind: 'video', poster: photo() } }, T, HOST)).not.toBeNull()
-  })
   it('says what is missing; only fewer than 2 picks and an undescribed poster block Publish', () => {
     const r = (s: SectionOf<'design'>, cs: [string, boolean][] = []) => readinessOf([s], facts(cs), NOW, Object.fromEntries(designs.map((d) => [d.id, d])))
     expect(r(sec('the-drop')).map((i) => [i.blocks, i.text])).toEqual([[false, 'The drop: set a date for “Drop date”, or it’s left out']])

@@ -191,16 +191,8 @@ describe('impact review (2026-11-11): the save step, version rules, names', () =
 })
 
 
-describe('TS1a: cleanFill and Contact\'s line', () => {
-  it('a page\'s photos are this shop\'s own; its FAQ passes through', async () => {
-    const { cleanFill } = await import('../clean-images')
-    const faq = { kind: 'faq', items: [{ q: 'x', a: 'y' }] }
-    expect(cleanFill({ photo: { kind: 'image', image: photo() }, questions: faq } as never, T, HOST)).not.toBeNull()
-    expect(cleanFill({ photo: { kind: 'image', image: photo(OTHER) } } as never, T, HOST)).toBeNull()
-    expect(cleanFill({ photo: { kind: 'image', image: { ...photo(), base: 'https://evil.example/x' } } } as never, T, HOST)).toBeNull()
-    const productPhoto = { ...photo(), base: photo().base.replace('/theme/', '/products/') }
-    expect(cleanFill({ photo: { kind: 'image', image: productPhoto } } as never, T, HOST)).not.toBeNull()
-  })
+// TS1a's cleanFill case moved with cleanFill to src/domains/designs/__tests__/fill.test.ts (S7a·7).
+describe('TS1a: Contact\'s line', () => {
   it('Contact\'s line left the look (V1: the store\'s content): an old layer\'s line is never carried or resolved', () => {
     const old = { style: 'cobalt', contact: { line: 'We reply on WhatsApp.' } } as never as { style: string }
     expect('contact' in carryOver({ manifest: signal_1_4_0, layer: old }, atelier_1_0_0).layer).toBe(false)

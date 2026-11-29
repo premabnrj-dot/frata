@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { BOUND, BOUND_QUESTION, type Bound } from '@/domains/policies/answers'
-import { DesignSchema, type Design, type DesignInput } from '@/domains/themes/blocks'
-import { BLOCK_ID, FillSchema, blockId, type Fill } from '@/domains/themes/sections'
+import { DesignSchema, type Design, type DesignInput } from '@/domains/designs/designs'
+import { BLOCK_ID, FillSchema, blockId, type Fill } from '@/domains/designs/fill'
 import { HANDLE, MAX_FAQ, type PageTemplate } from './templates-facts'
 
 // =============================================================================

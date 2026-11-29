@@ -15,7 +15,8 @@ export const APP_BUDGET_KB = 150
 // → 176.0, Orders 159.0 → 146.7). Lowered again the same day after the 8-character hashes and the theme faces'
 // stylesheet (each page 0.2–0.4 kB lighter): measured + 2.
 export const APP_PINNED = {
-  '/(console)/console/content/page': 157.6,
+  // Content: 154.3 kB at S7a·7 (the design parts moved out of theme code; 154.6 before) + 2.
+  '/(console)/console/content/page': 156.3,
   '/(console)/console/products/[handle]/page': 177.7,
   '/(console)/console/settings/[section]/page': 150.9,
   '/(console)/console/orders/page': 148.5,

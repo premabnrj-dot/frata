@@ -100,7 +100,7 @@ for (const file of walk('src')) {
 }
 
 // 5. The browser's halves: zod-free all the way down their run-time imports.
-const BROWSER_HALF = /^src\/domains\/.+-facts\.ts$|^src\/domains\/(orders\/print-cap|checkout\/says-online|checkout\/discount-styles|catalogue\/readiness)\.ts$/
+const BROWSER_HALF = /^src\/domains\/.+-facts\.ts$|^src\/domains\/(orders\/print-cap|checkout\/says-online|checkout\/discount-styles|catalogue\/readiness|designs\/design-tree)\.ts$/
 const RUNTIME_IMPORT = /^\s*(?:import|export)\s+(?!type\b)[^'"]*?from\s+['"]([^'"]+)['"]/gm
 const resolveFrom = (from, spec) => {
   const base = spec.startsWith('@/') ? 'src/' + spec.slice(2) : spec.startsWith('.') ? join(from, '..', spec).replaceAll('\\', '/') : null
