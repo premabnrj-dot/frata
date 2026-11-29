@@ -12,8 +12,8 @@ import type { SectionKey } from './sections'
 export const ALL_SECTION_SCHEMES = ['paper', 'tint', 'ink', 'signal'] as const
 export type SectionScheme = (typeof ALL_SECTION_SCHEMES)[number]
 export const SECTION_SCHEMES: readonly SectionScheme[] = ['paper', 'tint', 'ink']
-/** A link inside the shop only: never an outside URL (spec § Sections rules). */
-export const SHOP_PATH = /^\/(?:|products|products\/[a-z0-9-]{1,80}|collections\/[a-z0-9-]{1,80}|policies\/(?:shipping|returns|privacy|terms|contact)|pages\/[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?)$/
+/** A link inside the shop only: its one home is content/paths.ts (S7a·2); the section library keeps the name. */
+export { SHOP_PATH } from '../content/paths'
 export const SOURCE_KEYS = ['newest', 'best_sellers', 'collection', 'under_price', 'on_sale', 'back_in_stock'] as const
 export const ALL_PRODUCT_LAYOUTS = ['grid', 'rail', 'tabs'] as const
 export type ProductLayout = (typeof ALL_PRODUCT_LAYOUTS)[number]
