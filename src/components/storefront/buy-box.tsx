@@ -13,6 +13,7 @@ import { paise } from '@/domains/money/paise'
 import { Photo, type PhotoData } from './photo'
 import { Swatch, type SwatchColour, type SwatchImage } from './swatch'
 import { bag, openBag } from './bag-store'
+import { seed } from './bag-seed'
 import { fill } from './fill'
 import type { BuyWords } from './words'
 import { CloseMark } from './close-mark'
@@ -90,6 +91,10 @@ export function BuyBox(p: BuyBoxProps) {
     if (missing >= 0) { setNote(fill(p.w.pick, { option: p.options[missing]!.toLowerCase() })); sizesRef.current?.querySelector('button')?.focus(); return }
     if (a && !a.canBuy) { setNote(p.w.soldOutPick); return }
     if (!p.live || !v) { setNote(p.w.preview); return }
+    performance.mark('frrata:add-to-bag:start')
+    const img = (colour ? p.images.find((x) => x.optionValue === colour) : null) ?? p.images[0]
+    seed.put({ variantId: v.id, handle: '', title: p.title, options: p.options, values: picked as string[], image: img ? { base: img.base, widths: img.widths } : null, unitPrice: v.price, compareAt: v.compareAt, requested: 1, qty: 1,
+      kind: a?.kind === 'preorder' || a?.kind === 'made_to_order' ? a.kind : 'in_stock', shipsBy: v.shipsBy, leadMinDays: v.leadMinDays, leadMaxDays: v.leadMaxDays, problem: null })
     bag.add(v.id, 1, 'shop')
     setNote(null)
     openBag(v.id)
