@@ -304,5 +304,11 @@
     "rule": "W2",
     "text": "Beauty, personal care and wellness products can be returned only unopened",
     "why": "The returns page's legal sentence, moved unchanged from src/domains/policies/render.ts (shopper-facing and legal, outside N3's scope) into its category pack (plan 2026-11-23-c1-category-packs); the policies keep their wording"
+  },
+  {
+    "file": "src/domains/content/menus-facts.ts",
+    "rule": "W2",
+    "text": "More than 7 top items: shoppers find fewer faster.",
+    "why": "moved unchanged (S7a): menuWarnings' sentence from themes/site-facts.ts; a refactor does not edit words"
   }
 ]

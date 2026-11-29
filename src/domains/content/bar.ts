@@ -1,6 +1,6 @@
 import { entryState, type Dated } from './schedule'
 import type { BarValue, MenuKey, StoreContent } from './kinds'
-import type { MenuItem } from '../themes/site'
+import type { MenuItem } from './menus-facts'
 
 // =============================================================================
 // FILE: src/domains/content/bar.ts — THE ONE ORDER RULE for the store's announcement bar (owner decision 7, spec

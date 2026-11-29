@@ -1,7 +1,5 @@
 import { z } from 'zod'
-import { ICON_NAMES } from '../icons/names'
-import { shopPath } from './sections'
-import { ICON_LIBRARIES, ICON_STROKES, MENU_LIMITS, type MenuItem, PALETTE_ROLES, type Palette, type PaletteRole, SITE_DEFAULTS, type SiteSettings, TEXT_STYLES, type TextStyleKey, paletteProblem } from './site-facts'
+import { ICON_LIBRARIES, ICON_STROKES, PALETTE_ROLES, type Palette, type PaletteRole, SITE_DEFAULTS, type SiteSettings, TEXT_STYLES, type TextStyleKey, paletteProblem } from './site-facts'
 import type { Hex } from './types'
 
 // =============================================================================
@@ -30,16 +28,8 @@ export const SiteSchema = z.object({
 }).partial()
 
 // ── Menus ───────────────────────────────────────────────────────────────────────────────────────────────────────
-const item: z.ZodType<MenuItem> = z.lazy(() => z.object({
-  id: z.string().regex(/^[a-z0-9-]{1,40}$/), label: z.string().trim().min(1).max(MENU_LIMITS.label), link: shopPath,
-  icon: z.enum(ICON_NAMES).nullable().default(null), children: z.array(item).max(MENU_LIMITS.items).default([]),
-}) as z.ZodType<MenuItem>)
-const depthOk = (xs: MenuItem[], d = 1): boolean => xs.every((x) => (x.children.length ? d < MENU_LIMITS.depth && depthOk(x.children, d + 1) : true))
-export const MenusSchema = z.object({
-  main: z.array(item).max(MENU_LIMITS.items).refine((xs) => depthOk(xs), 'At most 3 levels').nullable(),
-  footer: z.array(item).max(MENU_LIMITS.items).refine((xs) => xs.every((x) => !x.children.length), 'One level').nullable(),
-  tabs: z.array(item).max(MENU_LIMITS.tabs).refine((xs) => xs.every((x) => !x.children.length && x.icon), 'Each tab needs an icon and no sub-items').nullable(),
-}).partial()
+// MenusSchema moved to src/domains/content/menus.ts (S7a·5); re-exported for theme code.
+export { MenusSchema } from '../content/menus'
 
 // ── Reading a stored layer ──────────────────────────────────────────────────────────────────────────────────────
 /** A stored layer's site settings, part by part: a part this build can't read drops only itself (as readSettings). */

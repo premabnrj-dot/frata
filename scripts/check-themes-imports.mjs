@@ -69,10 +69,6 @@ export const PREVIEW_PAGES = [
 
 /** Files that still import theme code, each with the S7a task that moves it off. Only ever shrinks. */
 export const ALLOW = [
-  ['src/domains/content/kinds.ts', 'S7a·2, ·5, ·6 paths, menus, json bytes'],
-  ['src/domains/storefront-api/2026-12/content-map.ts', 'S7a·2, ·5 paths, menus'],
-  ['src/domains/content/bar.ts', 'S7a·5 menus'],
-  ['src/app/(console)/console/content/_components/menus.tsx', 'S7a·5 menus'],
   ['src/domains/pages/page.ts', 'S7a·7 design parts'],
   ['src/domains/pages/templates.ts', 'S7a·7 design parts'],
   ['src/domains/pages/__tests__/pages.test.ts', 'S7a·7 design parts'],
@@ -89,7 +85,7 @@ export const ALLOW = [
   ['src/components/storefront/pages.tsx', 'S7a·12 HomeView, CollectionTop, Href'],
   ['src/lib/queries/storefront.ts', 'S7a·13 look block to shop-look'],
   ['src/app/(console)/console/settings/[section]/page.tsx', 'S7a·14 seam look reads'],
-  ['src/app/(console)/console/content/page.tsx', 'S7a·5, ·9, ·14 menus, page store, seam look reads'],
+  ['src/app/(console)/console/content/page.tsx', 'S7a·9, ·14 page store, seam look reads'],
   ['src/lib/queries/catalogue.ts', 'S7a·14 seam extras'],
   ['src/lib/email/order-sender.ts', 'S7a·15 seam colours'],
   ['src/lib/email/preview.ts', 'S7a·15 seam colours'],

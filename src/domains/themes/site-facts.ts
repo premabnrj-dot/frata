@@ -7,7 +7,6 @@
 
 import { ON_COLOUR } from './catalogue/kit'
 import { contrast } from './contrast'
-import type { IconName } from '../icons/names'
 import type { Hex, Scheme } from './types'
 
 /** The six colour roles every shop has (names a merchant reads; none can be removed). */
@@ -76,22 +75,8 @@ export function textOf(site: SiteSettings, k: TextStyleKey): TextStyle {
   const t = { ...TEXT_DEFAULTS[k], ...site.text[k] }
   return { ...t, desk: clampSize(k, t.desk), phone: clampSize(k, t.phone) }
 }
-export type MenuItem = { id: string; label: string; link: string; icon: IconName | null; children: MenuItem[] }
-export type Menus = { main: MenuItem[] | null; footer: MenuItem[] | null; tabs: MenuItem[] | null }
-/** Limits (Baymard 2026: subdivide past ~10; Shopify: 3 levels). */
-export const MENU_LIMITS = { depth: 3, items: 12, tabs: 5, label: 40 } as const
-/** The menus a shop shows: what the merchant made, else the ones made from its collections (as before menus). */
-export function menusOf(set: Partial<Menus> | undefined, collections: { handle: string; title: string }[]): Menus {
-  const fromCollections: MenuItem[] = [{ id: 'shop-all', label: 'Shop all', link: '/products', icon: null, children: [] },
-    ...collections.slice(0, 5).map((c) => ({ id: `c-${c.handle}`.slice(0, 40), label: c.title.slice(0, MENU_LIMITS.label), link: `/collections/${c.handle}`, icon: null, children: [] }))]
-  return { main: set?.main ?? fromCollections, footer: set?.footer ?? null, tabs: set?.tabs ?? null }
-}
-/** Soft warnings while editing (never refusals): long menus overwhelm shoppers (Baymard 2026). */
-export function menuWarnings(xs: MenuItem[]): string[] {
-  const out: string[] = []
-  if (xs.length > 7) out.push('More than 7 top items: shoppers find fewer faster.')
-  for (const x of xs) if (x.children.length > 10) out.push(`${x.label} has more than 10 items: split it.`)
-  return out
-}
+// The menus' shape, limits and soft warnings moved to src/domains/content/menus-facts.ts (S7a·5); re-exported so theme
+// code keeps its imports.
+export * from '../content/menus-facts'
 /** Site settings the merchant hasn't changed from the defaults: stored as absent, so trying another theme loses nothing. */
 export const siteIsDefault = (x: SiteSettings) => !x.palette && !Object.keys(x.text).length && x.icons.library === SITE_DEFAULTS.icons.library && x.icons.stroke === SITE_DEFAULTS.icons.stroke

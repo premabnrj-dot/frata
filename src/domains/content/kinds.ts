@@ -1,8 +1,8 @@
 import { z } from 'zod'
 import { ICON_NAMES } from '../icons/names'
 import { SHOP_PATH } from './paths'
-import { MENU_LIMITS, MenusSchema, type MenuItem } from '../themes/site'
-import { layerBytes } from '../themes/layer'
+import { MENU_LIMITS, MenusSchema, type MenuItem } from './menus'
+import { jsonBytes } from './json-bytes'
 import { plainText } from './plain-text'
 import { BAR_SCHEMES, BAR_TEXT_MAX, CONTACT_KEY, CONTACT_MAX, MAX_MENU_ITEMS, MENU_KEYS, type MenuKey } from './kinds-facts'
 
@@ -53,7 +53,7 @@ export function menuForSave(key: MenuKey, raw: unknown): { ok: true; value: Menu
   if (count(p.data) > MAX_MENU_ITEMS) return { ok: false, why: `A menu holds up to ${MAX_MENU_ITEMS} links in all.` }
   const all = ids(p.data)
   if (new Set(all).size !== all.length) return { ok: false, why: 'Two links share an id. Reload the page.' }
-  if (layerBytes(p.data) > MAX_VALUE_BYTES) return { ok: false, why: 'This menu is too long. Remove some links.' }
+  if (jsonBytes(p.data) > MAX_VALUE_BYTES) return { ok: false, why: 'This menu is too long. Remove some links.' }
   return { ok: true, value: p.data }
 }
 
