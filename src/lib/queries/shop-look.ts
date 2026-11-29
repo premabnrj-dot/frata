@@ -11,8 +11,8 @@ import { shopCached } from './storefront'
 // shop* is the shop's cached look: its entry through shopCached (storefront.ts, the one cache wrapper: tenant first in
 // key and tags), and the two caches check:tenant 6d allows here by key and tag, the withdrawn list and a revision's
 // body. preview* is the merchant's own previews, uncached. Theme Studio TS0a: the same candidates rule
-// (publishCandidates) and liveOf for both. refreshThemeVersions (every shop's purge) stays in storefront.ts: nothing
-// a Builder's preview imports from here may purge every shop's look.
+// (publishCandidates) and liveOf for both. refreshThemeVersions (the global `themes` purge) stays in storefront.ts, and
+// check:tenant 6d keeps revalidateTag out of this module, which a Builder's preview imports.
 
 export type StoredLook = { revisionId: string; themeKey: string; themeVersion: string; styleKey: string; settings: unknown }
 const stored = (r: Revision | null): StoredLook | null => (r ? { revisionId: r.id, themeKey: r.themeKey, themeVersion: r.themeVersion, styleKey: r.styleKey, settings: r.settings } : null)
