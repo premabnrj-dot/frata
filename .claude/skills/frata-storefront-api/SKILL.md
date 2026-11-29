@@ -2,7 +2,7 @@
 name: frata-storefront-api
 description: Use when adding or changing anything the Storefront API answers (api.frrata.shop, src/app/api/storefront, src/lib/storefront-api, src/domains/storefront-api), a storefront key, a module's API resource, the API host's routing, caching or firewall, or a field a partner's website reads - to keep the one door, the two trees, closed schemas, no merchant cost, additive versions and purges by tag.
 metadata:
-  version: 2.8.1
+  version: 2.8.2
   owner: owner
   verified: 2026-11-22
   decisions: [ADR-0002, ADR-0003, ADR-0014, ADR-0018]
@@ -29,7 +29,7 @@ on Frrata's host (ADR-0014). Spec `docs/specs/2026-11-11-storefront-api.md`; pla
    drafts through the preview loaders (the shop through its purged 60 s settings entry), the catalogue from the shared 15 s draft entry (`draftCatalogue`), `private, no-store`, CORS only to the shop's website or `http://localhost:<port>`)
    and `frs_pub_` keys to `k/` (cached copies, `revalidate = 3600`, `generateStaticParams = () => []`). **A cached route
    never reads the request** (a header read is a runtime error, and anything per caller would be served to everyone):
-   CORS there is a static `*`. Search is the one dynamic live route (varies by `q`; `public, s-maxage=60`). `check:api`
+   CORS there is a static `*`. Search is the one dynamic live route (varies by `q`; `public, s-maxage=60, stale-while-revalidate=300`). A live 200 carries an explicit `public, max-age=60, s-maxage=3600, stale-while-revalidate=86400` (`request.ts`; refusals carry none). `check:api`
    holds it; `scripts/verify/api-isr.mjs` proves it under `next start`. **The third tree, `h/`** (G·2; ADR-0018's
    build-key amendment): a `frs_build_` key in the `Frrata-Key` header, never a path. The first versioned rewrite sends
    ANY request carrying the header to `h/` (keyless paths, `/<v>/<resource>`), and every other versioned rewrite has

@@ -56,6 +56,9 @@ try {
   expect(a.status === 200 && JSON.parse(a.body).legal?.legalName === 'ISR Proof LLP', `live shop answered ${a.status} ${a.body.slice(0, 120)}`)
   expect(b.headers['x-nextjs-cache'] === 'HIT', `second live read was ${b.headers['x-nextjs-cache']}, not a HIT`)
   expect(a.headers['access-control-allow-origin'] === '*' && !a.headers['set-cookie'], 'live read: CORS * and no cookie')
+  // Speed plan 2·6: an explicit header, kept by Next and the CDN (a hit carries it too).
+  const LIVE_CC = 'public, max-age=60, s-maxage=3600, stale-while-revalidate=86400'
+  expect(a.headers['cache-control'] === LIVE_CC && b.headers['cache-control'] === LIVE_CC, `live Cache-Control was "${a.headers['cache-control']}" then "${b.headers['cache-control']}", not "${LIVE_CC}"`)
   // Next 15.5 keeps a cached route's copy under .next/server/route-cache/APP_ROUTE/<build>/$/<path>.meta.
   const find = (dir) => { try { return readdirSync(dir).flatMap((n) => { const p = join(dir, n); return statSync(p).isDirectory() ? find(p) : p.endsWith(`k/${live}/shop.meta`) ? [p] : [] }) } catch { return [] } }
   const meta = find('.next/server')[0]
