@@ -72,8 +72,6 @@ export const ALLOW = [
   ['src/components/storefront/card.tsx', 'S7a·12 Href'],
   ['src/components/storefront/product-stories.tsx', 'S7a·12 Href'],
   ['src/components/storefront/pages.tsx', 'S7a·12 HomeView, CollectionTop, Href'],
-  ['src/app/(console)/console/preview/[[...path]]/page.tsx', 'S7a·16 seam preview'],
-  ['src/app/(lookpreview)/console/studio-preview/[[...path]]/page.tsx', 'S7a·16 seam preview'],
   ['src/lib/admin/today.ts', 'S7a·17 theme-today'],
   ['src/components/storefront/__tests__/sections-guard.test.ts', 'S7a·18 moves into sections/__tests__/'],
   ['src/domains/__tests__/browser-halves.test.ts', 'S7a·18 theme pairs to themes/__tests__/'],

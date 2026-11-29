@@ -16,11 +16,13 @@
 //   role-list  an array naming 'builder' beside a member role, outside roles.ts (and team.ts: the PARTNER's roles)
 //   set-role   SET ROLE, RESET ROLE or set_config('role' in src (a Builder connects as its own login, never switches)
 //   role-eq    a member-role === / !== outside the files frozen in ROLE_EQ (a ratchet: a new one is a capability)
-//   preview    the store preview's data imports are the shopper read modules (it runs as frata_app for a Builder)
+//   preview    the store preview's data imports and re-exports, relative ones resolved, are the shopper read modules (it
+//              runs as frata_app for a Builder; scripts/lib/preview-pin.mjs)
 // Comment lines are skipped, so this header never trips the gate.
 // =============================================================================
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
+import { code, previewImportProblems } from './lib/preview-pin.mjs'
 
 const ROOT = process.cwd()
 const DOORS = new Set(JSON.parse(readFileSync(join(ROOT, 'scripts/builder-doors.json'), 'utf8')).files)
@@ -34,18 +36,7 @@ const ROLE_EQ = new Set([
   'src/lib/admin/partner-passkeys.ts', 'src/lib/db/platform.ts', 'src/lib/email/notice-sender.ts', 'src/domains/tenancy/roles.ts',
   'src/app/(console)/console/layout.tsx', 'src/app/(console)/console/apps/true_profit/page.tsx', 'src/lib/queries/settings.ts',
 ])
-/** The store preview runs as frata_app for a Builder (owner 2026-11-15, question 5): its data imports are pinned to the
- *  shopper read modules, so a new import there (lanes A and B change this path) is a decision, not a drift. */
-// + V3b K7: Studio's preview admits a Builder through requireStudio and runs the same shopper read path with Studio's store.
-const PREVIEW_FILES = ['src/app/(console)/console/preview/[[...path]]/page.tsx', 'src/components/storefront/preview-body.tsx', 'src/app/(lookpreview)/console/studio-preview/[[...path]]/page.tsx']
-// '@/lib/queries/content' (lane B, V1): previewContent reads site_content only — the bars, menus and Contact line
-// shoppers see; no shopper, order or cost column.
-// '@/lib/queries/shop-look' (S7a·13, the plan's security review as sign-off): the shop's look block moved out of
-// storefront.ts; previewLook reads the live look's revision body and the platform's withdrawn versions only — no
-// shopper, order or cost column. The pinned files import only the named previewLook from it (checked below), and
-// check:tenant 6d keeps revalidateTag out of the module. (refreshThemeVersions stays in storefront.ts, which is itself
-// admitted above, so a purge is as reachable from a preview as it was before; this pin does not claim otherwise.)
-const PREVIEW_DATA = new Set(['@/lib/queries/storefront', '@/lib/queries/shop-look', '@/lib/queries/pages', '@/lib/queries/content', '@/lib/queries/videos', '@/lib/themes/manifests', '@/lib/themes/page-look', '@/lib/themes/sample', '@/lib/auth/require-capability', '@/lib/db/actor', '@/lib/studio/with-studio'])
+// The store preview's pin (PREVIEW_FILES, PREVIEW_DATA, relative paths resolved, re-exports read): scripts/lib/preview-pin.mjs.
 const ACTOR_IMPORTERS = new Set(['src/lib/auth/require-capability.ts', 'src/lib/queries/builder.ts', 'src/lib/studio/as-turn.ts', 'src/lib/studio/advance.ts', 'src/lib/studio/with-studio.ts', ...DOORS])
 
 function walk(dir, out = []) {
@@ -56,7 +47,6 @@ function walk(dir, out = []) {
   }
   return out
 }
-const code = (text) => text.split('\n').map((l) => (/^\s*(\/\/|\*|\/\*)/.test(l) ? '' : l.replace(/\s\/\/.*$/, ''))).join('\n')
 
 const failures = []
 for (const abs of walk(join(ROOT, 'src'))) {
@@ -87,13 +77,7 @@ for (const abs of walk(join(ROOT, 'src'))) {
       if (from !== '@/lib/queries/builder' && from !== '@/lib/db/actor') failures.push(`${file}  builder: a Builder file imports ${from} (only @/lib/queries/builder and the Actor's type)`)
     }
   }
-  if (PREVIEW_FILES.includes(file)) {
-    for (const m of text.matchAll(/^import\s+(type\s+)?[\s\S]*?from\s+['"](@\/lib\/[^'"]+)['"]/gm)) {
-      if (!m[1] && !PREVIEW_DATA.has(m[2])) failures.push(`${file}  preview: imports ${m[2]} — a Builder sees this page as frata_app; read only through the shopper read modules`)
-      // shop-look also exports previewRevision (drafts, for the member's own theme preview): a pinned file takes previewLook only.
-      if (!m[1] && m[2] === '@/lib/queries/shop-look' && !/^import\s*\{\s*previewLook\s*\}\s*from/.test(m[0])) failures.push(`${file}  preview: imports more than the named previewLook from @/lib/queries/shop-look (previewRevision reads drafts)`)
-    }
-  }
+  failures.push(...previewImportProblems(file, readFileSync(abs, 'utf8')))
   if (file === 'src/lib/queries/builder.ts') {
     for (const m of text.matchAll(/export (?:async )?function (\w+)[^{]*\{([\s\S]*?)\n\}/g)) {
       if (!/\bwithActor\(/.test(m[2])) failures.push(`${file}  asserts: ${m[1]} does not open its transaction through withActor(`)
