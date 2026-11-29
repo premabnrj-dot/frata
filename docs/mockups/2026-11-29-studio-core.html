@@ -1,0 +1,855 @@
+<title>Studio core plan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&family=Cormorant+Garamond:wght@600&display=swap">
+<style>
+/* Layout: a sticky section nav over one long proposal page (frata-planning § Step 4: In short, Audit, What to take,
+   the model, then the screens, Your calls last). Screens are working prototypes in device frames, drawn in Neel
+   (console, Studio) with a store's own colours inside previews. Notes sit outside the screens (Rule 0). */
+:root {
+  --g0:#FFFFFF; --g25:#FBFAF9; --g50:#F6F5F3; --g100:#EEEDEA; --g200:#E3E1DD; --g300:#CFCCC7; --g400:#A29D97;
+  --g500:#8F8A84; --g600:#67625C; --g700:#4D4944; --g800:#34312E; --g900:#22201E; --g950:#171615;
+  --n50:#EEF0FD; --n100:#E0E3FB; --n200:#C3C9F6; --n500:#4C57D6; --n600:#3A44C2; --n700:#2F37A3;
+  --ok-bg:#E7F5EC; --ok-fg:#1A6B43; --ok-dot:#2F9E62; --warn-bg:#FDF3DC; --warn-fg:#85500B; --warn-dot:#D98E1A;
+  --bad-bg:#FDECEC; --bad-fg:#A82828; --bad-dot:#DC3B3B; --info-bg:#E8F1FD; --info-fg:#1F5BA8;
+  --neu-bg:#F1F0EE; --neu-fg:#57524D; --neu-dot:#8F8A84;
+  --page:var(--g0); --side:var(--g25); --surface:var(--g0); --sunk:var(--g50); --line:var(--g200); --line-soft:var(--g100);
+  --text:var(--g950); --text-2:var(--g600); --text-3:var(--g500);
+  --action:var(--n600); --action-text:#fff; --link:var(--n700); --focus:var(--n500); --select:var(--n50);
+  --e1:0 1px 2px rgba(23,22,21,.06); --e2:0 8px 24px -6px rgba(23,22,21,.14); --e3:0 24px 48px -12px rgba(23,22,21,.28);
+  --scrim:rgba(23,22,21,.42);
+  --code-bg:#171615; --code-fg:#E8E5E1; --code-dim:#8F8A84; --code-add:#7FD3A6;
+  --haldi:#F2B233; --haldi-soft:#FBEFD2; --indigo-soft:#DCE3F5; --illo-line:#1C1917; --illo-paper:#FFFFFF;
+  --shop-bg:#FAF6EF; --shop-ink:#2B1B14; --shop-accent:#8C1D2C; --shop-soft:#EADFCF; --shop-on:#FFF8EC;
+  --font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif; --mono:'JetBrains Mono',ui-monospace,Menlo,monospace;
+  --serif:'Cormorant Garamond',Georgia,serif;
+  --fast:120ms; --base:200ms; --slow:320ms;
+  --standard:cubic-bezier(.2,0,0,1); --entrance:cubic-bezier(0,0,0,1); --exit:cubic-bezier(.3,0,1,1);
+  --spring:linear(0, 0.13 6%, 0.5 16%, 0.86 28%, 1.02 40%, 1.04 50%, 1.01 66%, 1);
+  --snap:linear(0, 0.16 6%, 0.55 16%, 0.88 30%, 0.98 46%, 1);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --g0:#141312; --g25:#191817; --g50:#1F1E1C; --g100:#272523; --g200:#302E2B; --g300:#3D3A37; --g400:#5A5652;
+  --g500:#7A756F; --g600:#A39E98; --g700:#C2BDB7; --g800:#D9D5D0; --g900:#E8E5E1; --g950:#F3F1EE;
+  --n50:#1C1F3D; --n100:#232854; --n200:#3A3F7A; --n500:#8A93F0; --n600:#7C86EE; --n700:#A3ABF5;
+  --ok-bg:#12291C; --ok-fg:#7FD3A6; --warn-bg:#33270B; --warn-fg:#F2C14E; --bad-bg:#3A1617; --bad-fg:#F59A9C;
+  --info-bg:#132341; --info-fg:#9DC0F7; --neu-bg:#272523; --neu-fg:#C2BDB7; --action-text:#0E0F24; --scrim:rgba(0,0,0,.6);
+  --code-bg:#0C0B0B; --haldi:#D9A440; --haldi-soft:#3A3018; --indigo-soft:#222B44; --illo-line:#EDEAE6; --illo-paper:#1C1917;
+  color-scheme:dark } }
+:root[data-theme="dark"] {
+  --g0:#141312; --g25:#191817; --g50:#1F1E1C; --g100:#272523; --g200:#302E2B; --g300:#3D3A37; --g400:#5A5652;
+  --g500:#7A756F; --g600:#A39E98; --g700:#C2BDB7; --g800:#D9D5D0; --g900:#E8E5E1; --g950:#F3F1EE;
+  --n50:#1C1F3D; --n100:#232854; --n200:#3A3F7A; --n500:#8A93F0; --n600:#7C86EE; --n700:#A3ABF5;
+  --ok-bg:#12291C; --ok-fg:#7FD3A6; --warn-bg:#33270B; --warn-fg:#F2C14E; --bad-bg:#3A1617; --bad-fg:#F59A9C;
+  --info-bg:#132341; --info-fg:#9DC0F7; --neu-bg:#272523; --neu-fg:#C2BDB7; --action-text:#0E0F24; --scrim:rgba(0,0,0,.6);
+  --code-bg:#0C0B0B; --haldi:#D9A440; --haldi-soft:#3A3018; --indigo-soft:#222B44; --illo-line:#EDEAE6; --illo-paper:#1C1917;
+  color-scheme:dark }
+* { box-sizing:border-box } [hidden] { display:none !important }
+html { scroll-padding-top:64px; scroll-behavior:smooth }
+body { background:var(--page); color:var(--text); font:400 14px/20px var(--font); margin:0;
+  padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); padding-block:0 64px }
+h1,h2,h3,h4,p { margin:0 } h1,h2,h3 { text-wrap:balance }
+button, input, select, textarea { font:inherit; color:inherit } button { cursor:pointer }
+:focus-visible { outline:2px solid var(--focus); outline-offset:2px }
+.num { font-variant-numeric:tabular-nums } .mono { font-family:var(--mono); font-size:12px }
+svg.i { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; flex:none }
+.doc { max-width:1280px; margin:0 auto }
+.head { padding:28px 0 14px; display:grid; gap:8px } .head h1 { font:600 26px/32px var(--font) } .head p { color:var(--text-2); max-width:76ch }
+body::before { content:""; position:fixed; inset:0 0 auto; height:env(safe-area-inset-top, 0px); z-index:10; background:var(--page) }
+nav.top { position:sticky; top:env(safe-area-inset-top, 0px); z-index:9; background:var(--page); border-bottom:1px solid var(--line); display:flex; gap:4px; overflow-x:auto; padding:8px 0; margin-bottom:8px }
+nav.top a { color:var(--text-2); text-decoration:none; padding:5px 10px; border-radius:999px; white-space:nowrap; font-size:13px }
+nav.top a:hover { background:var(--sunk); color:var(--text) }
+section.s { padding:28px 0 8px; display:grid; gap:14px; min-width:0 }
+section.s > h2 { font:600 20px/26px var(--font) }
+.note { color:var(--text-2); max-width:78ch }
+h3 { font:600 15px/22px var(--font) }
+.tw { overflow-x:auto; border:1px solid var(--line); border-radius:12px }
+table { border-collapse:collapse; width:100%; min-width:680px }
+th, td { text-align:left; vertical-align:top; padding:10px 12px; border-bottom:1px solid var(--line-soft) }
+th { background:var(--sunk); font:500 12.5px/18px var(--font); color:var(--text-2) }
+tr:last-child td { border-bottom:0 } td b { font-weight:600 }
+.cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:12px }
+.card { border:1px solid var(--line); border-radius:12px; padding:14px 16px; display:grid; gap:6px; align-content:start; background:var(--surface); min-width:0 }
+.card p { color:var(--text-2) } .card .src { font-size:12px; color:var(--text-3) }
+.take { color:var(--ok-fg); font-weight:500 } .skip { color:var(--bad-fg); font-weight:500 }
+.chip { display:inline-flex; align-items:center; gap:6px; border-radius:999px; padding:2px 9px; font:500 12px/18px var(--font); white-space:nowrap; background:var(--neu-bg); color:var(--neu-fg) }
+.chip::before { content:""; width:6px; height:6px; border-radius:50%; background:var(--neu-dot) }
+.chip.ok { background:var(--ok-bg); color:var(--ok-fg) } .chip.ok::before { background:var(--ok-dot) }
+.chip.warn { background:var(--warn-bg); color:var(--warn-fg) } .chip.warn::before { background:var(--warn-dot) }
+.chip.bad { background:var(--bad-bg); color:var(--bad-fg) } .chip.bad::before { background:var(--bad-dot) }
+.chip.info { background:var(--info-bg); color:var(--info-fg) } .chip.info::before { background:var(--info-fg) }
+.tag { display:inline-flex; border:1px solid var(--line); border-radius:6px; padding:1px 7px; font-size:12px; color:var(--text-2); white-space:nowrap }
+.btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:36px; padding:0 14px; border-radius:8px; border:1px solid var(--g300); background:var(--surface); color:var(--text); font-weight:500; box-shadow:var(--e1); white-space:nowrap; text-decoration:none }
+.btn.pri { background:var(--action); border-color:var(--action); color:var(--action-text) }
+.btn.sm { min-height:30px; padding:0 10px; font-size:13px }
+.btn.ghost { border-color:transparent; box-shadow:none; background:none; color:var(--text-2) }
+.btn.danger { color:var(--bad-fg) }
+.big { font:600 28px/32px var(--font); font-variant-numeric:tabular-nums }
+.figs { display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:12px }
+.figs div { border-top:2px solid var(--text); padding-top:8px; display:grid; gap:2px } .figs span { color:var(--text-2); font-size:13px }
+.ctrl { display:flex; flex-wrap:wrap; gap:6px; align-items:center }
+.ctrl .lab { font-size:12px; color:var(--text-3); margin-right:2px }
+.ctrl button { border:1px solid var(--line); background:var(--surface); border-radius:999px; padding:4px 11px; font-size:12.5px; min-height:30px }
+.ctrl button[aria-pressed="true"] { background:var(--text); color:var(--page); border-color:var(--text) }
+.two { display:grid; grid-template-columns:minmax(0,1fr) minmax(240px, 300px); gap:20px; align-items:start }
+@media (max-width:980px) { .two { grid-template-columns:minmax(0,1fr) } }
+ol.steps, ul.steps { margin:0; padding-left:20px; display:grid; gap:6px; color:var(--text-2) } ol.steps b, ul.steps b { color:var(--text); font-weight:500 }
+.diag { border:1px solid var(--line); border-radius:12px; padding:16px; overflow-x:auto; background:var(--surface) }
+.diag svg { display:block; min-width:720px; width:100%; height:auto }
+.diag text { font-family:var(--font); fill:var(--text) } .diag .t2 { fill:var(--text-2) }
+
+/* device frame */
+.frame { border:1px solid var(--line); border-radius:14px; overflow:hidden; box-shadow:var(--e2); position:relative; min-width:0; margin:0 auto; width:100%; transition:width var(--slow) var(--standard); background:var(--page) }
+.frame[data-view="phone"] { width:390px; max-width:100% }
+.ov { position:absolute; inset:0; background:var(--scrim); display:grid; place-items:center; padding:16px; z-index:5; opacity:0; visibility:hidden; transition:opacity var(--base) var(--standard), visibility 0s var(--base) }
+.ov.open { opacity:1; visibility:visible; transition-delay:0s }
+.dlg { background:var(--surface); border-radius:16px; box-shadow:var(--e3); width:min(440px, 100%); max-height:100%; overflow:auto; display:grid; opacity:0; transform:scale(.97); transition:opacity var(--base) var(--exit), transform var(--base) var(--exit) }
+.ov.open .dlg { opacity:1; transform:none; transition-timing-function:var(--entrance) }
+.frame[data-view="phone"] .ov { place-items:end stretch; padding:0 }
+.frame[data-view="phone"] .dlg { width:100%; border-radius:16px 16px 0 0; transform:translateY(100%); opacity:1 }
+.frame[data-view="phone"] .ov.open .dlg { transform:none; transition:transform var(--slow) var(--spring) }
+.dh { display:flex; gap:12px; align-items:center; padding:18px 18px 6px } .dh h4 { font:600 16px/24px var(--font); flex:1 }
+.db { padding:8px 18px 14px; display:grid; gap:12px } .df { display:flex; gap:8px; justify-content:flex-end; padding:12px 18px 18px; flex-wrap:wrap }
+.frame[data-view="phone"] .df .btn { flex:1 }
+.x { width:32px; height:32px; border:0; background:none; border-radius:8px; display:grid; place-items:center; color:var(--text-2) } .x:hover { background:var(--sunk) }
+.f { display:grid; gap:5px; min-width:0 } .f label, .f .l { font:500 13px/18px var(--font) }
+.inp { border:1px solid var(--g300); border-radius:8px; padding:0 10px; width:100%; background:var(--surface); min-height:40px; min-width:0 }
+textarea.inp { padding:8px 10px; min-height:72px; resize:vertical }
+.inp:focus { outline:none; border-color:var(--focus); box-shadow:0 0 0 3px var(--n100) }
+.row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px }
+.sw { width:34px; height:20px; border-radius:10px; border:0; background:var(--g300); position:relative; flex:none; transition:background var(--fast) var(--standard) }
+.sw::after { content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff; transition:transform var(--base) var(--snap) }
+.sw[aria-checked="true"] { background:var(--action) } .sw[aria-checked="true"]::after { transform:translateX(14px) }
+.toast { position:absolute; left:50%; bottom:16px; transform:translate(-50%, 12px); background:var(--g950); color:var(--g0); border-radius:10px; padding:9px 14px; display:flex; gap:8px; align-items:center; font-size:13px; box-shadow:var(--e3); opacity:0; transition:opacity var(--base) var(--exit), transform var(--base) var(--exit); z-index:4; white-space:nowrap; max-width:calc(100% - 24px); pointer-events:none }
+.toast.on { opacity:1; pointer-events:auto; transform:translate(-50%, 0); transition-timing-function:var(--entrance) }
+.toast i { width:16px; height:16px; border-radius:50%; background:var(--ok-dot); display:grid; place-items:center; flex:none } .toast i::after { content:""; width:7px; height:4px; border-left:1.6px solid #fff; border-bottom:1.6px solid #fff; transform:rotate(-45deg) translate(1px,-1px) }
+.toast a { color:var(--n200); text-decoration:underline }
+.in { animation:stepin var(--base) var(--entrance) both } @keyframes stepin { from { opacity:0; transform:translateY(6px) } }
+
+/* console shell */
+.con { display:grid; grid-template-columns:196px minmax(0,1fr); min-height:560px }
+.sb { background:var(--side); border-right:1px solid var(--line); padding:14px 10px; display:grid; gap:2px; align-content:start; font-size:13.5px }
+.sb b { font:600 14px var(--font); padding:4px 8px 12px } .sb span { padding:7px 8px; border-radius:8px; color:var(--text-2) } .sb span.cur { background:var(--select); color:var(--link); font-weight:500 }
+.main { padding:22px 26px; display:grid; gap:16px; align-content:start; min-width:0 }
+.crumb { font-size:13px; color:var(--text-2) }
+.ph { display:flex; align-items:center; gap:10px; flex-wrap:wrap } .ph h3 { font:600 22px/28px var(--font); flex:1; min-width:0 }
+.sec { border:1px solid var(--line); border-radius:12px; background:var(--surface); min-width:0 }
+.sec-h { display:flex; align-items:center; gap:10px; padding:14px 16px; border-bottom:1px solid var(--line-soft) } .sec-h h4 { font:600 15px/22px var(--font); flex:1 }
+.sec-b { padding:14px 16px; display:grid; gap:12px }
+.rowi { display:flex; align-items:center; gap:10px; padding:10px 16px; border-bottom:1px solid var(--line-soft); min-width:0; flex-wrap:wrap } .rowi:last-child { border-bottom:0 }
+.rowi .grow { flex:1; min-width:0 } .rowi small { color:var(--text-2); font-size:12.5px; display:block }
+.facts { display:grid; grid-template-columns:140px minmax(0,1fr); gap:6px 12px; margin:0 } .facts dt { color:var(--text-2) } .facts dd { margin:0; min-width:0 }
+.bb { display:none }
+.frame[data-view="phone"] .con { grid-template-columns:minmax(0,1fr); grid-template-rows:1fr auto }
+.frame[data-view="phone"] .sb { display:none } .frame[data-view="phone"] .main { padding:16px }
+.frame[data-view="phone"] .bb { display:flex; justify-content:space-around; border-top:1px solid var(--line); background:var(--surface); padding:8px 0 10px; font-size:11px; color:var(--text-3) } .bb .cur { color:var(--link); font-weight:500 }
+.split { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,300px); gap:16px; align-items:start }
+.frame[data-view="phone"] .split { grid-template-columns:minmax(0,1fr) }
+
+/* store preview (a store's own colours) */
+.site { background:var(--shop-bg); color:var(--shop-ink); border-radius:12px; border:1px solid var(--line); overflow:hidden; font-family:var(--font); min-width:0 }
+.site .bar { background:var(--shop-ink); color:var(--shop-bg); text-align:center; font-size:11px; padding:5px }
+.site header { display:flex; justify-content:space-between; align-items:center; padding:12px 14px; gap:8px }
+.site .logo { font:600 20px/24px var(--serif); letter-spacing:.03em }
+.site header nav { display:flex; gap:10px; font-size:11px; flex-wrap:wrap }
+.site .hero { margin:0 14px; border-radius:6px; min-height:150px; padding:14px; display:grid; align-content:end; background:linear-gradient(160deg,#D9A441,#B5542B 70%,#7A2A1E); color:#FFF8EC }
+.site .hero b { font:600 24px/26px var(--serif) } .site .hero em { font-style:normal; font-size:11px }
+.site h5 { font:600 17px/22px var(--serif); margin:14px 14px 8px }
+.site .grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; padding:0 14px 14px }
+.site .grid div { font-size:10.5px; display:grid; gap:3px } .site .grid div::before { content:""; aspect-ratio:4/5; border-radius:4px; background:var(--shop-soft) }
+.site .quote { margin:0 14px 14px; padding:12px; border:1px solid var(--shop-soft); border-radius:6px; font:italic 600 15px/20px var(--serif) }
+.site footer { border-top:1px solid var(--shop-soft); padding:10px 14px; font-size:10.5px; display:grid; gap:3px }
+.site [data-sec] { transition:opacity var(--base) var(--standard) }
+.site .pick { outline:2px solid var(--n500); outline-offset:2px }
+.frame[data-view="phone"] .site .grid { grid-template-columns:repeat(2, 1fr) }
+
+/* Studio */
+.studio { display:grid; grid-template-rows:48px minmax(0,1fr); height:640px; background:var(--page) }
+.stop { display:flex; align-items:center; gap:10px; padding:0 12px; border-bottom:1px solid var(--line); background:var(--side); min-width:0 }
+.stop b { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.stop .credits { margin-left:auto; border:1px solid var(--line); border-radius:999px; padding:3px 10px; font-size:13px; white-space:nowrap; background:var(--surface) }
+.work { display:grid; grid-template-columns:300px minmax(0,1fr) 330px; min-height:0 }
+.pane { min-width:0; min-height:0; display:grid; grid-template-rows:minmax(0,1fr) auto; background:var(--surface) }
+.pane.chat { border-right:1px solid var(--line) } .pane.insp { border-left:1px solid var(--line); grid-template-rows:42px minmax(0,1fr) }
+.feed { overflow:auto; padding:12px; display:grid; gap:12px; align-content:start }
+.who { display:flex; gap:8px; align-items:center; font-size:12px; color:var(--text-3) }
+.who i { width:20px; height:20px; border-radius:6px; background:var(--text); color:var(--page); display:grid; place-items:center; font:600 10.5px var(--font); font-style:normal }
+.me { justify-self:end; background:var(--select); border-radius:12px 12px 4px 12px; padding:7px 11px; max-width:88% }
+.prop { border:1px solid var(--line); border-radius:12px; padding:10px 12px; display:grid; gap:8px }
+.prop ul { margin:0; padding-left:18px; color:var(--text-2); display:grid; gap:2px; font-size:13px }
+.prog { display:grid; gap:4px; color:var(--text-2); font-size:13px }
+.prog span { display:flex; gap:8px; align-items:center } .prog span::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--ok-dot); flex:none }
+.prog span.run::before { background:none; border:1.5px solid var(--action); border-top-color:transparent; animation:spin 800ms linear infinite } @keyframes spin { to { transform:rotate(360deg) } }
+.prog span.wait::before { background:var(--g300) }
+.composer { border-top:1px solid var(--line-soft); padding:10px 12px; display:flex; gap:6px; align-items:center }
+.composer input { flex:1; min-width:0; border:1px solid var(--g300); border-radius:10px; padding:0 10px; min-height:36px; background:var(--surface) }
+.canvas { min-width:0; min-height:0; display:grid; grid-template-rows:42px minmax(0,1fr); background:var(--sunk) }
+.cbar { display:flex; align-items:center; gap:8px; padding:0 10px; border-bottom:1px solid var(--line); background:var(--surface); min-width:0; overflow-x:auto }
+.cbar .url { font:500 12px var(--mono); color:var(--text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0 }
+.stage { overflow:auto; padding:16px; display:grid; justify-items:center; align-content:start }
+.stage .site { width:100%; max-width:420px; box-shadow:var(--e2) }
+.tabs { display:flex; gap:2px; padding:0 6px; border-bottom:1px solid var(--line-soft); overflow-x:auto; align-items:end }
+.tabs button { border:0; background:none; padding:11px 8px 9px; font-size:13px; color:var(--text-2); border-bottom:2px solid transparent; white-space:nowrap }
+.tabs button[aria-selected="true"] { color:var(--text); font-weight:500; border-bottom-color:var(--action) }
+.pbody { overflow:auto; padding:12px; display:grid; gap:12px; align-content:start }
+.ver { display:grid; gap:6px; padding:10px 0; border-bottom:1px solid var(--line-soft) } .ver:last-child { border-bottom:0 }
+.ver .top { display:flex; align-items:center; gap:8px; flex-wrap:wrap } .ver b { font-weight:500 } .ver small { color:var(--text-3); font-size:12px }
+.ver .acts { display:flex; gap:6px; flex-wrap:wrap }
+.chk { display:flex; gap:8px; align-items:flex-start; padding:7px 0; border-bottom:1px solid var(--line-soft); font-size:13px } .chk:last-child { border:0 }
+.chk::before { content:""; width:14px; height:14px; border-radius:50%; background:var(--ok-dot); flex:none; margin-top:3px }
+.chk.bad::before { background:var(--bad-dot) } .chk small { color:var(--text-3); display:block; font-size:12px }
+.edt { border:1px solid var(--line); border-radius:10px; padding:8px 10px; display:grid; gap:4px; font-size:13px } .edt small { color:var(--text-3) }
+.frame[data-view="phone"] .studio { height:auto }
+.frame[data-view="phone"] .work { grid-template-columns:minmax(0,1fr) }
+.frame[data-view="phone"] .pane.chat, .frame[data-view="phone"] .pane.insp { border:0; border-bottom:1px solid var(--line) }
+.frame[data-view="phone"] .pane.insp { min-height:360px }
+
+/* policies, checkout */
+.pol h6 { font:600 14px/20px var(--serif); margin:10px 0 4px; font-size:15px } .pol p { font-size:12px; line-height:18px; margin:0 0 6px }
+.pol mark { background:transparent; border-bottom:1.5px dotted var(--shop-accent); color:inherit; padding:0 }
+.seg { display:inline-flex; background:var(--sunk); border-radius:10px; padding:2px; gap:2px; flex-wrap:wrap }
+.seg button { border:0; background:none; border-radius:8px; padding:5px 10px; font-size:13px; color:var(--text-2); min-height:30px }
+.seg button[aria-pressed="true"] { background:var(--surface); color:var(--text); box-shadow:var(--e1); font-weight:500 }
+.co { background:var(--shop-bg); color:var(--shop-ink); border:1px solid var(--line); border-radius:12px; overflow:hidden; font-size:12px; min-width:0 }
+.co header { display:flex; align-items:center; gap:10px; padding:10px 14px; border-bottom:1px solid var(--shop-soft); flex-wrap:wrap }
+.co header.c { justify-content:center } .co header nav { display:flex; gap:10px; font-size:11px; margin-left:auto; flex-wrap:wrap }
+.co .logo { font:600 17px/20px var(--serif) }
+.co .b { padding:12px 14px; display:grid; gap:10px }
+.co .fld { border:1px solid var(--shop-soft); border-radius:var(--r, 8px); padding:8px 10px; background:#fff; color:#6b5a50 }
+.co .pay { background:var(--shop-accent); color:var(--shop-on); border-radius:var(--r, 8px); text-align:center; padding:10px; font-weight:600 }
+.co .trust { display:flex; gap:6px; flex-wrap:wrap } .co .trust span { border:1px solid var(--shop-soft); border-radius:999px; padding:2px 8px; font-size:10.5px }
+.co .img { border-radius:var(--r, 8px); min-height:90px; background:linear-gradient(160deg,#D9A441,#B5542B 70%,#7A2A1E) }
+.co footer { border-top:1px solid var(--shop-soft); padding:8px 14px; font-size:10.5px; display:flex; gap:10px; flex-wrap:wrap }
+.sw-c { display:flex; gap:6px } .sw-c button { width:28px; height:28px; border-radius:50%; border:2px solid var(--surface); box-shadow:0 0 0 1px var(--g300); background:var(--c) } .sw-c button[aria-pressed="true"] { box-shadow:0 0 0 2px var(--action) }
+
+/* sell tiles */
+.tiles { display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:8px }
+.tile { display:flex; align-items:center; gap:8px; min-height:48px; border:1px solid var(--g300); border-radius:10px; background:var(--surface); padding:0 10px; font-size:13px; font-weight:500; text-align:left }
+.tile svg { width:20px; height:20px; fill:none; stroke:var(--text-2); stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; flex:none }
+.tile[aria-pressed="true"] { border-color:var(--action); box-shadow:inset 0 0 0 1px var(--action); background:var(--select) }
+.tile:disabled { cursor:default; opacity:.8 }
+.lockchip { display:inline-flex; gap:6px; align-items:center; font-size:12px; color:var(--text-2); border:1px solid var(--line); border-radius:6px; padding:2px 8px }
+.warnline { display:flex; gap:8px; align-items:flex-start; background:var(--warn-bg); color:var(--warn-fg); border-radius:10px; padding:9px 12px; font-size:13px }
+
+/* moving off themes */
+.tl { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); border:1px solid var(--line); border-radius:12px; overflow:hidden }
+.tl div { padding:14px 16px; display:grid; gap:6px; align-content:start; border-right:1px solid var(--line-soft); min-width:0 } .tl div:last-child { border-right:0 }
+.tl p { color:var(--text-2); font-size:13px } .tl .when { font:500 12px var(--font); color:var(--text-3) }
+@media (max-width:820px) { .tl { grid-template-columns:minmax(0,1fr) } .tl div { border-right:0; border-bottom:1px solid var(--line-soft) } }
+.picto { width:44px; height:44px; border-radius:10px; background:var(--haldi-soft); display:grid; place-items:center; flex:none }
+.picto svg { width:28px; height:28px; fill:var(--illo-paper); stroke:var(--illo-line); stroke-width:2; stroke-linecap:round; stroke-linejoin:round } .picto .h { fill:var(--haldi); stroke:none }
+
+@media (max-width:760px) { .con { grid-template-columns:minmax(0,1fr) } .sb { display:none } .work { grid-template-columns:minmax(0,1fr) } .studio { height:auto } .split { grid-template-columns:minmax(0,1fr) } }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior:auto }
+  *, *::before, *::after { animation-duration:1ms !important; transition-property:opacity, visibility !important; transition-duration:120ms !important }
+}
+</style>
+
+<div class="doc">
+<div class="head">
+  <h1>Studio core plan</h1>
+  <p>How every store's website is planned, built, published, rolled back and edited. Studio for the partner, the console for the brand. Themes end. Categories grow. For the owner, 29 Nov 2026. Nothing here is built. Spec: <span class="mono">docs/specs/2026-11-29-studio-core.md</span></p>
+</div>
+<nav class="top" aria-label="Sections">
+  <a href="#short">In short</a><a href="#audit">Audit</a><a href="#take">What to take</a><a href="#model">The model</a><a href="#studio">Studio</a><a href="#website">Website</a><a href="#sections">Sections</a><a href="#policies">Policies</a><a href="#checkout">Checkout</a><a href="#sell">What you sell</a><a href="#themes">Moving off themes</a><a href="#phases">Phases</a><a href="#calls">Your calls</a>
+</nav>
+
+<section class="s" id="short">
+  <h2>In short</h2>
+  <div class="cards">
+    <div class="card"><h3>Studio is the one place a website is made</h3><p>Plan, design, build, check, publish and roll back, in one screen, by a partner with Frrata's agent. The merchant never opens Studio.</p></div>
+    <div class="card"><h3>Frrata is the house partner</h3><p>A store with no partner gets Frrata as its partner. Frrata's team builds in Studio exactly as a partner would. No new tenancy model.</p></div>
+    <div class="card"><h3>The merchant runs everything else</h3><p>Words, photos, sections, menus, policies and the brand, from the console, live in a minute, with Undo. No build, no developer, no credits.</p></div>
+    <div class="card"><h3>A version is a deployment</h3><p>Publish moves the live pointer. Roll back moves it back in seconds. Take the website down puts up a page in the brand while checkout keeps working.</p></div>
+    <div class="card"><h3>Policies and checkout wear the brand</h3><p>Policies come from store data and are drawn by the website in its own design, words unaltered. Checkout, bag and order pages take the brand and a few named slots.</p></div>
+    <div class="card"><h3>Themes end, in order</h3><p>Brand for every store, a website for each of the 5 stores on a theme, then about 8,400 lines and 4 tables go.</p></div>
+    <div class="card"><h3>Categories run beside it</h3><p>What you sell in Settings, then words by category, then typed product fields and wave 1 after a CA reads the tax codes.</p></div>
+    <div class="card"><h3>Needed from you</h3><p>Twelve calls at the end. Two things can start this week without any accounts: Brand everywhere with policies as data, and What you sell.</p></div>
+  </div>
+</section>
+
+<section class="s" id="audit">
+  <h2>Audit: where it stands on 29 Nov</h2>
+  <div class="figs">
+    <div><span class="big">0</span><span>code websites made, kept or published by Studio</span></div>
+    <div><span class="big">5 / 7</span><span>stores still drawn by a theme</span></div>
+    <div><span class="big">1</span><span>partner signed up</span></div>
+    <div><span class="big">~25</span><span>places other code imports theme code</span></div>
+  </div>
+  <div class="tw"><table><tr><th>Area</th><th>Live today</th><th>Missing</th><th>Proposed</th></tr>
+    <tr><td><b>Studio</b></td><td>Staff-only chat. The agent proposes brand colours and logos; Apply; credits.</td><td>Code written in a session is lost when it ends. No repository, preview, checks, publish or versions.</td><td>A repository per website; every turn a commit and a preview; Plan, Versions, Checks, Editable.</td></tr>
+    <tr><td><b>Hosting</b></td><td>—</td><td>The sites tables and the host door. The plan for them waits on your accounts and 8 answers.</td><td>Phase S0 and S1 first.</td></tr>
+    <tr><td><b>Merchant's website controls</b></td><td>Settings › Website: keys and where the site runs.</td><td>Live version, preview, publish, roll back, take down.</td><td>Console › Website.</td></tr>
+    <tr><td><b>Content</b></td><td>Bars, menus, contact line, About, FAQ. Live in a minute.</td><td>Sections a website declares for the merchant to fill. The starter ignores menus and bars.</td><td>Content › Sections, drawn from the website's code.</td></tr>
+    <tr><td><b>Policies</b></td><td>Generated from Settings; the merchant may rewrite one.</td><td>A website gets links only, never the words, so it cannot design them.</td><td>Policies served as data; drawn by the website; words checked on publish.</td></tr>
+    <tr><td><b>Checkout and order pages</b></td><td>Code-site stores: the brand and a small checkout design.</td><td>Theme stores, invoices and share cards don't use Brand. No confirmation image, no header links to the website.</td><td>Brand for every store, plus named slots.</td></tr>
+    <tr><td><b>Themes</b></td><td>The only way a store without a code website is drawn.</td><td>—</td><td>A website for every store, then delete.</td></tr>
+    <tr><td><b>Categories</b></td><td>9 category packs behind sign-up.</td><td>Changing them later; typed product fields; tax codes beyond fashion and beauty.</td><td>C1b, C1d, C2a, then waves.</td></tr>
+  </table></div>
+</section>
+
+<section class="s" id="take">
+  <h2>What to take</h2>
+  <p class="note">Dates were read from a search index; each source is re-read with its date before its phase is built.</p>
+  <div class="cards">
+    <div class="card"><h3>Vercel deployments</h3><p>Every deployment is immutable. Rollback repoints production with no rebuild. After a rollback, new pushes wait until promoted.</p><p><span class="take">Take:</span> versions, live as a pointer, the pause after a rollback.</p><span class="src">vercel.com/docs/instant-rollback (index)</span></div>
+    <div class="card"><h3>Shopify checkout branding</h3><p>A typed branding object, a draft before publishing, named slots on the thank-you and order pages. Plus only.</p><p><span class="take">Take:</span> tokens and slots for every store. <span class="skip">Skip:</span> code on checkout.</p><span class="src">shopify.dev checkout extensibility (index)</span></div>
+    <div class="card"><h3>Shopify policies</h3><p>The Storefront API returns each policy's body, title and address, with a default when unset. The site draws it.</p><p><span class="take">Take:</span> policies as data. <span class="skip">Skip:</span> one HTML blob; ours is structured.</p><span class="src">shopify.dev Storefront API Shop (index)</span></div>
+    <div class="card"><h3>Webflow and Framer</h3><p>A restore saves the current state first. A content editor changes words but cannot publish.</p><p><span class="take">Take:</span> undoable rollback; the merchant edits, the partner builds.</p><span class="src">help.webflow.com, framer.com help (index)</span></div>
+    <div class="card"><h3>Builder.io, Makeswift, Sanity</h3><p>Code registers typed inputs per section; the editor is drawn from that; editing sits beside the real page.</p><p><span class="take">Take:</span> the website declares, the console draws. <span class="skip">Skip:</span> drag and drop.</p><span class="src">builder.io, makeswift, sanity.io docs (index)</span></div>
+    <div class="card"><h3>Lovable</h3><p>A plan mode that changes no code, then build. Every version kept.</p><p><span class="take">Take:</span> plan, approve, build. <span class="skip">Skip:</span> whole-project revert as the merchant's undo.</p><span class="src">docs.lovable.dev (index)</span></div>
+  </div>
+</section>
+
+<section class="s" id="model">
+  <h2>The model</h2>
+  <div class="diag" role="img" aria-label="Three layers: content and design are data the merchant changes in the console, live in a minute; structure is code the partner changes in Studio, through a build and a publish. All three meet on the store's website, and checkout and order pages read only the content and design layers.">
+    <svg viewBox="0 0 980 300" aria-hidden="true">
+      <defs><marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--text-2)"/></marker></defs>
+      <rect x="10" y="20" width="270" height="70" rx="10" fill="var(--ok-bg)" stroke="var(--ok-dot)"/><text x="26" y="48" font-weight="600" font-size="15">Content</text><text x="26" y="70" class="t2" font-size="12.5">words, photos, sections, policies</text>
+      <rect x="10" y="115" width="270" height="70" rx="10" fill="var(--info-bg)" stroke="var(--info-fg)"/><text x="26" y="143" font-weight="600" font-size="15">Design</text><text x="26" y="165" class="t2" font-size="12.5">logo, colours, fonts, corners</text>
+      <rect x="10" y="210" width="270" height="70" rx="10" fill="var(--warn-bg)" stroke="var(--warn-dot)"/><text x="26" y="238" font-weight="600" font-size="15">Structure</text><text x="26" y="260" class="t2" font-size="12.5">pages, layouts, components</text>
+      <rect x="350" y="20" width="230" height="165" rx="10" fill="var(--surface)" stroke="var(--line)"/><text x="366" y="48" font-weight="600" font-size="15">Console</text><text x="366" y="70" class="t2" font-size="12.5">the brand's owner and team</text><text x="366" y="100" font-size="12.5">Live in a minute</text><text x="366" y="120" font-size="12.5">No build, no credits</text><text x="366" y="140" font-size="12.5">Undo on every save</text>
+      <rect x="350" y="210" width="230" height="70" rx="10" fill="var(--surface)" stroke="var(--line)"/><text x="366" y="238" font-weight="600" font-size="15">Studio</text><text x="366" y="260" class="t2" font-size="12.5">partner or Frrata, with the agent</text>
+      <line x1="280" y1="55" x2="346" y2="70" stroke="var(--text-2)" marker-end="url(#ah)"/><line x1="280" y1="150" x2="346" y2="140" stroke="var(--text-2)" marker-end="url(#ah)"/><line x1="280" y1="245" x2="346" y2="245" stroke="var(--text-2)" marker-end="url(#ah)"/>
+      <rect x="660" y="20" width="310" height="120" rx="10" fill="var(--shop-bg)" stroke="var(--shop-soft)"/><text x="676" y="48" font-weight="600" font-size="15" fill="#2B1B14">The store's website</text><text x="676" y="70" font-size="12.5" fill="#5a4a40">content + design + structure</text><text x="676" y="92" font-size="12.5" fill="#5a4a40">policies drawn in its design</text>
+      <rect x="660" y="160" width="310" height="120" rx="10" fill="var(--shop-bg)" stroke="var(--shop-soft)"/><text x="676" y="188" font-weight="600" font-size="15" fill="#2B1B14">Bag, checkout, orders, emails</text><text x="676" y="210" font-size="12.5" fill="#5a4a40">content + design only</text><text x="676" y="232" font-size="12.5" fill="#5a4a40">drawn by Frrata, never partner code</text>
+      <line x1="580" y1="100" x2="656" y2="80" stroke="var(--text-2)" marker-end="url(#ah)"/><line x1="580" y1="120" x2="656" y2="200" stroke="var(--text-2)" marker-end="url(#ah)"/><line x1="580" y1="245" x2="656" y2="110" stroke="var(--text-2)" marker-end="url(#ah)"/>
+    </svg>
+  </div>
+  <div class="diag" role="img" aria-label="A version's life: a request becomes a plan, the plan a build, the build a version with a preview and checks. Publish makes it live; the old live version becomes previous. Roll back makes a previous version live again with no rebuild, and new versions then wait for a publish. Take down shows a page in the brand.">
+    <svg viewBox="0 0 980 150" aria-hidden="true">
+      <defs><marker id="ah2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--text-2)"/></marker></defs>
+      <g font-size="13">
+        <rect x="10" y="40" width="110" height="44" rx="22" fill="var(--sunk)" stroke="var(--line)"/><text x="65" y="67" text-anchor="middle">Request</text>
+        <rect x="150" y="40" width="110" height="44" rx="22" fill="var(--sunk)" stroke="var(--line)"/><text x="205" y="67" text-anchor="middle">Plan</text>
+        <rect x="290" y="40" width="110" height="44" rx="22" fill="var(--sunk)" stroke="var(--line)"/><text x="345" y="67" text-anchor="middle">Build</text>
+        <rect x="430" y="30" width="150" height="64" rx="12" fill="var(--info-bg)" stroke="var(--info-fg)"/><text x="505" y="57" text-anchor="middle" font-weight="600">Version</text><text x="505" y="77" text-anchor="middle" class="t2" font-size="12">preview + checks</text>
+        <rect x="620" y="40" width="110" height="44" rx="22" fill="var(--ok-bg)" stroke="var(--ok-dot)"/><text x="675" y="67" text-anchor="middle" font-weight="600">Live</text>
+        <rect x="770" y="40" width="110" height="44" rx="22" fill="var(--sunk)" stroke="var(--line)"/><text x="825" y="67" text-anchor="middle">Previous</text>
+        <line x1="120" y1="62" x2="146" y2="62" stroke="var(--text-2)" marker-end="url(#ah2)"/><line x1="260" y1="62" x2="286" y2="62" stroke="var(--text-2)" marker-end="url(#ah2)"/><line x1="400" y1="62" x2="426" y2="62" stroke="var(--text-2)" marker-end="url(#ah2)"/>
+        <line x1="580" y1="62" x2="616" y2="62" stroke="var(--text-2)" marker-end="url(#ah2)"/><text x="598" y="32" text-anchor="middle" class="t2" font-size="11.5">Publish</text>
+        <line x1="730" y1="62" x2="766" y2="62" stroke="var(--text-2)" marker-end="url(#ah2)"/>
+        <path d="M825 84 C 825 130, 690 130, 680 88" fill="none" stroke="var(--text-2)" marker-end="url(#ah2)"/><text x="752" y="138" text-anchor="middle" class="t2" font-size="11.5">Roll back, no rebuild</text>
+        <text x="900" y="67" class="t2" font-size="11.5">Take down</text>
+      </g>
+    </svg>
+  </div>
+</section>
+
+<section class="s" id="studio">
+  <h2>Studio, for the partner</h2>
+  <div class="ctrl" data-for="fst">
+    <span class="lab">Width</span><button data-view="desk" aria-pressed="true">Desktop</button><button data-view="phone" aria-pressed="false">Phone</button>
+    <span class="lab" style="margin-left:8px">State</span><button data-st="plan" aria-pressed="true">Plan ready</button><button data-st="build" aria-pressed="false">Building</button><button data-st="built" aria-pressed="false">New version</button><button data-st="fail" aria-pressed="false">Check failed</button><button data-st="live" aria-pressed="false">Published</button>
+  </div>
+  <div class="two">
+    <div class="frame" id="fst" data-view="desk">
+      <div class="studio">
+        <div class="stop"><b>Kesar Studio</b><span class="tag">House partner</span><span class="credits num" id="st-cr">182 credits</span></div>
+        <div class="work">
+          <div class="pane chat">
+            <div class="feed" id="st-feed"></div>
+            <div class="composer"><label class="sr" for="st-ask" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Message the agent</label><input id="st-ask" placeholder="Ask for a change"><button class="btn sm pri">Send</button></div>
+          </div>
+          <div class="canvas">
+            <div class="cbar"><span class="url" id="st-url">v12.kesar-studio.frratapreview.online</span><span class="chip" id="st-chip" style="margin-left:auto">Version 12</span></div>
+            <div class="stage"><div class="site" id="st-site">
+              <div class="bar">Free delivery above ₹1,999</div>
+              <header><span class="logo">Kesar</span><nav><span>New</span><span>Kurtas</span><span>Sets</span><span>About</span></nav></header>
+              <div class="hero" data-sec="hero"><em>New this week</em><b>Hand block prints from Jaipur</b></div>
+              <h5>Best sellers</h5>
+              <div class="grid"><div>Ivory kurta set<br>₹2,490</div><div>Indigo dupatta<br>₹1,290</div><div>Rust anarkali<br>₹3,890</div></div>
+              <div class="quote" id="st-reviews" hidden>"The fabric is beautiful and it fits true to size."<br><span style="font:500 11px var(--font)">★ 4.7 · 38 reviews</span></div>
+              <footer><span>Kesar Studio LLP · Jaipur, Rajasthan</span><span>Returns · Shipping · Privacy · Terms</span></footer>
+            </div></div>
+          </div>
+          <div class="pane insp">
+            <div class="tabs" role="tablist" id="st-tabs"><button role="tab" aria-selected="true" data-tab="plan">Plan</button><button role="tab" aria-selected="false" data-tab="versions">Versions</button><button role="tab" aria-selected="false" data-tab="checks">Checks</button><button role="tab" aria-selected="false" data-tab="editable">Editable</button></div>
+            <div class="pbody" id="st-body"></div>
+          </div>
+        </div>
+      </div>
+      <div class="toast" id="st-toast" role="status"><i></i><span></span></div>
+    </div>
+    <div style="display:grid;gap:12px">
+      <h3>Step by step</h3>
+      <ol class="steps">
+        <li><b>Ask.</b> The partner, or Frrata for a store with no partner, writes what should change.</li>
+        <li><b>Plan.</b> The agent answers with what it will touch, what the merchant will be able to edit, and the price. Nothing changes yet.</li>
+        <li><b>Build.</b> The agent commits to the website's repository. A new version appears with its own preview.</li>
+        <li><b>Check.</b> Pages load, bag reaches checkout, the legal block, policy words, no outside scripts, size, every editable field drawn.</li>
+        <li><b>Publish</b>, or <b>Send to the owner</b> when the store asks to approve first. Roll back sits on every earlier live version.</li>
+      </ol>
+      <h3>For Claude in the cloud</h3>
+      <p class="note">Each website is a repository in Frrata's GitHub organisation, made from a starter that carries its own instructions for agents. A session works on a branch; every turn ends in a commit and a preview. A partner can also work in the repository with their own tools; the same checks gate what goes live.</p>
+      <h3>States</h3>
+      <p class="note">Plan ready, building, new version, a check failed, published, rolled back, out of credits (today's refusal card), a Builder (no Publish), a support visit (read only), phone (one column; Publish stays on desktop).</p>
+    </div>
+  </div>
+</section>
+
+<section class="s" id="website">
+  <h2>Website, for the merchant</h2>
+  <div class="ctrl" data-for="fwb">
+    <span class="lab">Width</span><button data-view="desk" aria-pressed="true">Desktop</button><button data-view="phone" aria-pressed="false">Phone</button>
+    <span class="lab" style="margin-left:8px">State</span><button data-wb="live" aria-pressed="true">Live</button><button data-wb="waiting" aria-pressed="false">Waiting for you</button><button data-wb="rolled" aria-pressed="false">Rolled back</button><button data-wb="down" aria-pressed="false">Taken down</button><button data-wb="building" aria-pressed="false">Being built</button>
+  </div>
+  <div class="two">
+    <div class="frame" id="fwb" data-view="desk">
+      <div class="con">
+        <div class="sb"><b>Kesar Studio</b><span>Home</span><span>Orders</span><span>Products</span><span>Content</span><span class="cur">Website</span><span>Brand</span><span>Analytics</span><span>Settings</span></div>
+        <div class="main" id="wb-main"></div>
+        <div class="bb"><span>Home</span><span>Orders</span><span>Products</span><span class="cur">More</span></div>
+      </div>
+      <div class="ov" id="ov-roll"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="t-roll">
+        <div class="dh"><h4 id="t-roll">Put version 11 back?</h4><button class="x" data-close aria-label="Close"><svg class="i" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
+        <div class="db"><p>New versions wait for a publish after this.</p></div>
+        <div class="df"><button class="btn" data-close>Keep version 12</button><button class="btn pri" id="wb-doroll">Put version 11 back</button></div>
+      </div></div>
+      <div class="ov" id="ov-down"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="t-down">
+        <div class="dh"><h4 id="t-down">Take the website down?</h4><button class="x" data-close aria-label="Close"><svg class="i" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
+        <div class="db"><p>Shoppers see your logo, a line and how to reach you. Checkout and order pages keep working.</p><div class="f"><label for="wb-line">Line on the page</label><input class="inp" id="wb-line" maxlength="120" value="We are updating our store. Back soon."></div></div>
+        <div class="df"><button class="btn" data-close>Keep it up</button><button class="btn pri" id="wb-dodown">Take it down</button></div>
+      </div></div>
+      <div class="ov" id="ov-ask"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="t-ask">
+        <div class="dh"><h4 id="t-ask">Ask for a change</h4><button class="x" data-close aria-label="Close"><svg class="i" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
+        <div class="db"><div class="f"><label for="wb-req">What should change?</label><textarea class="inp" id="wb-req" maxlength="1000">Show customer reviews under the best sellers on the home page.</textarea></div><button class="btn sm" style="justify-self:start">Add photos</button></div>
+        <div class="df"><button class="btn" data-close>Not now</button><button class="btn pri" id="wb-dosend">Send to Frrata</button></div>
+      </div></div>
+      <div class="toast" id="wb-toast" role="status"><i></i><span></span></div>
+    </div>
+    <div style="display:grid;gap:12px">
+      <h3>Step by step</h3>
+      <ol class="steps">
+        <li><b>Live now</b> names the version, who published it and when, with a link to see it.</li>
+        <li><b>Waiting for you</b> appears only when the store asks to approve publishes first.</li>
+        <li><b>Roll back</b> puts any earlier live version back in seconds, with no rebuild.</li>
+        <li><b>Take the website down</b> shows a page in the brand. <b>Put it back</b> restores the last live version.</li>
+        <li><b>Ask for a change</b> goes to the store's partner, or to Frrata. No agent runs for the merchant.</li>
+      </ol>
+      <h3>Who</h3>
+      <p class="note">Owner and Manager act. Staff see Live and History. A partner sees everything. A support visit reads only. Keys move to a Developer tab for partners.</p>
+    </div>
+  </div>
+</section>
+
+<section class="s" id="sections">
+  <h2>Sections, for the merchant</h2>
+  <div class="ctrl" data-for="fsc">
+    <span class="lab">Width</span><button data-view="desk" aria-pressed="true">Desktop</button><button data-view="phone" aria-pressed="false">Phone</button>
+  </div>
+  <div class="two">
+    <div class="frame" id="fsc" data-view="desk">
+      <div class="con">
+        <div class="sb"><b>Kesar Studio</b><span>Home</span><span>Orders</span><span>Products</span><span class="cur">Content</span><span>Website</span><span>Brand</span><span>Settings</span></div>
+        <div class="main">
+          <div class="ph"><h3>Content</h3></div>
+          <div class="seg" role="group" aria-label="Content"><button aria-pressed="true">Sections</button><button aria-pressed="false">Menus</button><button aria-pressed="false">Bars</button><button aria-pressed="false">Pages</button><button aria-pressed="false">FAQ</button></div>
+          <div class="split">
+            <div class="sec">
+              <div class="sec-h"><h4>Home</h4><select class="inp" style="width:auto;min-height:32px" aria-label="Page"><option>Home</option><option>Product page</option><option>About</option></select></div>
+              <div id="sc-list"></div>
+              <div class="rowi"><button class="btn sm" id="sc-add">Add a banner</button><span class="grow"></span><small class="num">2 of 4 banners</small></div>
+            </div>
+            <div class="site" id="sc-site">
+              <div class="bar">Free delivery above ₹1,999</div>
+              <header><span class="logo">Kesar</span><nav><span>New</span><span>Kurtas</span></nav></header>
+              <div class="hero" data-sec="hero"><em id="sc-hero-em">New this week</em><b id="sc-hero-b">Hand block prints from Jaipur</b></div>
+              <div data-sec="best"><h5>Best sellers</h5><div class="grid"><div>Ivory kurta set<br>₹2,490</div><div>Indigo dupatta<br>₹1,290</div><div>Rust anarkali<br>₹3,890</div></div></div>
+              <div data-sec="story" class="quote" style="font-style:normal;font:500 12px/18px var(--font)"><b style="font:600 15px var(--serif)">Our story</b><br>Three sisters, one block-printing table in Sanganer.</div>
+              <div data-sec="reviews" class="quote">"The fabric is beautiful."<br><span style="font:500 11px var(--font)">★ 4.7 · 38 reviews</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="bb"><span>Home</span><span>Orders</span><span>Products</span><span class="cur">More</span></div>
+      </div>
+      <div class="ov" id="ov-sec"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="t-sec">
+        <div class="dh"><h4 id="t-sec">Main banner</h4><button class="x" data-close aria-label="Close"><svg class="i" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
+        <div class="db">
+          <div class="f"><label for="sc-f1">Small line</label><input class="inp" id="sc-f1" maxlength="40" value="New this week"></div>
+          <div class="f"><label for="sc-f2">Heading</label><input class="inp" id="sc-f2" maxlength="60" value="Hand block prints from Jaipur"></div>
+          <div class="row2"><div class="f"><span class="l">Photo</span><button class="btn sm" style="justify-self:start">Change photo</button></div><div class="f"><label for="sc-f3">Button goes to</label><select class="inp" id="sc-f3"><option>New arrivals</option><option>Kurtas</option></select></div></div>
+        </div>
+        <div class="df"><button class="btn" data-close>Not now</button><button class="btn pri" id="sc-save">Save banner</button></div>
+      </div></div>
+      <div class="toast" id="sc-toast" role="status"><i></i><span></span></div>
+    </div>
+    <div style="display:grid;gap:12px">
+      <h3>Step by step</h3>
+      <ol class="steps">
+        <li><b>The website's code declares</b> each page's sections and their fields: text, photo, product, collection, link, list, choice.</li>
+        <li><b>The merchant shows, hides, reorders and edits</b> them here, beside the page. Saved is live in a minute, with Undo.</li>
+        <li><b>Repeatable sections</b> (banners, testimonials) can be added up to the number the code allows.</li>
+        <li><b>A new kind of section</b> is a Studio change: Ask for a change.</li>
+      </ol>
+      <h3>States</h3>
+      <p class="note">Empty (the website declares no sections: Ask for a change), a hidden section, a field over its limit, saved, Undo, a version that no longer has a section (its values kept, not shown), Staff (read only), phone (the preview under the list).</p>
+    </div>
+  </div>
+</section>
+
+<section class="s" id="policies">
+  <h2>Policies: store data, the website's design</h2>
+  <div class="ctrl" data-for="fpo">
+    <span class="lab">Width</span><button data-view="desk" aria-pressed="true">Desktop</button><button data-view="phone" aria-pressed="false">Phone</button>
+    <span class="lab" style="margin-left:8px">Words</span><button data-po="ours" aria-pressed="true">Frrata's words</button><button data-po="own" aria-pressed="false">Your own words</button>
+  </div>
+  <div class="two">
+    <div class="frame" id="fpo" data-view="desk">
+      <div class="con">
+        <div class="sb"><b>Kesar Studio</b><span>Home</span><span>Orders</span><span>Products</span><span>Content</span><span>Website</span><span>Brand</span><span class="cur">Settings</span></div>
+        <div class="main">
+          <span class="crumb">Settings › Policies</span>
+          <div class="ph"><h3>Returns and refunds</h3><span class="chip ok" id="po-chip">Follows your settings</span></div>
+          <div class="split">
+            <div class="sec">
+              <div class="sec-h"><h4>From your settings</h4><button class="btn sm ghost">Change</button></div>
+              <div class="sec-b"><dl class="facts"><dt>Returns</dt><dd>Within <span class="num">7</span> days of delivery</dd><dt>Return pickup</dt><dd class="num">₹80, taken from the refund</dd><dt>Refund to</dt><dd>The way they paid, in 5–7 days</dd><dt>Not returnable</dt><dd>Sale items</dd><dt>Grievance officer</dt><dd>Meera Rathore</dd></dl></div>
+              <div class="sec-b" id="po-own" hidden style="border-top:1px solid var(--line-soft)"><div class="f"><label for="po-text">Your words</label><textarea class="inp" id="po-text" rows="5">We take back unworn pieces within 10 days. Write to care@kesarstudio.in with your order number.</textarea></div><div class="warnline">These words stop following your settings.</div></div>
+              <div class="df" style="justify-content:flex-start"><button class="btn" id="po-switch">Write your own words</button></div>
+            </div>
+            <div class="site pol" style="padding:0">
+              <header><span class="logo">Kesar</span><nav><span>New</span><span>Kurtas</span></nav></header>
+              <div style="padding:6px 14px 14px" id="po-page"></div>
+              <footer><span>Kesar Studio LLP · Jaipur, Rajasthan · GSTIN 08ABCDE1234F1Z5</span></footer>
+            </div>
+          </div>
+        </div>
+        <div class="bb"><span>Home</span><span>Orders</span><span>Products</span><span class="cur">More</span></div>
+      </div>
+    </div>
+    <div style="display:grid;gap:12px">
+      <h3>How it works</h3>
+      <ol class="steps">
+        <li><b>The words come from the store's facts</b>: return days, pickup cost, refund route, legal name, grievance officer. Change a fact, every policy follows.</li>
+        <li><b>The Storefront API serves each policy as structured text</b>, facts already filled in.</li>
+        <li><b>The website draws it in its own design</b>, at its own address.</li>
+        <li><b>Publishing checks the words</b>: a version that changes them is refused. Frrata's copy stays at the checkout address.</li>
+        <li><b>Your own words</b> stay possible, as today; they then stop following the facts.</li>
+      </ol>
+      <h3>Also</h3>
+      <p class="note">Returns and refunds also show in checkout's trust block and on the order page, before purchase, as the 2027 rules expect (scope for a brand's own store to be confirmed by counsel).</p>
+    </div>
+  </div>
+</section>
+
+<section class="s" id="checkout">
+  <h2>Checkout, bag and order pages in the brand</h2>
+  <div class="ctrl" data-for="fco">
+    <span class="lab">Width</span><button data-view="desk" aria-pressed="true">Desktop</button><button data-view="phone" aria-pressed="false">Phone</button>
+    <span class="lab" style="margin-left:8px">Page</span><button data-co="checkout" aria-pressed="true">Checkout</button><button data-co="done" aria-pressed="false">Order confirmed</button><button data-co="email" aria-pressed="false">Email</button>
+  </div>
+  <div class="two">
+    <div class="frame" id="fco" data-view="desk">
+      <div class="con">
+        <div class="sb"><b>Kesar Studio</b><span>Home</span><span>Orders</span><span>Products</span><span>Content</span><span>Website</span><span class="cur">Brand</span><span>Settings</span></div>
+        <div class="main">
+          <span class="crumb">Brand › Checkout and order pages</span>
+          <div class="split">
+            <div class="sec">
+              <div class="sec-b">
+                <div class="f"><span class="l" id="l-acc">Button colour</span><div class="sw-c" role="group" aria-labelledby="l-acc" id="co-acc"></div></div>
+                <div class="f"><span class="l">Logo</span><div class="seg" role="group" aria-label="Logo position"><button aria-pressed="true" data-logo="l">Left</button><button aria-pressed="false" data-logo="c">Centred</button></div></div>
+                <div class="f"><span class="l">Corners</span><div class="seg" role="group" aria-label="Corners"><button aria-pressed="false" data-r="0">Square</button><button aria-pressed="true" data-r="8">Soft</button><button aria-pressed="false" data-r="16">Round</button></div></div>
+                <div class="rowi" style="padding:0"><span class="grow">Links back to the website<small>From Content › Menus › Main, up to 4</small></span><button class="sw" role="switch" aria-checked="true" aria-label="Links back to the website" id="co-links"></button></div>
+                <div class="f"><label for="co-msg">Order confirmed message</label><input class="inp" id="co-msg" maxlength="120" value="Thank you. Your kurta is being hand-finished in Jaipur."></div>
+                <div class="f"><span class="l">Order confirmed photo</span><button class="btn sm" style="justify-self:start">Change photo</button></div>
+              </div>
+            </div>
+            <div id="co-prev"></div>
+          </div>
+        </div>
+        <div class="bb"><span>Home</span><span>Orders</span><span>Products</span><span class="cur">More</span></div>
+      </div>
+    </div>
+    <div style="display:grid;gap:12px">
+      <h3>What a brand sets</h3>
+      <ul class="steps">
+        <li><b>From Brand:</b> logo, colours, fonts, corners, density. The same on the website, checkout, emails, invoices and share images.</li>
+        <li><b>Slots:</b> logo position, links back to the website, the trust blocks, the heading, the order-confirmed message and photo, footer links from Content.</li>
+        <li><b>Fixed:</b> fields, steps, prices, payment, the pay button and the legal block. No partner code runs here.</li>
+      </ul>
+      <h3>States</h3>
+      <p class="note">Saved (live in a minute), Undo, a colour too light for its text (refused with the reason), a partner after opening (waits for the owner), phone.</p>
+    </div>
+  </div>
+</section>
+
+<section class="s" id="sell">
+  <h2>What you sell, in Settings</h2>
+  <div class="ctrl" data-for="fsl">
+    <span class="lab">Width</span><button data-view="desk" aria-pressed="true">Desktop</button><button data-view="phone" aria-pressed="false">Phone</button>
+    <span class="lab" style="margin-left:8px">State</span><button data-sl="edit" aria-pressed="true">Owner</button><button data-sl="remove" aria-pressed="false">Removing one in use</button><button data-sl="none" aria-pressed="false">None chosen</button><button data-sl="locked" aria-pressed="false">Partner after handover</button>
+  </div>
+  <div class="two">
+    <div class="frame" id="fsl" data-view="desk">
+      <div class="con">
+        <div class="sb"><b>Kesar Studio</b><span>Home</span><span>Orders</span><span>Products</span><span>Content</span><span>Website</span><span>Brand</span><span class="cur">Settings</span></div>
+        <div class="main">
+          <span class="crumb">Settings › Store</span>
+          <div class="ph"><h3>Store details</h3><span class="lockchip" id="sl-lock" hidden>Only the owner or a Manager can edit</span><button class="btn sm" id="sl-ask" hidden>Ask the owner</button></div>
+          <div class="sec">
+            <div class="sec-h"><h4>What you sell</h4></div>
+            <div class="sec-b">
+              <div class="tiles" role="group" aria-label="What you sell" id="sl-tiles"></div>
+              <div id="sl-msg"></div>
+            </div>
+            <div class="df" id="sl-save" style="justify-content:flex-start"><button class="btn pri">Save what you sell</button></div>
+          </div>
+        </div>
+        <div class="bb"><span>Home</span><span>Orders</span><span>Products</span><span class="cur">More</span></div>
+      </div>
+    </div>
+    <div style="display:grid;gap:12px">
+      <h3>What a save does</h3>
+      <ul class="steps">
+        <li><b>Adds</b> the new category's starting product types and size charts; never deletes one a product uses.</li>
+        <li><b>Changes the starting tax code</b> only if the merchant never changed it.</li>
+        <li><b>Rewrites the returns policy</b> if it follows the settings, which is why only the owner or a Manager may change it after handover.</li>
+      </ul>
+      <h3>Then the waves</h3>
+      <p class="note">C1d puts each category's words and photo shape on the store ("piece", "model" and 4:5 leave shared code). C2a adds typed product fields a category can require. Wave 1 (home and living, handicrafts, stationery and books) follows a CA's read of the tax codes; wave 2 (food, supplements, toys, electronics accessories) a lawyer's read of each list.</p>
+    </div>
+  </div>
+</section>
+
+<section class="s" id="themes">
+  <h2>Moving off themes</h2>
+  <div class="tl">
+    <div><span class="when">Now · no accounts needed</span><h3>Brand for every store</h3><p>Every store gets a Brand record from its look. Emails, invoices, share images and checkout read it. Shared parts move out of theme code.</p></div>
+    <div><span class="when">After S2 and S4</span><h3>A website for each</h3><p>New stores get one from a starter at setup. Frrata builds the 5 theme stores' websites in Studio from their looks, by hand.</p></div>
+    <div><span class="when">As each goes live</span><h3>The owner publishes</h3><p>The owner reviews it on the Website page and publishes. Look closes for that store.</p></div>
+    <div><span class="when">When all 5 are live</span><h3>Delete</h3><p>Themes, the customizer, Theme Studio, 4 tables, 6 flows, 3 build checks: about 8,400 lines.</p></div>
+  </div>
+  <div class="ctrl" data-for="fth"><span class="lab">Width</span><button data-view="desk" aria-pressed="true">Desktop</button><button data-view="phone" aria-pressed="false">Phone</button></div>
+  <div class="two">
+    <div class="frame" id="fth" data-view="desk">
+      <div class="con">
+        <div class="sb"><b>Noor Threads</b><span class="cur">Home</span><span>Orders</span><span>Products</span><span>Content</span><span>Website</span><span>Brand</span><span>Settings</span></div>
+        <div class="main">
+          <div class="ph"><h3>Home</h3><span class="chip ok">Open</span></div>
+          <div class="sec"><div class="sec-b" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+            <div class="picto"><svg viewBox="0 0 48 48"><path d="M6 10h36v28H6zM6 18h36"/><rect class="h" x="11" y="23" width="12" height="10" rx="1"/></svg></div>
+            <div style="display:grid;gap:6px;flex:1;min-width:200px"><h4 style="font:600 16px/24px var(--font)">Your new website is ready to review</h4><span style="color:var(--text-2);font-size:13px">Built by Frrata from your current look.</span></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn">See it</button><button class="btn pri">Review and publish</button></div>
+          </div></div>
+        </div>
+        <div class="bb"><span class="cur">Home</span><span>Orders</span><span>Products</span><span>More</span></div>
+      </div>
+    </div>
+    <div style="display:grid;gap:12px">
+      <h3>What moves before deleting</h3>
+      <ul class="steps">
+        <li>About and FAQ page designs, the menus schema, colour contrast and font pairings out of theme code.</li>
+        <li>The videos and pages tables out of the theme schema.</li>
+        <li>Emails, invoices, share images and icons onto Brand.</li>
+        <li>Studio's preview onto the website's own preview.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="s" id="phases">
+  <h2>Phases</h2>
+  <div class="tw"><table><tr><th>Phase</th><th>A store can…</th><th>Depends on</th><th>Built with</th></tr>
+    <tr><td><b>S0 Accounts and answers</b></td><td>(Frrata) GitHub Team and app keys, the sites Vercel team, the preview domain, the Studio workspace; your answers on hosting and domains</td><td>You</td><td>—</td></tr>
+    <tr><td><b>S5 Brand everywhere</b></td><td>Have one Brand that colours checkout, emails, invoices and share images; policies served as data; checkout slots</td><td>Nothing — can start now</td><td>Sonnet for the moves, Opus for the API version</td></tr>
+    <tr><td><b>C1b What you sell</b></td><td>Change its categories in Settings</td><td>This mockup</td><td>Sonnet, Opus reviews</td></tr>
+    <tr><td><b>S1 Sites</b></td><td>(Partner) keep a website in a repository, see a preview per version, see checks</td><td>S0</td><td>Opus</td></tr>
+    <tr><td><b>S2 Live</b></td><td>Publish, roll back and take down; the Website page</td><td>S1; one address</td><td>Opus</td></tr>
+    <tr><td><b>S3 House partner</b></td><td>Ask Frrata for a change when it has no partner</td><td>S1</td><td>Opus</td></tr>
+    <tr><td><b>S4 Sections</b></td><td>Show, hide, reorder and edit its website's sections</td><td>S2</td><td>Opus for the check and API, Sonnet for the screens</td></tr>
+    <tr><td><b>C1d, C2a</b></td><td>See words that fit what it sells; fill typed product fields</td><td>C1b</td><td>Sonnet, then Opus</td></tr>
+    <tr><td><b>S6 A website for every store</b></td><td>Get a website at setup; the 5 theme stores moved</td><td>S2, S4, S5; hosting cost measured</td><td>Opus; Frrata's team in Studio</td></tr>
+    <tr><td><b>S7 Themes end</b></td><td>(Frrata) delete theme code</td><td>S6</td><td>Sonnet, Opus reviews</td></tr>
+    <tr><td><b>C2b, C3 Waves</b></td><td>Sell home, handicrafts, stationery; then food, supplements, toys, electronics</td><td>C2a; a CA, then a lawyer</td><td>Sonnet, then Opus</td></tr>
+  </table></div>
+</section>
+
+<section class="s" id="calls">
+  <h2>Your calls</h2>
+  <div class="tw"><table><tr><th style="width:36px">#</th><th>Decision</th><th>Recommendation</th></tr>
+    <tr><td class="num">1</td><td>Frrata is the house partner for stores with no partner</td><td><b>Yes.</b> No new tenancy model; Frrata's team works in Studio like any partner.</td></tr>
+    <tr><td class="num">2</td><td>Studio is the only way a website is made; Look closes once a store's website is live</td><td><b>Yes.</b></td></tr>
+    <tr><td class="num">3</td><td>The merchant's Website page: roll back and take down (owner, Manager), approve publishes when the store asks to</td><td><b>Yes.</b></td></tr>
+    <tr><td class="num">4</td><td>Taking the website down shows a page in the brand; checkout and orders keep working</td><td><b>Yes.</b></td></tr>
+    <tr><td class="num">5</td><td>Policies: the website may redesign them; the words come from the API unaltered; publishing checks it</td><td><b>Yes.</b></td></tr>
+    <tr><td class="num">6</td><td>Brand becomes every store's one design source</td><td><b>Yes.</b> Theme stores' emails and invoices change to their Brand colours.</td></tr>
+    <tr><td class="num">7</td><td>Sections: fill, show, hide, reorder what the code declares; a new kind is a Studio change</td><td><b>Yes.</b> No drag and drop.</td></tr>
+    <tr><td class="num">8</td><td>Checkout stays bounded: tokens and named slots, no partner code</td><td><b>Yes.</b></td></tr>
+    <tr><td class="num">9</td><td>Themes end in order: Brand for all, a website for each of the 5 stores by hand, then delete</td><td><b>Yes.</b></td></tr>
+    <tr><td class="num">10</td><td>Answer the hosting plan's 8 open questions as recommended there and approve its first two phases</td><td><b>Yes.</b> It unblocks S1.</td></tr>
+    <tr><td class="num">11</td><td>Category order: C1b, C1d, C2a, then wave 1 after a CA, wave 2 after a lawyer</td><td><b>Yes.</b></td></tr>
+    <tr><td class="num">12</td><td>Start S5 and C1b now, without accounts</td><td><b>Yes.</b></td></tr>
+  </table></div>
+  <h3>Deliberately not built</h3>
+  <p class="note">The agent for merchants (later, after the house partner's requests are measured). Drag-and-drop pages. Code on checkout, bag or order pages. Multi-language websites. Furniture, pet food and hallmarked jewellery.</p>
+</section>
+</div>
+
+<script>
+(() => {
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)]
+$$('.ctrl').forEach((c) => { const f = document.getElementById(c.dataset.for)
+  $$('[data-view]', c).forEach((b) => b.onclick = () => { f.dataset.view = b.dataset.view; $$('[data-view]', c).forEach((x) => x.setAttribute('aria-pressed', x === b)) }) })
+if (innerWidth < 760) $$('.ctrl [data-view="phone"]').forEach((b) => b.click())
+const press = (sel, b) => $$(sel).forEach((x) => x.setAttribute('aria-pressed', x === b))
+let opener = null
+const openOv = (id) => { $$('.ov.open').forEach((o) => o.classList.remove('open')); opener = document.activeElement; const o = document.getElementById(id); o.classList.add('open'); setTimeout(() => ($('input, textarea, .btn.pri', o) || o).focus({ preventScroll: true }), 60) }
+const closeOv = () => { $$('.ov.open').forEach((o) => o.classList.remove('open')); if (opener && opener.isConnected) opener.focus({ preventScroll: true }) }
+$$('.ov').forEach((o) => o.addEventListener('click', (e) => { if (e.target === o || e.target.closest('[data-close]')) closeOv() }))
+addEventListener('keydown', (e) => { if (e.key === 'Escape') closeOv() })
+$$('.sw').forEach((s) => s.addEventListener('click', () => s.setAttribute('aria-checked', s.getAttribute('aria-checked') !== 'true')))
+const toast = (el, html) => { $('span', el).innerHTML = html; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 3600) }
+
+// ---------- Studio ----------
+const ST = {
+  feed: {
+    plan: `<div class="me">Show customer reviews under the best sellers on Home.</div>
+      <div class="who"><i>F</i>Frrata agent</div>
+      <div class="prop"><b style="font-weight:500">Plan</b><ul><li>Add a Reviews section to Home, under Best sellers</li><li>It reads the store's review summary</li><li>The merchant can show, hide and move it</li></ul><div style="display:flex;justify-content:space-between" class="num"><span>About 4 credits</span><span>₹80</span></div><div style="display:flex;gap:6px"><button class="btn sm" data-st-go="plan">Change the plan</button><button class="btn sm pri" data-st-go="build">Build</button></div></div>`,
+    build: `<div class="me">Show customer reviews under the best sellers on Home.</div><div class="who"><i>F</i>Frrata agent</div>
+      <div class="prog" aria-live="polite"><span>Plan approved</span><span class="run">Writing the Reviews section</span><span class="wait">Declaring it editable</span><span class="wait">Building version 13</span><span class="wait">Running checks</span></div>`,
+    built: `<div class="me">Show customer reviews under the best sellers on Home.</div><div class="who"><i>F</i>Frrata agent</div>
+      <div class="prog"><span>Plan approved</span><span>Wrote the Reviews section</span><span>Declared it editable</span><span>Built version 13</span><span>Checks passed</span></div>
+      <div class="prop"><b style="font-weight:500">Version 13 is ready</b><span style="color:var(--text-2);font-size:13px">3 files changed · 4 credits</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" data-st-tab="checks">See checks</button><button class="btn sm pri" data-st-go="live">Publish</button></div></div>`,
+    fail: `<div class="me">Add our Instagram feed to the footer.</div><div class="who"><i>F</i>Frrata agent</div>
+      <div class="prog"><span>Built version 13</span><span style="color:var(--bad-fg)">1 check failed</span></div>
+      <div class="prop"><b style="font-weight:500">Version 13 can't be published</b><span style="color:var(--text-2);font-size:13px">It loads a script from instagram.com.</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" data-st-go="plan">Use photos instead</button><button class="btn sm">Ask the owner</button></div></div>`,
+    live: `<div class="me">Show customer reviews under the best sellers on Home.</div><div class="who"><i>F</i>Frrata agent</div>
+      <div class="prog"><span>Version 13 is live</span></div>`,
+  },
+  versions: (s) => `
+    ${s === 'built' || s === 'fail' ? `<div class="ver"><div class="top"><b>Version 13</b><span class="chip ${s === 'fail' ? 'bad' : 'info'}">${s === 'fail' ? 'Check failed' : 'Ready'}</span></div><small>Reviews under best sellers · Frrata agent · Today, 4:12 pm</small><div class="acts"><button class="btn sm">Preview</button>${s === 'fail' ? '' : '<button class="btn sm pri" data-st-go="live">Publish</button>'}</div></div>` : ''}
+    ${s === 'live' ? `<div class="ver"><div class="top"><b>Version 13</b><span class="chip ok">Live</span></div><small>Reviews under best sellers · Published by Arjun · Today, 4:14 pm</small><div class="acts"><button class="btn sm">Preview</button></div></div>` : ''}
+    <div class="ver"><div class="top"><b>Version 12</b><span class="chip ${s === 'live' ? '' : 'ok'}">${s === 'live' ? 'Previous' : 'Live'}</span></div><small>Festive banner · Published by Arjun · 20 Nov</small><div class="acts"><button class="btn sm">Preview</button>${s === 'live' ? '<button class="btn sm" data-st-go="roll">Roll back to this</button>' : ''}</div></div>
+    <div class="ver"><div class="top"><b>Version 11</b><span class="chip">Previous</span></div><small>New collection page · Published by Arjun · 12 Nov</small><div class="acts"><button class="btn sm">Preview</button><button class="btn sm" data-st-go="roll">Roll back to this</button></div></div>`,
+  checks: (s) => `
+    <div class="chk">Every page loads<small>Home, a product, a collection, policies</small></div>
+    <div class="chk">The bag reaches checkout</div>
+    <div class="chk">Legal block on every page</div>
+    <div class="chk">Policy words unchanged<small>Returns, shipping, privacy, terms</small></div>
+    <div class="chk ${s === 'fail' ? 'bad' : ''}">${s === 'fail' ? 'Loads a script from instagram.com<small>Outside scripts need the owner\'s yes</small>' : 'No outside scripts'}</div>
+    <div class="chk">First load 96 kB of 120 kB</div>
+    <div class="chk">Every editable field is drawn<small>6 sections on Home</small></div>`,
+  editable: () => `
+    <div class="edt"><b style="font-weight:500">Main banner</b><small>Small line · Heading · Photo · Button link</small></div>
+    <div class="edt"><b style="font-weight:500">Best sellers</b><small>Heading · Collection · How many</small></div>
+    <div class="edt"><b style="font-weight:500">Our story</b><small>Heading · Text · Photo</small></div>
+    <div class="edt"><b style="font-weight:500">Reviews</b><small>Heading · How many · New in version 13</small></div>
+    <div class="edt"><b style="font-weight:500">Banner</b><small>Repeatable, up to 4</small></div>`,
+  plan: (s) => s === 'plan' ? `<div class="prop"><b style="font-weight:500">Will change</b><ul><li class="mono">app/(store)/page.tsx</li><li class="mono">components/reviews.tsx</li><li class="mono">frrata/fields.json</li></ul></div><div class="prop"><b style="font-weight:500">The merchant will be able to</b><ul><li>Show or hide Reviews</li><li>Move it</li><li>Change its heading and how many show</li></ul></div>` : `<p style="color:var(--text-2)">No plan waiting.</p>`,
+}
+let stState = 'plan', stTab = 'plan'
+const stRender = () => {
+  $('#st-feed').innerHTML = `<div class="in" style="display:grid;gap:12px">${ST.feed[stState === 'roll' ? 'live' : stState]}</div>`
+  $('#st-body').innerHTML = `<div class="in" style="display:grid;gap:4px">${ST[stTab](stState)}</div>`
+  $$('#st-tabs button').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === stTab))
+  $('#st-reviews').hidden = !(stState === 'built' || stState === 'live')
+  $('#st-chip').className = 'chip ' + (stState === 'live' ? 'ok' : stState === 'fail' ? 'bad' : stState === 'built' ? 'info' : '')
+  $('#st-chip').textContent = stState === 'live' ? 'Version 13 · Live' : stState === 'built' ? 'Version 13' : stState === 'fail' ? 'Version 13 · Check failed' : 'Version 12 · Live'
+  $('#st-url').textContent = (stState === 'built' || stState === 'fail') ? 'v13.kesar-studio.frratapreview.online' : 'kesar-studio.frrata.shop'
+}
+const stGo = (s) => { stState = s; if (s === 'built' || s === 'live') stTab = 'versions'; if (s === 'fail') stTab = 'checks'; if (s === 'plan') stTab = 'plan'; stRender(); press('[data-st]', $(`[data-st="${s}"]`))
+  if (s === 'build') setTimeout(() => stState === 'build' && stGo('built'), 2200)
+  if (s === 'live') toast($('#st-toast'), 'Version 13 is live.') }
+$('#fst').addEventListener('click', (e) => { const g = e.target.closest('[data-st-go]'); if (g) { if (g.dataset.stGo === 'roll') { stState = 'plan'; stTab = 'versions'; stRender(); toast($('#st-toast'), 'Version 12 is live again. New versions wait for a publish.'); return } stGo(g.dataset.stGo) }
+  const t = e.target.closest('[data-st-tab]'); if (t) { stTab = t.dataset.stTab; stRender() }
+  const tb = e.target.closest('#st-tabs button'); if (tb) { stTab = tb.dataset.tab; stRender() } })
+$$('[data-st]').forEach((b) => b.onclick = () => stGo(b.dataset.st))
+stRender()
+
+// ---------- Website ----------
+const WB = (s) => {
+  const live = s === 'rolled' ? 11 : 12
+  const head = `<div class="ph"><h3>Website</h3>${s === 'down' ? '<span class="chip warn">Taken down</span>' : s === 'building' ? '<span class="chip info">Being built</span>' : '<span class="chip ok">Live</span>'}<button class="btn sm" data-ov="ov-ask">Ask for a change</button></div>`
+  if (s === 'building') return head + `<div class="sec"><div class="sec-b" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div class="picto"><svg viewBox="0 0 48 48"><path d="M6 10h36v28H6zM6 18h36"/><rect class="h" x="11" y="23" width="12" height="10" rx="1"/></svg></div><div style="display:grid;gap:4px;flex:1;min-width:180px"><b style="font-weight:600">Frrata is building your website</b><span style="color:var(--text-2);font-size:13px">From the Quiet starter, in your brand.</span></div><button class="btn">See the preview</button></div></div>`
+  const waiting = s === 'waiting' ? `<div class="sec" style="border-color:var(--n200)"><div class="sec-h"><h4>Waiting for you</h4><span class="chip info">Version 13</span></div><div class="sec-b"><dl class="facts"><dt>What changed</dt><dd>Reviews under best sellers on Home</dd><dt>From</dt><dd>Frrata · Today, 4:12 pm</dd></dl><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn">Preview</button><button class="btn" data-wb-act="decline">Decline</button><button class="btn pri" data-wb-act="publish">Publish version 13</button></div></div></div>` : ''
+  const liveCard = s === 'down'
+    ? `<div class="sec"><div class="sec-h"><h4>Your website is down</h4></div><div class="sec-b"><dl class="facts"><dt>Shoppers see</dt><dd>"We are updating our store. Back soon."</dd><dt>Still working</dt><dd>Checkout, orders, product links</dd></dl><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" data-wb-act="up">Put version 12 back</button></div></div></div>`
+    : `<div class="sec"><div class="sec-h"><h4>Live now</h4><span class="chip ok">Version ${live}</span></div><div class="sec-b"><dl class="facts"><dt>Address</dt><dd class="mono">kesarstudio.in</dd><dt>Published</dt><dd>${s === 'rolled' ? 'Put back by you · Today, 4:20 pm' : 'By Frrata · 20 Nov'}</dd></dl>${s === 'rolled' ? '<div class="warnline">New versions wait for a publish.</div>' : ''}<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn">See it</button><button class="btn danger" data-ov="ov-down">Take it down</button></div></div></div>`
+  const hist = `<div class="sec"><div class="sec-h"><h4>History</h4></div>
+    ${[[12, 'Festive banner', '20 Nov'], [11, 'New collection page', '12 Nov'], [10, 'First website', '2 Nov']].map(([v, w, d]) => `<div class="rowi"><span class="grow"><b style="font-weight:500">Version ${v}</b><small>${w} · ${d}</small></span>${v === live && s !== 'down' ? '<span class="chip ok">Live</span>' : `<button class="btn sm" data-ov="ov-roll" data-v="${v}">Put back</button>`}</div>`).join('')}</div>`
+  return head + waiting + liveCard + hist
+}
+let wbState = 'live'
+const wbRender = () => { $('#wb-main').innerHTML = `<div class="in" style="display:grid;gap:16px">${WB(wbState)}</div>` }
+const wbGo = (s) => { wbState = s; wbRender(); press('[data-wb]', $(`[data-wb="${s}"]`)) }
+$('#fwb').addEventListener('click', (e) => { const o = e.target.closest('[data-ov]'); if (o) { if (o.dataset.v) { $('#t-roll').textContent = `Put version ${o.dataset.v} back?`; $('#wb-doroll').textContent = `Put version ${o.dataset.v} back` } openOv(o.dataset.ov) }
+  const a = e.target.closest('[data-wb-act]'); if (a) { const k = a.dataset.wbAct
+    if (k === 'publish') { wbGo('live'); toast($('#wb-toast'), 'Version 13 is live. <a href="#website">Undo</a>') }
+    if (k === 'decline') { wbGo('live'); toast($('#wb-toast'), 'Declined. Frrata is told.') }
+    if (k === 'up') { wbGo('live'); toast($('#wb-toast'), 'Your website is back.') } } })
+$('#wb-doroll').onclick = () => { closeOv(); wbGo('rolled'); toast($('#wb-toast'), 'Version 11 is live again.') }
+$('#wb-dodown').onclick = () => { closeOv(); wbGo('down'); toast($('#wb-toast'), 'Your website is down. Checkout still works.') }
+$('#wb-dosend').onclick = () => { closeOv(); toast($('#wb-toast'), 'Sent to Frrata.') }
+$$('[data-wb]').forEach((b) => b.onclick = () => wbGo(b.dataset.wb))
+wbRender()
+
+// ---------- Sections ----------
+const SECS = [['hero', 'Main banner', 'Small line, heading, photo, link'], ['best', 'Best sellers', 'Heading, collection, how many'], ['story', 'Our story', 'Heading, text, photo'], ['reviews', 'Reviews', 'Heading, how many']]
+let order = SECS.map((s) => s[0]), shown = new Set(order), banners = 2
+const scRender = () => {
+  $('#sc-list').innerHTML = order.map((k, i) => { const s = SECS.find((x) => x[0] === k); return `<div class="rowi" data-k="${k}"><span class="grow"><b style="font-weight:500;${shown.has(k) ? '' : 'color:var(--text-3)'}">${s[1]}</b><small>${shown.has(k) ? s[2] : 'Hidden'}</small></span>
+    <button class="x" aria-label="Move ${s[1]} up" data-mv="-1" ${i === 0 ? 'disabled' : ''}><svg class="i" viewBox="0 0 16 16"><path d="M8 12V4M4 8l4-4 4 4"/></svg></button>
+    <button class="x" aria-label="Move ${s[1]} down" data-mv="1" ${i === order.length - 1 ? 'disabled' : ''}><svg class="i" viewBox="0 0 16 16"><path d="M8 4v8M4 8l4 4 4-4"/></svg></button>
+    <button class="sw" role="switch" aria-checked="${shown.has(k)}" aria-label="Show ${s[1]}" data-show></button>
+    <button class="btn sm" data-edit>Edit</button></div>` }).join('')
+  const site = $('#sc-site'); order.forEach((k) => { const el = $(`[data-sec="${k}"]`, site); site.appendChild(el); el.style.display = shown.has(k) ? '' : 'none' })
+}
+$('#sc-list').addEventListener('click', (e) => { const row = e.target.closest('[data-k]'); if (!row) return; const k = row.dataset.k, i = order.indexOf(k)
+  const mv = e.target.closest('[data-mv]'); if (mv && !mv.disabled) { const j = i + Number(mv.dataset.mv); [order[i], order[j]] = [order[j], order[i]]; scRender(); toast($('#sc-toast'), 'Moved. Live in a minute. <a href="#sections">Undo</a>') }
+  if (e.target.closest('[data-show]')) { shown.has(k) ? shown.delete(k) : shown.add(k); scRender(); toast($('#sc-toast'), (shown.has(k) ? 'Shown' : 'Hidden') + '. Live in a minute. <a href="#sections">Undo</a>') }
+  if (e.target.closest('[data-edit]')) { $('#t-sec').textContent = SECS.find((x) => x[0] === k)[1]; openOv('ov-sec'); $$('#fsc .site .pick').forEach((p) => p.classList.remove('pick')); $(`#sc-site [data-sec="${k}"]`).classList.add('pick') } })
+$('#sc-save').onclick = () => { $('#sc-hero-em').textContent = $('#sc-f1').value; $('#sc-hero-b').textContent = $('#sc-f2').value; closeOv(); $$('#fsc .site .pick').forEach((p) => p.classList.remove('pick')); toast($('#sc-toast'), 'Saved. Live in a minute. <a href="#sections">Undo</a>') }
+$('#sc-add').onclick = (e) => { if (banners >= 4) return; banners++; e.target.closest('.rowi').querySelector('small').textContent = `${banners} of 4 banners`; if (banners >= 4) e.target.disabled = true; toast($('#sc-toast'), 'Banner added. Fill it to show it.') }
+scRender()
+
+// ---------- Policies ----------
+const PO = { ours: `<h6>Returns and refunds</h6><p>You can return an item within <mark>7 days</mark> of delivery.</p><p>We pick it up from your address. <mark>₹80</mark> is taken from your refund for the pickup.</p><p>We refund <mark>the way you paid, in 5–7 days</mark> after the item reaches us.</p><h6>What can't be returned</h6><p><mark>Sale items.</mark></p><h6>Questions</h6><p>Write to our grievance officer, <mark>Meera Rathore</mark>, at care@kesarstudio.in.</p>`,
+  own: `<h6>Returns and refunds</h6><p>We take back unworn pieces within 10 days. Write to care@kesarstudio.in with your order number.</p>` }
+const poGo = (k) => { $('#po-page').innerHTML = `<div class="in">${PO[k]}</div>`; $('#po-own').hidden = k !== 'own'; $('#po-chip').className = 'chip ' + (k === 'own' ? 'warn' : 'ok'); $('#po-chip').textContent = k === 'own' ? 'Your own words' : 'Follows your settings'; $('#po-switch').textContent = k === 'own' ? 'Follow my settings again' : 'Write your own words'; press('[data-po]', $(`[data-po="${k}"]`)) }
+$$('[data-po]').forEach((b) => b.onclick = () => poGo(b.dataset.po))
+$('#po-switch').onclick = () => poGo($('#po-own').hidden ? 'own' : 'ours')
+poGo('ours')
+
+// ---------- Checkout ----------
+const ACC = [['#8C1D2C', 'Maroon'], ['#1F4D3A', 'Bottle green'], ['#23307A', 'Indigo'], ['#1C1917', 'Ink']]
+const co = { acc: '#8C1D2C', logo: 'l', r: 8, links: true, page: 'checkout' }
+$('#co-acc').innerHTML = ACC.map(([c, n]) => `<button style="--c:${c}" aria-label="${n}" aria-pressed="${c === co.acc}" data-acc="${c}"></button>`).join('')
+const coRender = () => {
+  const head = `<header class="${co.logo === 'c' && !co.links ? 'c' : ''}"><span class="logo">Kesar</span>${co.links ? '<nav><span>New</span><span>Kurtas</span><span>Sets</span><span>About</span></nav>' : ''}</header>`
+  const foot = `<footer><span>Returns</span><span>Shipping</span><span>Privacy</span><span>Terms</span><span style="margin-left:auto">Kesar Studio LLP · Jaipur</span></footer>`
+  const body = co.page === 'checkout'
+    ? `<div class="b"><b style="font:600 15px var(--serif)">Checkout</b><div class="fld">Mobile number</div><div class="fld">Delivery address</div><div class="trust"><span>Free delivery above ₹1,999</span><span>7-day returns · ₹80 pickup</span><span>Pay on delivery</span></div><div class="pay num">Pay ₹2,490</div></div>`
+    : co.page === 'done'
+    ? `<div class="b"><div class="img"></div><b style="font:600 16px var(--serif)">Order KS-5012 is placed</b><span>${$('#co-msg').value}</span><div class="trust"><span>7-day returns</span><span>Track on WhatsApp</span></div><div class="pay">Keep shopping</div></div>`
+    : `<div class="b"><span style="color:#6b5a50">From: Kesar Studio · Subject: Order KS-5012 is confirmed</span><div class="img" style="min-height:60px"></div><b style="font:600 15px var(--serif)">Thank you, Aanya</b><span>${$('#co-msg').value}</span><div class="pay" style="justify-self:start;padding:8px 16px">See your order</div></div>`
+  $('#co-prev').innerHTML = `<div class="co in" style="--shop-accent:${co.acc};--r:${co.r}px">${head}${body}${co.page === 'email' ? '' : foot}</div>`
+}
+$('#fco').addEventListener('click', (e) => { const a = e.target.closest('[data-acc]'); if (a) { co.acc = a.dataset.acc; press('[data-acc]', a); coRender() }
+  const l = e.target.closest('[data-logo]'); if (l) { co.logo = l.dataset.logo; press('[data-logo]', l); coRender() }
+  const r = e.target.closest('[data-r]'); if (r) { co.r = Number(r.dataset.r); press('[data-r]', r); coRender() } })
+$('#co-links').addEventListener('click', () => setTimeout(() => { co.links = $('#co-links').getAttribute('aria-checked') === 'true'; coRender() }))
+$('#co-msg').addEventListener('input', coRender)
+$$('[data-co]').forEach((b) => b.onclick = () => { co.page = b.dataset.co; press('[data-co]', b); coRender() })
+coRender()
+
+// ---------- What you sell ----------
+const SELL = [['women', 'Women', 'M9 3h6l1 5-2 1 2 12H8l2-12-2-1z'], ['men', 'Men', 'M8 3l4 2 4-2 4 4-3 3v11H7V10L4 7z'], ['kids', 'Kids', 'M12 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 9h8l-1 6h-6zM9 15l-1 6M15 15l1 6'],
+  ['ethnic', 'Ethnic wear', 'M12 3l3 4-1 3 3 11H7l3-11-1-3z'], ['footwear', 'Footwear', 'M3 16c4 0 6-2 8-6l3 3c2 2 4 3 7 3v3H3z'], ['accessories', 'Bags and accessories', 'M5 9h14l-1.5 11h-11zM9 9a3 3 0 0 1 6 0'],
+  ['jewellery', 'Jewellery', 'M6 4h12l3 5-9 11L3 9zM3 9h18'], ['beauty', 'Beauty and personal care', 'M9 3h6v4l2 3v10H7V10l2-3z'], ['wellness', 'Wellness', 'M12 21c-5-3-8-7-8-11a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 4-3 8-8 11z']]
+let sells = new Set(['women', 'ethnic']), slState = 'edit'
+const slRender = () => {
+  const locked = slState === 'locked'
+  $('#sl-tiles').innerHTML = SELL.map(([k, l, d]) => `<button class="tile" aria-pressed="${sells.has(k)}" data-k="${k}" ${locked ? 'disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${l}</button>`).join('')
+  $('#sl-lock').hidden = !locked; $('#sl-ask').hidden = !locked; $('#sl-save').hidden = locked
+  $('#sl-msg').innerHTML = slState === 'remove' ? '<div class="warnline">12 products use Ethnic wear\'s size charts. They keep them.</div>'
+    : slState === 'none' ? '<div class="warnline">None chosen. Your store starts as clothing.</div>' : ''
+}
+$('#sl-tiles').addEventListener('click', (e) => { const t = e.target.closest('.tile'); if (!t || t.disabled) return; const k = t.dataset.k; sells.has(k) ? sells.delete(k) : sells.add(k); slState = sells.size ? (k === 'ethnic' && !sells.has('ethnic') ? 'remove' : 'edit') : 'none'; slRender() })
+$$('[data-sl]').forEach((b) => b.onclick = () => { slState = b.dataset.sl; sells = new Set(slState === 'none' ? [] : slState === 'remove' ? ['women'] : ['women', 'ethnic']); press('[data-sl]', b); slRender() })
+slRender()
+})()
+</script>
