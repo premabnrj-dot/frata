@@ -57,3 +57,14 @@ definers, `mockup-parity-reviewer` against the mockup, and the docs in spec § P
 | Screen 3's fingerprint tile in Frrata Admin; screens 1–3 in Admin | Admin keeps its key icon above screens 1–3 (its frame since 2026-11-12), no second tile on screen 3 | Admin's frame already draws an icon ("the same card in its own frame") | yes — in P0's report to the orchestrator, 2026-11-23 |
 | Screen 1's dark card ("Use a passkey for frata.vercel.app?", the email, the fingerprint, "Use a phone or tablet") | not drawn by the page | It is the browser's own passkey sheet, which appears on "Use passkey"; the mockup shows it for context, as the partner sign-in mockup did (built the same way, 2026-11-15) | yes — in P0's report to the orchestrator, 2026-11-23 |
 | A toast "Passkey saved to …" after screen 3 | none | The reload replaces the gate and its toaster; the page that opens is the confirmation (none is drawn after screen 3) | not a deviation (not drawn) |
+| Screen 6a's Device and Where | 'Saved to' (the password manager) and 'Saved' (the time) | A passkey stores no device or city; the browser session that saved it is on its audit row | no — in P2's report |
+| Screen 12's Device / Where / Asked list | one facts line ("Chrome on Mac · Bengaluru · Today, 10:42 am") | One RequestCard for Team, Frrata Admin › Partners and Staff (the mockup's own line: "One card in Team, Frrata Admin › Partners and Frrata Admin › Staff") | no — in P2's report |
+| Frrata Admin › Staff's card: device and city | the time only | Staff requests store no device or city | no — in P2's report |
+| Screen 9's chip "Allowed by Pia" | after the code is typed the passkey is saved at once; a Lead's self path shows "Waited 24 hours" | Typing the code and pressing Save passkey is one step, so there is no screen between | no — in P2's report |
+
+## Recorded
+| Date | What | Owner of the fix |
+|---|---|---|
+| 2026-11-29 | e2e 40 fails when 100 runs before it: 100 leaves the shared test partner approved (on main too) | not lane G (orchestrator, 2026-11-29) |
+| 2026-11-29 | Commit dfaf47a says "WIP … not yet passing", but its tenancy.sql is the final, passing proof (verify:tenancy through § 107 on a fresh Postgres) | — |
+| 2026-11-29 | The 72-hour limit on a partner owner's recovered passkey (call 6) is not in P2: it changes the handover, invite and Give key definers; asked the orchestrator whether it ships now or later | orchestrator / owner |
