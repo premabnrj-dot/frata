@@ -13,7 +13,7 @@ import { parseOrderSearch, type OrderSearch } from '@/domains/orders/search'
 import type { OrderFilters } from '@/domains/orders/filters'
 import { STATE_CODE } from '@/domains/checkout/states'
 import { mainDomainIn } from './addresses'
-import { riskFactsWith } from './order-risk'
+import { riskFactsWith, riskMedianFor } from './order-risk'
 import { errName } from '@/lib/log'
 import { mainAddress } from '@/domains/addresses/names'
 import { shopHost } from '@/lib/public-env'
@@ -109,10 +109,12 @@ export async function orderPrefixFor(tenantId: string): Promise<string> {
  * null (rows say "Risk unavailable", never fail open). The counts are not here: a search asks for none.
  */
 export async function ordersPage(tenantId: string, ask: ListAsk) {
+  // The shop's median, cached an hour (speed plan 3·5): read BEFORE the transaction, never inside it (speed rule P4).
+  const median = await riskMedianFor(tenantId, ask.now)
   return withTenant(tenantId, async (tx) => {
     const [list, shop] = await Promise.all([listOrdersWith(tx, tenantId, ask), queueShopWith(tx, tenantId)])
     const page = list.slice(0, ORDERS_PAGE)
-    const facts = await tx.transaction((sp) => riskFactsWith(sp, tenantId, { ids: page.map((o) => o.id) }, ask.now)).catch((err) => {
+    const facts = await tx.transaction((sp) => riskFactsWith(sp, tenantId, { ids: page.map((o) => o.id) }, ask.now, median)).catch((err) => {
       console.error('[orders] risk', errName(err)); return null
     })
     return { list: page, more: list.length > ORDERS_PAGE, facts, ...shop }

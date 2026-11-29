@@ -4,7 +4,7 @@ import { GST_BPS, type Bill, type PlanRow } from '@/domains/billing/bill'
 import { daysUntil, lastDay, mayExtend, pausesAt, trialEndsAt, trialState, type TrialState } from '@/domains/plans/trial'
 import { cache } from 'react'
 import { orders } from '@/lib/db/schema-orders'
-import { trialFactsIn } from './trial-pause'
+import { consoleShell } from './trial-pause'
 import { applyBps, paise, type Paise } from '@/domains/money/paise'
 import { currentPlan, monthlyPrice } from '@/domains/plans/entitlements'
 import { gstinState } from '@/domains/tax/gst'
@@ -208,44 +208,57 @@ export async function payingFor(m: Pick<Membership, 'tenantId' | 'role'>, now = 
  */
 export async function billingBanner(m: Pick<Membership, 'tenantId' | 'role'>): Promise<{ kind: 'failed' | 'acknowledge'; amount: number; number: string } | null> {
   if (!(CAN_MANAGE as readonly string[]).includes(m.role)) return null
-  return withTenant(m.tenantId, async (tx) => {
-    const rows = await tx.select({ kind: billingNotices.kind, amount: billingNotices.amount, invoiceId: billingNotices.invoiceId, number: frrataInvoices.number, total: frrataInvoices.total, testMode: frrataInvoices.testMode })
-      .from(billingNotices).innerJoin(frrataInvoices, and(eq(frrataInvoices.tenantId, billingNotices.tenantId), eq(frrataInvoices.id, billingNotices.invoiceId)))
-      .where(and(eq(billingNotices.tenantId, m.tenantId), inArray(billingNotices.kind, ['failed', 'acknowledge']))).orderBy(desc(billingNotices.createdAt)).limit(1)
-    const r = rows[0]
-    if (!r || !r.number) return null
-    // Shown only while the invoice is still due.
-    const [paid] = await tx.select({ n: sql<string>`coalesce(sum(${frrataPayments.amount}), 0)` }).from(frrataPayments).where(and(eq(frrataPayments.tenantId, m.tenantId), eq(frrataPayments.invoiceId, r.invoiceId), isNotNull(frrataPayments.capturedAt)))
-    const [cred] = await tx.select({ n: sql<string>`coalesce(sum(${frrataCreditNotes.total}), 0)` }).from(frrataCreditNotes).where(and(eq(frrataCreditNotes.tenantId, m.tenantId), eq(frrataCreditNotes.invoiceId, r.invoiceId)))
-    const due = r.total - Number(paid?.n ?? 0) - Number(cred?.n ?? 0)
-    return due > 0 ? { kind: r.kind as 'failed' | 'acknowledge', amount: due, number: r.number } : null
-  })
+  return (await ownerBills(m.tenantId)).banner
 }
+
+async function bannerIn(tx: Tx, tenantId: string) {
+  const rows = await tx.select({ kind: billingNotices.kind, amount: billingNotices.amount, invoiceId: billingNotices.invoiceId, number: frrataInvoices.number, total: frrataInvoices.total, testMode: frrataInvoices.testMode })
+    .from(billingNotices).innerJoin(frrataInvoices, and(eq(frrataInvoices.tenantId, billingNotices.tenantId), eq(frrataInvoices.id, billingNotices.invoiceId)))
+    .where(and(eq(billingNotices.tenantId, tenantId), inArray(billingNotices.kind, ['failed', 'acknowledge']))).orderBy(desc(billingNotices.createdAt)).limit(1)
+  const r = rows[0]
+  if (!r || !r.number) return null
+  // Shown only while the invoice is still due.
+  const [paid] = await tx.select({ n: sql<string>`coalesce(sum(${frrataPayments.amount}), 0)` }).from(frrataPayments).where(and(eq(frrataPayments.tenantId, tenantId), eq(frrataPayments.invoiceId, r.invoiceId), isNotNull(frrataPayments.capturedAt)))
+  const [cred] = await tx.select({ n: sql<string>`coalesce(sum(${frrataCreditNotes.total}), 0)` }).from(frrataCreditNotes).where(and(eq(frrataCreditNotes.tenantId, tenantId), eq(frrataCreditNotes.invoiceId, r.invoiceId)))
+  const due = r.total - Number(paid?.n ?? 0) - Number(cred?.n ?? 0)
+  return due > 0 ? { kind: r.kind as 'failed' | 'acknowledge', amount: due, number: r.number } : null
+}
+
+/**
+ * The money the console's shell shows owners and admins, in ONE transaction a request (speed plan 1·7b; the billing
+ * banner, the trial line and Settings' plan row took one each): the banner's due invoice, the plan in force, and when
+ * the shop is on a trial (the shell's one read of shop_trials, ./trial-pause.ts) the delivered count the trial line needs.
+ * Callers check CAN_MANAGE first.
+ */
+const ownerBills = cache(async (tenantId: string) => {
+  const { trial } = await consoleShell(tenantId, true)
+  return withTenant(tenantId, async (tx) => {
+    const [banner, plan] = await Promise.all([bannerIn(tx, tenantId), planNowIn(tx, tenantId)])
+    if (!trial) return { banner, plan, delivered: 0 }
+    const [d] = await tx.select({ n: sql<number>`count(*)::int` }).from(orders).where(and(eq(orders.tenantId, tenantId), isNotNull(orders.deliveredAt), sql`${orders.rtoInitiatedAt} is null and ${orders.rtoDeliveredAt} is null`))
+    return { banner, plan, delivered: d?.n ?? 0 }
+  })
+})
 
 // ── Trials TR1·6–7: the shop's trial, as the console shows it (one read per request, shared by the banner and Plan and
 // billing). Derived from the facts (src/domains/plans/trial.ts); nothing stored. Owners and admins only. ──
 export type ShopTrial = { state: TrialState; lastDay: Date; pausesAt: Date; daysLeft: number; plan: string; priceWithGst: number; mayExtend: boolean; extended: boolean }
 
-export const shopTrial = cache(async (m: Pick<Membership, 'tenantId' | 'role'>, now: Date = new Date()): Promise<ShopTrial | null> => {
+export async function shopTrial(m: Pick<Membership, 'tenantId' | 'role'>, now: Date = new Date()): Promise<ShopTrial | null> {
   if (!(CAN_MANAGE as readonly string[]).includes(m.role)) return null
-  return withTenant(m.tenantId, async (tx) => {
-    const f = await trialFactsIn(tx, m.tenantId)
-    if (!f) return null
-    const t = f.facts
-    const [plan, [delivered]] = await Promise.all([
-      planNowIn(tx, m.tenantId),
-      tx.select({ n: sql<number>`count(*)::int` }).from(orders).where(and(eq(orders.tenantId, m.tenantId), isNotNull(orders.deliveredAt), sql`${orders.rtoInitiatedAt} is null and ${orders.rtoDeliveredAt} is null`)),
-    ])
-    const money = { mandateActive: !!f.mandateAt && !f.revokedAt, exposedAt: f.exposedAt }
-    const endsAt = trialEndsAt(t)
-    const price = Number(plan?.custom ?? plan?.price ?? 0)
-    return {
-      state: trialState(now, t, money), lastDay: lastDay(endsAt), pausesAt: pausesAt(endsAt, money), daysLeft: daysUntil(now, endsAt),
-      plan: plan?.name ?? '', priceWithGst: price + applyBps(paise(price), GST_BPS),
-      mayExtend: mayExtend(now, t, delivered?.n ?? 0, money), extended: !!t.extendedAt,
-    }
-  })
-})
+  const { trial: f } = await consoleShell(m.tenantId, true)
+  if (!f) return null
+  const { plan, delivered } = await ownerBills(m.tenantId)
+  const t = f.facts
+  const money = { mandateActive: !!f.mandateAt && !f.revokedAt, exposedAt: f.exposedAt }
+  const endsAt = trialEndsAt(t)
+  const price = Number(plan?.custom ?? plan?.price ?? 0)
+  return {
+    state: trialState(now, t, money), lastDay: lastDay(endsAt), pausesAt: pausesAt(endsAt, money), daysLeft: daysUntil(now, endsAt),
+    plan: plan?.name ?? '', priceWithGst: price + applyBps(paise(price), GST_BPS),
+    mayExtend: mayExtend(now, t, delivered, money), extended: !!t.extendedAt,
+  }
+}
 
 /** The plan in force now: its name and monthly price (a custom price wins). Shared by the trial and Settings' row. */
 async function planNowIn(tx: Tx, tenantId: string) {
@@ -260,7 +273,7 @@ async function planNowIn(tx: Tx, tenantId: string) {
 export async function planLine(m: Pick<Membership, 'tenantId' | 'role' | 'supportSessionId'>): Promise<{ name: string; monthlyPrice: Paise } | null | 'not_allowed'> {
   // 'not_allowed' is never "no plan": the row must not say "No plan yet" to someone who may not see it.
   if (!(CAN_MANAGE as readonly string[]).includes(m.role) || m.supportSessionId) return 'not_allowed'
-  const plan = await withTenant(m.tenantId, (tx) => planNowIn(tx, m.tenantId))
+  const { plan } = await ownerBills(m.tenantId)
   return plan ? { name: plan.name, monthlyPrice: paise(Number(plan.custom ?? plan.price)) } : null
 }
 

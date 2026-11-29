@@ -10,8 +10,8 @@ import { ANY_MEMBER, requireMember } from '@/lib/auth/require-member'
 import { isBlobConfigured } from '@/lib/env'
 import { placeForPincode } from '@/lib/db/platform'
 import { shopHost } from '@/lib/public-env'
-import { mainHostFor } from '@/lib/queries/addresses'
-import { productForEdit, productHandleById, productIdByHandle } from '@/lib/queries/catalogue'
+import { mainAddress } from '@/domains/addresses/names'
+import { productEditorFor, productHandleById } from '@/lib/queries/catalogue'
 import { chargesGst, type Scheme } from '@/domains/tax/gst'
 import { labelInput, readLabel } from '@/domains/catalogue/label'
 import { labelAsked } from '@/domains/catalogue/packs'
@@ -23,7 +23,6 @@ import { NowProvider } from '@/components/time/now'
 import { readStories } from '@/domains/catalogue/stories'
 import { refusal } from '@/lib/auth/as-module'
 import { shopModules } from '@/lib/queries/modules'
-import { productVideoOf } from '@/lib/queries/videos'
 import { ON_SHOP, productVideoView } from '@/lib/video/product-view'
 import { VideoPanel } from '../_components/video-panel'
 
@@ -31,7 +30,9 @@ import { VideoPanel } from '../_components/video-panel'
 export async function generateMetadata({ params }: { params: Promise<{ handle: string }> }) {
   const auth = await requireMember(ANY_MEMBER)
   if (!auth.ok) return { title: 'Product' }
-  const p = await productIdByHandle(auth.membership.tenantId, decodeURIComponent((await params).handle).toLowerCase()).catch(() => null)
+  // The page's own one read (per request, same arguments): the title costs no transaction of its own.
+  const handle = decodeURIComponent((await params).handle).toLowerCase()
+  const p = /^[a-z0-9-]{1,100}$/.test(handle) && !UUID.test(handle) ? (await productEditorFor(auth.membership.tenantId, handle, auth.membership.role).catch(() => null))?.found : null
   return { title: p?.title ?? 'Product' }
 }
 
@@ -50,13 +51,12 @@ export default async function ProductPage({ params }: { params: Promise<{ handle
     redirect(`/console/products/${h}`)
   }
   if (!/^[a-z0-9-]{1,100}$/.test(handle)) notFound()
-  const found = await productIdByHandle(tenantId, handle).catch(() => undefined)
-  if (found === undefined) return <Panel title="We couldn’t load this screen">Nothing was changed. Try again in a minute.</Panel>
+  // One transaction: the product by its handle, the editor's reads, the main address and the video (speed plan 1·7).
+  const read = await productEditorFor(tenantId, handle, auth.membership.role).catch((err) => { console.error('[product]', err instanceof Error ? err.name : err); return undefined })
+  if (read === undefined) return <Panel title="We couldn’t load this screen">Nothing was changed. Try again in a minute.</Panel>
+  const { found, data } = read
   if (!found) notFound()
   if (found.handle !== handle) redirect(`/console/products/${found.handle}`)
-
-  const data = await productForEdit(tenantId, found.id, auth.membership.role).catch((err) => { console.error('[product]', err instanceof Error ? err.name : err); return undefined })
-  if (data === undefined) return <Panel title="We couldn’t load this screen">Nothing was changed. Try again in a minute.</Panel>
   if (!data || !data.shop) notFound()
   const { product: p, shop } = data
   // The editor gets rupees as text; the cost travels as `cost` (the merchant's own), and only to whoever seesCosts.
@@ -78,15 +78,15 @@ export default async function ProductPage({ params }: { params: Promise<{ handle
     in: c.kind === 'manual' ? data.memberOf.includes(c.id) : matches(c.rules as Rule[], c.matchAll === 1, facts),
   }))
 
-  // What the editor needs besides the product, at once (products PR·2: five round trips in a row became one wait): the
-  // pickup's city, the video and whether the shop may add one (PV·1), the share card, the main address (D2·9). Each
-  // fails on its own: the video's failure is its own state, never the page's.
-  const [place, video, modules, share, address] = await Promise.all([
+  // What the editor needs besides its transaction, after it closes (speed rule P4: cached loaders never inside one): the
+  // pickup's city, whether the shop may add a video (PV·1; the shell's per-request module read) and the share card. The
+  // video (its own state on failure) and the main address (D2·9) came with the product.
+  const video = read.video
+  const address = mainAddress(shopHost(shop.slug), read.mainDomain)
+  const [place, modules, share] = await Promise.all([
     shop.pickup ? placeForPincode(shop.pickup).catch(() => null) : null,
-    productVideoOf(tenantId, p.id).catch(() => undefined),
     shopModules(tenantId, now.toISOString()),
     shareFor(tenantId, { kind: 'product', id: p.id }, now).catch(() => null),
-    mainHostFor(tenantId, shop.slug).catch(() => shopHost(shop.slug)),
   ])
   const va = modules.access.product_video
   // One render time for the whole editor, server and browser alike (src/components/time/now.tsx, check:clock).

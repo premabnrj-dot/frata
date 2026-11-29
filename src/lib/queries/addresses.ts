@@ -5,10 +5,10 @@ import { shopDomains, shopNames } from '@/lib/db/schema-addresses'
 import { withTenant } from '@/lib/db/tenant'
 import type { Tx } from '@/lib/db'
 import { mainAddress } from '@/domains/addresses/names'
-import { bannerDue } from '@/domains/addresses/domain-state'
 import { shopSlugFromHost } from '@/domains/tenancy/host'
 import { SHOP_DOMAIN, shopHost } from '@/lib/public-env'
 import type { NameRow } from '@/domains/addresses/names'
+import { consoleShell } from './trial-pause'
 
 // =============================================================================
 // FILE: src/lib/queries/addresses.ts
@@ -68,12 +68,10 @@ export async function domainClaimFor(tenantId: string, id: string): Promise<{ ho
   return r ?? null
 }
 
-/** The console's red banner (design rule 76): the shop's main domain, failing for 24 h or more; null otherwise. */
+/** The console's red banner (design rule 76): the shop's main domain, failing for 24 h or more; null otherwise. Shown to
+ *  owners and admins only (the layout), from the console's one shell read per request (./trial-pause.ts, speed plan 1·7b). */
 export async function failingMainFor(tenantId: string, now: Date): Promise<{ host: string; since: Date; nameHost: string } | null> {
-  const [r] = await withTenant(tenantId, (tx) => tx.select({ host: shopDomains.host, since: shopDomains.failingSince, slug: tenants.slug }).from(shopDomains)
-    .innerJoin(tenants, eq(tenants.id, shopDomains.tenantId)).where(and(eq(shopDomains.tenantId, tenantId), isNotNull(shopDomains.mainAt), isNull(shopDomains.removedAt), isNotNull(shopDomains.failingSince))).limit(1))
-  if (!r?.since || !bannerDue(r.since, now)) return null
-  return { host: r.host, since: r.since, nameHost: shopHost(r.slug) }
+  return (await consoleShell(tenantId, true)).failing(now)
 }
 
 /**
@@ -97,8 +95,13 @@ export async function hostApprovedIn(tx: Tx, tenantId: string, host: string): Pr
 
 /** D1·8/D1·9: the shop's live names (current, and one added beside it) with Razorpay's approval. */
 export async function liveNamesFor(tenantId: string): Promise<{ name: string; added: boolean; razorpayOk: boolean }[]> {
-  const rows = await withTenant(tenantId, (tx) => tx.select({ name: shopNames.name, addedAt: shopNames.addedAt, ok: shopNames.razorpayOkAt }).from(shopNames)
+  return withTenant(tenantId, (tx) => liveNamesIn(tx, tenantId))
+}
+
+/** liveNamesFor inside the caller's transaction (Settings' one read, speed plan 1·7). */
+export async function liveNamesIn(tx: Tx, tenantId: string): Promise<{ name: string; added: boolean; razorpayOk: boolean }[]> {
+  const rows = await tx.select({ name: shopNames.name, addedAt: shopNames.addedAt, ok: shopNames.razorpayOkAt }).from(shopNames)
     .where(and(eq(shopNames.tenantId, tenantId), isNull(shopNames.retiredAt), sql`not (${shopNames.addedAt} is not null and ${shopNames.addedAt} < now() - interval '14 days')`))
-    .orderBy(asc(shopNames.createdAt)).limit(2))
+    .orderBy(asc(shopNames.createdAt)).limit(2)
   return rows.map((r) => ({ name: r.name, added: r.addedAt !== null, razorpayOk: r.ok !== null }))
 }
