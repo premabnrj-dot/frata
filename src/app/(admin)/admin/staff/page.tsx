@@ -49,7 +49,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0 space-y-4">
           {asking.map((r) => (
-            <NeedsBand key={r.userId} title={`${r.email} asks for a first passkey.`} line="Call before approving." action={<ApproveRequest email={r.email} />} />
+            <div key={r.userId} className="rounded-mid border border-border bg-card px-4 py-3"><ApproveRequest email={r.email} requestId={r.request!.id} createdAt={r.request!.createdAt} allowedUntil={r.request!.allowedUntil} /></div>
           ))}
           <DataTable label="Staff">
             <DataTableHead><th>Email</th><th>Role</th><th className="text-right">Passkeys</th><th>Last used</th></DataTableHead>

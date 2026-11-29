@@ -5,11 +5,12 @@
 // =============================================================================
 
 import { sql } from 'drizzle-orm'
-import { bigint, check, date, index, integer, pgTable, primaryKey, text, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { bigint, boolean, check, date, index, integer, pgTable, primaryKey, text, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { BRANDS_NOW, PARTNER_SERVICES } from '@/domains/partners/terms'
 import { PARTNER_ROLES } from '@/domains/partners/team'
 import { sqlList } from '@/domains/tenancy/roles'
 import { at, createdAt, id, money, tenants } from './schema'
+import { staffStepups } from './schema-staff'
 import { MAX_BILL_PAISE } from '@/domains/partners/bills'
 
 
@@ -142,10 +143,18 @@ export const partnerPasskeyRequests = pgTable('partner_passkey_requests', {
   partnerMemberId: uuid('partner_member_id').notNull().references(() => partnerMembers.id, { onDelete: 'cascade' }),
   userId: uuid('user_id').notNull(),
   sessionId: uuid('session_id').notNull(),
-  codeHash: text('code_hash').notNull(),
+  /** The hash of the code the approver sends (passkeys, simpler P2b); null until the request is allowed. */
+  codeHash: text('code_hash'),
   createdAt: createdAt(),
   expiresAt: at('expires_at').notNull(),
   opensAt: at('opens_at'),
+  /** Allow passkey: the partner owner (a Lead's, a Builder's) or a master admin (an owner's); the code lives 15 minutes. */
+  allowedBy: uuid('allowed_by'),
+  allowedAt: at('allowed_at'),
+  /** A Lead or Builder may save one alone 24 hours after the warning emails went out; never after a stop in 7 days. */
+  selfOk: boolean('self_ok').notNull().default(false),
+  /** Why it ended without a passkey (with declined_at): stopped, a second request, a check with a passkey, the release. */
+  endedReason: text('ended_reason'),
   approvedBy: uuid('approved_by'),
   approvedKind: text('approved_kind'),
   approvedAt: at('approved_at'),
@@ -162,6 +171,7 @@ export const partnerPasskeyRequests = pgTable('partner_passkey_requests', {
   // Admin › Today's passkey source (0138 admin_waiting_passkeys): open requests only (speed review on N4's plan).
   index('partner_passkey_requests_open').on(t.createdAt).where(sql`${t.usedAt} is null and ${t.declinedAt} is null and ${t.approvedAt} is null`),
   check('partner_passkey_requests_kind', sql`${t.approvedKind} is null or ${t.approvedKind} in ('owner','staff')`),
+  check('partner_passkey_requests_ended', sql`${t.endedReason} is null or ${t.endedReason} in ('stopped','twice','checked','release')`),
 ])
 
 export const partnerWebauthnChallenges = pgTable('partner_webauthn_challenges', {
@@ -185,13 +195,18 @@ export const partnerStepups = pgTable('partner_stepups', {
   partnerMemberId: uuid('partner_member_id').notNull().references(() => partnerMembers.id, { onDelete: 'cascade' }),
   userId: uuid('user_id').notNull(),
   sessionId: uuid('session_id').notNull(),
-  passkeyId: uuid('passkey_id').notNull().references(() => partnerPasskeys.id, { onDelete: 'cascade' }),
+  /** The partner passkey that made this check; null when a staff check made it (passkeys, simpler P1: one way). */
+  passkeyId: uuid('passkey_id').references(() => partnerPasskeys.id, { onDelete: 'cascade' }),
+  /** The staff check that made this one: it ends with it (staff sign-out, expiry, removal from staff). */
+  staffStepupId: uuid('staff_stepup_id').references(() => staffStepups.id, { onDelete: 'cascade' }),
   tokenHash: text('token_hash').notNull(),
   createdAt: createdAt(),
   expiresAt: at('expires_at').notNull(),
 }, (t) => [
   uniqueIndex('partner_stepups_token').on(t.tokenHash),
   index('partner_stepups_user').on(t.userId, t.sessionId),
+  index('partner_stepups_staff').on(t.staffStepupId),
+  check('partner_stepups_one_source', sql`num_nonnulls(${t.passkeyId}, ${t.staffStepupId}) = 1`),
 ])
 
 export const partnerPasskeyTries = pgTable('partner_passkey_tries', {

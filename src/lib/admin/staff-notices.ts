@@ -28,16 +28,20 @@ export async function sendStaffNotices(limit = 20): Promise<number> {
   let sent = 0
   for (const r of rows) {
     const w = staffSecurityWords({ kind: r.kind, about: r.about, by: r.by_email, detail: r.detail })
-    const partner = isPartnerNotice(r.kind)
+    // The release's closed-request email goes to partner people too (detail 'partner'): their footer and tag.
+    const partner = isPartnerNotice(r.kind) || (r.kind === 'passkey_request_closed' && r.detail === 'partner')
     const mail = frrataEmail({ preview: w.subject, heading: w.subject, message: w.body,
-      // An owner's request goes to Frrata's admins too (they make the call): its button opens Admin › Partners.
+      // A request (passkeys, simpler P2b): the person, their owner and (an owner's) every master admin; its button opens
+      // where the approver allows it. A closed request: the person, to ask again.
       button: r.kind === 'store_invite' ? { label: `Sign in to ${r.about}`.slice(0, 80), href: `https://${CONSOLE_HOST}/login` }
         : r.kind === 'store_partner_invite' ? { label: 'Open invitation', href: `https://${CONSOLE_HOST}/partner` }
-        : r.kind === 'partner_request_made' ? { label: 'Open Frrata Admin › Partners', href: `https://${CONSOLE_HOST}/admin/partners?view=approved` }
+        : r.kind === 'partner_request_made' ? { label: 'Review request', href: r.detail === 'owner' ? `https://${CONSOLE_HOST}/admin/partners?view=approved` : `https://${CONSOLE_HOST}/partner/team` }
+        : r.kind === 'passkey_request_closed' ? { label: 'Sign in', href: `https://${CONSOLE_HOST}/choose` }
         : partner ? { label: 'Open the partner workspace', href: `https://${CONSOLE_HOST}/partner` } : { label: 'Open Frrata Admin › Staff', href: `https://${CONSOLE_HOST}/admin/staff` },
       footer: r.kind === 'store_invite' || r.kind === 'store_partner_invite' ? 'Not expecting this? Ignore it. Nothing happens until you sign in and accept.'
-        : r.kind === 'partner_request_made' ? 'Sent to the partner owner and every master admin. Not expected? Tell Frrata now.'
-        : partner ? 'Sent to you and your partner owner. Not expected? Tell them or Frrata now.'
+        : r.kind === 'partner_request_made' ? 'Sent to the person, their partner owner and, for an owner, every master admin. Not expected? Stop the request.'
+        : r.kind === 'passkey_request_closed' ? 'Not expecting this? Ignore it. Nothing changes until you sign in.'
+        : partner ? 'Sent to you and your partner owner. Not expected? Tell your partner owner or Frrata now.'
         : 'Security emails about Frrata staff always reach every master admin. Not expected? Check Frrata Admin › Staff now.' })
     const s = await sendEmail({ from: EMAIL_NOTICES_FROM, to: r.to_email, replyTo: null, subject: w.subject.slice(0, 150), html: mail.html, text: mail.text,
       configurationSet: SES_CONFIG_NOTICES, tenant: 'frrata', messageId: randomUUID(), tenantTag: partner ? 'partner' : 'staff' }, new Date())

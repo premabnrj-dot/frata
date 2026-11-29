@@ -1,5 +1,5 @@
 import 'server-only'
-import { randomInt } from 'node:crypto'
+import { randomBytes, randomInt } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server'
 import { adminDb } from '@/lib/db/admin'
@@ -7,6 +7,8 @@ import { confirmedRecently, type StaffIdentity, type StaffOk } from '@/lib/auth/
 import { tokenHash, type PasskeySite } from '@/lib/auth/staff-cookie'
 import { enrolCodeHash, passkeyCeremony, type PasskeyStore, type Result, type StoredKey, type Who } from '@/lib/auth/webauthn'
 import type { GateState } from '@/domains/auth/gate-state'
+import { passkeyProvider } from '@/domains/auth/passkey-providers'
+import { errName } from '@/lib/log'
 
 // =============================================================================
 // FILE: src/lib/admin/passkeys.ts — STAFF PASSKEYS (docs/specs/2026-11-12-staff-passkeys.md; ADR-0007 amended).
@@ -22,8 +24,10 @@ export type { Result, GateState }
 /** The reasons a definer refuses, as people read them. Anything else: "Something went wrong. Try again." */
 const SAYS: Record<string, string> = {
   too_many: 'Too many tries. Wait 10 minutes and try again.',
-  no_passkey: 'No passkey yet. Ask another master admin to approve one for you.',
-  not_allowed: 'Adding a passkey needs another master admin\'s approval first.',
+  no_passkey: 'No passkey yet. Ask another master admin for one.',
+  no_request: 'That request has ended.',
+  passkeys_off: 'Passkeys are off. Nothing to ask for.',
+  not_allowed: 'Adding a passkey needs another master admin to allow it first.',
   no_challenge: 'That took too long. Try again.',
   replay: 'Not confirmed. Try again, or use your other passkey.',
   duplicate: 'This passkey is already added.',
@@ -31,7 +35,7 @@ const SAYS: Record<string, string> = {
   bad_name: 'Give the passkey a name of 1 to 40 characters.',
   not_admin: 'Only a master admin can do that.',
   confirm_first: 'Confirm with your passkey first.',
-  own_request: 'Another master admin must approve your request.',
+  own_request: 'Another master admin must allow your request.',
   bad_code: 'That code doesn\'t match an open request.',
   not_staff: 'That person is not Frrata staff.',
   in_use: 'You are signed in with this passkey. Use your other passkey, then remove it.',
@@ -50,13 +54,15 @@ const store: PasskeyStore = {
   add: (w, stepup, credential, publicKey, counter, transports, name) => one<string>(sql`select app_staff_add_passkey(${w.userId}::uuid, ${w.sessionId}::uuid, ${stepup},
       ${credential}, ${publicKey}, ${counter}, ${transports}::text[], ${name}) as r`),
 }
-const ceremony = passkeyCeremony({ rpName: 'Frrata Admin', tag: 'passkeys', says: SAYS, tokenHash, store })
+// Named by its password manager when the authenticator says which ("iCloud Keychain"), as partner passkeys are (passkeys,
+// simpler P0): the gate's "No passkey on this browser" names where each one is saved.
+const ceremony = passkeyCeremony({ rpName: 'Frrata Admin', tag: 'passkeys', says: SAYS, tokenHash, store, nameFor: passkeyProvider })
 const run = ceremony.run
 const signInAgain = { ok: false as const, error: 'Sign in again.' }
 const stepupOf = (w: Who, proof: Proof | null) => (proof?.sessionId === w.sessionId ? proof.hash : null)
 
 /** What the gate screen shows: confirm, ask, or add. */
-export async function gateState(identity: StaffIdentity): Promise<GateState | null> {
+export async function gateState(identity: StaffIdentity | StaffOk): Promise<GateState | null> {
   const w = who(identity)
   if (!w) return null
   return one<GateState | null>(sql`select app_staff_state(${w.userId}::uuid, ${w.sessionId}::uuid) as r`)
@@ -77,30 +83,50 @@ export async function addOptions(identity: StaffIdentity | StaffOk, proof: Proof
   const w = who(identity)
   return w ? ceremony.addOptions(w, identity.email, new TextEncoder().encode(identity.userId), stepupOf(w, proof), site) : signInAgain
 }
-export async function addVerify(identity: StaffIdentity | StaffOk, proof: Proof | null, response: RegistrationResponseJSON, name: string, site: PasskeySite): Promise<Result<string>> {
+/** Returns the new passkey's id and the name it was stored under (its password manager's, when the device says). */
+export async function addVerify(identity: StaffIdentity | StaffOk, proof: Proof | null, response: RegistrationResponseJSON, name: string, site: PasskeySite): Promise<Result<{ id: string; name: string }>> {
   const w = who(identity)
   if (!w) return signInAgain
-  const r = await ceremony.addVerify(w, stepupOf(w, proof), response, name, site)
-  return r.ok ? { ok: true, value: r.value.id } : r
+  return ceremony.addVerify(w, stepupOf(w, proof), response, name, site)
 }
 
-/** "Let me add a passkey": the code this session shows; another admin types it to approve (15 minutes). */
-export async function requestPasskey(identity: StaffIdentity | StaffOk): Promise<Result<{ code: string; expiresAt: string }>> {
+/** Passkeys, simpler P1 (one way): right after a staff check, the partner check for the person's live partner membership,
+ *  tied to that staff check in the database (drizzle/0190). Returns the partner cookie's token, or null when the person is
+ *  not a live partner member. Never fails the staff check: a refusal is logged by name and reads as null. */
+export async function partnerCheckFromStaff(identity: StaffIdentity | StaffOk, staffToken: string): Promise<string | null> {
+  const w = who(identity)
+  if (!w) return null
+  const token = randomBytes(32).toString('base64url')
+  try {
+    const at = await one<string | null>(sql`select app_partner_pk_from_staff(${w.userId}::uuid, ${w.sessionId}::uuid, ${tokenHash(staffToken)}, ${tokenHash(token)}) as r`)
+    return at ? token : null
+  } catch (err) { console.error('[passkeys] partner from staff', errName(err)); return null }
+}
+
+/** "Send request" (screens 6b, 7): no code now. Null: another browser had asked too, and both ended ('twice'). */
+export async function requestPasskey(identity: StaffIdentity | StaffOk): Promise<Result<{ expiresAt: string | null }>> {
   const w = who(identity)
   if (!w) return { ok: false, error: 'Sign in again.' }
-  const code = String(randomInt(0, 1_000_000)).padStart(6, '0')
-  return run('request', async () => ({ code, expiresAt: await one<string>(sql`select app_staff_request(${w.userId}::uuid, ${w.sessionId}::uuid, ${codeHash(code)}) as r`) }))
+  return run('request', async () => ({ expiresAt: await one<string | null>(sql`select app_staff_request(${w.userId}::uuid, ${w.sessionId}::uuid, null) as r`) }))
 }
 
-/** An admin approves another person's request with the code they read out; needs a passkey check in the last 5 minutes. */
-export async function approveRequest(staff: StaffOk, proof: Proof, email: string, code: string): Promise<Result<string>> {
+/** Allow passkey (Frrata Admin › Staff): another master admin allows a request and gets the code to send (15 minutes). */
+export async function allowRequest(staff: StaffOk, proof: Proof, email: string, requestId: string): Promise<Result<{ code: string }>> {
   if (!confirmedRecently(staff)) return { ok: false, error: SAYS.confirm_first! }
-  // A wrong code comes back null (the definer keeps its counted try); it reads as "doesn't match".
-  return run('approve', async () => {
-    const r = await one<string | null>(sql`select app_staff_approve(${staff.userId}::uuid, ${proof.sessionId}::uuid, ${proof.hash}, ${email}, ${codeHash(code)}) as r`)
-    if (r === null) throw Object.assign(new Error('bad_code'), { cause: { message: 'bad_code' } })
-    return r
-  })
+  const code = String(randomInt(0, 1_000_000)).padStart(6, '0')
+  return run('allow', async () => { await one<string>(sql`select app_staff_allow(${staff.userId}::uuid, ${proof.sessionId}::uuid, ${proof.hash}, ${email}, ${codeHash(code)}, ${requestId}::uuid) as r`); return { code } })
+}
+
+/** The person types the code on the browser that asked. False: not that code, or it ended. */
+export async function redeemCode(identity: StaffIdentity | StaffOk, code: string): Promise<Result<boolean>> {
+  const w = who(identity)
+  if (!w) return signInAgain
+  return run('redeem', () => one<boolean>(sql`select app_staff_redeem(${w.userId}::uuid, ${w.sessionId}::uuid, ${codeHash(code)}) as r`))
+}
+
+/** Stop request (Frrata Admin › Staff). */
+export async function stopRequest(staff: StaffOk, proof: Proof, email: string): Promise<Result<null>> {
+  return run('stop', async () => { await adminDb().execute(sql`select app_staff_stop(${staff.userId}::uuid, ${proof.sessionId}::uuid, ${proof.hash}, ${email})`); return null })
 }
 
 export async function removePasskey(staff: StaffOk, proof: Proof, passkeyId: string): Promise<Result<string>> {
@@ -109,7 +135,7 @@ export async function removePasskey(staff: StaffOk, proof: Proof, passkeyId: str
 }
 
 export type StaffRow = { userId: string; email: string; role: 'admin' | 'support'; since: string; lastConfirmedAt: string | null
-  passkeys: { id: string; name: string; createdAt: string; lastUsedAt: string | null }[]; request: { createdAt: string; approved: boolean } | null }
+  passkeys: { id: string; name: string; createdAt: string; lastUsedAt: string | null }[]; request: { id: string; createdAt: string; approved: boolean; allowedUntil: string | null } | null }
 /** Admin › Staff: everyone (admins) or yourself (support), with passkeys and open requests — never key material. */
 export async function staffWithPasskeys(staff: StaffOk, proof: Proof): Promise<StaffRow[]> {
   return one<StaffRow[]>(sql`select app_staff_list(${staff.userId}::uuid, ${proof.sessionId}::uuid, ${proof.hash}) as r`)

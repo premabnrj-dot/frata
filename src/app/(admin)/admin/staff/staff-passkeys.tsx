@@ -9,40 +9,23 @@ import { Dialog, DialogError } from '@/components/ui/dialog'
 import { FIELD } from '@/components/ui/field'
 import { Submit } from '@/components/ui/submit'
 import { useToast } from '@/components/ui/toast'
-import { addPasskey, approve, removeOne } from '@/components/passkeys/passkey-client'
+import { RequestCard } from '@/components/passkeys/request-card'
+import { addPasskey, allowRequest, removeOne, stopRequest } from '@/components/passkeys/passkey-client'
 import { confirmWhenAsked } from '../_components/form-dialog'
 
 // =============================================================================
 // FILE: src/app/(admin)/admin/staff/staff-passkeys.tsx — Admin › Staff's passkey controls (staff passkeys spec;
 // mockup https://claude.ai/artifact/Xng3BV15YZpDQi9MoYLGsZ). Each one confirms with the admin's own passkey first:
-// approving, removing, and adding or removing staff need a check in the last 5 minutes. A failure is an error toast
+// allowing, removing, and adding or removing staff need a check in the last 5 minutes. A failure is an error toast
 // (§ Feedback 1), the words passkey-client gives.
 // =============================================================================
 
-/** Approve a person's request with the code they read out. */
-export function ApproveRequest({ email }: { email: string }) {
+/** Allow a person's request and send them the code, or stop it (the shared approver card). */
+export function ApproveRequest({ email, requestId, createdAt, allowedUntil }: { email: string; requestId: string; createdAt: string; allowedUntil: string | null }) {
   const router = useRouter()
-  const toast = useToast()
-  const [open, setOpen] = useState(false)
-  const [code, setCode] = useState('')
-  const [busy, setBusy] = useState(false)
-  if (!open) return <Button onClick={() => setOpen(true)}>Approve</Button>
   return (
-    <div className="grid w-full max-w-sm gap-2">
-      <label htmlFor={`code-${email}`} className="grid gap-1.5 text-sm font-medium">Code {email.split('@')[0]} reads to you
-        <input id={`code-${email}`} inputMode="numeric" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value.replace(/[^0-9 ]/g, '').slice(0, 7))}
-          className="h-11 rounded-md border border-input bg-card px-3 font-mono text-sm tracking-widest md:h-9" />
-      </label>
-      <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" onClick={() => { setOpen(false); setCode('') }}>Cancel</Button>
-        <Button disabled={busy || code.replace(/\D/g, '').length !== 6} onClick={async () => {
-          setBusy(true); toast.dismiss()
-          const r = await approve(email, code)
-          setBusy(false)
-          if (r.ok) { setOpen(false); router.refresh() } else toast.error(r.error)
-        }}>{busy ? 'Waiting for your device…' : 'Confirm with passkey and approve'}</Button>
-      </div>
-    </div>
+    <RequestCard who={email} first={email.split('@')[0] ?? email} createdAt={createdAt} allowedUntil={allowedUntil}
+      allow={() => allowRequest(email, requestId)} stop={() => stopRequest(email)} onDone={() => router.refresh()} />
   )
 }
 

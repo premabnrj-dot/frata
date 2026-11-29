@@ -26,14 +26,14 @@ export function PartnerFrame({ children }: { children: React.ReactNode }) {
   )
 }
 
-/** "1 Join — 2 Approval — 3 Passkey" (mockup screens 6–8): the first-time path, the current step marked. Drawn as
- *  numbered circles in the approved mockup, so not the Steps primitive's chips (BUILT AS DRAWN). */
-export function JoinSteps({ at }: { at: 1 | 2 | 3 }) {
-  const steps = ['Join', 'Approval', 'Passkey'] as const
+/** "1 Join — 2 Passkey" (passkeys, simpler screen 4; the Approval step retired with the call, owner 2026-11-23): the
+ *  first-time path, the current step marked. Numbered circles as drawn (BUILT AS DRAWN), not the Steps primitive. */
+export function JoinSteps({ at }: { at: 1 | 2 }) {
+  const steps = ['Join', 'Passkey'] as const
   return (
     <ol aria-label="Steps" className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
       {steps.map((s, i) => {
-        const n = (i + 1) as 1 | 2 | 3
+        const n = (i + 1) as 1 | 2
         const done = n < at
         return (
           <li key={s} aria-current={n === at ? 'step' : undefined} className={`flex items-center gap-1.5 ${n === at ? 'font-medium text-foreground' : ''}`}>

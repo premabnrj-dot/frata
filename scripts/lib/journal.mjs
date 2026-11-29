@@ -10,6 +10,8 @@
 
 export const APPLIED_OUT_OF_ORDER = new Set([
   '0123_partner_teams', // when 1794513445653 is before 0122's; applied in production 2026-11-12 (both have their rows)
+  '0189_passkeys_simpler', // when 1795926376385 is before 0188_store_import's; applied in production 2026-11-29 after it (both have their rows)
+  '0190_passkeys_simpler_access',
 ])
 
 // entries: the journal's entries; files: the drizzle/NNNN_*.sql file names present.

@@ -2,7 +2,7 @@
 name: frata-architecture
 description: Use when adding a page, route, server action, query, database table, migration, webhook, cron or connector to Frata, or when deciding where code belongs, how tenant isolation and auth are enforced, how money is stored, or how data reaches a component.
 metadata:
-  version: 3.23.0
+  version: 3.24.0
   owner: owner
   verified: 2026-11-23
   decisions: [ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0006, ADR-0007, ADR-0008, ADR-0012, ADR-0013, ADR-0015, ADR-0018, ADR-0020]
@@ -150,7 +150,13 @@ src/components/  rendering primitives: data/, layout/, ui/, nav/
   load (`<a>`, `window.location`), never a client navigation. Signed out on `/partner/*` or `/join`, the session
   middleware sends people to `/partner/sign-in` (with `next`, and `out=1` when a dead session cookie was there), the one
   partner page open without a session (`PARTNER_PUBLIC` in check:actions). `signOutAction` takes `to=partner` to land
-  there. An owner who ever had a passkey waits 24 hours to recover one, even after Admin deleted them all.
+  there. No call anywhere (passkeys, simpler P2, drizzle/0188–0189): a partner's first passkey saves at the first sign-in
+  in its 7-day window (`app_partner_first_open`); otherwise the person asks, the approver's Allow returns a code to send,
+  the person types it (`*_redeem` sets approved_at). Owners and staff never save one alone; a Lead after 24 h (sent emails).
+- **One way: a staff check is also the partner check** (passkeys, simpler P1; drizzle/0188–0189, proof § 111): after a
+  real staff check `/admin/passkey` calls `partnerCheckFromStaff` (frata_admin only): a `partner_stepups` row for the one
+  live membership with `staff_stepup_id` (cascade, the staff row's expiry) and the partner cookie. Never the reverse.
+  Studio's proof ties it to its staff row; a staff person confirms on `/partner` with the staff ceremony.
 - **One brand record** (one-address P1, drizzle/0155): a code-site store's logo files, colours, fonts, corners and
   spacing are written ONLY by `saveBrand` / `decideBrand` / `undoBrand` (`src/lib/content/save.ts`; check:actions pins
   that they call requireMember and asMember), the main logo too (`shop_settings.logo_url`). Who: `brandSaver`

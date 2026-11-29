@@ -71,3 +71,12 @@ While off, an email code alone opens staff and partner accounts everywhere: Admi
 workspace, money and team actions, handover, Studio and Give key. Passkey management keeps the real check, so no
 passkey is made with an email code alone. Plan, deviations and reviews: `docs/plans/2026-11-23-passkeys-off.md`
 (drizzle/0170–0171).
+
+## Amendment (owner, 2026-11-23): one way, a staff check is also the partner check
+
+Approved with the passkeys, simpler mockup (`docs/specs/2026-11-23-passkeys-simpler.md` § C1). A real staff passkey
+check also makes the partner check for the same person on the same browser session, tied to the staff check: it ends with
+it (sign-out, expiry, removal from staff). A partner check never counts as staff, so a passkey approved on the partner
+side (a partner owner, an outside company) still never opens Admin. A staff passkey is approved only by another master
+admin or added with a staff passkey, so the partner workspace trusts nothing weaker than before. drizzle/0188–0189, proof
+§ 107.

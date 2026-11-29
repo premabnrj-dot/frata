@@ -1,4 +1,5 @@
 import 'server-only'
+import { randomInt } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { adminDb } from '@/lib/db/admin'
 import { confirmedRecently, type StaffOk } from '@/lib/auth/require-staff'
@@ -15,14 +16,15 @@ import { errName } from '@/lib/log'
 export type Proof = { sessionId: string; hash: string }
 export type OwnerPasskeys = {
   owner: string; phone: string; passkeys: number; lastUsedAt: string | null
-  request: { createdAt: string; approved: boolean; opensAt: string | null; expiresAt: string; device: string | null; city: string | null } | null
+  request: { id: string; createdAt: string; approved: boolean; opensAt: string | null; expiresAt: string; device: string | null; city: string | null; allowedUntil: string | null } | null
 } | null
 
 const SAYS: Record<string, string> = {
   not_admin: 'Only a master admin can do that.',
   confirm_first: 'Confirm with your passkey first.',
   no_person: 'This partner has no owner to approve.',
-  own_request: 'Another Frrata admin must approve your request.',
+  own_request: 'Another master admin must allow your request.',
+  no_request: 'That request has ended.',
   bad_code: 'That code doesn’t match. Check it, or wait until the request opens.',
   too_many: 'Too many tries. Wait 10 minutes and try again.',
 }
@@ -37,14 +39,22 @@ export async function ownerPasskeys(staff: StaffOk, proof: Proof, partnerId: str
   return rows[0]?.r ?? null
 }
 
-export async function approveOwnerRequest(staff: StaffOk, proof: Proof, partnerId: string, code: string): Promise<{ ok: true; email: string } | { ok: false; error: string }> {
+/** Allow passkey (screen 12): a master admin allows a partner owner's request and gets the code to send them (15 minutes). */
+export async function allowOwnerRequest(staff: StaffOk, proof: Proof, partnerId: string, requestId: string): Promise<{ ok: true; code: string; email: string } | { ok: false; error: string }> {
   if (staff.role !== 'admin') return { ok: false, error: SAYS.not_admin! }
   if (!confirmedRecently(staff)) return { ok: false, error: SAYS.confirm_first! }
+  const code = String(randomInt(0, 1_000_000)).padStart(6, '0')
   try {
-    const rows = await adminDb().execute<{ r: string | null }>(sql`select admin_partner_pk_approve(${staff.userId}::uuid, ${proof.sessionId}::uuid, ${proof.hash}, ${partnerId}::uuid, ${enrolCodeHash('partner-enrol', code)}) as r`)
-    const email = rows[0]?.r ?? null
-    return email ? { ok: true, email } : { ok: false, error: SAYS.bad_code! }
-  } catch (err) { return fail(err, 'approve') }
+    const rows = await adminDb().execute<{ r: string }>(sql`select admin_partner_pk_allow(${staff.userId}::uuid, ${proof.sessionId}::uuid, ${proof.hash}, ${partnerId}::uuid, ${enrolCodeHash('partner-enrol', code)}, ${requestId}::uuid) as r`)
+    return { ok: true, code, email: rows[0]!.r }
+  } catch (err) { return fail(err, 'allow') }
+}
+
+/** Stop request (screen 12). */
+export async function stopOwnerRequest(staff: StaffOk, proof: Proof, partnerId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (staff.role !== 'admin') return { ok: false, error: SAYS.not_admin! }
+  try { await adminDb().execute(sql`select admin_partner_pk_stop(${staff.userId}::uuid, ${proof.sessionId}::uuid, ${proof.hash}, ${partnerId}::uuid)`); return { ok: true } }
+  catch (err) { return fail(err, 'stop') }
 }
 
 export async function deleteOwnerPasskeys(staff: StaffOk, proof: Proof, partnerId: string): Promise<{ ok: true; count: number } | { ok: false; error: string }> {

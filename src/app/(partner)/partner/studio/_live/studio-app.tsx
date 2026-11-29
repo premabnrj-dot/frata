@@ -64,7 +64,9 @@ export function StudioApp({ store, storeId, chat: first, credits, design, empty,
     const after = chat.lines.at(-1)?.seq
     const q = new URLSearchParams({ store: storeId, ...(after !== undefined ? { after: String(after) } : {}) })
     const r = await fetch(`/partner/studio/rows?${q}`, { cache: 'no-store' }).catch(() => null)
-    if (r?.status === 409) { reload(); return false }
+    // 409: another store now (another tab). 403: the person is no longer let in (signed out, removed, unassigned, the
+    // switch off): the page draws what the door says now (pen test 2026-11-29, security review LOW-1).
+    if (r?.status === 409 || r?.status === 403) { reload(); return false }
     if (!r?.ok) return false
     const next = (await r.json()) as Chat
     if (next.sessionId !== chat.sessionId) { setChat(next); setCards(new Map(next.cards.map((c) => [c.id, c]))); return true }
