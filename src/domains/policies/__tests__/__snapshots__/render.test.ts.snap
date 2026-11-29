@@ -1,0 +1,1697 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`policy words today (S5a·0) > contact · exchange_only · zones off · EkCode off 1`] = `
+{
+  "complete": [
+    "{Kesar Studio} is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "Customer care: {hello@kesar.in} · {+91 98270 41000}.",
+    "Grievance officer: {Riya Mehta}, Partner · {care@kesar.in} · {+91 98270 41001}. A complaint is acknowledged within 48 hours and resolved within a month.",
+  ],
+  "missing": [],
+  "sparse": [
+    "{Kesar Studio} is run by [legal business name], [registered address].",
+    "Customer care: {hello@kesar.in} · [customer care phone].",
+    "Grievance officer: [grievance officer], Partner · [grievance email] · [grievance phone]. A complaint is acknowledged within 48 hours and resolved within a month.",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "registered address",
+    "customer care phone",
+    "grievance officer",
+    "grievance email",
+    "grievance phone",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > contact · exchange_only · zones off · EkCode on 1`] = `
+{
+  "complete": [
+    "{Kesar Studio} is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "Customer care: {hello@kesar.in} · {+91 98270 41000}.",
+    "Grievance officer: {Riya Mehta}, Partner · {care@kesar.in} · {+91 98270 41001}. A complaint is acknowledged within 48 hours and resolved within a month.",
+  ],
+  "missing": [],
+  "sparse": [
+    "{Kesar Studio} is run by [legal business name], [registered address].",
+    "Customer care: {hello@kesar.in} · [customer care phone].",
+    "Grievance officer: [grievance officer], Partner · [grievance email] · [grievance phone]. A complaint is acknowledged within 48 hours and resolved within a month.",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "registered address",
+    "customer care phone",
+    "grievance officer",
+    "grievance email",
+    "grievance phone",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > contact · exchange_only · zones on · EkCode off 1`] = `
+{
+  "complete": [
+    "{Kesar Studio} is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "Customer care: {hello@kesar.in} · {+91 98270 41000}.",
+    "Grievance officer: {Riya Mehta}, Partner · {care@kesar.in} · {+91 98270 41001}. A complaint is acknowledged within 48 hours and resolved within a month.",
+  ],
+  "missing": [],
+  "sparse": [
+    "{Kesar Studio} is run by [legal business name], [registered address].",
+    "Customer care: {hello@kesar.in} · [customer care phone].",
+    "Grievance officer: [grievance officer], Partner · [grievance email] · [grievance phone]. A complaint is acknowledged within 48 hours and resolved within a month.",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "registered address",
+    "customer care phone",
+    "grievance officer",
+    "grievance email",
+    "grievance phone",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > contact · exchange_only · zones on · EkCode on 1`] = `
+{
+  "complete": [
+    "{Kesar Studio} is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "Customer care: {hello@kesar.in} · {+91 98270 41000}.",
+    "Grievance officer: {Riya Mehta}, Partner · {care@kesar.in} · {+91 98270 41001}. A complaint is acknowledged within 48 hours and resolved within a month.",
+  ],
+  "missing": [],
+  "sparse": [
+    "{Kesar Studio} is run by [legal business name], [registered address].",
+    "Customer care: {hello@kesar.in} · [customer care phone].",
+    "Grievance officer: [grievance officer], Partner · [grievance email] · [grievance phone]. A complaint is acknowledged within 48 hours and resolved within a month.",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "registered address",
+    "customer care phone",
+    "grievance officer",
+    "grievance email",
+    "grievance phone",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > contact · exchange_or_refund · zones off · EkCode off 1`] = `
+{
+  "complete": [
+    "{Kesar Studio} is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "Customer care: {hello@kesar.in} · {+91 98270 41000}.",
+    "Grievance officer: {Riya Mehta}, Partner · {care@kesar.in} · {+91 98270 41001}. A complaint is acknowledged within 48 hours and resolved within a month.",
+  ],
+  "missing": [],
+  "sparse": [
+    "{Kesar Studio} is run by [legal business name], [registered address].",
+    "Customer care: {hello@kesar.in} · [customer care phone].",
+    "Grievance officer: [grievance officer], Partner · [grievance email] · [grievance phone]. A complaint is acknowledged within 48 hours and resolved within a month.",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "registered address",
+    "customer care phone",
+    "grievance officer",
+    "grievance email",
+    "grievance phone",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > contact · exchange_or_refund · zones off · EkCode on 1`] = `
+{
+  "complete": [
+    "{Kesar Studio} is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "Customer care: {hello@kesar.in} · {+91 98270 41000}.",
+    "Grievance officer: {Riya Mehta}, Partner · {care@kesar.in} · {+91 98270 41001}. A complaint is acknowledged within 48 hours and resolved within a month.",
+  ],
+  "missing": [],
+  "sparse": [
+    "{Kesar Studio} is run by [legal business name], [registered address].",
+    "Customer care: {hello@kesar.in} · [customer care phone].",
+    "Grievance officer: [grievance officer], Partner · [grievance email] · [grievance phone]. A complaint is acknowledged within 48 hours and resolved within a month.",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "registered address",
+    "customer care phone",
+    "grievance officer",
+    "grievance email",
+    "grievance phone",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > contact · exchange_or_refund · zones on · EkCode off 1`] = `
+{
+  "complete": [
+    "{Kesar Studio} is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "Customer care: {hello@kesar.in} · {+91 98270 41000}.",
+    "Grievance officer: {Riya Mehta}, Partner · {care@kesar.in} · {+91 98270 41001}. A complaint is acknowledged within 48 hours and resolved within a month.",
+  ],
+  "missing": [],
+  "sparse": [
+    "{Kesar Studio} is run by [legal business name], [registered address].",
+    "Customer care: {hello@kesar.in} · [customer care phone].",
+    "Grievance officer: [grievance officer], Partner · [grievance email] · [grievance phone]. A complaint is acknowledged within 48 hours and resolved within a month.",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "registered address",
+    "customer care phone",
+    "grievance officer",
+    "grievance email",
+    "grievance phone",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > contact · exchange_or_refund · zones on · EkCode on 1`] = `
+{
+  "complete": [
+    "{Kesar Studio} is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "Customer care: {hello@kesar.in} · {+91 98270 41000}.",
+    "Grievance officer: {Riya Mehta}, Partner · {care@kesar.in} · {+91 98270 41001}. A complaint is acknowledged within 48 hours and resolved within a month.",
+  ],
+  "missing": [],
+  "sparse": [
+    "{Kesar Studio} is run by [legal business name], [registered address].",
+    "Customer care: {hello@kesar.in} · [customer care phone].",
+    "Grievance officer: [grievance officer], Partner · [grievance email] · [grievance phone]. A complaint is acknowledged within 48 hours and resolved within a month.",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "registered address",
+    "customer care phone",
+    "grievance officer",
+    "grievance email",
+    "grievance phone",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > contact · none · zones off · EkCode off 1`] = `
+{
+  "complete": [
+    "{Kesar Studio} is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "Customer care: {hello@kesar.in} · {+91 98270 41000}.",
+    "Grievance officer: {Riya Mehta}, Partner · {care@kesar.in} · {+91 98270 41001}. A complaint is acknowledged within 48 hours and resolved within a month.",
+  ],
+  "missing": [],
+  "sparse": [
+    "{Kesar Studio} is run by [legal business name], [registered address].",
+    "Customer care: {hello@kesar.in} · [customer care phone].",
+    "Grievance officer: [grievance officer], Partner · [grievance email] · [grievance phone]. A complaint is acknowledged within 48 hours and resolved within a month.",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "registered address",
+    "customer care phone",
+    "grievance officer",
+    "grievance email",
+    "grievance phone",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > contact · none · zones off · EkCode on 1`] = `
+{
+  "complete": [
+    "{Kesar Studio} is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "Customer care: {hello@kesar.in} · {+91 98270 41000}.",
+    "Grievance officer: {Riya Mehta}, Partner · {care@kesar.in} · {+91 98270 41001}. A complaint is acknowledged within 48 hours and resolved within a month.",
+  ],
+  "missing": [],
+  "sparse": [
+    "{Kesar Studio} is run by [legal business name], [registered address].",
+    "Customer care: {hello@kesar.in} · [customer care phone].",
+    "Grievance officer: [grievance officer], Partner · [grievance email] · [grievance phone]. A complaint is acknowledged within 48 hours and resolved within a month.",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "registered address",
+    "customer care phone",
+    "grievance officer",
+    "grievance email",
+    "grievance phone",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > contact · none · zones on · EkCode off 1`] = `
+{
+  "complete": [
+    "{Kesar Studio} is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "Customer care: {hello@kesar.in} · {+91 98270 41000}.",
+    "Grievance officer: {Riya Mehta}, Partner · {care@kesar.in} · {+91 98270 41001}. A complaint is acknowledged within 48 hours and resolved within a month.",
+  ],
+  "missing": [],
+  "sparse": [
+    "{Kesar Studio} is run by [legal business name], [registered address].",
+    "Customer care: {hello@kesar.in} · [customer care phone].",
+    "Grievance officer: [grievance officer], Partner · [grievance email] · [grievance phone]. A complaint is acknowledged within 48 hours and resolved within a month.",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "registered address",
+    "customer care phone",
+    "grievance officer",
+    "grievance email",
+    "grievance phone",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > contact · none · zones on · EkCode on 1`] = `
+{
+  "complete": [
+    "{Kesar Studio} is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "Customer care: {hello@kesar.in} · {+91 98270 41000}.",
+    "Grievance officer: {Riya Mehta}, Partner · {care@kesar.in} · {+91 98270 41001}. A complaint is acknowledged within 48 hours and resolved within a month.",
+  ],
+  "missing": [],
+  "sparse": [
+    "{Kesar Studio} is run by [legal business name], [registered address].",
+    "Customer care: {hello@kesar.in} · [customer care phone].",
+    "Grievance officer: [grievance officer], Partner · [grievance email] · [grievance phone]. A complaint is acknowledged within 48 hours and resolved within a month.",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "registered address",
+    "customer care phone",
+    "grievance officer",
+    "grievance email",
+    "grievance phone",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > contact · refund_only · zones off · EkCode off 1`] = `
+{
+  "complete": [
+    "{Kesar Studio} is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "Customer care: {hello@kesar.in} · {+91 98270 41000}.",
+    "Grievance officer: {Riya Mehta}, Partner · {care@kesar.in} · {+91 98270 41001}. A complaint is acknowledged within 48 hours and resolved within a month.",
+  ],
+  "missing": [],
+  "sparse": [
+    "{Kesar Studio} is run by [legal business name], [registered address].",
+    "Customer care: {hello@kesar.in} · [customer care phone].",
+    "Grievance officer: [grievance officer], Partner · [grievance email] · [grievance phone]. A complaint is acknowledged within 48 hours and resolved within a month.",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "registered address",
+    "customer care phone",
+    "grievance officer",
+    "grievance email",
+    "grievance phone",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > contact · refund_only · zones off · EkCode on 1`] = `
+{
+  "complete": [
+    "{Kesar Studio} is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "Customer care: {hello@kesar.in} · {+91 98270 41000}.",
+    "Grievance officer: {Riya Mehta}, Partner · {care@kesar.in} · {+91 98270 41001}. A complaint is acknowledged within 48 hours and resolved within a month.",
+  ],
+  "missing": [],
+  "sparse": [
+    "{Kesar Studio} is run by [legal business name], [registered address].",
+    "Customer care: {hello@kesar.in} · [customer care phone].",
+    "Grievance officer: [grievance officer], Partner · [grievance email] · [grievance phone]. A complaint is acknowledged within 48 hours and resolved within a month.",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "registered address",
+    "customer care phone",
+    "grievance officer",
+    "grievance email",
+    "grievance phone",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > contact · refund_only · zones on · EkCode off 1`] = `
+{
+  "complete": [
+    "{Kesar Studio} is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "Customer care: {hello@kesar.in} · {+91 98270 41000}.",
+    "Grievance officer: {Riya Mehta}, Partner · {care@kesar.in} · {+91 98270 41001}. A complaint is acknowledged within 48 hours and resolved within a month.",
+  ],
+  "missing": [],
+  "sparse": [
+    "{Kesar Studio} is run by [legal business name], [registered address].",
+    "Customer care: {hello@kesar.in} · [customer care phone].",
+    "Grievance officer: [grievance officer], Partner · [grievance email] · [grievance phone]. A complaint is acknowledged within 48 hours and resolved within a month.",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "registered address",
+    "customer care phone",
+    "grievance officer",
+    "grievance email",
+    "grievance phone",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > contact · refund_only · zones on · EkCode on 1`] = `
+{
+  "complete": [
+    "{Kesar Studio} is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "Customer care: {hello@kesar.in} · {+91 98270 41000}.",
+    "Grievance officer: {Riya Mehta}, Partner · {care@kesar.in} · {+91 98270 41001}. A complaint is acknowledged within 48 hours and resolved within a month.",
+  ],
+  "missing": [],
+  "sparse": [
+    "{Kesar Studio} is run by [legal business name], [registered address].",
+    "Customer care: {hello@kesar.in} · [customer care phone].",
+    "Grievance officer: [grievance officer], Partner · [grievance email] · [grievance phone]. A complaint is acknowledged within 48 hours and resolved within a month.",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "registered address",
+    "customer care phone",
+    "grievance officer",
+    "grievance email",
+    "grievance phone",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > privacy · exchange_only · zones off · EkCode off 1`] = `
+{
+  "complete": [
+    "{Kesar Studio LLP} collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.",
+    "Online payments are handled by Razorpay; we never see your card or UPI details. Your details are shared only with the courier that delivers your order.",
+    "To see, correct or delete what we hold about you, write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.",
+  ],
+  "missing": [],
+  "sparse": [
+    "[legal business name] collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.",
+    "Online payments are handled by Razorpay; we never see your card or UPI details. Your details are shared only with the courier that delivers your order.",
+    "To see, correct or delete what we hold about you, write to our grievance officer, [grievance officer], at [grievance email].",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "grievance officer",
+    "grievance email",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > privacy · exchange_only · zones off · EkCode on 1`] = `
+{
+  "complete": [
+    "{Kesar Studio LLP} collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.",
+    "This checkout offers EkCode, Frrata’s sign-in for shoppers. If you continue with EkCode, it fills in your name, phone number and address. This store gets them only when you do. EkCode saves your delivery address; to stop this, untick “Save this address to EkCode”. EkCode’s own privacy policy is at ekcode.in/privacy.",
+    "Frrata shows EkCode to some shoppers and not others, to see if it helps. For this, your browser keeps a random number and sends it to Frrata once a day. The number holds no name, phone or address.",
+    "Online payments are handled by Razorpay; we never see your card or UPI details. We share your details with the courier that delivers your order. If you choose EkCode, we share them with EkCode too.",
+    "To see, correct or delete what we hold about you, write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.",
+  ],
+  "missing": [],
+  "sparse": [
+    "[legal business name] collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.",
+    "This checkout offers EkCode, Frrata’s sign-in for shoppers. If you continue with EkCode, it fills in your name, phone number and address. This store gets them only when you do. EkCode saves your delivery address; to stop this, untick “Save this address to EkCode”. EkCode’s own privacy policy is at ekcode.in/privacy.",
+    "Frrata shows EkCode to some shoppers and not others, to see if it helps. For this, your browser keeps a random number and sends it to Frrata once a day. The number holds no name, phone or address.",
+    "Online payments are handled by Razorpay; we never see your card or UPI details. We share your details with the courier that delivers your order. If you choose EkCode, we share them with EkCode too.",
+    "To see, correct or delete what we hold about you, write to our grievance officer, [grievance officer], at [grievance email].",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "grievance officer",
+    "grievance email",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > privacy · exchange_only · zones on · EkCode off 1`] = `
+{
+  "complete": [
+    "{Kesar Studio LLP} collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.",
+    "Online payments are handled by Razorpay; we never see your card or UPI details. Your details are shared only with the courier that delivers your order.",
+    "To see, correct or delete what we hold about you, write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.",
+  ],
+  "missing": [],
+  "sparse": [
+    "[legal business name] collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.",
+    "Online payments are handled by Razorpay; we never see your card or UPI details. Your details are shared only with the courier that delivers your order.",
+    "To see, correct or delete what we hold about you, write to our grievance officer, [grievance officer], at [grievance email].",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "grievance officer",
+    "grievance email",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > privacy · exchange_only · zones on · EkCode on 1`] = `
+{
+  "complete": [
+    "{Kesar Studio LLP} collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.",
+    "This checkout offers EkCode, Frrata’s sign-in for shoppers. If you continue with EkCode, it fills in your name, phone number and address. This store gets them only when you do. EkCode saves your delivery address; to stop this, untick “Save this address to EkCode”. EkCode’s own privacy policy is at ekcode.in/privacy.",
+    "Frrata shows EkCode to some shoppers and not others, to see if it helps. For this, your browser keeps a random number and sends it to Frrata once a day. The number holds no name, phone or address.",
+    "Online payments are handled by Razorpay; we never see your card or UPI details. We share your details with the courier that delivers your order. If you choose EkCode, we share them with EkCode too.",
+    "To see, correct or delete what we hold about you, write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.",
+  ],
+  "missing": [],
+  "sparse": [
+    "[legal business name] collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.",
+    "This checkout offers EkCode, Frrata’s sign-in for shoppers. If you continue with EkCode, it fills in your name, phone number and address. This store gets them only when you do. EkCode saves your delivery address; to stop this, untick “Save this address to EkCode”. EkCode’s own privacy policy is at ekcode.in/privacy.",
+    "Frrata shows EkCode to some shoppers and not others, to see if it helps. For this, your browser keeps a random number and sends it to Frrata once a day. The number holds no name, phone or address.",
+    "Online payments are handled by Razorpay; we never see your card or UPI details. We share your details with the courier that delivers your order. If you choose EkCode, we share them with EkCode too.",
+    "To see, correct or delete what we hold about you, write to our grievance officer, [grievance officer], at [grievance email].",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "grievance officer",
+    "grievance email",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > privacy · exchange_or_refund · zones off · EkCode off 1`] = `
+{
+  "complete": [
+    "{Kesar Studio LLP} collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.",
+    "Online payments are handled by Razorpay; we never see your card or UPI details. Your details are shared only with the courier that delivers your order.",
+    "To see, correct or delete what we hold about you, write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.",
+  ],
+  "missing": [],
+  "sparse": [
+    "[legal business name] collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.",
+    "Online payments are handled by Razorpay; we never see your card or UPI details. Your details are shared only with the courier that delivers your order.",
+    "To see, correct or delete what we hold about you, write to our grievance officer, [grievance officer], at [grievance email].",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "grievance officer",
+    "grievance email",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > privacy · exchange_or_refund · zones off · EkCode on 1`] = `
+{
+  "complete": [
+    "{Kesar Studio LLP} collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.",
+    "This checkout offers EkCode, Frrata’s sign-in for shoppers. If you continue with EkCode, it fills in your name, phone number and address. This store gets them only when you do. EkCode saves your delivery address; to stop this, untick “Save this address to EkCode”. EkCode’s own privacy policy is at ekcode.in/privacy.",
+    "Frrata shows EkCode to some shoppers and not others, to see if it helps. For this, your browser keeps a random number and sends it to Frrata once a day. The number holds no name, phone or address.",
+    "Online payments are handled by Razorpay; we never see your card or UPI details. We share your details with the courier that delivers your order. If you choose EkCode, we share them with EkCode too.",
+    "To see, correct or delete what we hold about you, write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.",
+  ],
+  "missing": [],
+  "sparse": [
+    "[legal business name] collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.",
+    "This checkout offers EkCode, Frrata’s sign-in for shoppers. If you continue with EkCode, it fills in your name, phone number and address. This store gets them only when you do. EkCode saves your delivery address; to stop this, untick “Save this address to EkCode”. EkCode’s own privacy policy is at ekcode.in/privacy.",
+    "Frrata shows EkCode to some shoppers and not others, to see if it helps. For this, your browser keeps a random number and sends it to Frrata once a day. The number holds no name, phone or address.",
+    "Online payments are handled by Razorpay; we never see your card or UPI details. We share your details with the courier that delivers your order. If you choose EkCode, we share them with EkCode too.",
+    "To see, correct or delete what we hold about you, write to our grievance officer, [grievance officer], at [grievance email].",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "grievance officer",
+    "grievance email",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > privacy · exchange_or_refund · zones on · EkCode off 1`] = `
+{
+  "complete": [
+    "{Kesar Studio LLP} collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.",
+    "Online payments are handled by Razorpay; we never see your card or UPI details. Your details are shared only with the courier that delivers your order.",
+    "To see, correct or delete what we hold about you, write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.",
+  ],
+  "missing": [],
+  "sparse": [
+    "[legal business name] collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.",
+    "Online payments are handled by Razorpay; we never see your card or UPI details. Your details are shared only with the courier that delivers your order.",
+    "To see, correct or delete what we hold about you, write to our grievance officer, [grievance officer], at [grievance email].",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "grievance officer",
+    "grievance email",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > privacy · exchange_or_refund · zones on · EkCode on 1`] = `
+{
+  "complete": [
+    "{Kesar Studio LLP} collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.",
+    "This checkout offers EkCode, Frrata’s sign-in for shoppers. If you continue with EkCode, it fills in your name, phone number and address. This store gets them only when you do. EkCode saves your delivery address; to stop this, untick “Save this address to EkCode”. EkCode’s own privacy policy is at ekcode.in/privacy.",
+    "Frrata shows EkCode to some shoppers and not others, to see if it helps. For this, your browser keeps a random number and sends it to Frrata once a day. The number holds no name, phone or address.",
+    "Online payments are handled by Razorpay; we never see your card or UPI details. We share your details with the courier that delivers your order. If you choose EkCode, we share them with EkCode too.",
+    "To see, correct or delete what we hold about you, write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.",
+  ],
+  "missing": [],
+  "sparse": [
+    "[legal business name] collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.",
+    "This checkout offers EkCode, Frrata’s sign-in for shoppers. If you continue with EkCode, it fills in your name, phone number and address. This store gets them only when you do. EkCode saves your delivery address; to stop this, untick “Save this address to EkCode”. EkCode’s own privacy policy is at ekcode.in/privacy.",
+    "Frrata shows EkCode to some shoppers and not others, to see if it helps. For this, your browser keeps a random number and sends it to Frrata once a day. The number holds no name, phone or address.",
+    "Online payments are handled by Razorpay; we never see your card or UPI details. We share your details with the courier that delivers your order. If you choose EkCode, we share them with EkCode too.",
+    "To see, correct or delete what we hold about you, write to our grievance officer, [grievance officer], at [grievance email].",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "grievance officer",
+    "grievance email",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > privacy · none · zones off · EkCode off 1`] = `
+{
+  "complete": [
+    "{Kesar Studio LLP} collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.",
+    "Online payments are handled by Razorpay; we never see your card or UPI details. Your details are shared only with the courier that delivers your order.",
+    "To see, correct or delete what we hold about you, write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.",
+  ],
+  "missing": [],
+  "sparse": [
+    "[legal business name] collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.",
+    "Online payments are handled by Razorpay; we never see your card or UPI details. Your details are shared only with the courier that delivers your order.",
+    "To see, correct or delete what we hold about you, write to our grievance officer, [grievance officer], at [grievance email].",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "grievance officer",
+    "grievance email",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > privacy · none · zones off · EkCode on 1`] = `
+{
+  "complete": [
+    "{Kesar Studio LLP} collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.",
+    "This checkout offers EkCode, Frrata’s sign-in for shoppers. If you continue with EkCode, it fills in your name, phone number and address. This store gets them only when you do. EkCode saves your delivery address; to stop this, untick “Save this address to EkCode”. EkCode’s own privacy policy is at ekcode.in/privacy.",
+    "Frrata shows EkCode to some shoppers and not others, to see if it helps. For this, your browser keeps a random number and sends it to Frrata once a day. The number holds no name, phone or address.",
+    "Online payments are handled by Razorpay; we never see your card or UPI details. We share your details with the courier that delivers your order. If you choose EkCode, we share them with EkCode too.",
+    "To see, correct or delete what we hold about you, write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.",
+  ],
+  "missing": [],
+  "sparse": [
+    "[legal business name] collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.",
+    "This checkout offers EkCode, Frrata’s sign-in for shoppers. If you continue with EkCode, it fills in your name, phone number and address. This store gets them only when you do. EkCode saves your delivery address; to stop this, untick “Save this address to EkCode”. EkCode’s own privacy policy is at ekcode.in/privacy.",
+    "Frrata shows EkCode to some shoppers and not others, to see if it helps. For this, your browser keeps a random number and sends it to Frrata once a day. The number holds no name, phone or address.",
+    "Online payments are handled by Razorpay; we never see your card or UPI details. We share your details with the courier that delivers your order. If you choose EkCode, we share them with EkCode too.",
+    "To see, correct or delete what we hold about you, write to our grievance officer, [grievance officer], at [grievance email].",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "grievance officer",
+    "grievance email",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > privacy · none · zones on · EkCode off 1`] = `
+{
+  "complete": [
+    "{Kesar Studio LLP} collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.",
+    "Online payments are handled by Razorpay; we never see your card or UPI details. Your details are shared only with the courier that delivers your order.",
+    "To see, correct or delete what we hold about you, write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.",
+  ],
+  "missing": [],
+  "sparse": [
+    "[legal business name] collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.",
+    "Online payments are handled by Razorpay; we never see your card or UPI details. Your details are shared only with the courier that delivers your order.",
+    "To see, correct or delete what we hold about you, write to our grievance officer, [grievance officer], at [grievance email].",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "grievance officer",
+    "grievance email",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > privacy · none · zones on · EkCode on 1`] = `
+{
+  "complete": [
+    "{Kesar Studio LLP} collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.",
+    "This checkout offers EkCode, Frrata’s sign-in for shoppers. If you continue with EkCode, it fills in your name, phone number and address. This store gets them only when you do. EkCode saves your delivery address; to stop this, untick “Save this address to EkCode”. EkCode’s own privacy policy is at ekcode.in/privacy.",
+    "Frrata shows EkCode to some shoppers and not others, to see if it helps. For this, your browser keeps a random number and sends it to Frrata once a day. The number holds no name, phone or address.",
+    "Online payments are handled by Razorpay; we never see your card or UPI details. We share your details with the courier that delivers your order. If you choose EkCode, we share them with EkCode too.",
+    "To see, correct or delete what we hold about you, write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.",
+  ],
+  "missing": [],
+  "sparse": [
+    "[legal business name] collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.",
+    "This checkout offers EkCode, Frrata’s sign-in for shoppers. If you continue with EkCode, it fills in your name, phone number and address. This store gets them only when you do. EkCode saves your delivery address; to stop this, untick “Save this address to EkCode”. EkCode’s own privacy policy is at ekcode.in/privacy.",
+    "Frrata shows EkCode to some shoppers and not others, to see if it helps. For this, your browser keeps a random number and sends it to Frrata once a day. The number holds no name, phone or address.",
+    "Online payments are handled by Razorpay; we never see your card or UPI details. We share your details with the courier that delivers your order. If you choose EkCode, we share them with EkCode too.",
+    "To see, correct or delete what we hold about you, write to our grievance officer, [grievance officer], at [grievance email].",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "grievance officer",
+    "grievance email",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > privacy · refund_only · zones off · EkCode off 1`] = `
+{
+  "complete": [
+    "{Kesar Studio LLP} collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.",
+    "Online payments are handled by Razorpay; we never see your card or UPI details. Your details are shared only with the courier that delivers your order.",
+    "To see, correct or delete what we hold about you, write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.",
+  ],
+  "missing": [],
+  "sparse": [
+    "[legal business name] collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.",
+    "Online payments are handled by Razorpay; we never see your card or UPI details. Your details are shared only with the courier that delivers your order.",
+    "To see, correct or delete what we hold about you, write to our grievance officer, [grievance officer], at [grievance email].",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "grievance officer",
+    "grievance email",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > privacy · refund_only · zones off · EkCode on 1`] = `
+{
+  "complete": [
+    "{Kesar Studio LLP} collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.",
+    "This checkout offers EkCode, Frrata’s sign-in for shoppers. If you continue with EkCode, it fills in your name, phone number and address. This store gets them only when you do. EkCode saves your delivery address; to stop this, untick “Save this address to EkCode”. EkCode’s own privacy policy is at ekcode.in/privacy.",
+    "Frrata shows EkCode to some shoppers and not others, to see if it helps. For this, your browser keeps a random number and sends it to Frrata once a day. The number holds no name, phone or address.",
+    "Online payments are handled by Razorpay; we never see your card or UPI details. We share your details with the courier that delivers your order. If you choose EkCode, we share them with EkCode too.",
+    "To see, correct or delete what we hold about you, write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.",
+  ],
+  "missing": [],
+  "sparse": [
+    "[legal business name] collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.",
+    "This checkout offers EkCode, Frrata’s sign-in for shoppers. If you continue with EkCode, it fills in your name, phone number and address. This store gets them only when you do. EkCode saves your delivery address; to stop this, untick “Save this address to EkCode”. EkCode’s own privacy policy is at ekcode.in/privacy.",
+    "Frrata shows EkCode to some shoppers and not others, to see if it helps. For this, your browser keeps a random number and sends it to Frrata once a day. The number holds no name, phone or address.",
+    "Online payments are handled by Razorpay; we never see your card or UPI details. We share your details with the courier that delivers your order. If you choose EkCode, we share them with EkCode too.",
+    "To see, correct or delete what we hold about you, write to our grievance officer, [grievance officer], at [grievance email].",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "grievance officer",
+    "grievance email",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > privacy · refund_only · zones on · EkCode off 1`] = `
+{
+  "complete": [
+    "{Kesar Studio LLP} collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.",
+    "Online payments are handled by Razorpay; we never see your card or UPI details. Your details are shared only with the courier that delivers your order.",
+    "To see, correct or delete what we hold about you, write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.",
+  ],
+  "missing": [],
+  "sparse": [
+    "[legal business name] collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.",
+    "Online payments are handled by Razorpay; we never see your card or UPI details. Your details are shared only with the courier that delivers your order.",
+    "To see, correct or delete what we hold about you, write to our grievance officer, [grievance officer], at [grievance email].",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "grievance officer",
+    "grievance email",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > privacy · refund_only · zones on · EkCode on 1`] = `
+{
+  "complete": [
+    "{Kesar Studio LLP} collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.",
+    "This checkout offers EkCode, Frrata’s sign-in for shoppers. If you continue with EkCode, it fills in your name, phone number and address. This store gets them only when you do. EkCode saves your delivery address; to stop this, untick “Save this address to EkCode”. EkCode’s own privacy policy is at ekcode.in/privacy.",
+    "Frrata shows EkCode to some shoppers and not others, to see if it helps. For this, your browser keeps a random number and sends it to Frrata once a day. The number holds no name, phone or address.",
+    "Online payments are handled by Razorpay; we never see your card or UPI details. We share your details with the courier that delivers your order. If you choose EkCode, we share them with EkCode too.",
+    "To see, correct or delete what we hold about you, write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.",
+  ],
+  "missing": [],
+  "sparse": [
+    "[legal business name] collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.",
+    "This checkout offers EkCode, Frrata’s sign-in for shoppers. If you continue with EkCode, it fills in your name, phone number and address. This store gets them only when you do. EkCode saves your delivery address; to stop this, untick “Save this address to EkCode”. EkCode’s own privacy policy is at ekcode.in/privacy.",
+    "Frrata shows EkCode to some shoppers and not others, to see if it helps. For this, your browser keeps a random number and sends it to Frrata once a day. The number holds no name, phone or address.",
+    "Online payments are handled by Razorpay; we never see your card or UPI details. We share your details with the courier that delivers your order. If you choose EkCode, we share them with EkCode too.",
+    "To see, correct or delete what we hold about you, write to our grievance officer, [grievance officer], at [grievance email].",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "grievance officer",
+    "grievance email",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > returns · exchange_only · zones off · EkCode off 1`] = `
+{
+  "complete": [
+    "You can ask for an exchange within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
+    "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
+    "Damaged, faulty or wrong items are always taken back, whatever the window.",
+  ],
+  "missing": [],
+  "sparse": [
+    "You can ask for an exchange within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
+    "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
+    "Damaged, faulty or wrong items are always taken back, whatever the window.",
+  ],
+  "sparseMissing": [],
+}
+`;
+
+exports[`policy words today (S5a·0) > returns · exchange_only · zones off · EkCode on 1`] = `
+{
+  "complete": [
+    "You can ask for an exchange within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
+    "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
+    "Damaged, faulty or wrong items are always taken back, whatever the window.",
+  ],
+  "missing": [],
+  "sparse": [
+    "You can ask for an exchange within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
+    "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
+    "Damaged, faulty or wrong items are always taken back, whatever the window.",
+  ],
+  "sparseMissing": [],
+}
+`;
+
+exports[`policy words today (S5a·0) > returns · exchange_only · zones on · EkCode off 1`] = `
+{
+  "complete": [
+    "You can ask for an exchange within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
+    "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
+    "Damaged, faulty or wrong items are always taken back, whatever the window.",
+  ],
+  "missing": [],
+  "sparse": [
+    "You can ask for an exchange within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
+    "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
+    "Damaged, faulty or wrong items are always taken back, whatever the window.",
+  ],
+  "sparseMissing": [],
+}
+`;
+
+exports[`policy words today (S5a·0) > returns · exchange_only · zones on · EkCode on 1`] = `
+{
+  "complete": [
+    "You can ask for an exchange within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
+    "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
+    "Damaged, faulty or wrong items are always taken back, whatever the window.",
+  ],
+  "missing": [],
+  "sparse": [
+    "You can ask for an exchange within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
+    "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
+    "Damaged, faulty or wrong items are always taken back, whatever the window.",
+  ],
+  "sparseMissing": [],
+}
+`;
+
+exports[`policy words today (S5a·0) > returns · exchange_or_refund · zones off · EkCode off 1`] = `
+{
+  "complete": [
+    "You can ask for an exchange or a refund within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
+    "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
+    "Refunds go to the original payment method within 7 working days of the item reaching us. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "Damaged, faulty or wrong items are always taken back, whatever the window.",
+  ],
+  "missing": [],
+  "sparse": [
+    "You can ask for an exchange or a refund within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
+    "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
+    "Refunds go to the original payment method within 7 working days of the item reaching us. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "Damaged, faulty or wrong items are always taken back, whatever the window.",
+  ],
+  "sparseMissing": [],
+}
+`;
+
+exports[`policy words today (S5a·0) > returns · exchange_or_refund · zones off · EkCode on 1`] = `
+{
+  "complete": [
+    "You can ask for an exchange or a refund within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
+    "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
+    "Refunds go to the original payment method within 7 working days of the item reaching us. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "Damaged, faulty or wrong items are always taken back, whatever the window.",
+  ],
+  "missing": [],
+  "sparse": [
+    "You can ask for an exchange or a refund within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
+    "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
+    "Refunds go to the original payment method within 7 working days of the item reaching us. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "Damaged, faulty or wrong items are always taken back, whatever the window.",
+  ],
+  "sparseMissing": [],
+}
+`;
+
+exports[`policy words today (S5a·0) > returns · exchange_or_refund · zones on · EkCode off 1`] = `
+{
+  "complete": [
+    "You can ask for an exchange or a refund within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
+    "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
+    "Refunds go to the original payment method within 7 working days of the item reaching us. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "Damaged, faulty or wrong items are always taken back, whatever the window.",
+  ],
+  "missing": [],
+  "sparse": [
+    "You can ask for an exchange or a refund within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
+    "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
+    "Refunds go to the original payment method within 7 working days of the item reaching us. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "Damaged, faulty or wrong items are always taken back, whatever the window.",
+  ],
+  "sparseMissing": [],
+}
+`;
+
+exports[`policy words today (S5a·0) > returns · exchange_or_refund · zones on · EkCode on 1`] = `
+{
+  "complete": [
+    "You can ask for an exchange or a refund within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
+    "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
+    "Refunds go to the original payment method within 7 working days of the item reaching us. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "Damaged, faulty or wrong items are always taken back, whatever the window.",
+  ],
+  "missing": [],
+  "sparse": [
+    "You can ask for an exchange or a refund within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
+    "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
+    "Refunds go to the original payment method within 7 working days of the item reaching us. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "Damaged, faulty or wrong items are always taken back, whatever the window.",
+  ],
+  "sparseMissing": [],
+}
+`;
+
+exports[`policy words today (S5a·0) > returns · none · zones off · EkCode off 1`] = `
+{
+  "complete": [
+    "Items cannot be returned or exchanged unless they arrive damaged, faulty or not what you ordered. Then write to {hello@kesar.in} within 48 hours of delivery with a photo, and we will replace the item or refund you in full.",
+  ],
+  "missing": [],
+  "sparse": [
+    "Items cannot be returned or exchanged unless they arrive damaged, faulty or not what you ordered. Then write to {hello@kesar.in} within 48 hours of delivery with a photo, and we will replace the item or refund you in full.",
+  ],
+  "sparseMissing": [],
+}
+`;
+
+exports[`policy words today (S5a·0) > returns · none · zones off · EkCode on 1`] = `
+{
+  "complete": [
+    "Items cannot be returned or exchanged unless they arrive damaged, faulty or not what you ordered. Then write to {hello@kesar.in} within 48 hours of delivery with a photo, and we will replace the item or refund you in full.",
+  ],
+  "missing": [],
+  "sparse": [
+    "Items cannot be returned or exchanged unless they arrive damaged, faulty or not what you ordered. Then write to {hello@kesar.in} within 48 hours of delivery with a photo, and we will replace the item or refund you in full.",
+  ],
+  "sparseMissing": [],
+}
+`;
+
+exports[`policy words today (S5a·0) > returns · none · zones on · EkCode off 1`] = `
+{
+  "complete": [
+    "Items cannot be returned or exchanged unless they arrive damaged, faulty or not what you ordered. Then write to {hello@kesar.in} within 48 hours of delivery with a photo, and we will replace the item or refund you in full.",
+  ],
+  "missing": [],
+  "sparse": [
+    "Items cannot be returned or exchanged unless they arrive damaged, faulty or not what you ordered. Then write to {hello@kesar.in} within 48 hours of delivery with a photo, and we will replace the item or refund you in full.",
+  ],
+  "sparseMissing": [],
+}
+`;
+
+exports[`policy words today (S5a·0) > returns · none · zones on · EkCode on 1`] = `
+{
+  "complete": [
+    "Items cannot be returned or exchanged unless they arrive damaged, faulty or not what you ordered. Then write to {hello@kesar.in} within 48 hours of delivery with a photo, and we will replace the item or refund you in full.",
+  ],
+  "missing": [],
+  "sparse": [
+    "Items cannot be returned or exchanged unless they arrive damaged, faulty or not what you ordered. Then write to {hello@kesar.in} within 48 hours of delivery with a photo, and we will replace the item or refund you in full.",
+  ],
+  "sparseMissing": [],
+}
+`;
+
+exports[`policy words today (S5a·0) > returns · refund_only · zones off · EkCode off 1`] = `
+{
+  "complete": [
+    "You can ask for a refund within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
+    "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
+    "Refunds go to the original payment method within 7 working days of the item reaching us. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "Damaged, faulty or wrong items are always taken back, whatever the window.",
+  ],
+  "missing": [],
+  "sparse": [
+    "You can ask for a refund within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
+    "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
+    "Refunds go to the original payment method within 7 working days of the item reaching us. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "Damaged, faulty or wrong items are always taken back, whatever the window.",
+  ],
+  "sparseMissing": [],
+}
+`;
+
+exports[`policy words today (S5a·0) > returns · refund_only · zones off · EkCode on 1`] = `
+{
+  "complete": [
+    "You can ask for a refund within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
+    "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
+    "Refunds go to the original payment method within 7 working days of the item reaching us. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "Damaged, faulty or wrong items are always taken back, whatever the window.",
+  ],
+  "missing": [],
+  "sparse": [
+    "You can ask for a refund within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
+    "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
+    "Refunds go to the original payment method within 7 working days of the item reaching us. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "Damaged, faulty or wrong items are always taken back, whatever the window.",
+  ],
+  "sparseMissing": [],
+}
+`;
+
+exports[`policy words today (S5a·0) > returns · refund_only · zones on · EkCode off 1`] = `
+{
+  "complete": [
+    "You can ask for a refund within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
+    "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
+    "Refunds go to the original payment method within 7 working days of the item reaching us. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "Damaged, faulty or wrong items are always taken back, whatever the window.",
+  ],
+  "missing": [],
+  "sparse": [
+    "You can ask for a refund within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
+    "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
+    "Refunds go to the original payment method within 7 working days of the item reaching us. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "Damaged, faulty or wrong items are always taken back, whatever the window.",
+  ],
+  "sparseMissing": [],
+}
+`;
+
+exports[`policy words today (S5a·0) > returns · refund_only · zones on · EkCode on 1`] = `
+{
+  "complete": [
+    "You can ask for a refund within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
+    "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
+    "Refunds go to the original payment method within 7 working days of the item reaching us. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "Damaged, faulty or wrong items are always taken back, whatever the window.",
+  ],
+  "missing": [],
+  "sparse": [
+    "You can ask for a refund within {7 days} of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.",
+    "Write to {hello@kesar.in} with your order number. We arrange the pickup where the courier serves your pincode.",
+    "Refunds go to the original payment method within 7 working days of the item reaching us. Pay on delivery orders are refunded by UPI or bank transfer.",
+    "Damaged, faulty or wrong items are always taken back, whatever the window.",
+  ],
+  "sparseMissing": [],
+}
+`;
+
+exports[`policy words today (S5a·0) > shipping · exchange_only · zones off · EkCode off 1`] = `
+{
+  "complete": [
+    "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
+    "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
+    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} fee shown before you order.",
+  ],
+  "missing": [],
+  "sparse": [
+    "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
+    "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
+    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} fee shown before you order.",
+  ],
+  "sparseMissing": [],
+}
+`;
+
+exports[`policy words today (S5a·0) > shipping · exchange_only · zones off · EkCode on 1`] = `
+{
+  "complete": [
+    "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
+    "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
+    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} fee shown before you order.",
+  ],
+  "missing": [],
+  "sparse": [
+    "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
+    "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
+    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} fee shown before you order.",
+  ],
+  "sparseMissing": [],
+}
+`;
+
+exports[`policy words today (S5a·0) > shipping · exchange_only · zones on · EkCode off 1`] = `
+{
+  "complete": [
+    "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
+    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} fee.",
+    "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
+    "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
+  ],
+  "missing": [],
+  "sparse": [
+    "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
+    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} fee.",
+    "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
+    "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
+  ],
+  "sparseMissing": [],
+}
+`;
+
+exports[`policy words today (S5a·0) > shipping · exchange_only · zones on · EkCode on 1`] = `
+{
+  "complete": [
+    "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
+    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} fee.",
+    "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
+    "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
+  ],
+  "missing": [],
+  "sparse": [
+    "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
+    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} fee.",
+    "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
+    "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
+  ],
+  "sparseMissing": [],
+}
+`;
+
+exports[`policy words today (S5a·0) > shipping · exchange_or_refund · zones off · EkCode off 1`] = `
+{
+  "complete": [
+    "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
+    "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
+    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} fee shown before you order.",
+  ],
+  "missing": [],
+  "sparse": [
+    "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
+    "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
+    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} fee shown before you order.",
+  ],
+  "sparseMissing": [],
+}
+`;
+
+exports[`policy words today (S5a·0) > shipping · exchange_or_refund · zones off · EkCode on 1`] = `
+{
+  "complete": [
+    "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
+    "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
+    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} fee shown before you order.",
+  ],
+  "missing": [],
+  "sparse": [
+    "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
+    "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
+    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} fee shown before you order.",
+  ],
+  "sparseMissing": [],
+}
+`;
+
+exports[`policy words today (S5a·0) > shipping · exchange_or_refund · zones on · EkCode off 1`] = `
+{
+  "complete": [
+    "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
+    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} fee.",
+    "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
+    "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
+  ],
+  "missing": [],
+  "sparse": [
+    "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
+    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} fee.",
+    "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
+    "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
+  ],
+  "sparseMissing": [],
+}
+`;
+
+exports[`policy words today (S5a·0) > shipping · exchange_or_refund · zones on · EkCode on 1`] = `
+{
+  "complete": [
+    "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
+    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} fee.",
+    "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
+    "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
+  ],
+  "missing": [],
+  "sparse": [
+    "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
+    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} fee.",
+    "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
+    "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
+  ],
+  "sparseMissing": [],
+}
+`;
+
+exports[`policy words today (S5a·0) > shipping · none · zones off · EkCode off 1`] = `
+{
+  "complete": [
+    "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
+    "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
+    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} fee shown before you order.",
+  ],
+  "missing": [],
+  "sparse": [
+    "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
+    "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
+    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} fee shown before you order.",
+  ],
+  "sparseMissing": [],
+}
+`;
+
+exports[`policy words today (S5a·0) > shipping · none · zones off · EkCode on 1`] = `
+{
+  "complete": [
+    "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
+    "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
+    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} fee shown before you order.",
+  ],
+  "missing": [],
+  "sparse": [
+    "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
+    "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
+    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} fee shown before you order.",
+  ],
+  "sparseMissing": [],
+}
+`;
+
+exports[`policy words today (S5a·0) > shipping · none · zones on · EkCode off 1`] = `
+{
+  "complete": [
+    "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
+    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} fee.",
+    "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
+    "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
+  ],
+  "missing": [],
+  "sparse": [
+    "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
+    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} fee.",
+    "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
+    "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
+  ],
+  "sparseMissing": [],
+}
+`;
+
+exports[`policy words today (S5a·0) > shipping · none · zones on · EkCode on 1`] = `
+{
+  "complete": [
+    "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
+    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} fee.",
+    "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
+    "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
+  ],
+  "missing": [],
+  "sparse": [
+    "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
+    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} fee.",
+    "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
+    "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
+  ],
+  "sparseMissing": [],
+}
+`;
+
+exports[`policy words today (S5a·0) > shipping · refund_only · zones off · EkCode off 1`] = `
+{
+  "complete": [
+    "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
+    "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
+    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} fee shown before you order.",
+  ],
+  "missing": [],
+  "sparse": [
+    "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
+    "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
+    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} fee shown before you order.",
+  ],
+  "sparseMissing": [],
+}
+`;
+
+exports[`policy words today (S5a·0) > shipping · refund_only · zones off · EkCode on 1`] = `
+{
+  "complete": [
+    "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
+    "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
+    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} fee shown before you order.",
+  ],
+  "missing": [],
+  "sparse": [
+    "We dispatch within {2 days}. Delivery takes up to {4 days} to metro cities and up to {7 days} elsewhere.",
+    "Shipping costs {₹79}, and is free on orders above {₹1,999}.",
+    "Pay on delivery is available on orders up to {₹3,000}, with a {₹49} fee shown before you order.",
+  ],
+  "sparseMissing": [],
+}
+`;
+
+exports[`policy words today (S5a·0) > shipping · refund_only · zones on · EkCode off 1`] = `
+{
+  "complete": [
+    "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
+    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} fee.",
+    "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
+    "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
+  ],
+  "missing": [],
+  "sparse": [
+    "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
+    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} fee.",
+    "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
+    "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
+  ],
+  "sparseMissing": [],
+}
+`;
+
+exports[`policy words today (S5a·0) > shipping · refund_only · zones on · EkCode on 1`] = `
+{
+  "complete": [
+    "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
+    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} fee.",
+    "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
+    "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
+  ],
+  "missing": [],
+  "sparse": [
+    "We dispatch within {2 working days}. What delivery costs and how long it takes depend on your PIN code:",
+    "{Metro}: delivery {₹50}, free on orders above {₹1,999}, in {2–3 days}; Pay on delivery available on orders up to {₹3,000}, with a {₹49} fee.",
+    "{Rest of India}: delivery {free}, in {4–7 days}; pay online.",
+    "The product page and checkout show the charge, the fee and the date for your PIN code before you order.",
+  ],
+  "sparseMissing": [],
+}
+`;
+
+exports[`policy words today (S5a·0) > terms · exchange_only · zones off · EkCode off 1`] = `
+{
+  "complete": [
+    "This shop is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
+    "You can cancel an order at no charge until it is dispatched.",
+    "A complaint is acknowledged within 48 hours and resolved within a month. Write to {Riya Mehta} at {care@kesar.in}.",
+  ],
+  "missing": [],
+  "sparse": [
+    "This shop is run by [legal business name], [registered address].",
+    "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
+    "You can cancel an order at no charge until it is dispatched.",
+    "A complaint is acknowledged within 48 hours and resolved within a month. Write to [grievance officer] at [grievance email].",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "registered address",
+    "grievance officer",
+    "grievance email",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > terms · exchange_only · zones off · EkCode on 1`] = `
+{
+  "complete": [
+    "This shop is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
+    "You can cancel an order at no charge until it is dispatched.",
+    "A complaint is acknowledged within 48 hours and resolved within a month. Write to {Riya Mehta} at {care@kesar.in}.",
+  ],
+  "missing": [],
+  "sparse": [
+    "This shop is run by [legal business name], [registered address].",
+    "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
+    "You can cancel an order at no charge until it is dispatched.",
+    "A complaint is acknowledged within 48 hours and resolved within a month. Write to [grievance officer] at [grievance email].",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "registered address",
+    "grievance officer",
+    "grievance email",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > terms · exchange_only · zones on · EkCode off 1`] = `
+{
+  "complete": [
+    "This shop is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
+    "You can cancel an order at no charge until it is dispatched.",
+    "A complaint is acknowledged within 48 hours and resolved within a month. Write to {Riya Mehta} at {care@kesar.in}.",
+  ],
+  "missing": [],
+  "sparse": [
+    "This shop is run by [legal business name], [registered address].",
+    "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
+    "You can cancel an order at no charge until it is dispatched.",
+    "A complaint is acknowledged within 48 hours and resolved within a month. Write to [grievance officer] at [grievance email].",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "registered address",
+    "grievance officer",
+    "grievance email",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > terms · exchange_only · zones on · EkCode on 1`] = `
+{
+  "complete": [
+    "This shop is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
+    "You can cancel an order at no charge until it is dispatched.",
+    "A complaint is acknowledged within 48 hours and resolved within a month. Write to {Riya Mehta} at {care@kesar.in}.",
+  ],
+  "missing": [],
+  "sparse": [
+    "This shop is run by [legal business name], [registered address].",
+    "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
+    "You can cancel an order at no charge until it is dispatched.",
+    "A complaint is acknowledged within 48 hours and resolved within a month. Write to [grievance officer] at [grievance email].",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "registered address",
+    "grievance officer",
+    "grievance email",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > terms · exchange_or_refund · zones off · EkCode off 1`] = `
+{
+  "complete": [
+    "This shop is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
+    "You can cancel an order at no charge until it is dispatched.",
+    "A complaint is acknowledged within 48 hours and resolved within a month. Write to {Riya Mehta} at {care@kesar.in}.",
+  ],
+  "missing": [],
+  "sparse": [
+    "This shop is run by [legal business name], [registered address].",
+    "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
+    "You can cancel an order at no charge until it is dispatched.",
+    "A complaint is acknowledged within 48 hours and resolved within a month. Write to [grievance officer] at [grievance email].",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "registered address",
+    "grievance officer",
+    "grievance email",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > terms · exchange_or_refund · zones off · EkCode on 1`] = `
+{
+  "complete": [
+    "This shop is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
+    "You can cancel an order at no charge until it is dispatched.",
+    "A complaint is acknowledged within 48 hours and resolved within a month. Write to {Riya Mehta} at {care@kesar.in}.",
+  ],
+  "missing": [],
+  "sparse": [
+    "This shop is run by [legal business name], [registered address].",
+    "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
+    "You can cancel an order at no charge until it is dispatched.",
+    "A complaint is acknowledged within 48 hours and resolved within a month. Write to [grievance officer] at [grievance email].",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "registered address",
+    "grievance officer",
+    "grievance email",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > terms · exchange_or_refund · zones on · EkCode off 1`] = `
+{
+  "complete": [
+    "This shop is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
+    "You can cancel an order at no charge until it is dispatched.",
+    "A complaint is acknowledged within 48 hours and resolved within a month. Write to {Riya Mehta} at {care@kesar.in}.",
+  ],
+  "missing": [],
+  "sparse": [
+    "This shop is run by [legal business name], [registered address].",
+    "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
+    "You can cancel an order at no charge until it is dispatched.",
+    "A complaint is acknowledged within 48 hours and resolved within a month. Write to [grievance officer] at [grievance email].",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "registered address",
+    "grievance officer",
+    "grievance email",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > terms · exchange_or_refund · zones on · EkCode on 1`] = `
+{
+  "complete": [
+    "This shop is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
+    "You can cancel an order at no charge until it is dispatched.",
+    "A complaint is acknowledged within 48 hours and resolved within a month. Write to {Riya Mehta} at {care@kesar.in}.",
+  ],
+  "missing": [],
+  "sparse": [
+    "This shop is run by [legal business name], [registered address].",
+    "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
+    "You can cancel an order at no charge until it is dispatched.",
+    "A complaint is acknowledged within 48 hours and resolved within a month. Write to [grievance officer] at [grievance email].",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "registered address",
+    "grievance officer",
+    "grievance email",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > terms · none · zones off · EkCode off 1`] = `
+{
+  "complete": [
+    "This shop is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
+    "You can cancel an order at no charge until it is dispatched.",
+    "A complaint is acknowledged within 48 hours and resolved within a month. Write to {Riya Mehta} at {care@kesar.in}.",
+  ],
+  "missing": [],
+  "sparse": [
+    "This shop is run by [legal business name], [registered address].",
+    "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
+    "You can cancel an order at no charge until it is dispatched.",
+    "A complaint is acknowledged within 48 hours and resolved within a month. Write to [grievance officer] at [grievance email].",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "registered address",
+    "grievance officer",
+    "grievance email",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > terms · none · zones off · EkCode on 1`] = `
+{
+  "complete": [
+    "This shop is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
+    "You can cancel an order at no charge until it is dispatched.",
+    "A complaint is acknowledged within 48 hours and resolved within a month. Write to {Riya Mehta} at {care@kesar.in}.",
+  ],
+  "missing": [],
+  "sparse": [
+    "This shop is run by [legal business name], [registered address].",
+    "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
+    "You can cancel an order at no charge until it is dispatched.",
+    "A complaint is acknowledged within 48 hours and resolved within a month. Write to [grievance officer] at [grievance email].",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "registered address",
+    "grievance officer",
+    "grievance email",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > terms · none · zones on · EkCode off 1`] = `
+{
+  "complete": [
+    "This shop is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
+    "You can cancel an order at no charge until it is dispatched.",
+    "A complaint is acknowledged within 48 hours and resolved within a month. Write to {Riya Mehta} at {care@kesar.in}.",
+  ],
+  "missing": [],
+  "sparse": [
+    "This shop is run by [legal business name], [registered address].",
+    "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
+    "You can cancel an order at no charge until it is dispatched.",
+    "A complaint is acknowledged within 48 hours and resolved within a month. Write to [grievance officer] at [grievance email].",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "registered address",
+    "grievance officer",
+    "grievance email",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > terms · none · zones on · EkCode on 1`] = `
+{
+  "complete": [
+    "This shop is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
+    "You can cancel an order at no charge until it is dispatched.",
+    "A complaint is acknowledged within 48 hours and resolved within a month. Write to {Riya Mehta} at {care@kesar.in}.",
+  ],
+  "missing": [],
+  "sparse": [
+    "This shop is run by [legal business name], [registered address].",
+    "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
+    "You can cancel an order at no charge until it is dispatched.",
+    "A complaint is acknowledged within 48 hours and resolved within a month. Write to [grievance officer] at [grievance email].",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "registered address",
+    "grievance officer",
+    "grievance email",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > terms · refund_only · zones off · EkCode off 1`] = `
+{
+  "complete": [
+    "This shop is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
+    "You can cancel an order at no charge until it is dispatched.",
+    "A complaint is acknowledged within 48 hours and resolved within a month. Write to {Riya Mehta} at {care@kesar.in}.",
+  ],
+  "missing": [],
+  "sparse": [
+    "This shop is run by [legal business name], [registered address].",
+    "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
+    "You can cancel an order at no charge until it is dispatched.",
+    "A complaint is acknowledged within 48 hours and resolved within a month. Write to [grievance officer] at [grievance email].",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "registered address",
+    "grievance officer",
+    "grievance email",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > terms · refund_only · zones off · EkCode on 1`] = `
+{
+  "complete": [
+    "This shop is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
+    "You can cancel an order at no charge until it is dispatched.",
+    "A complaint is acknowledged within 48 hours and resolved within a month. Write to {Riya Mehta} at {care@kesar.in}.",
+  ],
+  "missing": [],
+  "sparse": [
+    "This shop is run by [legal business name], [registered address].",
+    "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
+    "You can cancel an order at no charge until it is dispatched.",
+    "A complaint is acknowledged within 48 hours and resolved within a month. Write to [grievance officer] at [grievance email].",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "registered address",
+    "grievance officer",
+    "grievance email",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > terms · refund_only · zones on · EkCode off 1`] = `
+{
+  "complete": [
+    "This shop is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
+    "You can cancel an order at no charge until it is dispatched.",
+    "A complaint is acknowledged within 48 hours and resolved within a month. Write to {Riya Mehta} at {care@kesar.in}.",
+  ],
+  "missing": [],
+  "sparse": [
+    "This shop is run by [legal business name], [registered address].",
+    "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
+    "You can cancel an order at no charge until it is dispatched.",
+    "A complaint is acknowledged within 48 hours and resolved within a month. Write to [grievance officer] at [grievance email].",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "registered address",
+    "grievance officer",
+    "grievance email",
+  ],
+}
+`;
+
+exports[`policy words today (S5a·0) > terms · refund_only · zones on · EkCode on 1`] = `
+{
+  "complete": [
+    "This shop is run by {Kesar Studio LLP}, {14 Shanti Nagar, Indore 452009}.",
+    "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
+    "You can cancel an order at no charge until it is dispatched.",
+    "A complaint is acknowledged within 48 hours and resolved within a month. Write to {Riya Mehta} at {care@kesar.in}.",
+  ],
+  "missing": [],
+  "sparse": [
+    "This shop is run by [legal business name], [registered address].",
+    "Prices are in Indian rupees and include GST. Every charge is shown before you place your order.",
+    "You can cancel an order at no charge until it is dispatched.",
+    "A complaint is acknowledged within 48 hours and resolved within a month. Write to [grievance officer] at [grievance email].",
+  ],
+  "sparseMissing": [
+    "legal business name",
+    "registered address",
+    "grievance officer",
+    "grievance email",
+  ],
+}
+`;

@@ -67,6 +67,43 @@ describe('render', () => {
   })
 })
 
+// S5a·0 regression net (plan docs/plans/2026-11-29-s5a-policies-and-checkout.md): the design's rules as they stand,
+// before S5a·7 adds its parts.
+describe('the checkout design’s rules today (S5a·0)', () => {
+  it('renderDesign falls back one part at a time, keeping every other part', () => {
+    const bad: [keyof CheckoutDesign, unknown, unknown][] = [
+      ['header', 'right', DEFAULT_DESIGN.header], ['back', 'yes', DEFAULT_DESIGN.back], ['rows', 3, DEFAULT_DESIGN.rows],
+      ['trust', ['cod', 'cod'], DEFAULT_DESIGN.trust], ['heading', 'x'.repeat(25), ''], ['thanks', 'Pay to ayuda@okicici', ''],
+    ]
+    const other = { ...drawn, header: 'centre' as const, back: false, rows: 2 as const, trust: ['gst' as const] }
+    for (const [part, value, fallback] of bad) {
+      const r = renderDesign({ ...other, [part]: value } as CheckoutDesign)
+      expect(r[part], part).toEqual(fallback)
+      for (const k of Object.keys(other) as (keyof CheckoutDesign)[]) if (k !== part) expect(r[k], `${part} kept ${k}`).toEqual(other[k])
+    }
+    expect(renderDesign({ ...drawn, heading: '  Almost yours  ' }).heading).toBe('Almost yours')
+  })
+  it('readDesign refuses what is not a design: each part of the wrong type, an array, a string', () => {
+    const wrong: Record<string, unknown> = { header: 1, back: 'true', rows: '1', trust: 'cod', heading: null, thanks: 0 }
+    for (const [k, v] of Object.entries(wrong)) expect(readDesign({ ...drawn, [k]: v }), k).toBeNull()
+    for (const k of Object.keys(drawn)) { const o: Record<string, unknown> = { ...drawn }; delete o[k]; expect(readDesign(o), `without ${k}`).toBeNull() }
+    expect(readDesign([])).toBeNull(); expect(readDesign('design')).toBeNull(); expect(readDesign(undefined)).toBeNull()
+  })
+  it('a waiting change saved in today’s shape reads back unchanged, extra keys dropped', () => {
+    const record = JSON.parse(JSON.stringify({ ...drawn, trust: ['returns', 'gst'] }))
+    expect(readDesign(record)).toEqual({ ...drawn, trust: ['returns', 'gst'] })
+    expect(Object.keys(readDesign({ ...record, siteLinksApproved: { main: null } })!).sort()).toEqual(['back', 'header', 'heading', 'rows', 'thanks', 'trust'])
+  })
+  it('trustWords for every key, from today’s facts', () => {
+    expect(Object.fromEntries((['delivery', 'returns', 'cod', 'secure', 'gst'] as const).map((k) => [k, trustWords(k, { ...AYUDA, gstInvoice: true })]))).toEqual({
+      delivery: 'Delivered in 4–7 days', returns: '7-day exchange or returns', cod: 'Pay on delivery up to ₹3,000', secure: 'Secure payment by Razorpay', gst: 'GST invoice on every order',
+    })
+    expect(trustWords('returns', { ...AYUDA, returnKind: 'none' })).toBeNull()
+    expect(trustWords('returns', { ...AYUDA, returnDays: 0 })).toBeNull()
+    expect(trustWords('cod', { ...AYUDA, codOn: false })).toBeNull()
+  })
+})
+
 describe('the owner’s line', () => {
   it('names what changed', () => {
     expect(designSummary(designChanges(drawn, { ...drawn, heading: 'Nearly yours' }))).toBe('The checkout heading.')
