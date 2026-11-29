@@ -66,7 +66,8 @@ https://claude.ai/artifact/QC3ujrncYJYjJMKhe6LvbC, research (dated)
     the full name on hover (supersedes "never cut", Neel N1). A title that is an input still shows the record's name
     as the h1's text.
 14. Below the header come `Section`s (`src/components/layout/section.tsx`: title, optional action, `p-4 md:p-5`,
-    titles `text-section font-semibold`). A form that is a card is a `<Section><form>`.
+    titles `text-section font-semibold`; opt-in `headerAlign="center"` centres the action on the title's line and
+    `headerRule` draws a rule under the header, where a mockup draws them). A form that is a card is a `<Section><form>`.
     No hand-written card frames and no cards inside cards (`check:scale`).
 15. **Tables on phones become rows**, never a table that scrolls sideways. Use `DataTable` + `<Td cell>`: `a`
     the link (`data-row-link`, the whole row's target; it never prefetches: `prefetch={false}`, or a 50-row page asks the server for 50 pages, 1D·4b 2026-11-07) and `b` the figure on line 1, `c` who/where and `d` the
