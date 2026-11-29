@@ -26,6 +26,14 @@ Status: active · Date: 2026-11-29 · Mockup: https://claude.ai/artifact/Pykb3hF
 - Per-kind allow-lists of columns (unmapped columns never leave the browser) and cell caps; formula escaping keeps the
   product importer's, and the phone reader strips a leading `'`. Phones read through `cleanMobile`.
 
+## DPDP (owner's call 2026-11-29: decide by the standard, no wait for the CA)
+The shop stays the data fiduciary; Frrata is its processor (DPDP Act s.8(2): a fiduciary may engage a processor under a
+contract). Moving a shop's own customers and their orders to a new processor for the same purpose (selling to and
+delivering for them) needs no fresh consent. What is never carried: a marketing opt-in, which was given under the old
+shop's notice; imported and checkout-created customers get no `customer_consents` row, and are asked at their next
+checkout under Frrata's notice (unticked, s.6). Imported rows never enter a marketing audience. Data kept is the minimum
+the purpose needs (phone, a name, past orders' outcomes), and past orders are deleted after two years.
+
 ## Speed review folded in (2026-11-29, measured at the 10× seed)
 - Risk: one `left join lateral` in `riskFactsWith` on index `(tenant_id, phone, placed_at) include (came_back)`: +0.5 ms per
   Orders page (2.0 ms today); never a pre-aggregate or a stored count. Plus `(tenant_id, job_id)` for Undo.

@@ -32,6 +32,14 @@ what came back and what they spent, and open their orders.
 **Owner's calls (recommended in the mockup):** a customer is a phone in this shop; staff see customers (a Builder never);
 spent counts delivered orders only; no notes, tags or export in the first version.
 
+## DPDP (owner's call 2026-11-29: decide by the standard, no wait for the CA)
+The shop stays the data fiduciary; Frrata is its processor (DPDP Act s.8(2): a fiduciary may engage a processor under a
+contract). Moving a shop's own customers and their orders to a new processor for the same purpose (selling to and
+delivering for them) needs no fresh consent. What is never carried: a marketing opt-in, which was given under the old
+shop's notice; imported and checkout-created customers get no `customer_consents` row, and are asked at their next
+checkout under Frrata's notice (unticked, s.6). Imported rows never enter a marketing audience. Data kept is the minimum
+the purpose needs (phone, a name, past orders' outcomes), and past orders are deleted after two years.
+
 ## Data
 - A customer is one `shop_customers` row per `(tenant_id, phone)`. Checkout links every new order to it (`orders.customer_id`),
   creating it when the phone is new (`source = 'checkout'`); EkCode already writes the same row. A backfill links existing
