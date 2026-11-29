@@ -137,34 +137,58 @@ export async function saveSection(sectionKey: string, values: Values, version: n
 }
 
 const PolicyText = z.object({ kind: z.enum(POLICY_PAGES.map(([k]) => k) as [PolicyPage, ...PolicyPage[]]), body: z.string().max(20000).nullable() })
-export type PolicyTextResult = { ok: true } | { ok: false; error: string; locked?: true; field?: true }
+const PolicyTexts = z.array(PolicyText).min(1).max(POLICY_PAGES.length)
+/** `page`: the page whose words a field refusal is about (the form opens it). */
+export type PolicyTextResult = { ok: true } | { ok: false; error: string; locked?: true; field?: true; page?: PolicyPage }
+const NO_PAGE = 'That page isn’t there. Reload and try again.'
+class TooMany extends Error {}
+
+/** One policy page in the owner's own words, or `null` to follow the settings again: savePolicyPages with one page. */
+export async function savePolicyText(kind: string, body: string | null): Promise<PolicyTextResult> {
+  return savePolicyPages([{ kind, body }])
+}
 
 /**
- * A policy page in the owner's own words, or `null` to follow the settings again (S5a·4, security review LOW 1): the
- * input parsed first (a body that is not a string is refused in the field's words, never thrown); the body kept as
- * ownSections reads it (NFC, hidden characters gone but ZWNJ and ZWJ, "<" kept as a character) and refused at the field
- * over its caps; counted per store before the transaction, failing closed; PP1's lock inside it; purges the store's
- * settings entry only (the catalogue stays warm).
+ * The policy pages' own words, every changed page in ONE save (S5a·4; security review LOW 2: a refusal never follows
+ * a part already written), each body or `null` to follow the settings again. The input parsed first (a body that is not
+ * a string is refused in the field's words, never thrown; a page named twice is refused); each body kept as ownSections
+ * reads it (NFC, hidden characters gone but ZWNJ and ZWJ, "<" kept as a character) and refused at the field over its
+ * caps; then, inside the transaction, PP1's lock BEFORE the count (security review LOW 1: a caller the lock refuses
+ * never spends the store's ten a minute), counted once a save per store, failing closed. Purges the store's settings
+ * entry only (the catalogue stays warm).
  */
-export async function savePolicyText(kind: string, body: string | null): Promise<PolicyTextResult> {
+export async function savePolicyPages(input: unknown): Promise<PolicyTextResult> {
   try {
-    const p = PolicyText.safeParse({ kind, body })
-    if (!p.success) return p.error.issues.some((i) => i.path[0] === 'kind') ? { ok: false, error: 'Unknown page.' } : { ok: false, field: true, error: 'Up to 20,000 characters.' }
-    const text = p.data.body === null ? null : cleanOwnWords(p.data.body).trim()
-    const problem = text === null ? null : ownProblem(text)
-    if (problem) return { ok: false, field: true, error: problem }
+    const p = PolicyTexts.safeParse(input)
+    if (!p.success) {
+      const issue = p.error.issues[0]
+      const at = Array.isArray(input) && typeof issue?.path[0] === 'number' ? (input[issue.path[0]] as { kind?: unknown } | undefined)?.kind : undefined
+      const page = POLICY_PAGES.find(([k]) => k === at)?.[0]
+      return issue?.path[1] === 'body' ? { ok: false, field: true, error: 'Too long. Keep it to 20,000 characters.', ...(page ? { page } : {}) }
+        : { ok: false, error: NO_PAGE }
+    }
+    if (new Set(p.data.map((x) => x.kind)).size !== p.data.length) return { ok: false, error: NO_PAGE }
+    const pages = p.data.map((x) => ({ kind: x.kind, text: x.body === null ? null : cleanOwnWords(x.body).trim() }))
+    for (const x of pages) {
+      const problem = x.text === null ? null : ownProblem(x.text)
+      if (problem) return { ok: false, field: true, error: problem, page: x.kind }
+    }
+    const action = `policy.${pages.every((x) => x.text === null) ? 'reset' : 'edit'}`
     const who = await requireMember(CAN_BUILD)
     if (!who.ok) return { ok: false, error: who.message }
-    if (!(await withinLimit(LIMITS.policySave, who.membership.tenantId, new Date(), true))) return { ok: false, error: 'Too many saves. Try again in a minute. Nothing was changed.' }
-    const r = await asMember(CAN_BUILD, { action: `policy.${text === null ? 'reset' : 'edit'}`, target: p.data.kind }, async (tx, auth) => {
+    const r = await asMember(CAN_BUILD, { action, target: pages.map((x) => x.kind).join(',') }, async (tx, auth) => {
       const tenantId = auth.membership.tenantId
       // PP1: a policy page's own words are the Policies page's, owner-only once the store has an owner (edit and reset).
       if (lockedFor(auth.membership.role, await hasOwnerHeldIn(tx, tenantId), !!auth.membership.supportSessionId).pages.includes('policies')) throw new OwnerOnly('policies')
-      if (text === null) await tx.delete(shopPolicies).where(and(eq(shopPolicies.tenantId, tenantId), eq(shopPolicies.kind, p.data.kind)))
-      else await tx.insert(shopPolicies).values({ tenantId, kind: p.data.kind, body: text, updatedBy: auth.userId })
-        .onConflictDoUpdate({ target: [shopPolicies.tenantId, shopPolicies.kind], set: { body: text, updatedAt: new Date(), updatedBy: auth.userId } })
-      if (!auth.membership.supportSessionId) {
-        await tx.insert(auditEvents).values({ tenantId, actorUserId: auth.userId, actorEmail: auth.email, actorKind: 'member', action: `policy.${text === null ? 'reset' : 'edit'}`, target: p.data.kind })
+      // Each save purges the store's settings entry: ten a minute bounds the purges, counted only once the saver may save.
+      if (!(await withinLimit(LIMITS.policySave, tenantId, new Date(), true))) throw new TooMany()
+      for (const { kind: k, text } of pages) {
+        if (text === null) await tx.delete(shopPolicies).where(and(eq(shopPolicies.tenantId, tenantId), eq(shopPolicies.kind, k)))
+        else await tx.insert(shopPolicies).values({ tenantId, kind: k, body: text, updatedBy: auth.userId })
+          .onConflictDoUpdate({ target: [shopPolicies.tenantId, shopPolicies.kind], set: { body: text, updatedAt: new Date(), updatedBy: auth.userId } })
+        if (!auth.membership.supportSessionId) {
+          await tx.insert(auditEvents).values({ tenantId, actorUserId: auth.userId, actorEmail: auth.email, actorKind: 'member', action: `policy.${text === null ? 'reset' : 'edit'}`, target: k })
+        }
       }
     })
     if (!r.ok) return { ok: false, error: r.error }
@@ -174,7 +198,8 @@ export async function savePolicyText(kind: string, body: string | null): Promise
     return { ok: true }
   } catch (err) {
     if (err instanceof OwnerOnly) return { ok: false, locked: true, error: refusalFor('policies') }
-    console.error('[savePolicyText]', dbReason(err))
+    if (err instanceof TooMany) return { ok: false, error: 'Too many saves. Try again in a minute. Nothing was changed.' }
+    console.error('[savePolicyPages]', dbReason(err))
     return { ok: false, error: 'We couldn’t save the page. Nothing was changed.' }
   }
 }

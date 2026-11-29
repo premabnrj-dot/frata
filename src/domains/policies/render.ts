@@ -116,13 +116,13 @@ export function renderPolicy(page: PolicyPage, f: PolicyFacts, inr: (paise: numb
         [t('Write to our grievance officer, '), fact('grievance_officer', f.grievanceName), t(', at '), fact('grievance_email', f.grievanceEmail), t('.')],
       ] }
       if (f.returnKind === 'none') return [{ heading: null, paragraphs: [
-        [t('Items cannot be returned or exchanged unless they arrive damaged, faulty or not what you ordered. Then write to '), fact('care_email', f.supportEmail), t(' within 48 hours of delivery with a photo, and we will replace the item or refund you in full.')],
+        [t('Items cannot be returned or exchanged unless they arrive damaged, faulty or not what you ordered. Write to '), fact('care_email', f.supportEmail), t(' within 48 hours of delivery with a photo. We will replace the item or refund you in full.')],
       ] }, questions]
       return [{ heading: null, paragraphs: [
         [t({ exchange_or_refund: 'You can return or exchange an item within ', exchange_only: 'You can exchange an item within ', refund_only: 'You can return an item within ' }[f.returnKind]),
           fact('return_window', `${f.returnDays} days`), t(' of delivery. '), t(condition(f.sells))],
-        [t('Write to '), fact('care_email', f.supportEmail), t(' with your order number. We pick it up from your address where the courier serves your PIN code.')],
-        ...(f.returnKind !== 'exchange_only' ? [[t('We send your refund within '), fact('refund_time', refundTimeWords(f.refundDays)), t(' of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.')]] : []),
+        [t('Write to '), fact('care_email', f.supportEmail), t(' with your order number. We collect the item from your address where the courier serves your PIN code.')],
+        ...(f.returnKind !== 'exchange_only' ? [[t('We send your refund within '), fact('refund_time', refundTimeWords(f.refundDays)), t(' of getting the item back. It goes the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.')]] : []),
         [t('Damaged, faulty or wrong items are always taken back, whatever the window.')],
       ] }, questions]
     }
@@ -136,21 +136,25 @@ export function renderPolicy(page: PolicyPage, f: PolicyFacts, inr: (paise: numb
           t('. It takes '), fact('delivery_time', `${z.daysMin}–${z.daysMax} days`), t('. '),
           ...(f.codOn && z.codOn ? [t('You can pay on delivery'), ...(z.codMax ? [t(' on orders up to '), fact('cod_limit', inr(z.codMax))] : []),
             ...(z.codCharge ? [t(', with a '), fact('cod_charge', inr(z.codCharge)), t(' charge')] : []), t('.')] : [t('Pay online.')])]),
-        [t('The product page and checkout show the charge, the fee and the date for your PIN code before you order.')],
+        [t('Checkout shows the cost and the date for your PIN code before you order.')],
       ])
       return one([
-        [t('We dispatch within '), fact('dispatch_time', `${f.dispatchDays} day${f.dispatchDays === 1 ? '' : 's'}`), t('. Delivery takes up to '), fact('metro_time', `${f.metroDays} days`), t(' to metro cities and up to '), fact('rest_time', `${f.restDays} days`), t(' elsewhere.')],
-        [t('Shipping costs '), fact('shipping_charge', f.shippingFlat ? inr(f.shippingFlat) : 'nothing'),
-          ...(f.shippingFlat && f.freeShippingAbove ? [t(', and is free on orders above '), fact('free_above', inr(f.freeShippingAbove))] : []), t('.')],
-        ...(f.codOn ? [[t('Pay on delivery is available'), ...(f.codMax ? [t(' on orders up to '), fact('cod_limit', inr(f.codMax))] : []),
-          ...(f.codCharge ? [t(', with a '), fact('cod_charge', inr(f.codCharge)), t(' charge shown before you order')] : []), t('.')]] : []),
+        [t('We dispatch within '), fact('dispatch_time', `${f.dispatchDays} working day${f.dispatchDays === 1 ? '' : 's'}`), t('. Delivery takes up to '), fact('metro_time', `${f.metroDays} days`), t(' to metro cities and up to '), fact('rest_time', `${f.restDays} days`), t(' elsewhere.')],
+        f.shippingFlat
+          ? [t('Shipping costs '), fact('shipping_charge', inr(f.shippingFlat)),
+            ...(f.freeShippingAbove ? [t(', and is free on orders above '), fact('free_above', inr(f.freeShippingAbove))] : []), t('.')]
+          : [t('Shipping is '), fact('shipping_charge', 'free'), t('.')],
+        // Two short sentences, the zone's own words (S5a·4c words review): "You can pay on delivery on orders up to ₹3,000.
+        // The ₹49 charge shows before you order."
+        ...(f.codOn ? [[t('You can pay on delivery'), ...(f.codMax ? [t(' on orders up to '), fact('cod_limit', inr(f.codMax))] : []), t('.'),
+          ...(f.codCharge ? [t(' The '), fact('cod_charge', inr(f.codCharge)), t(' charge shows before you order.')] : [])]] : []),
       ])
     case 'privacy':
       return one([
         [fact('legal_name', f.legalName), t(f.countsVisits
           ? ' collects your name, phone number, email and address to deliver your order and to tell you about it, and asks before using them for anything else.'
           : ' collects your name, phone number, email and address to deliver your order and to tell you about it, and nothing else without asking you.')],
-        ...(f.countsVisits ? [[t('We count visits to this shop to see which pages and links work: the pages you open, your browser and an approximate city. We don\'t use cookies for this, don\'t store your IP address, and can\'t tell who you are from it. Visit records are deleted after 90 days.')]] : []),
+        ...(f.countsVisits ? [[t('We count visits to this store to see which pages and links work: the pages you open, your browser and an approximate city. We don\'t use cookies for this, don\'t store your IP address, and can\'t tell who you are from it. Visit records are deleted after 90 days.')]] : []),
         ...(f.offersEkcode ? EKCODE_PRIVACY.map((line) => [t(line)]) : []),
         [t(f.offersEkcode
           ? 'Online payments are handled by Razorpay; we never see your card or UPI details. We share your details with the courier that delivers your order. If you choose EkCode, we share them with EkCode too.'
@@ -159,7 +163,7 @@ export function renderPolicy(page: PolicyPage, f: PolicyFacts, inr: (paise: numb
       ])
     case 'terms':
       return one([
-        [t('This shop is run by '), fact('legal_name', f.legalName), t(', '), fact('registered_address', f.address), t('.')],
+        [t('This store is run by '), fact('legal_name', f.legalName), t(', '), fact('registered_address', f.address), t('.')],
         [t('Prices are in Indian rupees and '), t(f.pricesIncludeGst ? 'include GST' : 'do not include GST, which is added at checkout'), t('. Every charge is shown before you place your order.')],
         [t('You can cancel an order at no charge until it is dispatched.')],
         [t('A complaint is acknowledged within 48 hours and resolved within a month. Write to '), fact('grievance_officer', f.grievanceName), t(' at '), fact('grievance_email', f.grievanceEmail), t('.')],

@@ -14,11 +14,12 @@ const ZWNJ = 0x200c, ZWJ = 0x200d
 const HIDDEN = /[\p{Cc}\p{Cf}]/u
 
 /** The body as it is kept: NFC, line ends as "\n", and every control and format character removed (bidi overrides,
- *  zero-width spaces) except the newline, ZWNJ and ZWJ (Indic scripts need the two joiners). "<" is kept. The save
- *  (S5a·4) and the parse run this one function. */
+ *  zero-width spaces) except the newline, ZWNJ and ZWJ (Indic scripts need the two joiners). The line and paragraph
+ *  separators (U+2028, U+2029) become "\n", so what the page breaks on is what the parse sees (security review nit).
+ *  "<" is kept. The save (S5a·4) and the parse run this one function. */
 export function cleanOwnWords(body: string): string {
   let out = ''
-  for (const ch of body.normalize('NFC').replace(/\r\n?/g, '\n')) {
+  for (const ch of body.normalize('NFC').replace(/\r\n?|[\u2028\u2029]/g, '\n')) {
     const c = ch.codePointAt(0)!
     if (ch !== '\n' && c !== ZWNJ && c !== ZWJ && HIDDEN.test(ch)) continue
     out += ch
@@ -55,11 +56,11 @@ export function ownSections(body: string): PolicySection[] {
 export function ownProblem(body: string): string | null {
   const clean = cleanOwnWords(body).trim()
   if (!clean) return 'Write your words, or use your settings again.'
-  if (clean.length > OWN_LIMITS.chars) return 'Up to 20,000 characters.'
+  if (clean.length > OWN_LIMITS.chars) return 'Too long. Keep it to 20,000 characters.'
   const paras = ownParagraphs(clean)
-  if (paras.some((p) => !p.includes('\n') && p.startsWith('# ') && p.slice(2).trim() && headingOf(p) === null)) return 'A heading is up to 60 characters.'
+  if (paras.some((p) => !p.includes('\n') && p.startsWith('# ') && p.slice(2).trim() && headingOf(p) === null)) return 'That heading is too long. Keep it to 60 characters.'
   const headings = paras.filter((p) => headingOf(p) !== null).length
   const sections = headings + (paras.length && headingOf(paras[0]!) === null ? 1 : 0)
-  if (sections > OWN_LIMITS.sections) return 'Up to 30 sections. Join some under one heading.'
+  if (sections > OWN_LIMITS.sections) return 'You have more than 30 sections. Join some under one heading.'
   return null
 }

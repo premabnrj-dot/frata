@@ -37,7 +37,7 @@ describe.skipIf(!host)('Settings: owner-only after handover (PP1)', () => {
   let read: () => Promise<Record<string, unknown>>
   beforeAll(async () => {
     process.env.DATABASE_URL = `postgresql://frata_app:${pass}@${host}/${dbName}`
-    su = postgres(process.env.INT_DB_SUPER_URL ?? `postgresql://postgres@${host}/${dbName}`, { max: 1, onnotice: () => {} })
+    su = postgres(process.env.INT_DB_SUPER_URL ?? process.env.ADMIN_URL ?? `postgresql://postgres@${host}/${dbName}`, { max: 1, onnotice: () => {} })
     await su`insert into tenants (id, slug, name) values (${T}, ${'owner-only-' + T.slice(0, 8)}, 'Owner-only test')`
     await su`insert into shop_settings (tenant_id, support_email, home_state, legal_name, grievance_name, grievance_role, grievance_email, grievance_phone, doc_signatory, invoice_series)
       values (${T}, 'care@example.in', '29', 'Ayuda Crafts', 'Anita Rao', 'Founder', 'grievance@example.in', '9800000002', 'Anita Rao', 'AY/')`
@@ -93,6 +93,10 @@ describe.skipIf(!host)('Settings: owner-only after handover (PP1)', () => {
     const audited = await rows()
     expect(await save('business', { legalName: 'Someone Else Pvt Ltd' })).toEqual({ ok: false, locked: true, error: 'Only the owner or a Manager can change this now.' })
     expect(await save('policies', { returnDays: '30' })).toEqual({ ok: false, locked: true, error: 'Only the owner or a Manager can change this now.' })
+    // The refund time alone (S5a·2, security review LOW-4): the same page, refused the same, nothing written.
+    expect(await save('policies', { refundTime: '10-14' })).toEqual({ ok: false, locked: true, error: 'Only the owner or a Manager can change this now.' })
+    // Every page's words in one save: refused whole.
+    expect(await A.savePolicyPages([{ kind: 'returns', body: 'Mine.' }, { kind: 'terms', body: null }])).toMatchObject({ ok: false, locked: true })
     // Even a save that changes nothing on a locked page is refused: the page is the owner's.
     expect((await save('business')).ok).toBe(false)
     await su`insert into shop_policies (tenant_id, kind, body, updated_by) values (${T}, 'terms', 'The owner''s terms.', ${OWNER})`
@@ -102,7 +106,7 @@ describe.skipIf(!host)('Settings: owner-only after handover (PP1)', () => {
     expect(await policy()).toEqual([{ kind: 'terms', body: 'The owner\'s terms.' }])
     const after = await read()
     expect(after.version).toBe(before.version)
-    expect(after).toMatchObject({ legalName: before.legalName, returnDays: before.returnDays })
+    expect(after).toMatchObject({ legalName: before.legalName, returnDays: before.returnDays, refundDaysMin: before.refundDaysMin, refundDaysMax: before.refundDaysMax })
     // No Activity row for a refused save.
     expect(await rows()).toBe(audited)
   })

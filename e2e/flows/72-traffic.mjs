@@ -56,7 +56,7 @@ export default {
       assert.match(js.text, /sendBeacon/)
       // While visits are counted, the shop's privacy policy says so (security review MED-A).
       const privacy = await get('/policies/privacy')
-      assert.match(privacy.text, /We count visits to this shop/)
+      assert.match(privacy.text, /We count visits to this store/)
       assert.doesNotMatch(privacy.text, /nothing else without asking you/)
     })
 

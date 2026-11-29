@@ -286,7 +286,7 @@ export default {
         await words.waitFor()
         await words.fill('x'.repeat(20_001))
         await p.getByRole('region', { name: 'Unsaved changes' }).getByRole('button', { name: /^Save/ }).click()
-        await p.getByText('Up to 20,000 characters.', { exact: true }).waitFor()
+        await p.getByText('Too long. Keep it to 20,000 characters.', { exact: true }).waitFor()
         assert.equal(await words.getAttribute('aria-invalid'), 'true')
         assert.equal((await words.inputValue()).length, 20_001, 'nothing typed is cleared')
         assert.match((await db`select body from shop_policies where tenant_id = ${KESAR} and kind = 'returns'`)[0]?.body ?? '', /^We take back unworn items/, 'nothing saved')

@@ -15,7 +15,7 @@ describe('renderPolicy', () => {
   it('follows the settings: change the shipping charge and the page changes', () => {
     expect(text(renderPolicy('shipping', full, inr))).toContain('Shipping costs ₹79, and is free on orders above ₹1,999.')
     expect(text(renderPolicy('shipping', { ...full, shippingFlat: 9900 }, inr))).toContain('Shipping costs ₹99')
-    expect(text(renderPolicy('shipping', full, inr))).toContain('with a ₹49 charge shown before you order')
+    expect(text(renderPolicy('shipping', full, inr))).toContain('You can pay on delivery on orders up to ₹3,000. The ₹49 charge shows before you order.')
   })
   it('says exactly what a shopper may ask for', () => {
     expect(text(renderPolicy('returns', { ...full, returnKind: 'exchange_only' }, inr))).not.toContain('We send your refund')
@@ -44,7 +44,7 @@ describe('privacy while visits are counted (A·2)', () => {
     expect(text(full)).toContain('nothing else without asking you')
     const counting = text({ ...full, countsVisits: true })
     expect(counting).not.toContain('nothing else')
-    expect(counting).toContain('We count visits to this shop')
+    expect(counting).toContain('We count visits to this store')
     expect(counting).toContain('deleted after 90 days')
   })
 })
@@ -109,7 +109,7 @@ describe('FAQ answers follow the policy (S5a·0)', () => {
     expect(said('returns')).toBe('You can return or exchange an item within 7 days of delivery. Clothes, footwear and accessories must be unused, unwashed and with their tags.')
     expect(said('returns')).toBe(text(renderPolicy('returns', full, inr)).split('\n')[0])
     expect(said('delivery')).toBe(text(renderPolicy('shipping', full, inr)).split('\n')[0])
-    expect(said('cod')).toBe('Pay on delivery is available on orders up to ₹3,000, with a ₹49 charge shown before you order.')
+    expect(said('cod')).toBe('You can pay on delivery on orders up to ₹3,000. The ₹49 charge shows before you order.')
     expect(boundAnswer('cod', { ...full, codOn: false }, none, inr)).toEqual({ pieces: [{ text: 'No. Every order is paid online when you place it.' }] })
     // With Delivery Zones, the first zone that takes Pay on delivery answers (S5a·2b's zone sentences).
     const zoned = { ...full, zones: [{ name: 'Rest of India', charge: 0, freeAbove: null, daysMin: 4, daysMax: 7, codOn: false, codCharge: 0, codMax: null },
@@ -151,15 +151,15 @@ describe('the returns page as drawn (S5a·3)', () => {
   const page = (returnKind: PolicyFacts['returnKind']) => renderPolicy('returns', { ...full, returnKind, sells: ['women'] }, inr)
     .map((s) => ({ heading: s.heading, paragraphs: s.paragraphs.map((para) => para.map((p) => ('text' in p ? p.text : `{${p.value}}`)).join('')) }))
   const cond = 'Clothes, footwear and accessories must be unused, unwashed and with their tags.'
-  const start = 'Write to {hello@kesar.in} with your order number. We pick it up from your address where the courier serves your PIN code.'
-  const refund = 'We send your refund within {5–7 working days} of getting the item back, the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.'
+  const start = 'Write to {hello@kesar.in} with your order number. We collect the item from your address where the courier serves your PIN code.'
+  const refund = 'We send your refund within {5–7 working days} of getting the item back. It goes the way you paid. Pay on delivery orders are refunded by UPI or bank transfer.'
   const damaged = 'Damaged, faulty or wrong items are always taken back, whatever the window.'
   const questions = { heading: 'Questions', paragraphs: ['Write to our grievance officer, {Riya Mehta}, at {care@kesar.in}.'] }
   it('refunds only, exchanges or refunds, exchanges only, none', () => {
     expect(page('refund_only')).toEqual([{ heading: null, paragraphs: [`You can return an item within {7 days} of delivery. ${cond}`, start, refund, damaged] }, questions])
     expect(page('exchange_or_refund')).toEqual([{ heading: null, paragraphs: [`You can return or exchange an item within {7 days} of delivery. ${cond}`, start, refund, damaged] }, questions])
     expect(page('exchange_only')).toEqual([{ heading: null, paragraphs: [`You can exchange an item within {7 days} of delivery. ${cond}`, start, damaged] }, questions])
-    expect(page('none')).toEqual([{ heading: null, paragraphs: ['Items cannot be returned or exchanged unless they arrive damaged, faulty or not what you ordered. Then write to {hello@kesar.in} within 48 hours of delivery with a photo, and we will replace the item or refund you in full.'] }, questions])
+    expect(page('none')).toEqual([{ heading: null, paragraphs: ['Items cannot be returned or exchanged unless they arrive damaged, faulty or not what you ordered. Write to {hello@kesar.in} within 48 hours of delivery with a photo. We will replace the item or refund you in full.'] }, questions])
   })
   it('the four other pages are one section with no heading', () => {
     for (const [p] of POLICY_PAGES) if (p !== 'returns') {

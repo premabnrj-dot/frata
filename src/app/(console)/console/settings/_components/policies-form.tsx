@@ -1,12 +1,13 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Badge } from '@/components/ui/badge'
 import { Banner } from '@/components/ui/banner'
 import { Button, button } from '@/components/ui/button'
 import { InfoTip } from '@/components/ui/info-tip'
+import { TabPanel, Tabs } from '@/components/ui/tabs'
 import { Section } from '@/components/layout/section'
 import { Facts } from '@/components/data/facts'
 import { Money } from '@/components/data/numeric'
@@ -29,7 +30,7 @@ import { OWN_LIMITS, ownProblem } from '@/domains/policies/own'
 import { refundTimeWords } from '@/domains/orders/refund-time'
 import { draftPatch, REFUND_KINDS, sectionFor, type Values } from '@/domains/settings/sections'
 import { OWNER_ONLY_WORDS } from '@/domains/settings/owner-only'
-import { saveSection, savePolicyText } from '../actions'
+import { saveSection, savePolicyPages, savePolicyText } from '../actions'
 import { FieldInput } from './field-input'
 import { LockedFacts } from './locked-facts'
 
@@ -59,21 +60,21 @@ const val = (s: string) => (s.trim() ? s : notSet)
 
 /** The facts each page states, as the card "From your settings" lists them (plan § Words). */
 function factRows(page: PolicyPage, f: ShopFacts): [React.ReactNode, React.ReactNode][] {
-  const grievance: [React.ReactNode, React.ReactNode] = [<span key="g" className="inline-flex items-center">Grievance officer<InfoTip about="grievance officer">Set in Settings › Contact.</InfoTip></span>, val(f.grievanceName)]
+  const grievance: [React.ReactNode, React.ReactNode] = [<span key="g" className="inline-flex items-center whitespace-nowrap">Grievance officer<InfoTip about="grievance officer">Set in Settings › Contact.</InfoTip></span>, val(f.grievanceName)]
   const legal: [React.ReactNode, React.ReactNode] = ['Legal name', val(f.legalName)]
   switch (page) {
     case 'returns': {
-      const within = <>within <span className="font-num">{f.returnDays}</span> days</>
+      const within = <>within <span className="font-num">{f.returnDays}</span> days of delivery</>
       const refunds = (REFUND_KINDS as readonly string[]).includes(f.returnKind)
       return [
-        ['Returns', f.returnKind === 'none' ? 'None' : f.returnKind === 'exchange_or_refund' ? <>Returns or exchanges {within}</> : f.returnKind === 'exchange_only' ? <>Exchanges {within}</> : <>Returns {within}</>],
-        ...(refunds ? [['Refund time', <span key="r" className="font-num">{refundTimeWords(f.refundDays)}</span>], ['Refund to', `The way they paid, sent within ${refundTimeWords(f.refundDays)}`]] as [React.ReactNode, React.ReactNode][] : []),
+        ['Returns', f.returnKind === 'none' ? 'None' : f.returnKind === 'exchange_or_refund' ? <>Returns or exchanges {within}</> : f.returnKind === 'exchange_only' ? <>Exchanges {within}</> : <>Within <span className="font-num">{f.returnDays}</span> days of delivery</>],
+        ...(refunds ? [['Refund time', <span key="r" className="font-num">{refundTimeWords(f.refundDays)}</span>], ['Refund to', 'The way they paid']] as [React.ReactNode, React.ReactNode][] : []),
         grievance,
       ]
     }
     case 'shipping':
       return [
-        ['Dispatch', <>Within <span className="font-num">{f.dispatchDays}</span> {f.dispatchDays === 1 ? 'day' : 'days'}</>],
+        ['Dispatch', <>Within <span className="font-num">{f.dispatchDays}</span> {f.dispatchDays === 1 ? 'working day' : 'working days'}</>],
         ['Delivery', <>Up to <span className="font-num">{f.metroDays}</span> days to metros, <span className="font-num">{f.restDays}</span> elsewhere</>],
         ['Shipping', f.shippingFlat ? <><Money paise={paise(f.shippingFlat)} />{f.freeShippingAbove ? <> · free above <Money paise={paise(f.freeShippingAbove)} /></> : null}</> : 'Free'],
         ['Pay on delivery', !f.codOn ? 'Off' : <>{f.codMax ? <>Up to <Money paise={paise(f.codMax)} /></> : 'On'}{f.codCharge ? <> · <Money paise={paise(f.codCharge)} /> charge</> : null}</>],
@@ -109,7 +110,8 @@ export function PoliciesForm({ head, initial, version: startVersion, facts, over
   const formRef = useRef<HTMLFormElement>(null)
   const textRef = useRef<HTMLTextAreaElement>(null)
   const switchRef = useRef<HTMLButtonElement>(null)
-  const fieldsRef = useRef<HTMLHeadingElement>(null)
+  const fieldsRef = useRef<HTMLDivElement>(null)
+  const tabs = useId()
   const [focusText, setFocusText] = useState(false)
   useErrorSummary(errors, { attempt, scope: formRef })
   const readOnly = !!lock?.whole
@@ -182,6 +184,7 @@ export function PoliciesForm({ head, initial, version: startVersion, facts, over
     const bad = wordChanges.map((k) => [k, ownProblem(drafts[k]!)] as const).find(([, p]) => p)
     if (bad) { setPage(bad[0]); setErrors({ [TEXT_ID]: bad[1]! }); setAttempt((a) => a + 1); return }
     start(async () => {
+      let fieldsSaved = false
       if (fieldChanges) {
         const r = await saveSection(section.key, values, version)
         if (!r.ok) {
@@ -191,19 +194,23 @@ export function PoliciesForm({ head, initial, version: startVersion, facts, over
           if (r.locked) lockedRefusal(r.error); else toast.error(r.error, r.conflict ? { action: reload } : undefined)
           return
         }
-        setSaved(values); setVersion(r.version)
+        setSaved(values); setVersion(r.version); fieldsSaved = true
       }
-      for (const k of wordChanges) {
-        const body = drafts[k]!
-        const r = await savePolicyText(k, body)
+      // Every changed page in one save (security review LOW 2): the words are all written or none are.
+      if (wordChanges.length) {
+        const sent = wordChanges.map((k) => ({ kind: k, body: drafts[k]! }))
+        const r = await savePolicyPages(sent)
         if (!r.ok) {
-          if (r.field) { setPage(k); setErrors({ [TEXT_ID]: r.error }); setAttempt((a) => a + 1) }
+          if (r.field) { if (r.page) setPage(r.page); setErrors({ [TEXT_ID]: r.error }); setAttempt((a) => a + 1) }
           else if (r.locked) lockedRefusal(r.error)
+          // The Returns fields went in a save of their own just before: say so, never "Nothing was changed".
+          else if (fieldsSaved) toast.error('Your words weren’t saved. Your Returns settings were.', { sub: r.error.replace(/ ?Nothing was changed\.$/, '') })
           else toast.error(r.error)
+          if (fieldsSaved) router.refresh()
           return
         }
-        setOwn((o) => ({ ...o, [k]: body.trim() }))
-        setDrafts((d) => ({ ...d, [k]: body.trim() }))
+        setOwn((o) => ({ ...o, ...Object.fromEntries(sent.map((x) => [x.kind, x.body.trim()])) }))
+        setDrafts((d) => ({ ...d, ...Object.fromEntries(sent.map((x) => [x.kind, x.body.trim()])) }))
       }
       setErrors({})
       toast.ok('Saved.')
@@ -211,11 +218,21 @@ export function PoliciesForm({ head, initial, version: startVersion, facts, over
     })
   }
 
+  /** Change on Returns: the first Returns field takes focus (design-system review 5), scrolled to without motion under
+   *  reduced motion. */
   function change() {
-    const h = fieldsRef.current
-    if (!h) return
-    h.focus({ preventScroll: true })
-    h.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
+    const first = fieldsRef.current?.querySelector<HTMLElement>('input, select, textarea, button')
+    if (!first) return
+    first.focus({ preventScroll: true })
+    first.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' })
+  }
+
+  /** A page picked: what changed on the screen is said once (design-system review 4). */
+  function pick(k: PolicyPage) {
+    setPage(k); setErrors({})
+    const d = drafts[k]
+    const st = policyState(k, preview, d !== undefined ? d : own[k], inr)
+    announce(`${POLICY_TITLE[k]}: ${d !== undefined || own[k] ? 'Your own words' : 'Follows your settings'}${st.gaps.length ? '. Missing details' : ''}`)
   }
 
   const rows = factRows(page, preview)
@@ -226,7 +243,8 @@ export function PoliciesForm({ head, initial, version: startVersion, facts, over
 
   const article = <PolicyArticle page={page} facts={preview} override={shownWords} whatsapp={facts.whatsapp} />
   const previewEl = policyLook ? (
-    <div data-store-theme="" data-brand="" className={`overflow-hidden rounded-lg border border-border bg-store-paper text-store-ink`} style={brandStyle(policyLook.record)}>
+    // The store's own paper, framed as the store page is (not a console card; check:scale reads it as the store's).
+    <div data-store-theme="" data-brand="" className="overflow-hidden rounded-lg border border-border bg-store-paper text-store-ink" style={brandStyle(policyLook.record)}>
       {/* A constant (brand-css.ts): nothing typed by a merchant reaches it. */}
       <style dangerouslySetInnerHTML={{ __html: BRAND_CSS }} />
       <BrandHeader record={policyLook.record} design={policyLook.design} name={policyLook.facts.shopName} home="#" />
@@ -238,16 +256,16 @@ export function PoliciesForm({ head, initial, version: startVersion, facts, over
   return (
     <div ref={root}>
       {head}
-      <nav aria-label="Policy pages" className="mt-3 flex gap-1 overflow-x-auto border-b border-border">
-        {POLICY_PAGES.map(([k, label]) => (
-          <button key={k} type="button" aria-current={page === k ? 'page' : undefined} onClick={() => { setPage(k); setErrors({}) }}
-            className={`-mb-px min-h-11 shrink-0 border-b-2 px-3 text-sm font-medium md:min-h-9 ${page === k ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>{label}</button>
-        ))}
-      </nav>
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <h2 className="text-title font-semibold">{title}</h2>
-        <Badge tone={writing || own[page] ? 'warn' : 'ok'}>{writing || own[page] ? 'Your own words' : 'Follows your settings'}</Badge>
-        {state.gaps.length > 0 && <Badge tone="warn">Missing details</Badge>}
+      {/* The five pages: underline tabs over one panel (design-system review 2; plan § Deviations 12). Scrolls sideways on a
+          phone, 44 px targets. */}
+      <Tabs base={tabs} label="Policy pages" variant="line" tabs={POLICY_PAGES.map(([id, label]) => ({ id, label }))} value={page} onChange={pick}
+        className="mt-3 gap-3 overflow-x-auto border-b border-border [&>button]:-mb-px [&>button]:shrink-0" />
+      <TabPanel base={tabs} id={page} value={page} className="outline-none">
+      {/* The title takes the row, the chips sit at its right end on one line (mockup .ph h3 flex:1). */}
+      <div className="mt-4 flex items-center gap-2">
+        <h2 className="min-w-0 flex-1 text-title font-semibold">{title}</h2>
+        <Badge tone={writing || own[page] ? 'warn' : 'ok'} className="shrink-0">{writing || own[page] ? 'Your own words' : 'Follows your settings'}</Badge>
+        {state.gaps.length > 0 && <Badge tone="warn" className="shrink-0">Missing details</Badge>}
       </div>
       {state.gaps.length > 0 && <p className="mt-1 text-label text-warn-text">Needs: {state.gaps.join(', ')}</p>}
       {state.ekcodeMissing && <p className="mt-1 text-label text-warn-text">Add a line saying your checkout offers EkCode.</p>}
@@ -257,11 +275,10 @@ export function PoliciesForm({ head, initial, version: startVersion, facts, over
           <Section title="From your settings" action={readOnly ? null : SET_IN[page]
             ? <Link href={SET_IN[page]!} className={button({ variant: 'ghost', size: 'sm' })}>Change</Link>
             : <Button type="button" variant="ghost" size="sm" onClick={change}>Change</Button>}>
-            <Facts className="grid-cols-[120px_minmax(0,1fr)] md:grid-cols-[160px_minmax(0,1fr)]" rows={rows} />
+            <Facts className="grid-cols-[140px_minmax(0,1fr)] md:grid-cols-[160px_minmax(0,1fr)]" rows={rows} />
             {writing && (
               <div className="space-y-2 border-t border-line-soft pt-4">
-                <div className="flex items-center"><label htmlFor={TEXT_ID} className="text-sm font-medium">Your words</label>
-                  <InfoTip about="your words">A blank line starts a paragraph. A line starting with # is a heading.</InfoTip></div>
+                <label htmlFor={TEXT_ID} className="block text-sm font-medium">Your words</label>
                 <textarea ref={textRef} id={TEXT_ID} rows={10} value={draft} onChange={(e) => setText(e.target.value)} readOnly={readOnly}
                   aria-invalid={!!err || undefined} aria-describedby={describedBy}
                   className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm leading-relaxed aria-invalid:border-danger-text" />
@@ -275,26 +292,27 @@ export function PoliciesForm({ head, initial, version: startVersion, facts, over
             )}
             {!readOnly && (
               <div>
-                <Button ref={switchRef} type="button" variant="secondary" busy={pending} onClick={writing ? followSettings : write}>{writing ? 'Use my settings again' : 'Write your own words'}</Button>
+                <Button ref={switchRef} type="button" variant="secondary" className="max-md:w-full" busy={pending} onClick={writing ? followSettings : write}>{writing ? 'Use my settings again' : 'Write your own words'}</Button>
               </div>
             )}
           </Section>
           {page === 'returns' && (
-            <Section>
-              <h2 ref={fieldsRef} tabIndex={-1} className="text-section font-semibold outline-none">Returns</h2>
+            <Section title="Returns">
               {readOnly
                 ? <LockedFacts fields={fields} values={values} chip />
-                : <div className="grid gap-3 sm:grid-cols-2">
+                : <div ref={fieldsRef} className="grid gap-3 sm:grid-cols-2">
                     {fields.map((f) => <FieldInput key={f.key} f={f} value={values[f.key]} error={errors[f.key]} onChange={(v) => set(f.key, v)} />)}
                   </div>}
             </Section>
           )}
           <button type="submit" hidden />
         </form>
-        <aside className="lg:sticky lg:top-16">
-          <div inert role="region" aria-label={`Preview of ${title}`}>{previewEl}</div>
+        {/* Named outside the inert part (design-system review 1): inert hides its whole subtree from assistive tech. */}
+        <aside className="lg:sticky lg:top-16" role="region" aria-label={`Preview of ${title}`}>
+          <div inert>{previewEl}</div>
         </aside>
       </div>
+      </TabPanel>
 
       {dirty && !readOnly && <SaveBar placement="bottom" keys={mac ? '⌘S' : 'Ctrl+S'} count={changes} pending={pending} onSave={save}
         onDiscard={() => { setValues(saved); setDrafts(Object.fromEntries(Object.entries(own)) as Partial<Record<PolicyPage, string>>); setErrors({}) }} />}
