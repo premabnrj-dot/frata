@@ -64,6 +64,13 @@
       "when": 1796011785484,
       "tag": "0008_perf_shop_cap",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796015513958,
+      "tag": "0009_fold_changed_shops",
+      "breakpoints": true
     }
   ]
 }

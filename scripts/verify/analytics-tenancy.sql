@@ -295,6 +295,45 @@ do $$ begin
     raise exception 'FAIL: the second slice''s vitals did not add'; end if;
 end $$;
 
+-- 10b. The fold moves only what its slice changed (speed plan 3·7, drizzle-analytics/0009): its signed rows give exactly
+-- what a rebuild of the day gives (every rollup, both slices folded), and a shop with nothing new is never rewritten.
+create temp table after_slices as
+  select 'traffic' t, tenant_id, (visitors, views, product_visitors, bag_visitors, checkout_visitors, ordered_visitors, phone, computer, tablet)::text v from traffic_daily
+  union all select 'source', tenant_id, (us, um, uc, rh, cc, gads, srs, fb, visitors, ordered_visitors)::text from source_daily
+  union all select 'city', tenant_id, (city, visitors, ordered_visitors)::text from city_daily
+  union all select 'browser', tenant_id, (device, browser, in_app, visitors, ordered_visitors)::text from browser_daily;
+do $$ begin
+  perform analytics_rollup((now() at time zone 'Asia/Kolkata')::date);
+  if exists (((select * from after_slices) except all (
+      select 'traffic', tenant_id, (visitors, views, product_visitors, bag_visitors, checkout_visitors, ordered_visitors, phone, computer, tablet)::text from traffic_daily
+      union all select 'source', tenant_id, (us, um, uc, rh, cc, gads, srs, fb, visitors, ordered_visitors)::text from source_daily
+      union all select 'city', tenant_id, (city, visitors, ordered_visitors)::text from city_daily
+      union all select 'browser', tenant_id, (device, browser, in_app, visitors, ordered_visitors)::text from browser_daily))
+    union all ((select 'traffic', tenant_id, (visitors, views, product_visitors, bag_visitors, checkout_visitors, ordered_visitors, phone, computer, tablet)::text from traffic_daily
+      union all select 'source', tenant_id, (us, um, uc, rh, cc, gads, srs, fb, visitors, ordered_visitors)::text from source_daily
+      union all select 'city', tenant_id, (city, visitors, ordered_visitors)::text from city_daily
+      union all select 'browser', tenant_id, (device, browser, in_app, visitors, ordered_visitors)::text from browser_daily) except all (select * from after_slices))) then
+    raise exception 'FAIL: the fold''s rollups differ from a rebuild of the day'; end if;
+  if exists (select 1 from source_groups where visitors < 0) or exists (select 1 from city_groups where visitors < 0) then raise exception 'FAIL: a group below zero'; end if;
+end $$;
+-- Shop B's rows are marked by hand (as the owner); a slice for shop A alone leaves them as they are.
+update traffic_daily set views = views + 1000 where tenant_id = '22222222-2222-2222-2222-222222222222';
+update source_daily set visitors = visitors + 1000 where tenant_id = '22222222-2222-2222-2222-222222222222';
+begin; set local role frata_app;
+select ingest_events('11111111-1111-1111-1111-111111111111', '3|1.2.3|chrome-ua', '{"d":"phone","b":"chrome","a":"instagram","c":"Pune","e":[{"k":"page_view","p":"/"}]}');
+commit;
+update events set at = now() - interval '70 seconds' where at > now() - interval '30 seconds';
+update fold_state set through = now() - interval '80 seconds';
+do $$ begin
+  if analytics_fold() <> 1 then raise exception 'FAIL: shop A''s slice was not folded'; end if;
+  if (select views from traffic_daily where tenant_id = '11111111-1111-1111-1111-111111111111') <> 3 then raise exception 'FAIL: shop A''s third view did not add'; end if;
+  if (select min(views) from traffic_daily where tenant_id = '22222222-2222-2222-2222-222222222222') < 1000
+     or (select min(visitors) from source_daily where tenant_id = '22222222-2222-2222-2222-222222222222') < 1000 then
+    raise exception 'FAIL: a fold for shop A rewrote shop B''s rollups'; end if;
+  perform analytics_rollup((now() at time zone 'Asia/Kolkata')::date); -- B's marks go: the day rebuilt from its visitor-days
+  if (select min(views) from traffic_daily where tenant_id = '22222222-2222-2222-2222-222222222222') >= 1000 then raise exception 'FAIL: a rebuild kept a hand-made number'; end if;
+end $$;
+
 -- 11. As the app: no shop set, no rows; shop A, only A's rows; no writes.
 begin; set local role frata_app;
 do $$

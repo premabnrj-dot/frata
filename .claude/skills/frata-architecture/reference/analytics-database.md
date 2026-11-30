@@ -11,6 +11,14 @@ body limit).
   tenant from `requireMember` or the host. `check:tenant` § 8 and `scripts/verify/analytics-tenancy.sql` hold it.
 - Never open it inside a main-database transaction or await it from one; it may be down, and Console › Analytics then says "Visits unavailable". A rate of orders per visit divides
   only over a window visits fully cover (`coverage` in `src/domains/analytics/traffic.ts`).
+- **The fold moves only what its slice changed** (speed plan 3·7, drizzle-analytics/0009). `analytics_fold()` keeps
+  each touched visitor-day as it was (−1) and as it is (+1) in `fold_delta`; traffic and browser rollups add those
+  signed rows; sources and cities keep untruncated counts per shop-day in definer-only `source_groups`/`city_groups`
+  (two days kept), and only the touched shop-days are re-ranked from them (`analytics_rank`, as a difference). A shop
+  with nothing new is never rewritten. `analytics_rollup(day)` still rebuilds a whole day from `visitor_days`, groups
+  included: the reconciliation, and `analytics-tenancy.sql` § 10b holds the fold equal to it. Measured at 2M
+  visitor-days: 8.7–10.4 s → 0.30–0.44 s with 50 shops in a slice; 2.5–3.3 s when all 500 shops are (the ranking of
+  ~400k source groups); asynchronous commit for `frata_app` is set in 0000 and checked in § 1.
 - Raw events are written only through `ingest_events()` and read only by the fold. Partitions live in `ev`, which
   has no grant; a new grant there is a bug. Rollups keep raw source inputs, classified on read (§ Attribution).
 - Role settings there use `alter role … in database` (a throwaway server shares its roles with the main database).
