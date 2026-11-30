@@ -17,7 +17,8 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 /** Functions that establish who is calling, and refuse who may not. */
-// shopRequest (src/lib/http/shop-api.ts) is requireShop plus a Zod body and a per-shop limit, for /api/shop/*.
+// shopRequest (src/lib/http/shop-api.ts) is requireShop plus a Zod body and a per-shop limit, for /api/shop/*; shopBody
+// is requireShop and the body, its route counting its limits in one statement (placing an order, speed 2·5).
 // moduleGate (src/lib/auth/as-module.ts) is requireMember plus the module's on/off check, for reads and non-writing actions.
 // requireEk (src/lib/ekcode/require-ek.ts) is EkCode's host check: Host = EKCODE_HOST, same-origin JSON POSTs, a per-network limit.
 // requireCapability (T1c): requireMember's store choice answered by capability; a Builder's only way in. currentStore: that
@@ -29,7 +30,7 @@ import { pathToFileURL } from 'node:url'
 // saveBrand, decideBrand, undoBrand (src/lib/content/save.ts, one-address P1·3): the brand record's one writer, and
 // saveCheckout, undoCheckout beside them (the checkout design's, one-address P2·6); each asks
 // requireMember and writes through asMember itself, so an action that calls one is behind both.
-const CHOKEPOINTS = ['saveBrand', 'decideBrand', 'undoBrand', 'saveCheckout', 'undoCheckout', 'requireMember', 'requireCapability', 'currentStore', 'requireStaff', 'asMember', 'requireUser', 'requirePartner', 'asModule', 'moduleGate', 'requireShop', 'shopRequest', 'requireEk', 'apiRequest', 'requireStudio']
+const CHOKEPOINTS = ['saveBrand', 'decideBrand', 'undoBrand', 'saveCheckout', 'undoCheckout', 'requireMember', 'requireCapability', 'currentStore', 'requireStaff', 'asMember', 'requireUser', 'requirePartner', 'asModule', 'moduleGate', 'requireShop', 'shopRequest', 'shopBody', 'requireEk', 'apiRequest', 'requireStudio']
 
 /** Entry points that check their own credential: file → [what it is, a token that must appear in it]. */
 const ENTRY_POINTS = {

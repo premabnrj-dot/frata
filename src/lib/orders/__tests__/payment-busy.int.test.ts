@@ -71,10 +71,12 @@ describe.skipIf(!host)('payments at a prepaid drop', () => {
       expect(await processEvents(A)).toBe(0) // nothing waiting: no slot taken, nothing done
       await takeAll()
 
-      // 1. Every slot taken. The browser's signed reply: recorded, the hold kept, busy; the order not yet paid.
+      // 1. Every slot taken. The browser's signed reply: recorded and the hold kept, and that is the answer (speed 2·5:
+      //    applying it is the route's after-the-reply processEvents); applying now finds the shop busy; not yet paid.
       let t0 = Date.now()
-      expect(await confirmPayment(A, made.o1.hash, signed(made.o1))).toMatchObject({ ok: false, status: 503 })
+      expect(await confirmPayment(A, made.o1.hash, signed(made.o1))).toEqual({ ok: true })
       expect(Date.now() - t0).toBeLessThan(1500)
+      expect(await processEvents(A)).toBe(0)
       expect(await pending()).toBe(1)
       expect(await waiting(made.o1.rzp)).toBe(true)
       const o1 = await read(made.o1.id)
@@ -97,6 +99,23 @@ describe.skipIf(!host)('payments at a prepaid drop', () => {
       await storeRazorpayEvent(A, `razorpay:payment.captured:${made.o3.pay}`, { event: 'payment.captured',
         payload: { payment: { entity: { id: made.o3.pay, order_id: made.o3.rzp, amount: 99900, currency: 'INR', status: 'captured' } } } })
       expect((await read(made.o3.id)).payBy!.getTime()).toBe(before3)
+      // Storing never waits on a lock: o1's row held by another transaction, a second capture is stored at once (its hold
+      // update skips the held row), and nothing it did is lost.
+      await new Promise<void>((ready) => {
+        void others.begin(async (sql) => {
+          await sql`select set_config('app.tenant_id', ${A}, true)`
+          await sql`select id from orders where tenant_id = ${A} and id = ${made.o1.id} for update`
+          ready()
+          await new Promise<void>((r) => { row.release = r })
+        })
+      })
+      t0 = Date.now()
+      await storeRazorpayEvent(A, `razorpay:payment.captured:${made.o1.pay}`, { event: 'payment.captured',
+        payload: { payment: { entity: { id: made.o1.pay, order_id: made.o1.rzp, amount: 99900, currency: 'INR', status: 'captured' } } } })
+      expect(Date.now() - t0).toBeLessThan(500)
+      expect(await pending()).toBe(4)
+      row.release()
+      await new Promise((r) => setTimeout(r, 100))
       await slots`select pg_advisory_unlock_all()`
 
       // 2. The stock row held elsewhere past 2 s: the pass times out inside the first event's savepoint and LEAVES
@@ -113,12 +132,12 @@ describe.skipIf(!host)('payments at a prepaid drop', () => {
       expect(await processEvents(A)).toBe(0)
       expect(Date.now() - t0).toBeGreaterThanOrEqual(1900)
       expect(Date.now() - t0).toBeLessThan(4000)
-      expect(await pending()).toBe(3)
+      expect(await pending()).toBe(4)
       row.release()
       await new Promise((r) => setTimeout(r, 100))
 
-      // 3. The next pass: all three paid, a piece taken for each, nothing waiting.
-      expect(await processEvents(A)).toBe(3)
+      // 3. The next pass: all three paid (o1's two captures are one payment), a piece taken for each, nothing waiting.
+      expect(await processEvents(A)).toBe(4)
       expect(await pending()).toBe(0)
       expect((await read(made.o1.id)).paidAt).not.toBeNull()
       expect((await read(made.o2.id)).paidAt).not.toBeNull()

@@ -1,19 +1,27 @@
 // The phone's order limit counts ORDERS (shopper batch 2026-11-12): every 409 "changed", refusal, busy, failure and
-// network retry that finds its order gives its try back; only a placement that writes a new order keeps it. The per-IP
-// cap (shopRequest) still counts every try, first. The limiter is an in-memory twin of rate_limits' fixed window.
+// network retry that finds its order gives its try back; only a placement that writes a new order keeps it. The network's
+// cap counts every try, first, in the same one statement (speed 2·5: withinLimits); a try the network refuses counts no
+// phone. The limiter is an in-memory twin of rate_limits' fixed window and of withinLimits' `when`.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const counts = new Map<string, number>()
+type C = { limit: { action: string; max: number }; subject: string; when?: number[] }
+const k = (c: C) => `${c.limit.action}:${c.subject}`
 vi.mock('@/lib/db/rate-limit', async (orig) => ({
   ...(await orig<typeof import('@/lib/db/rate-limit')>()),
-  withinLimit: vi.fn(async (l: { action: string; max: number }, subject: string) => { const k = `${l.action}:${subject}`; const n = (counts.get(k) ?? 0) + 1; counts.set(k, n); return n <= l.max }),
-  uncount: vi.fn(async (l: { action: string }, subject: string) => { const k = `${l.action}:${subject}`; counts.set(k, Math.max(0, (counts.get(k) ?? 0) - 1)) }),
+  withinLimits: vi.fn(async (cs: C[]) => {
+    const n: (number | null)[] = []
+    cs.forEach((c, i) => { n[i] = (c.when ?? []).every((j) => n[j] !== null && n[j]! <= cs[j]!.limit.max) ? (counts.get(k(c)) ?? 0) + 1 : null; if (n[i] !== null) counts.set(k(c), n[i]!) })
+    return n.map((x, i) => (x === null ? null : x <= cs[i]!.limit.max))
+  }),
+  uncountAll: vi.fn(async (cs: C[]) => { for (const c of cs) counts.set(k(c), Math.max(0, (counts.get(k(c)) ?? 0) - 1)) }),
 }))
 vi.mock('@/lib/http/shop-api', async (orig) => ({
   ...(await orig<typeof import('@/lib/http/shop-api')>()),
-  shopRequest: async (req: Request) => ({ ok: true, tenantId: 't1', host: 'kesar.frata.test', ip: '1.2.3.4', body: await req.json() }),
+  shopBody: async (req: Request) => ({ ok: true, tenantId: 't1', host: 'kesar.frata.test', ip: '1.2.3.4', body: await req.json() }),
   codeToTry: async () => null, codeTried: async () => {}, publicQuote: () => ({}),
 }))
+vi.mock('@/lib/http/bag-token', () => ({ bagOf: async () => null }))
 const results: unknown[] = []
 vi.mock('@/lib/orders/place', () => ({ placeOrder: vi.fn(async () => { const r = results.shift(); if (r instanceof Error) throw r; return r }) }))
 vi.mock('@/lib/ekcode/handshake', () => ({ sessionToken: async () => null }))
@@ -44,5 +52,12 @@ describe('the phone limit counts orders, not taps', () => {
     expect(phoneCount()).toBe(5)
     expect(await tap(placed(true))).toBe(429)
     expect(phoneCount()).toBe(5) // the refused try is given back too: the count is the orders
+  })
+  it('busy gives the network its try back too; a try the network refuses counts no phone', async () => {
+    expect(await tap({ kind: 'refused', status: 503, error: 'busy' })).toBe(503)
+    expect(counts.get('shop_place:ip:t1:1.2.3.4') ?? 0).toBe(0)
+    counts.set('shop_place:ip:t1:1.2.3.4', 120) // the network at its ceiling
+    expect(await tap(placed(true))).toBe(429)
+    expect(phoneCount()).toBe(0)
   })
 })

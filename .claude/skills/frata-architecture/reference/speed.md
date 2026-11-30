@@ -56,7 +56,12 @@ Rules:
 - `cache()`d functions take no array or object argument; `cache` keys on
   identity, so `requireMember(CAN_BUILD)` misses the layout's entry (P7).
 - A shopper's write invalidates the narrowest tag it can: the product, not
-  the shop. A sell-out's catalogue purge runs at most once per shop per 30 s across every instance (`refreshSoldOut`,
+  the shop. **A sell-out purges the product's own tag; the catalogue only when a card changed** (speed 2·4,
+  `src/lib/queries/sold-out.ts` `refreshSold`, after the reply): one read after the commit says whether the product still
+  has a piece (stock − held − owed > 0, `cardTag`'s rule); a size gone while another remains leaves every list cached.
+  The Storefront API's size + in-stock filter reads that size as in stock until the product's next catalogue purge or
+  its hour (accepted with 2·4, as any stock change short of a sell-out already is). An offer used up purges the
+  catalogue as before. A sell-out's catalogue purge runs at most once per shop per 30 s across every instance (`refreshSoldOut`,
   limiter `soldOutPurge`); one inside a purged window queues ONE trailing purge at its end (`soldOutTrail`, in
   `after()`), never dropped. A sell-out is the last piece by stock OR hold (stock − held − owed), and an offer an order
   uses up (`usedUp`) purges the same way: the bar (`shopAnnouncement`) is tagged catalogue with the showcase. So do a
@@ -68,11 +73,23 @@ Rules:
   (`src/lib/orders/place.ts`); past either, 503 "busy, try again", `Retry-After: 2`, nothing written, and the try is
   given back to the IP limit (`uncount`). A try whose order was already placed finds it before any slot. **The phone
   limit counts orders** (2026-11-12): counted before placement, given back unless the try wrote a new order
-  (`Placed.fresh`).
+  (`Placed.fresh`). **A try's limits are one statement** (speed 2·5, `withinLimits`): network, /48, bag, phone, inbox,
+  each counted only once those it depends on were within; given back in one (`uncountAll`). **The order number is taken
+  last** (2·5, M4): the order is written under its slot's placeholder (−slot − 1, which no committed order and no
+  placement beside it can hold) and numbered by the counter in the transaction's final statement, so every placement in
+  the shop waits on the counter row for one statement, not fourteen. An online order asks Razorpay with what its
+  placement read (`startPayment(…, known)`): one transaction after the call, none before.
+  **Limits behind a carrier NAT** (2·7; security review M6): the network (IPv4 address or IPv6 /64) stays the ceiling,
+  raised; inside it each bag has its own bucket, by a token the server issued and signed (`src/lib/http/bag-token.ts`,
+  host-only cookie), counted only once its network was within, so minting tokens never lifts the ceiling. The limiter's
+  1 % sweep runs after the reply.
   Everything else that takes stock shares the slots and the wait (`takeSlot`): a payment landing, a switch to pay on
   delivery, a retried payment (`src/lib/orders/payment.ts`). A captured payment is recorded FIRST where nothing waits
   (a Razorpay-shaped `webhook_events` row; storing a capture keeps the order's hold ≥ 15 min while it still runs),
-  then applied if there is room — the browser's reply, a switch or a released hold that finds a capture, alike.
+  then applied if there is room — a switch or a released hold that finds a capture, alike. The browser's signed reply
+  is answered once it is stored (speed 2·5, M3: one transaction reads the order, checks the signature, stores it) and
+  applied after the reply (`processEvents` in `after()`); storing's hold update skips an order row another transaction
+  holds, in a savepoint, so storing never waits on a lock.
   `processEvents` takes a slot only when something waits; a lock wait, deadlock, serialization failure or statement
   timeout inside an event LEAVES it unprocessed (marking it would lose the payment); the 5-minute drain
   (`/api/cron/drain`) is the next pass; the order page says "Payment received · confirming" and looks again

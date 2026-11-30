@@ -1,8 +1,8 @@
 // The shopper batch (2026-11-12) on a real Postgres (a throwaway shop made from shop A of the proof, so the other int
 // tests on A see none of its offers or holds; skipped unless INT_DB_HOST is set, as in CI), with Razorpay's answer and
 // the cache purge stubbed:
-//  1. the product page's stock is checkout's: stock − held − owed; an order whose stock or hold takes the last piece
-//     purges the cached pages; a retry that finds its order is no new order (`fresh`, the phone limit's count);
+//  1. the product page's stock is checkout's: stock − held − owed; an order whose stock or hold takes the last piece of
+//     a size purges that product's pages, and the catalogue only once the product has no piece left (speed 2·4); a retry that finds its order is no new order (`fresh`, the phone limit's count);
 //  2. a dismissed Razorpay sheet ends the hold (pay_by := now) unless Razorpay has a payment in flight; a retry renews it
 //     and queues its payment check; a capture after the release is still recorded and takes the stock;
 //  3. an offer used up (total limit) leaves the bar and the cards, and the order that used it up purges the pages; the
@@ -21,7 +21,12 @@ const address = (phone: string) => ({ name: 'Int Shopper', phone, addressLine: '
 const answer: { pays: unknown[] | null } = { pays: [] }
 const purged: string[] = []
 vi.mock('@/lib/payments/razorpay', async (orig) => ({ ...(await orig<typeof import('@/lib/payments/razorpay')>()), orderPayments: async () => (answer.pays === null ? { ok: false, status: 503 } : { ok: true, items: answer.pays }) }))
-vi.mock('@/lib/queries/storefront', async (orig) => ({ ...(await orig<typeof import('@/lib/queries/storefront')>()), refreshSoldOut: async (t: string) => { purged.push(t); return 'now' as const } }))
+vi.mock('@/lib/storefront/refresh', async (orig) => ({ ...(await orig<typeof import('@/lib/storefront/refresh')>()),
+  refreshSoldOut: async (t: string) => { purged.push(`catalogue:${t}`); return 'now' as const }, refreshProduct: (t: string, h: string) => { purged.push(`product:${t}:${h}`) } }))
+// A purge runs after the reply (refreshSoldLater): kept here, and run by `settled()`.
+const later: Promise<unknown>[] = []
+vi.mock('next/server', async (orig) => ({ ...(await orig<typeof import('next/server')>()), after: (work: () => Promise<unknown>) => { later.push(work()) } }))
+const settled = async () => { while (later.length) await later.shift() }
 
 describe.skipIf(!host)('the shopper batch', () => {
   it('stock with holds, a released hold, used-up offers', async () => {
@@ -88,12 +93,14 @@ describe.skipIf(!host)('the shopper batch', () => {
       const now = new Date(), map = await heldByVariant(tx, A, now), rows = await variantRows(tx, A, [made.v1, made.v2], now)
       expect(rows.map((r) => [r.held, map.get(r.variantId) ?? 0])).toEqual(rows.map((r) => [r.variantId === made.v1 ? 1 : 0, r.variantId === made.v1 ? 1 : 0]))
     })
-    // A COD order takes the last free piece (stock 2 → 1, but that one is held): sold out, so the pages are purged.
+    // A COD order takes the last free piece of M (stock 2 → 1, but that one is held): sold out, so the product's pages
+    // are purged; L still has pieces, so no card changed and the catalogue keeps its copy (speed 2·4).
     purged.length = 0
     const k = key()
     const r1 = await placeOrder(A, { host: HOST, idempotencyKey: k, bag: [{ variantId: made.v1, qty: 1 }], address: address(phone()), method: 'cod', expectedTotal: await codTotal([{ variantId: made.v1, qty: 1 }]), facts: {} })
     expect(r1).toMatchObject({ kind: 'placed', fresh: true })
-    expect(purged).toEqual([A])
+    await settled()
+    expect(purged).toEqual([`product:${A}:int-batch-${stamp}`])
     expect(await shown(made.v1)).toBe(0)
     // The same try again (the response lost): its order, found, not a new one (the phone limit gives the try back).
     const again = await placeOrder(A, { host: HOST, idempotencyKey: k, bag: [{ variantId: made.v1, qty: 1 }], address: address(phone()), method: 'cod', expectedTotal: 0, facts: {} })
@@ -110,7 +117,7 @@ describe.skipIf(!host)('the shopper batch', () => {
     expect(await releaseHold(A, hash)).toBe('released')
     expect((await payBy(h)).getTime()).toBeLessThanOrEqual(Date.now())
     expect(await shown(made.v1)).toBe(1) // the held piece is on sale again
-    expect(purged).toEqual([A]) // it was the last one: the pages say so at once
+    expect(purged).toEqual([`catalogue:${A}`]) // it was the last one: the pages say so at once
     expect(await releaseHold(A, hash)).toBe('kept') // nothing left to release
     // A retry renews the hold and queues a payment check for its end.
     const retried = await retryPayment(A, hash)
@@ -142,9 +149,17 @@ describe.skipIf(!host)('the shopper batch', () => {
     const bag = [{ variantId: made.v2, qty: 1 }]
     const r2 = await placeOrder(A, { host: HOST, idempotencyKey: key(), bag, address: address(phone()), method: 'cod', expectedTotal: await codTotal(bag), facts: {} })
     expect(r2).toMatchObject({ kind: 'placed', total: 99900 - 9900 - 10000 }) // 10% of ₹999 in whole rupees (₹99), then ₹100
-    expect(purged).toEqual([A])
+    await settled()
+    expect(purged).toEqual([`catalogue:${A}`])
     expect(await coreAnnouncement(A)).toBeNull()
     expect((await catalogueEntry(A)).offers).toEqual([])
     void sale
+
+    // 4. The product's last pieces (M sold, L's other 8): no piece left, so its card says Sold out: the catalogue too.
+    purged.length = 0
+    const rest = [{ variantId: made.v2, qty: 8 }]
+    expect(await placeOrder(A, { host: HOST, idempotencyKey: key(), bag: rest, address: address(phone()), method: 'cod', expectedTotal: await codTotal(rest), facts: {} })).toMatchObject({ kind: 'placed' })
+    await settled()
+    expect(purged).toEqual([`product:${A}:int-batch-${stamp}`, `catalogue:${A}`])
   })
 })
