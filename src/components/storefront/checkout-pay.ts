@@ -46,6 +46,7 @@ export async function openRazorpay(ref: OrderRef, pay: Pay, on: { done: () => vo
   rzp.on('payment.failed', () => { void api('/api/shop/orders/pay', { ...ref, failed: true }) })
   rzp.open()
   performance.mark('frrata:pay:end')
+  try { performance.measure('frrata:pay', 'frrata:pay:start', 'frrata:pay:end') } catch { /* no start */ }
 }
 
 /** Paying for a change to a paid order (OE·2): the same sheet on the shop's key, its reply to /change. Closing it changes nothing. */
