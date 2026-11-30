@@ -11,7 +11,10 @@ Part of `frata-architecture` (SKILL.md holds the rules every change obeys: layer
 **Targets per surface (owner, 2026-11-29; spec `docs/specs/2026-11-29-speed.md`, plan `docs/plans/2026-11-29-speed.md`).**
 The one table is code: `src/domains/speed/targets.ts` (`TARGETS`), read by Admin › Speed, Admin › Today and the gates;
 this file repeats no number (a test holds that). One rule for every row (`src/domains/speed/verdict.ts`): met when the
-p75 over 28 days is at or under `good` AND at least 95 % of events fall inside `limit`. Percentiles are read from 64
+p75 over 28 days is at or under `good` AND at least 95 % of events fall inside `limit`. Console and the store websites
+are judged on the MEDIAN of stores' own p75 and share inside (any member can open a store and any visitor can send a
+beacon: one store must not steer them; `perf_fold` also caps one store's rows in a shared hour), and every verdict is
+shown with its count of events and stores (`surfaceVerdicts`). Percentiles are read from 64
 fixed log buckets (`src/domains/speed/histogram.ts`, the shop beacon's own `floor(ln(v+1)/ln 1.2)`), never from stored
 percentiles: hours merge into days and days into 28 only as bucket counts. Real-user numbers land in the visits
 database (`perf_events` → `perf_hourly`, `perf_tenant_daily`, drizzle-analytics/0006); only a route template from

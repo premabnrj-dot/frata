@@ -51,7 +51,7 @@ INT_DB_HOST=localhost:54330 INT_DB_NAME=frata_proof npx vitest run src/lib/admin
 `verify:tenancy` applies every `drizzle/*.sql` and runs `scripts/verify/tenancy.sql`. It then recreates
 `<name>_analytics` on the same server (the URL's user must be able to create databases and reach `<server>/postgres`,
 or set `ANALYTICS_ADMIN_URL`), applies `drizzle-analytics/*.sql`, and runs `scripts/verify/analytics-tenancy.sql`. That
-proof has 19 checks: RLS everywhere; exact grants; definers (frata_admin runs exactly admin_perf); the shop check's shape and a search_path hijack (4b); ingest isolation; top-N within a shop; speed rows (ingest_perf, the fold, 24 hours = their day, staff's one read, retention); a
+proof has 20 checks: RLS everywhere; exact grants; definers (frata_admin runs exactly admin_perf); the shop check's shape and a search_path hijack (4b); ingest isolation; top-N within a shop; speed rows (ingest_perf, the fold, 24 hours = their day, staff's one read, retention, one store's cap on the shared hour); a
 fold across midnight; retention. The main proof:
 no tenant → no rows; A sees only A; (13 checks, incl. support visits, invites, both roles' reach, no API-role EXECUTE on any app_* function; the setting ends with the transaction; A
 cannot write into B (orders, outbox); host and membership lookups; API roles
