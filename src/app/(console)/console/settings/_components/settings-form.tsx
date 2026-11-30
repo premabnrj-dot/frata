@@ -128,7 +128,7 @@ export function SettingsForm({ sectionKey, head, initial, version: startVersion,
 
   function save() {
     start(async () => {
-      const r = await saveSection(section.key, values, version, took ?? undefined, undefined, tenantId) // the page's store: a mismatch is refused
+      const r = await saveSection(tenantId, section.key, values, version, took ?? undefined) // the page's store: a mismatch is refused
       if (r.ok) { setSaved(values); setVersion(r.version); setErrors({}); if (section.key === 'business') setUnratedNow(r.unrated ?? null); setTook(null); toast.ok(section.key === 'invoices' ? 'Saved. New slips and invoices use it. Invoices already issued keep theirs.' : 'Saved. Your store shows it now.'); settle(router); return }
       const fields = r.errors ?? {}
       setErrors(fields)

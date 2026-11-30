@@ -93,10 +93,15 @@ export default {
         await p.goto(CONSOLE + '/console/orders'); await row(D).waitFor(); await row(B).waitFor()
         // B is cancelled behind the page's back: its confirm is refused, its row goes back (no mark), the toast says why.
         await db`update orders set cancelled_at = now(), cancel_reason = 'customer_cancelled' where tenant_id = ${T} and number = ${B}`
+        // The answers are held until both rows show their marks (a fast refusal would otherwise take B's off unseen).
+        let release; const held = new Promise((r) => { release = r })
+        await p.route('**/console/orders', async (route) => { if (route.request().method() === 'POST') await held; await route.continue() })
         await row(D).getByRole('cell').nth(2).click(); await p.keyboard.press('c')
         await row(B).getByRole('cell').nth(2).click(); await p.keyboard.press('c') // at once: never "Still saving"
-        await row(B).getByText('Confirmed').waitFor({ timeout: 1000 })
+        await row(D).getByText('Confirmed').waitFor({ timeout: 1000 }); await row(B).getByText('Confirmed').waitFor({ timeout: 1000 })
+        release()
         await p.locator('[data-toast]', { hasText: `${label(B)}: This order is cancelled.` }).waitFor()
+        await p.unroute('**/console/orders')
         assert.equal(await p.locator('[data-toast]', { hasText: 'Still saving' }).count(), 0)
         await until(async () => (await state(D)).confirmed)
         await row(B).getByText('Confirmed').waitFor({ state: 'detached' })

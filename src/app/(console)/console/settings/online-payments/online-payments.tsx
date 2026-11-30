@@ -12,6 +12,7 @@ import { connectRazorpay, disconnectRazorpay } from './actions'
 import { Section } from '@/components/layout/section'
 import { sinceIN } from '@/lib/format-date'
 import { Icon } from '@/components/icons/icon'
+import { drawnStore } from '@/lib/drawn-store'
 
 type Status = { keyId: string; mode: 'test' | 'live'; webhookSeenAt: string | null; lastEventAt: string | null; problem: string | null; webhookUrl: string; webhookSecret: string | null } | null
 
@@ -40,7 +41,7 @@ export function OnlinePayments({ status, support, available, now }: { status: St
   const badge = !status ? <Badge>Not connected</Badge> : status.problem ? <Badge tone="danger">Needs attention</Badge> : !status.webhookSeenAt ? <Badge tone="warn">Needs one step</Badge> : status.mode === 'test' ? <Badge tone="info">Test mode</Badge> : <Badge tone="ok">Live</Badge>
 
   const connect = () => start(async () => {
-    const r = await connectRazorpay({ keyId, keySecret: secret })
+    const r = await connectRazorpay(drawnStore(), { keyId, keySecret: secret })
     if (!r.ok) {
       if (r.field) { setErrors({ [r.field]: r.error }); setAttempt((n) => n + 1) } else { setErrors({}); toast.error(r.error) }
       return
@@ -48,7 +49,7 @@ export function OnlinePayments({ status, support, available, now }: { status: St
     setErrors({}); setSecret(''); toast.ok('Connected. Razorpay accepted the keys.'); settle(router)
   })
   const disconnect = () => start(async () => {
-    const r = await disconnectRazorpay()
+    const r = await disconnectRazorpay(drawnStore())
     if (!r.ok) { toast.error(r.error); return }
     setConfirm(false); setKeyId(''); toast.ok('Disconnected. Shoppers can pay on delivery only.'); settle(router)
   })

@@ -56,7 +56,7 @@ const lockStore = (tx: Tx, t: string) => tx.execute(sql`select pg_advisory_xact_
  * The one door for every content write: who, the limit, the transaction, the audit row. `scope` says what to purge.
  * `limit`: the save bucket, or Undo's own.
  */
-async function write<T extends object>(what: { action: string; scope: 'content' | 'pages' | 'none'; limit?: 'save' | 'undo' }, work: (tx: Tx, auth: Auth) => Promise<Out<T>>): Promise<R<T>> {
+async function write<T extends object>(what: { action: string; scope: 'content' | 'pages' | 'none'; limit?: 'save' | 'undo'; store?: string }, work: (tx: Tx, auth: Auth) => Promise<Out<T>>): Promise<R<T>> {
   const who = await requireMember(CAPABILITIES['content.write'])
   if (!who.ok) return { ok: false, error: who.message }
   const bucket = what.limit === 'undo' ? LIMITS.contentUndo : LIMITS.contentSave
@@ -66,7 +66,7 @@ async function write<T extends object>(what: { action: string; scope: 'content' 
   const giveBack = async () => { if (counted) await uncount(bucket, counted.t, counted.at) }
   let r: Awaited<ReturnType<typeof asMember<Out<T>>>>
   try {
-    r = await asMember(CAPABILITIES['content.write'], { action: what.action }, async (tx, auth) => {
+    r = await asMember(CAPABILITIES['content.write'], { action: what.action, store: what.store }, async (tx, auth) => {
       const t = auth.membership.tenantId
       const saver = contentSaver(auth.membership.role, auth.membership.supportSessionId)
       if (saver !== 'yes') return { error: SAVER_REFUSAL[saver] }
@@ -119,7 +119,7 @@ const audit = async (tx: Tx, auth: Auth, action: string, id: string, kind: strin
 const BarInput = z.object({ id: z.uuid().nullable(), version: z.number().int().positive().nullable(), text: z.string().max(400), link: z.string().max(200).nullable(), scheme: z.string().max(10), startsAt: when, endsAt: when })
 
 /** Add a bar, or save one (text, link, colour, dates). */
-export async function saveBarAction(input: unknown): Promise<R<{ id: string; version: number }>> {
+export async function saveBarAction(store: string, input: unknown): Promise<R<{ id: string; version: number }>> {
   const p = BarInput.safeParse(input)
   if (!p.success) return { ok: false, error: NOTHING }
   const v = BarSave.safeParse({ text: p.data.text, link: p.data.link, scheme: p.data.scheme })
@@ -127,7 +127,7 @@ export async function saveBarAction(input: unknown): Promise<R<{ id: string; ver
   const startsAt = at(p.data.startsAt), endsAt = at(p.data.endsAt)
   const dates = datesProblem(startsAt, endsAt)
   if (dates) return { ok: false, error: dates, field: 'endsAt' }
-  return write({ action: 'bar.save', scope: 'content' }, async (tx, auth): Promise<Out<{ id: string; version: number }>> => {
+  return write({ action: 'bar.save', scope: 'content', store }, async (tx, auth): Promise<Out<{ id: string; version: number }>> => {
     const t = auth.membership.tenantId
     await lockStore(tx, t)
     if (!p.data.id) {
@@ -177,26 +177,26 @@ async function barMark(input: unknown, how: 'end' | 'delete'): Promise<R<{ versi
 const OneInput = z.object({ version: z.number().int().positive().nullable() })
 
 /** Save a whole menu (main, footer or phone tabs). */
-export async function saveMenuAction(input: unknown): Promise<R<{ id: string; version: number }>> {
+export async function saveMenuAction(store: string, input: unknown): Promise<R<{ id: string; version: number }>> {
   const p = OneInput.extend({ key: z.enum(MENU_KEYS), items: z.unknown() }).safeParse(input)
   if (!p.success) return { ok: false, error: NOTHING }
   const m = menuForSave(p.data.key, p.data.items)
   if (!m.ok) return { ok: false, error: m.why }
-  return saveOne('menu', p.data.key, p.data.version, m.value, ['items'])
+  return saveOne(store, 'menu', p.data.key, p.data.version, m.value, ['items'])
 }
 
 /** Save the Contact line (empty: none). */
-export async function saveContactAction(input: unknown): Promise<R<{ id: string; version: number }>> {
+export async function saveContactAction(store: string, input: unknown): Promise<R<{ id: string; version: number }>> {
   const p = OneInput.extend({ line: z.string().max(400) }).safeParse(input)
   if (!p.success) return { ok: false, error: NOTHING }
   const blank = !p.data.line.trim()
   const v = blank ? { success: true as const, data: { line: '' } } : ContactSave.safeParse({ line: p.data.line })
   if (!v.success) return { ok: false, error: v.error.issues[0]?.message ?? 'Check the line.', field: 'line' }
-  return saveOne('contact', 'contact', p.data.version, v.data, ['line'], blank ? undefined : contactReadiness)
+  return saveOne(store, 'contact', 'contact', p.data.version, v.data, ['line'], blank ? undefined : contactReadiness)
 }
 
-async function saveOne(kind: ContentKind, key: string, seen: number | null, value: unknown, fields: string[], ready?: (tx: Tx, t: string) => Promise<string | null>): Promise<R<{ id: string; version: number }>> {
-  return write({ action: `${kind}.save`, scope: 'content' }, async (tx, auth): Promise<Out<{ id: string; version: number }>> => {
+async function saveOne(store: string, kind: ContentKind, key: string, seen: number | null, value: unknown, fields: string[], ready?: (tx: Tx, t: string) => Promise<string | null>): Promise<R<{ id: string; version: number }>> {
+  return write({ action: `${kind}.save`, scope: 'content', store }, async (tx, auth): Promise<Out<{ id: string; version: number }>> => {
     const t = auth.membership.tenantId
     await lockStore(tx, t)
     if (ready) { const why = await ready(tx, t); if (why) return { error: why } }
@@ -291,13 +291,13 @@ async function putPage(tx: Tx, auth: Auth, row: typeof shopPages.$inferSelect, d
 }
 
 /** Add an About page: hidden until its words are its own. */
-export async function addPageAction(input: unknown): Promise<R<{ id: string; version: number }>> {
+export async function addPageAction(store: string, input: unknown): Promise<R<{ id: string; version: number }>> {
   const p = z.object({ title: z.string().max(200), handle: z.string().max(200) }).safeParse(input)
   if (!p.success) return { ok: false, error: NOTHING }
   const d = PageDraftSchema.safeParse({ title: p.data.title, handle: p.data.handle, fill: {}, hidden: true })
   if (!d.success) return { ok: false, error: d.error.issues[0]?.path[0] === 'handle' ? 'An address is a-z, 0-9 and dashes.' : 'A title is plain words, up to 60 characters.', field: String(d.error.issues[0]?.path[0] ?? 'title') }
   if (refusedChar(d.data.title)) return { ok: false, error: 'Use plain words in the title.', field: 'title' }
-  return write({ action: 'page.add', scope: 'pages' }, async (tx, auth): Promise<Out<{ id: string; version: number }>> => {
+  return write({ action: 'page.add', scope: 'pages', store }, async (tx, auth): Promise<Out<{ id: string; version: number }>> => {
     const t = auth.membership.tenantId
     await lockStore(tx, t)
     const rows = await tx.select({ draft: shopPages.draft }).from(shopPages).where(and(eq(shopPages.tenantId, t), isNull(shopPages.removedAt)))
@@ -311,10 +311,10 @@ export async function addPageAction(input: unknown): Promise<R<{ id: string; ver
 }
 
 /** Save a page's title, address (until it has been shown), words and photos, and whether it shows. */
-export async function savePageAction(input: unknown): Promise<R<{ id: string; version: number }>> {
+export async function savePageAction(store: string, input: unknown): Promise<R<{ id: string; version: number }>> {
   const p = z.object({ id: z.uuid(), version: z.number().int().positive(), draft: PageDraftSchema }).safeParse(input)
   if (!p.success) return { ok: false, error: p.error.issues[0]?.path.includes('handle') ? 'An address is a-z, 0-9 and dashes.' : p.error.issues[0]?.path.includes('title') ? 'A title is plain words, up to 60 characters.' : 'Check the page.' }
-  return write({ action: 'page.save', scope: 'pages' }, async (tx, auth): Promise<Out<{ id: string; version: number }>> => {
+  return write({ action: 'page.save', scope: 'pages', store }, async (tx, auth): Promise<Out<{ id: string; version: number }>> => {
     const t = auth.membership.tenantId
     await lockStore(tx, t)
     const row = await pageRow(tx, t, p.data.id)
@@ -325,10 +325,10 @@ export async function savePageAction(input: unknown): Promise<R<{ id: string; ve
 }
 
 /** Save the FAQ's questions (in order) and the line above them; the FAQ page is made on its first question. */
-export async function saveFaqAction(input: unknown): Promise<R<{ id: string; version: number }>> {
+export async function saveFaqAction(store: string, input: unknown): Promise<R<{ id: string; version: number }>> {
   const p = z.object({ id: z.uuid().nullable(), version: z.number().int().positive().nullable(), items: z.array(FaqItemSchema).max(MAX_FAQ) }).safeParse(input)
   if (!p.success) return { ok: false, error: 'Questions take up to 80 characters of plain words. Answers take up to 600.' }
-  return write({ action: 'faq.save', scope: 'pages' }, async (tx, auth): Promise<Out<{ id: string; version: number }>> => {
+  return write({ action: 'faq.save', scope: 'pages', store }, async (tx, auth): Promise<Out<{ id: string; version: number }>> => {
     const t = auth.membership.tenantId
     await lockStore(tx, t)
     let row = p.data.id ? await pageRow(tx, t, p.data.id) : null

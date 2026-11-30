@@ -7,7 +7,7 @@ import { Section } from '@/components/layout/section'
 import { button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
 import { setShopLogo } from '../actions'
-import { settle } from '@/lib/settle'
+import { drawnNow, settle } from '@/lib/settle'
 
 /** The shop's logo (Settings › Store details; search and sharing S1·6): the shop's header, its tab icon and its markup. */
 export function ShopLogo({ tenantId, current }: { tenantId: string; current: string | null }) {
@@ -20,14 +20,15 @@ export function ShopLogo({ tenantId, current }: { tenantId: string; current: str
       try {
         const { uploadPhoto } = await import('../../products/_components/upload-photos')
         const up = await uploadPhoto(file, tenantId, () => {}, 'brand')
-        const r = await setShopLogo(up.base)
+        const since = drawnNow() // after the upload: this write follows no press
+        const r = await setShopLogo(tenantId, up.base)
         if (!r.ok) { toast.error(r.error); return }
-        toast.ok(r.waits ? 'Sent to the owner.' : 'Saved.'); settle(router)
+        toast.ok(r.waits ? 'Sent to the owner.' : 'Saved.'); settle(router, since)
       } catch (e) { toast.error(e instanceof Error ? e.message : 'That upload was refused.') }
     })
   }
   const remove = () => start(async () => {
-    const r = await setShopLogo(null)
+    const r = await setShopLogo(tenantId, null)
     if (!r.ok) toast.error(r.error); else { toast.ok(r.waits ? 'Sent to the owner.' : 'Removed.'); settle(router) }
   })
   return (

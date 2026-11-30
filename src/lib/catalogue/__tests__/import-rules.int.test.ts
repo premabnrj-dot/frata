@@ -156,7 +156,7 @@ describe.skipIf(!host)('importing a file: the harder edges', () => {
       expect((await run(file('Name,Price,Stock,SKU\nRacer,1299,2,RACE-1')).catch((e: Error) => e.message))).toBe('A SKU in this part was just taken by another product. Choose the file again.')
       const { saveProduct } = await import('@/app/(console)/console/products/actions')
       const cell = (values: string[], sku = '') => ({ values, price: '1299', compareAt: '', cost: '', stock: '1', sku, gtin: '' })
-      expect(await saveProduct(mine!.id, 1, { title: 'Int mine', description: '', typeId: null, modelHeight: '', modelSize: '', handle: 'mine',
+      expect(await saveProduct(state.tenantId, mine!.id, 1, { title: 'Int mine', description: '', typeId: null, modelHeight: '', modelSize: '', handle: 'mine',
         options: [{ name: 'Size', values: ['M', 'L'] }], variants: [cell(['M']), cell(['L'], 'RACE-1')] })).toEqual({ ok: false, error: 'Another product in your store already uses that SKU.' })
     } finally {
       await su!.unsafe(`drop trigger int_race_${t.replace(/-/g, '')} on variants`)

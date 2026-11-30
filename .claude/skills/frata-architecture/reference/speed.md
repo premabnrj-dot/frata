@@ -143,16 +143,26 @@ Rules:
   path (`revalidatePath('/console/orders')`) expires every cached read on that page. In Next 15.5 any revalidate in an
   action answers with the page drawn from the ROOT layout down (the nav pill and counts with it) and empties the
   browser's kept pages. Data a write changes is purged by its own tag (refreshShop and friends).
-- **After an action, `settle(router)`, never `router.refresh()`**: `<Drawn>` (AppShell) counts each server draw; settle
-  refreshes once, 400 ms after the action resolved, only if the reply's draw never landed (frata-gotchas row 70). A refusal draws nothing: a
-  plain `router.refresh()` there. A refresh no action asked for: `refreshSettled`.
+- **After an action that redraws, `settle(router)`, never `router.refresh()`**: `<Drawn>` (AppShell) counts each server
+  draw and the count at the last press; settle refreshes once, 400 ms after the action resolved, only if no draw came
+  since (frata-gotchas row 70). A write that follows no press (after an upload, a poll, a payment window's handler, a
+  second write after one press) passes `drawnNow()` read just before its call. A refusal draws nothing: a plain
+  `router.refresh()` there, as after an action that never redraws, or a flow of many writes. A refresh no action asked
+  for: `refreshSettled` (TenantCheck, ExpiryRefresh).
 - **A bulk action is ONE `asMember` inside `oncePerCall`**: one transaction, a savepoint per record (`tx.transaction`),
-  records in id order (overlapping selections lock in one order), at most 50, the support audit rows from the result
-  (`{ rows }`), one redraw after the commit (orders' `confirmMany`; `bulk.int.test.ts`).
-- **A whole-form save names the store its page was drawn for** (`store` in asMember's `what`; Settings sections and the
-  product editor): a mismatch is refused before anything is read (security review 2026-11-29 M3; staleTimes).
+  records in id order (overlapping selections lock in one order), at most 50 (the rest said back as not done), a cached
+  read (the risk median) before the transaction, the support audit rows from the result (`{ rows }`), one redraw after
+  the commit (orders' `confirmMany`; `bulk.int.test.ts`, High risk skipped).
+- **A whole-form save takes `store: string` first**, the store its page was drawn for (a prop the page drew, or
+  `drawnStore()`, the shell's data-tenant), and hands it to asMember's `what.store` (or the content write's,
+  saveBrand's, saveCheckout's), which refuses a mismatch, an empty one included, before anything is read (security
+  review 2026-11-29 M3, 2026-11-30 MED-1). `check:actions` WHOLE_FORMS lists them: Settings (sections, policy text, ship
+  costs, both logos), Online payments (connect, disconnect), the product editor, Brand and Checkout, Content (bars,
+  menus, Contact line, pages, FAQ). A new whole-form save joins the list.
 - **A product save purges only what shoppers see** (`src/lib/catalogue/shopper-print.ts`): the card moved → the
-  catalogue; the page alone → the product's own tag; a draft or a cost → nothing (F24).
+  catalogue (its tag reaches every product entry and the drafts); the page alone → the product's own tag and
+  `shop:<t>:drafts`; a draft or a cost → `shop:<t>:drafts` only (build keys and Studio read drafts). F24;
+  `save-product.int.test.ts` pins each case.
 - **Optimistic rows are a plain-state overlay** (the queue): marked at the press, writes wait their turn in Next's action queue, a
   refusal takes its own mark off with the toast. Not useOptimistic: e2e 92-transition-probe (2026-11-30) still saw 1 of
   20 transitions around a console action never settle on Next 15.5, and its marks live as long as the transitions do.

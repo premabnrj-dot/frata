@@ -11,6 +11,7 @@ import { OWNER_ONLY_WORDS } from '@/domains/settings/owner-only'
 import { cn } from '@/lib/utils'
 import { saveSection } from '../actions'
 import { settle } from '@/lib/settle'
+import { drawnStore } from '@/lib/drawn-store'
 
 /** The words the block adds (the approved mockup's, 2026-11-29 § What you sell). */
 const HEAD_ID = 'sell-h'
@@ -57,7 +58,7 @@ export function SellField({ tiles, saved, inUse, locked, version, onSaved, onDir
   async function save() {
     if (pending) return
     setPending(true); setError(null)
-    const r = await saveSection('store', { sells }, version, undefined, 'sells')
+    const r = await saveSection(drawnStore(), 'store', { sells }, version, undefined, 'sells')
       .catch(() => ({ ok: false as const, error: 'We couldn’t save. Nothing was changed. Try again in a minute.' }))
     setPending(false)
     if (r.ok) { onSaved(r.version, tiles.map((t) => t.key).filter((k) => sells.includes(k))); toast.ok(SELL_WORDS.saved); settle(router); return }

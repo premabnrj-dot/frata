@@ -95,6 +95,36 @@ export function exactExportProblems(file, text, exact = EXACT_EXPORTS) {
     ...missing.map((n) => `${file}  no longer exports ${n} — update EXACT_EXPORTS`)]
 }
 
+/** Whole-form saves: each names the store its page was drawn for (security review 2026-11-29 M3, 2026-11-30 MED-1: a
+ *  page the browser kept can be another store's, or an ended support visit's, while the cookie picks another). Each takes
+ *  `store: string` FIRST, so TypeScript makes every caller send it, and hands it on (asMember's `what.store`, the content
+ *  write's, saveBrand's or saveCheckout's), which refuses a mismatch. A new whole-form save joins this list. */
+export const WHOLE_FORMS = {
+  'src/app/(console)/console/settings/actions.ts': ['saveSection', 'savePolicyText', 'saveShipCosts', 'setDocLogo', 'setShopLogo'],
+  'src/app/(console)/console/settings/online-payments/actions.ts': ['connectRazorpay', 'disconnectRazorpay'],
+  'src/app/(console)/console/products/actions.ts': ['saveProduct'],
+  'src/app/(console)/console/brand/actions.ts': ['saveBrandAction', 'saveCheckoutAction'],
+  'src/app/(console)/console/content/actions.ts': ['saveBarAction', 'saveMenuAction', 'saveContactAction', 'addPageAction', 'savePageAction', 'saveFaqAction'],
+}
+
+/** A listed whole-form save that does not take `store: string` first, or never hands it on. */
+export function wholeFormProblems(file, text, names = WHOLE_FORMS[file] ?? []) {
+  const src = code(text)
+  const out = []
+  for (const name of names) {
+    const at = src.search(new RegExp(`export async function ${name}\\(`))
+    if (at < 0) { out.push(`${file}  ${name} is gone: take it out of WHOLE_FORMS (scripts/check-actions.mjs), or put it back`); continue }
+    const next = src.indexOf('\nexport ', at + 1)
+    const fn = src.slice(at, next < 0 ? src.length : next)
+    const params = fn.slice(fn.indexOf('(') + 1)
+    if (!/^\s*store: string\s*[,)]/.test(params)) out.push(`${file}  ${name} must take \`store: string\` first: the store its page was drawn for (asMember refuses a mismatch)`)
+    // Handed on as an argument or a field: `(store,` `, store)` `{ …, store }` (the parameter itself is `store:`; a word in a
+    // string, "the store’s owner", is neither).
+    else if (!/[(,{]\s*store\s*[,)}]/.test(fn)) out.push(`${file}  ${name} takes \`store\` but never hands it on (asMember's what.store, write({ … store }), saveBrand/saveCheckout)`)
+  }
+  return out
+}
+
 const walk = dir => readdirSync(dir).flatMap(n => {
   const p = join(dir, n).replaceAll('\\', '/')
   return statSync(p).isDirectory() ? walk(p) : /\.(ts|tsx)$/.test(p) && !p.includes('/__tests__/') ? [p] : []
@@ -184,6 +214,12 @@ for (const file of walk('src/app/(console)')) {
   if (/^\s*['"]use server['"]/m.test(text) && !/\b(asMember|asModule|saveBrand|decideBrand|undoBrand|saveCheckout|undoCheckout)\(/.test(text)) {
     failures.push(`${file}  console server actions must use asMember( or asModule( (support visits are audited there)`)
   }
+}
+
+// Every whole-form save names its page's store (WHOLE_FORMS above).
+for (const file of Object.keys(WHOLE_FORMS)) {
+  if (!existsSync(file)) { failures.push(`scripts/check-actions.mjs  WHOLE_FORMS lists ${file}, which is gone`); continue }
+  failures.push(...wholeFormProblems(file, readFileSync(file, 'utf8')))
 }
 
 // A console page is guarded by its OWN check: Next renders the layout and the

@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
 import { resendOrderEmailAction, setOrderEmailAction } from '../email-actions'
+import { settle } from '@/lib/settle'
 
 export type CardEmail = { id: string; name: string; kind: string; at: string; state: string; words: string }
 const TONE: Record<string, 'ok' | 'warn' | 'danger' | 'neutral' | 'info'> = { delivered: 'ok', sent: 'info', bounced: 'danger', complained: 'danger', failed: 'danger', skipped: 'neutral', queued: 'neutral', sending: 'neutral' }
@@ -24,7 +25,7 @@ export function EmailsCard({ orderId, email, emails, canAct, list = true }: { or
   const run = (fn: () => Promise<{ ok: boolean; error?: string }>, done: string) => start(async () => {
     const r = await fn().catch(() => ({ ok: false, error: 'We couldn’t reach Frrata. Nothing was changed.' }))
     if (!r.ok) { toast.error(r.error ?? 'We couldn’t load the emails. Reload the page.'); return }
-    toast.ok(done); setEditing(false); router.refresh()
+    toast.ok(done); setEditing(false); settle(router)
   })
   return (
     <div className="space-y-2 text-sm">

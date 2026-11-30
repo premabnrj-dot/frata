@@ -18,7 +18,7 @@ import { DoneStep } from './done-step'
 import { FileStep } from './file-step'
 import { Bar, Steps } from './parts'
 import { readFile } from './read-file'
-import { settle } from '@/lib/settle'
+import { drawnNow, settle } from '@/lib/settle'
 
 // =============================================================================
 // THE IMPORT, IN THE BROWSER (plan 2026-11-12-product-import PI·1 · 6–7): the file is read here (read-file.ts) and
@@ -115,13 +115,14 @@ export function Importer({ data }: { data: Omit<ImportPage, 'history'> }) {
       }
       if (total !== chunks.length) return setStep({ at: 'import', f, jobId: id, next, total, added: sum, error: 'This isn’t the file that import started with. Choose that file again, or stop it.' })
       for (let n = next; n < total; n++) {
+        const since = drawnNow() // each part is its own write; only the first followed the press
         const r = await importChunk({ jobId: id, n, rows: chunks[n] })
         if (!r.ok) return setStep({ at: 'import', f, jobId: id, next: n, total, added: sum, error: r.error })
         sum = r.added
         setStep({ at: 'import', f, jobId: id, next: r.next, total, added: sum })
         if (r.done) {
           setStep({ at: 'done', f, jobId: id, added: r.added, leftOut: r.leftOut, inShop: r.inShop })
-          settle(router)
+          settle(router, since)
           return
         }
       }

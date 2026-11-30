@@ -8,6 +8,7 @@ import { FieldError, errorId, useErrorSummary } from '@/components/ui/field-erro
 import { useToast } from '@/components/ui/toast'
 import { saveShipCosts } from '../actions'
 import { settle } from '@/lib/settle'
+import { drawnStore } from '@/lib/drawn-store'
 
 // The three costs (Ship S·0, call S3). Unconfirmed, they start at what a 0.5 kg parcel usually costs; saving them is
 // confirming them. Whole rupees: the server checks again and stores paise.
@@ -59,7 +60,7 @@ export function ShipCostsForm({ current, confirmedOn: confirmed0 }: { current: R
         <div>
           <Button type="button" disabled={!changed || pending} onClick={() => start(async () => {
             let r: Awaited<ReturnType<typeof saveShipCosts>>
-            try { r = await saveShipCosts(v) } catch { r = { ok: false, error: 'We couldn’t save. Check your connection. Nothing was changed.' } }
+            try { r = await saveShipCosts(drawnStore(), v) } catch { r = { ok: false, error: 'We couldn’t save. Check your connection. Nothing was changed.' } }
             if (r.ok) { toast.ok('Shipping costs confirmed.'); setConfirmedOn(r.confirmedOn); setSaved(v); settle(router) }
             else {
               const fields = (r.errors ?? {}) as Partial<Record<Key, string>>

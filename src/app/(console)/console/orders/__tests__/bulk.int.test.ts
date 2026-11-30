@@ -132,9 +132,30 @@ describe.skipIf(!host)('bulk order actions: one transaction (speed 1·4)', () =>
     expect(a.failed.length + b.failed.length).toBe(40)
   })
 
-  it('takes at most 50 orders a call', async () => {
+  it('takes at most 50 orders a call, and says so for the rest', async () => {
     const ids = await make(55)
     const r = await A.holdMany(ids)
-    expect(r.ok && r.done.length + r.failed.length).toBe(50)
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    expect(r.done.length).toBe(50)
+    expect(r.failed.map((f) => f.error)).toEqual(Array(5).fill('Select at most 50 orders at a time.'))
+  })
+
+  it('never confirms a High-risk order in bulk: skipped, counted, left to confirm', async () => {
+    // Three pay-on-delivery orders from one phone today: the third is High (codFromPhoneToday ≥ 3).
+    const phone = '9700000999'
+    const ids: string[] = []
+    for (const m of [3, 2, 1]) {
+      seq++
+      const [o] = await su`insert into orders (tenant_id, number, payment_method, placed_at, subtotal, total, phone)
+        values (${T}, ${seq}, 'cod', now() - (${m} || ' minutes')::interval, 100000, 100000, ${phone}) returning id`
+      ids.push(o!.id as string)
+    }
+    reset()
+    const r = await A.confirmMany(ids)
+    expect(r.ok && { done: r.done.length, skippedHigh: r.skippedHigh, failed: r.failed }).toEqual({ done: 2, skippedHigh: 1, failed: [] })
+    const rows = await su`select id, confirmed_at is not null c from orders where id = any(${ids})`
+    expect(Object.fromEntries(rows.map((x) => [x.id, x.c]))).toEqual({ [ids[0]!]: true, [ids[1]!]: true, [ids[2]!]: false })
+    expect(n).toEqual({ claims: 1, access: 1, tx: 1, redraw: 1 })
   })
 })

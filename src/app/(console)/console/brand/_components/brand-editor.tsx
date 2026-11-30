@@ -24,6 +24,7 @@ import { saveBrandAction, undoBrandAction, uploadSvgLogoAction } from '../action
 import { ColoursCard, LogoCard, ShapeCard, TypeCard, type SlotState } from './brand-cards'
 import { previewed, VersionSwitch, type Version } from './version-switch'
 import { settle } from '@/lib/settle'
+import { drawnStore } from '@/lib/drawn-store'
 // Only while a partner's change waits: its script loads when it is drawn (O2a·9 kept these pages under 150 kB).
 const ReviewCard = dynamic(() => import('./review-card').then((m) => m.ReviewCard))
 
@@ -124,7 +125,7 @@ export function BrandEditor({ tenantId, mode, live, version: startVersion, waiti
     if (Object.keys(live$).length) { setAttempt((a) => a + 1); return }
     setPending(true)
     const patch = { logos: draft.logos, palette: draft.palette, display: draft.display, body: draft.body, radius: draft.radius, density: draft.density }
-    const r = await saveBrandAction({ version, patch })
+    const r = await saveBrandAction(drawnStore(), { version, patch })
     setPending(false)
     if (!r.ok) {
       if (r.fields && Object.keys(r.fields).length) { setServerErrors(r.fields as Record<string, string>); setAttempt((a) => a + 1); return }

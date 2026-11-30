@@ -14,6 +14,7 @@ import { savePolicyText } from '../actions'
 import { Section } from '@/components/layout/section'
 import { OWNER_ONLY_WORDS } from '@/domains/settings/owner-only'
 import { settle } from '@/lib/settle'
+import { drawnStore } from '@/lib/drawn-store'
 
 const inr = (p: number) => formatInr(paise(p))
 const asText = (page: PolicyPage, f: ShopFacts) =>
@@ -41,7 +42,7 @@ export function PolicyPages({ facts, overrides, selected, onSelect, pagesDirty, 
   const [pending, start] = useTransition()
 
   const save = (page: PolicyPage, body: string | null) => start(async () => {
-    const r = await savePolicyText(page, body)
+    const r = await savePolicyText(drawnStore(), page, body)
     // A refusal is a toast: "Follow my settings again" has no editor open to hold a line (§ Feedback 1). One opened
     // before handover is refused in the owner-only words, with Reload (PP1 screen 6); what was typed stays until then.
     if (!r.ok) { toast.error(r.error, r.locked ? { sub: OWNER_ONLY_WORDS.nothingChanged, action: { label: 'Reload', run: () => window.location.reload() } } : undefined); return }

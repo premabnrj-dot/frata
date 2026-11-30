@@ -17,6 +17,7 @@ import { deleteBarAction, endBarAction, saveBarAction, undoContentAction } from 
 import { LinkSelect, type Target } from './link-select'
 import { refused } from './refused'
 import { settle } from '@/lib/settle'
+import { drawnStore } from '@/lib/drawn-store'
 // Closed until an edit is asked for: loaded then, so Content's first load stays inside its pin (O1·8).
 const Dialog = dynamic(() => import('@/components/ui/dialog').then((m) => m.Dialog))
 
@@ -46,7 +47,7 @@ export function Bars({ bars, offer, canSave, lock, targets }: { bars: BarRow[]; 
   const save = async () => {
     if (!edit) return
     setBusy(true); setError(null)
-    const r = await saveBarAction({ id: edit.id, version: edit.version, text: edit.text, link: edit.link, scheme: edit.scheme, startsAt: iso(edit.startsAt), endsAt: iso(edit.endsAt) })
+    const r = await saveBarAction(drawnStore(), { id: edit.id, version: edit.version, text: edit.text, link: edit.link, scheme: edit.scheme, startsAt: iso(edit.startsAt), endsAt: iso(edit.endsAt) })
     setBusy(false)
     if (!r.ok) { setError({ text: r.error, field: r.field }); return }
     setEdit(null)

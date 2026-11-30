@@ -23,6 +23,7 @@ import Link from 'next/link'
 import type { PreviewKey } from '@/lib/queries/storefront-api'
 import type { Target } from './link-select'
 import { settle } from '@/lib/settle'
+import { drawnStore } from '@/lib/drawn-store'
 // Closed until an edit is asked for: loaded then, so Content's first load stays inside its pin (O1·8).
 const Dialog = dynamic(() => import('@/components/ui/dialog').then((m) => m.Dialog))
 
@@ -52,7 +53,7 @@ export function Pages({ pages, canSave, lock, ctx, templates, preview = null }: 
   const save = async () => {
     if (!edit) return
     setBusy(true); setError(null)
-    const r = await savePageAction({ id: edit.id, version: edit.version, draft: edit.draft })
+    const r = await savePageAction(drawnStore(), { id: edit.id, version: edit.version, draft: edit.draft })
     setBusy(false)
     if (!r.ok) { setError({ text: r.error, field: r.field }); return }
     setEdit(null)
@@ -62,7 +63,7 @@ export function Pages({ pages, canSave, lock, ctx, templates, preview = null }: 
   const add = async () => {
     if (!adding) return
     setBusy(true); setError(null)
-    const r = await addPageAction({ title: adding.title, handle: adding.handle })
+    const r = await addPageAction(drawnStore(), { title: adding.title, handle: adding.handle })
     setBusy(false)
     if (!r.ok) { setError({ text: r.error, field: r.field }); return }
     setAdding(null)

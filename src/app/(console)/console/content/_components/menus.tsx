@@ -18,6 +18,7 @@ import { saveMenuAction, undoContentAction } from '../actions'
 import { LinkSelect, type Target } from './link-select'
 import { refused } from './refused'
 import { settle } from '@/lib/settle'
+import { drawnStore } from '@/lib/drawn-store'
 // Closed until an edit is asked for: loaded then, so Content's first load stays inside its pin (O1·8).
 const Dialog = dynamic(() => import('@/components/ui/dialog').then((m) => m.Dialog))
 
@@ -92,7 +93,7 @@ function OneMenu({ which, one, canSave, lock, targets, rowLimit }: { which: Menu
 
   const save = async () => {
     setBusy(true)
-    const r = await saveMenuAction({ key: which, version: one.version, items })
+    const r = await saveMenuAction(drawnStore(), { key: which, version: one.version, items })
     setBusy(false)
     if (!r.ok) { refused(toast, router.refresh, r.error, () => void save(), name.toLowerCase()); return }
     setBase(items); setCount(0)
