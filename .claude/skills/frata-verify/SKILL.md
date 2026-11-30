@@ -2,10 +2,10 @@
 name: frata-verify
 description: Use before saying a Frata change works - to run the gates, typecheck, tests and production build, run the end-to-end browser flows (npm run e2e), check a mockup, prove tenant isolation on a real Postgres, run the built app locally against that database with storefront and console Host headers, and exercise webhooks and cron with curl.
 metadata:
-  version: 1.16.1
+  version: 1.17.0
   owner: owner
-  verified: 2026-11-23
-  covers: ["scripts/verify/**", "e2e/run.mjs", "e2e/stack.mjs", "scripts/check-mockup.mjs"]
+  verified: 2026-11-30
+  covers: ["scripts/verify/**", "e2e/run.mjs", "e2e/stack.mjs", "e2e/speed/**", "scripts/check-speed.mjs", "scripts/check-mockup.mjs"]
 ---
 
 # Frata verify
@@ -177,6 +177,28 @@ stock taken once), a price change mid-checkout, a double submit. Then
 5. Compare every number with `frata-architecture` § Speed. EXPLAIN ANALYZE each
    query the change adds.
 6. Write the numbers in the commit or the spec.
+
+**`npm run speed` — the same proof on the e2e stack, repeatable (speed plan 0·6, 2026-11-30).** It boots the stack on its
+own Postgres (`E2E_PORT_OFFSET` honoured; `--no-build` reuses the build), loads `e2e/fixtures/speed-scale.sql` (Kesar
+Studio at 5,000 orders, 600 products, 60 other shops; no randomness, the same rows every run), turns on `log_statement=all`
+and measures, per main Console, Admin and partner page (one warm document request, three times) and per key action
+(confirm an order, a settings save, an Admin notice, a partner billing save): statements, tenant transactions (BEGINs),
+Auth-server calls (the fake auth's `authCalls()`) and server time; per click, click → first visible change and click →
+content (`[data-page-ready]`, never `[data-loading]`); and the shop at 390 px, 4× CPU, Slow 4G: LCP, add to bag
+(`frrata:add-to-bag`), the checkout tap, pay (`frrata:pay`). It writes `e2e/.out/speed.json` and a table, and
+`e2e/.out/speed-breakdown.json` (per page: `pre` = request → first statement, each transaction by kind
+access | admin | data with its start and ms, `between` = app time, `tail` = last statement → answer; the file Admin ›
+Speed's side panel reads). Flags: `--quick` (pages and actions only), `--only=pages,clicks,actions,shop`,
+`--write-pins`. Needs the machine's own Postgres 16 and `su postgres` (never `E2E_ADMIN_URL`: it reads the server's log
+file), so CI's service container cannot run it yet.
+
+**`check:speed` holds the deterministic numbers.** `scripts/check-speed.mjs` compares each page's and action's statements,
+transactions and Auth calls with `scripts/speed-pins.json` and fails on any above its pin, any measured row without a pin
+and any pinned row not measured. Times are reported, never gated. It is not in `npm run gates` (it needs the stack):
+`npm run speed` runs it at its end (exit 1 on a failure) and `npm run check:speed` re-judges the last
+`e2e/.out/speed.json`. Run `npm run speed` before saying a change that touches a page's reads, an action or sign-in does
+not add statements; lower a pin with `--write-pins` in the commit that lowers the number, never raise one to go green.
+Proven the way every gate is: plant one extra statement in a page and watch it fail.
 
 ## Header and cookie proof — before claiming a security fix
 

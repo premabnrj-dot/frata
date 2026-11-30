@@ -17,6 +17,14 @@ reached as `kesar-studio.frata.test` through Chromium's host resolver. `E2E_PORT
 beside the first: every port + n, Postgres in `/var/tmp/frata-e2e-<n>` (a worktree, or `npm run speed` beside `npm run e2e`). It never
 touches Supabase; the app's database password is made up per run.
 
+**`npm run speed`** (`e2e/speed/`, speed plan 0·6) boots the same stack on its own Postgres, loads `fixtures/speed-scale.sql`
+(5,000 orders, 600 products, 60 other shops) and measures statements, tenant transactions, Auth calls and times per page,
+click and key action, and the shop's marks at 390 px / 4× CPU / Slow 4G. It writes `.out/speed.json`,
+`.out/speed-breakdown.json` (per page: pre, each transaction by kind, between, tail; Admin › Speed's side panel reads
+`docs/research/2026-11-29-speed/lab-pages.json`, written beside it) and runs `check:speed` against
+`scripts/speed-pins.json`. Not part of `npm run e2e`: it reads Postgres's statement log, so it needs its own server
+(`frata-verify` § Speed proof).
+
 **A flow** is `e2e/flows/NN-name.mjs` exporting `{ name, run(t) }`. `t.step(name,
 fn)` runs one step; assert with `node:assert`; a failed step ends its flow.
 `t.db` is a superuser handle on the throwaway database for setting up and
