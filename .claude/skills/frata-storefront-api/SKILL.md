@@ -2,7 +2,7 @@
 name: frata-storefront-api
 description: Use when adding or changing anything the Storefront API answers (api.frrata.shop, src/app/api/storefront, src/lib/storefront-api, src/domains/storefront-api), a storefront key, a module's API resource, the API host's routing, caching or firewall, or a field a partner's website reads - to keep the one door, the two trees, closed schemas, no merchant cost, additive versions and purges by tag.
 metadata:
-  version: 2.9.0
+  version: 2.9.1
   owner: owner
   verified: 2026-11-30
   decisions: [ADR-0002, ADR-0003, ADR-0014, ADR-0018]
@@ -36,7 +36,7 @@ on Frrata's host (ADR-0014). Spec `docs/specs/2026-11-11-storefront-api.md`; pla
    `missing: [header]`, so it never reaches a cached route (`host.test.ts`). `tree: 'header'`, dynamic, `private,
    no-store`, `Vary: Frrata-Key`, **no CORS header at all** (read from a server only), the key looked up uncached
    (`storefrontKeyNow`), limited per key (`apiTestKey`), drafts included (`resources.ts`: the one raw draft catalogue per
-   store, `draftCatalogue`, 15 s, catalogue tags; pages and FAQ as they stand, hidden ones too). Minted ONLY by
+   store, `draftCatalogue`, 15 s, catalogue tags plus `shop:<t>:drafts`, which a draft or cost-only product save purges; pages and FAQ as they stand, hidden ones too). Minted ONLY by
    `mintBuildKey` (`src/lib/storefront-api/build-keys.ts`, inside the store's tenant transaction, `api.manage`, audited,
    `apiBuildKeyShop` checked first by `buildKeyLimitOk`, outside the transaction, at most 50 live a store), deleted daily once ended (`app_delete_ended_build_keys`, the daily cron).
    The starter sends the header only with `FRRATA_KEY_MODE=header`.
