@@ -56,12 +56,12 @@ Rules:
 - `cache()`d functions take no array or object argument; `cache` keys on
   identity, so `requireMember(CAN_BUILD)` misses the layout's entry (P7).
 - A shopper's write invalidates the narrowest tag it can: the product, not
-  the shop. **A sell-out purges the product's own tag; the catalogue only when a card changed** (speed 2·4,
-  `src/lib/queries/sold-out.ts` `refreshSold`, after the reply): one read after the commit says whether the product still
-  has a piece (stock − held − owed > 0, `cardTag`'s rule); a size gone while another remains leaves every list cached.
-  The Storefront API's size + in-stock filter reads that size as in stock until the product's next catalogue purge or
-  its hour (accepted with 2·4, as any stock change short of a sell-out already is). An offer used up purges the
-  catalogue as before. A sell-out's catalogue purge runs at most once per shop per 30 s across every instance (`refreshSoldOut`,
+  the shop. **A sale purges by what it changed** (speed 2·4, `src/lib/queries/sold-out.ts` `refreshSold`, after the
+  reply; one read after the commit gives each touched variant's stock − held − owed): a variant left at "Only N left"
+  (≤ `LOW_STOCK_AT`) or none purges its product's own tag; a variant with NONE left also purges the catalogue, because
+  the Storefront API's size + in-stock filter and its in-stock counts read the catalogue (api-contract review of 2·4: a
+  size purged only by product tag read "in stock" for up to an hour). A sale above the low count purges nothing (the
+  API card's `left` waits for the next catalogue purge or its hour). An offer used up purges the catalogue. A sell-out's catalogue purge runs at most once per shop per 30 s across every instance (`refreshSoldOut`,
   limiter `soldOutPurge`); one inside a purged window queues ONE trailing purge at its end (`soldOutTrail`, in
   `after()`), never dropped. A sell-out is the last piece by stock OR hold (stock − held − owed), and an offer an order
   uses up (`usedUp`) purges the same way: the bar (`shopAnnouncement`) is tagged catalogue with the showcase. So do a
@@ -81,8 +81,11 @@ Rules:
   placement read (`startPayment(…, known)`): one transaction after the call, none before.
   **Limits behind a carrier NAT** (2·7; security review M6): the network (IPv4 address or IPv6 /64) stays the ceiling,
   raised; inside it each bag has its own bucket, by a token the server issued and signed (`src/lib/http/bag-token.ts`,
-  host-only cookie), counted only once its network was within, so minting tokens never lifts the ceiling. The limiter's
-  1 % sweep runs after the reply.
+  host-only cookie), counted only once its network was within, so minting tokens never lifts the ceiling. A client that
+  sends no token gets the network's whole raised ceiling (a known choice, security review of 2·5 L1: the phone's limit
+  still holds placements). Placing also counts an IPv6 /48, given back on every try that writes no order, so a few
+  /64s' failing tries never lock out a carrier's /48 (review M1); the quote has no /48 (it writes nothing). A route on
+  `shopBody` counts its own limits with `withinLimits` (`check:actions`). The limiter's 1 % sweep runs after the reply.
   Everything else that takes stock shares the slots and the wait (`takeSlot`): a payment landing, a switch to pay on
   delivery, a retried payment (`src/lib/orders/payment.ts`). A captured payment is recorded FIRST where nothing waits
   (a Razorpay-shaped `webhook_events` row; storing a capture keeps the order's hold ≥ 15 min while it still runs),

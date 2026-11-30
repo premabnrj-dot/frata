@@ -32,7 +32,9 @@ export async function POST(request: Request) {
   if (!address.success) return reply({ error: 'Some details need a look.', fields: addressErrors(address.error) }, 400)
   // Every limit of a try in ONE statement (speed 2·5: four writes, one round trip after another), all failing closed (a
   // fake-COD script must not slip through a database hiccup). In order, each counted only once those it names were within:
-  // - the network (its /48 and the shopper's bag inside it: shop-api networkCounts), every try;
+  // - the network (its /48 and the shopper's bag inside it: shop-api networkCounts), every try — except the /48, given
+  //   back on every outcome that writes no order, so failing tries from a few /64s never lock out a carrier's whole /48
+  //   (security review of 2·5, M1); the /64 stays every try's, fail closed;
   // - the phone, whose limit counts ORDERS (shopper batch 2026-11-12): a try is counted here, before placement, so two at
   //   once can't both slip under it, and given back below unless it wrote a new order — a "changed" (409), a refusal, a
   //   busy (503), a network retry that found its order, a failure;
@@ -46,9 +48,11 @@ export async function POST(request: Request) {
   const inbox = address.data.email ? inboxLimitKey(address.data.email) : null
   const mail: Count[] = inbox ? [{ limit: LIMITS.orderEmailShop, subject: `${r.tenantId}:${inbox}`, when: behind }, { limit: LIMITS.orderEmailGlobal, subject: inbox, when: [...behind, net.length + 1] }] : []
   const within = await withinLimits([...net, phone, ...mail], counted, true)
-  if (within.slice(0, net.length).some((w) => w !== true)) return reply({ error: TOO_MANY }, 429)
+  // The /48 when it was counted: given back with whatever else a try that writes no order gives back.
+  const site = net.filter((c, i) => c.limit === LIMITS.placeOrderSite && within[i] !== null)
+  if (within.slice(0, net.length).some((w) => w !== true)) { await uncountAll(site, counted); return reply({ error: TOO_MANY }, 429) }
   let settled = false
-  const giveBack = async (also: Count[] = []) => { const back = settled ? also : [phone, ...also]; settled = true; await uncountAll(back, counted) }
+  const giveBack = async (also: Count[] = []) => { const back = settled ? also : [phone, ...site, ...also]; settled = true; await uncountAll(back, counted) }
   if (within[net.length] !== true) {
     await giveBack()
     return reply({ error: 'Too many orders from this phone in the last hour. Message the shop on WhatsApp if you need help.' }, 429)
@@ -63,8 +67,8 @@ export async function POST(request: Request) {
     const out = await placeOrder(r.tenantId, { host: r.host, idempotencyKey: r.body.idempotencyKey, bag: r.body.bag, address: address.data, method: r.body.method, expectedTotal: r.body.expectedTotal, code, via: r.body.via, b2b: r.body.b2b ?? null, waOptIn: r.body.waOptIn === true, facts: { firstMethod: r.body.facts?.firstMethod ?? null, attribution, ekcode: r.body.facts?.ekcode ?? null }, session: await customerSessionToken() })
     const busy = out.kind === 'refused' && out.status === 503
     if (out.kind === 'placed' && out.fresh) settled = true // an order: the count stays, whatever happens below
-    // Busy (a flash drop) is not the shopper's doing: the network's tries are given back too, with the phone's.
-    else await giveBack(busy ? net.filter((_, i) => within[i] === true) : [])
+    // No new order: the phone's try and the /48's go back; busy (a flash drop, not the shopper's doing) the network's too.
+    else await giveBack(busy ? net.filter((c, i) => within[i] === true && c.limit !== LIMITS.placeOrderSite) : [])
     // A code that did not apply counts against the guess limit here as on /quote (one rule: codeTried).
     await codeTried(r.tenantId, r.ip, r.body.code, !code ? 'not_applied' : out.kind === 'changed' ? out.quote.offers.code : out.kind === 'placed' ? out.code ?? 'applied' : 'applied')
     if (out.kind === 'changed') return reply({ changed: true, quote: publicQuote(out.quote) }, 409)

@@ -41,16 +41,17 @@ export const LIMITS = {
   // Checkout (1C). Subjects are "<tenant>:<ip>" or "<tenant>:<phone>" (hashed with the action below). Mobile networks share IPs: generous per IP.
   // Speed 2·7 (M5; security review M6): a carrier NAT puts many shoppers behind one address, so a network's ceiling is 5×
   // what one bag gets. Inside it each bag (a token the server issued and signed: src/lib/http/bag-token.ts) has the old
-  // per-network number of its own, and an IPv6 /48 (one site's many /64s) a ceiling over all its networks. The network
-  // stays the ceiling: a token is counted only once its network was within, so a new token per try buys nothing past it.
-  // /api/shop/pincode shares the network bucket with the quote.
+  // per-network number of its own. The network stays the ceiling: a token is counted only once its network was within,
+  // so a new token per try buys nothing past it; a client that sends no token gets the network's whole ceiling (a known
+  // choice: the phone's limit still holds placements). No /48 bucket for the quote: it writes nothing, so a /48 could be
+  // locked out by a few /64s' failing tries (security review of 2·5, M1). /api/shop/pincode shares the network bucket.
   quoteIp: { action: 'shop_quote:ip', max: 1500, windowSeconds: 600 },
   quoteBag: { action: 'shop_quote:bag', max: 300, windowSeconds: 600 },
-  quoteSite: { action: 'shop_quote:site', max: 6000, windowSeconds: 600 },
   // Delivery Zones: the product page's PIN code check, apart from checkout's quote budget (security review L1).
   deliveryIp: { action: 'shop_delivery:ip', max: 120, windowSeconds: 600 },
   // Placing (fail closed), as the quote: a network's ceiling 4× the old 30 an hour for carrier NAT, each bag the old 30, a
-  // /48 600. The phone's 5 orders an hour (below) still bounds what any one number places.
+  // /48 600 — counted, and given back on every try that writes no order (so it counts orders, never a /48's failing
+  // tries). The phone's 5 orders an hour (below) still bounds what any one number places.
   placeOrderIp: { action: 'shop_place:ip', max: 120, windowSeconds: 3600 },
   placeOrderBag: { action: 'shop_place:bag', max: 30, windowSeconds: 3600 },
   placeOrderSite: { action: 'shop_place:site', max: 600, windowSeconds: 3600 },

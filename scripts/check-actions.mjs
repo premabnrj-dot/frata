@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Fails: a server action file or route handler that reaches no auth check (per exported action, comments ignored), and is not an entry point named below with the credential it checks; a public entry point that exports more than its EXACT_EXPORTS; a console, look-editor or look-preview page that does not call requireMember itself.
+// Fails: a server action file or route handler that reaches no auth check (per exported action, comments ignored), and is not an entry point named below with the credential it checks; a public entry point that exports more than its EXACT_EXPORTS; a route that calls shopBody( (no limit of its own) without withinLimits(; a console, look-editor or look-preview page that does not call requireMember itself.
 //
 // ⚠️ WHY. A server action is a public POST endpoint whether or not any page
 // imports it, and a page's sign-in check does not cover the actions on it
@@ -141,6 +141,8 @@ for (const file of walk('src')) {
     failures.push(...exactExportProblems(file, raw))
     continue
   }
+  // shopBody counts no limit itself: its route counts them, in one statement (security review of speed 2·5, L2).
+  if (/\bshopBody\(/.test(text) && !/\bwithinLimits\(/.test(text)) failures.push(`${file}  calls shopBody( but counts no limit — call withinLimits( with its network's buckets (shop-api networkCounts), or use shopRequest(`)
   if (!guards(text)) {
     failures.push(`${file}  ${isAction ? 'server actions' : 'route handler'} with no auth check — call ${CHOKEPOINTS.join(' / ')}, or list it in scripts/check-actions.mjs with the credential it checks`)
   } else if (isAction) {

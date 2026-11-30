@@ -11,8 +11,9 @@ export const maxDuration = 30
 const Body = z.object({ bag: Bag, pincode: z.string().regex(/^[1-9][0-9]{5}$/).optional(), code: Code.optional() })
 
 export async function POST(request: Request) {
-  // Per network, its /48 and the shopper's bag, one statement (speed 2·7; rate-limit.ts quoteIp).
-  const r = await shopRequest(request, Body, LIMITS.quoteIp, false, { site: LIMITS.quoteSite, bag: LIMITS.quoteBag })
+  // Per network and the shopper's bag inside it, one statement (speed 2·7; rate-limit.ts quoteIp). No /48 bucket: a quote
+  // writes nothing, so failing tries from a few /64s would lock out a carrier's whole /48 (security review of 2·5, M1).
+  const r = await shopRequest(request, Body, LIMITS.quoteIp, false, { bag: LIMITS.quoteBag })
   if (!r.ok) return r.response
   const now = new Date()
   const code = await codeToTry(r.tenantId, r.ip, r.body.code)

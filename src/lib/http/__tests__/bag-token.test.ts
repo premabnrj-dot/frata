@@ -28,13 +28,13 @@ describe('bag tokens', () => {
     expect(bagIdOf('shop-a', undefined)).toBeNull()
   })
   it('the bag counts only inside its network, and its /48 when it has one', () => {
-    const l = { network: LIMITS.quoteIp, site: LIMITS.quoteSite, bag: LIMITS.quoteBag }
-    expect(networkCounts('t', '203.0.113.9', null, l)).toEqual([{ limit: LIMITS.quoteIp, subject: 't:203.0.113.9' }])
-    expect(networkCounts('t', '203.0.113.9', 'b', l)).toEqual([{ limit: LIMITS.quoteIp, subject: 't:203.0.113.9' }, { limit: LIMITS.quoteBag, subject: 't:b', when: [0] }])
+    const l = { network: LIMITS.placeOrderIp, site: LIMITS.placeOrderSite, bag: LIMITS.placeOrderBag }
+    expect(networkCounts('t', '203.0.113.9', null, l)).toEqual([{ limit: LIMITS.placeOrderIp, subject: 't:203.0.113.9' }])
+    expect(networkCounts('t', '203.0.113.9', 'b', l)).toEqual([{ limit: LIMITS.placeOrderIp, subject: 't:203.0.113.9' }, { limit: LIMITS.placeOrderBag, subject: 't:b', when: [0] }])
     expect(networkCounts('t', '2401:4900:1c2a:7f00::/64', 'b', l)).toEqual([
-      { limit: LIMITS.quoteIp, subject: 't:2401:4900:1c2a:7f00::/64' },
-      { limit: LIMITS.quoteSite, subject: 't:2401:4900:1c2a::/48', when: [0] },
-      { limit: LIMITS.quoteBag, subject: 't:b', when: [0, 1] },
+      { limit: LIMITS.placeOrderIp, subject: 't:2401:4900:1c2a:7f00::/64' },
+      { limit: LIMITS.placeOrderSite, subject: 't:2401:4900:1c2a::/48', when: [0] },
+      { limit: LIMITS.placeOrderBag, subject: 't:b', when: [0, 1] },
     ])
   })
 })
