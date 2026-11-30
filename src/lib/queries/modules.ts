@@ -30,7 +30,7 @@ export async function moduleAccessIn(tx: Tx, tenantId: string, now: Date) {
  * Facts and access for one shop, read once a request whoever asks (speed review F10: keyed by the shop alone, not by
  * the caller's clock; src/lib/modules/facts.ts). `at`: the clock the first reader of the request decides with (a storefront
  * render's, the outbox's); later readers in the same request share that read. The console's shell read
- * (./shell.ts) fills the same entry from its own transaction.
+ * (consoleShell, ./shell.ts) fills the same entry from its own transaction.
  */
 export function shopModules(tenantId: string, at?: string): Promise<ShopModules> {
   const held = heldModules(tenantId)

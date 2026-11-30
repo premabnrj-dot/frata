@@ -135,13 +135,7 @@ export async function productCount(tenantId: string): Promise<number> {
   return row?.n ?? 0
 }
 
-/** A product's id from its handle (or an old handle, which the console then redirects). */
-/** Cached for one request: the page and its tab title both ask (impact review U·2a). */
-export const productIdByHandle = cache(async (tenantId: string, handle: string): Promise<{ id: string; handle: string; title: string } | null> => {
-  return withTenant(tenantId, (tx) => productByHandleIn(tx, tenantId, handle))
-})
-
-/** productIdByHandle inside the caller's transaction. */
+/** A product's id from its handle (or an old handle, which the console then redirects), inside the caller's transaction. */
 async function productByHandleIn(tx: Tx, tenantId: string, handle: string): Promise<{ id: string; handle: string; title: string } | null> {
   const [p] = await tx.select({ id: products.id, handle: products.handle, title: products.title }).from(products).where(and(eq(products.tenantId, tenantId), eq(products.handle, handle))).limit(1)
   if (p) return p
@@ -174,16 +168,9 @@ export async function productHandleById(tenantId: string, id: string): Promise<s
   return p?.handle ?? null
 }
 
-/** Everything the editor needs for one product, in one transaction; null if it is not this shop's. */
-/** The product editor's reads. `role`: the viewer's, for its cost of goods (`seesCosts`: owner 2026-11-08, hidden from
- * staff and from a partner after handover; not sent at all then). */
-export async function productForEdit(tenantId: string, productId: string, role: MemberRole) {
-  // The manifest source is read before the transaction (P4), for the stories/pairs offer check.
-  const src = await manifestsFor(tenantId)
-  return withTenant(tenantId, (tx) => productForEditIn(tx, tenantId, productId, role, src))
-}
-
-/** productForEdit inside the caller's transaction; `src`: the manifests, read before it. */
+/** Everything the editor needs for one product, inside the caller's transaction (productEditorFor's); null if it is not
+ *  this shop's. `role`: the viewer's, for its cost of goods (`seesCosts`: owner 2026-11-08, hidden from staff and from a
+ *  partner after handover; not sent at all then). `src`: the manifests, read before the transaction (P4). */
 async function productForEditIn(tx: Tx, tenantId: string, productId: string, role: MemberRole, src: Awaited<ReturnType<typeof manifestsFor>>) {
   {
     const [product] = await tx.select().from(products).where(and(eq(products.tenantId, tenantId), eq(products.id, productId))).limit(1)

@@ -4,7 +4,8 @@ import { GST_BPS, type Bill, type PlanRow } from '@/domains/billing/bill'
 import { daysUntil, lastDay, mayExtend, pausesAt, trialEndsAt, trialState, type TrialState } from '@/domains/plans/trial'
 import { cache } from 'react'
 import { orders } from '@/lib/db/schema-orders'
-import { consoleShell } from './trial-pause'
+import { consoleShell } from './shell'
+import { trialFactsIn } from '@/lib/billing/trial-facts'
 import { applyBps, paise, type Paise } from '@/domains/money/paise'
 import { currentPlan, monthlyPrice } from '@/domains/plans/entitlements'
 import { gstinState } from '@/domains/tax/gst'
@@ -227,16 +228,18 @@ async function bannerIn(tx: Tx, tenantId: string) {
 /**
  * The money the console's shell shows owners and admins, in ONE transaction a request (speed plan 1·7b; the billing
  * banner, the trial line and Settings' plan row took one each): the banner's due invoice, the plan in force, and when
- * the shop is on a trial (the shell's one read of shop_trials, ./trial-pause.ts) the delivered count the trial line needs.
+ * the shop is on a trial (the shell's one read of shop_trials, ./shell.ts) the delivered count the trial line needs.
  * Callers check CAN_MANAGE first.
  */
 const ownerBills = cache(async (tenantId: string) => {
-  const { trial } = await consoleShell(tenantId, true)
+  // The shell's trial facts; if the shell's read failed, read them here (the banner and the trial line never fail with it).
+  const shell = await consoleShell(tenantId, true).then((s) => s.trial, () => undefined)
   return withTenant(tenantId, async (tx) => {
     const [banner, plan] = await Promise.all([bannerIn(tx, tenantId), planNowIn(tx, tenantId)])
-    if (!trial) return { banner, plan, delivered: 0 }
+    const trial = shell === undefined ? await trialFactsIn(tx, tenantId) : shell
+    if (!trial) return { banner, plan, trial, delivered: 0 }
     const [d] = await tx.select({ n: sql<number>`count(*)::int` }).from(orders).where(and(eq(orders.tenantId, tenantId), isNotNull(orders.deliveredAt), sql`${orders.rtoInitiatedAt} is null and ${orders.rtoDeliveredAt} is null`))
-    return { banner, plan, delivered: d?.n ?? 0 }
+    return { banner, plan, trial, delivered: d?.n ?? 0 }
   })
 })
 
@@ -246,9 +249,8 @@ export type ShopTrial = { state: TrialState; lastDay: Date; pausesAt: Date; days
 
 export async function shopTrial(m: Pick<Membership, 'tenantId' | 'role'>, now: Date = new Date()): Promise<ShopTrial | null> {
   if (!(CAN_MANAGE as readonly string[]).includes(m.role)) return null
-  const { trial: f } = await consoleShell(m.tenantId, true)
+  const { trial: f, plan, delivered } = await ownerBills(m.tenantId)
   if (!f) return null
-  const { plan, delivered } = await ownerBills(m.tenantId)
   const t = f.facts
   const money = { mandateActive: !!f.mandateAt && !f.revokedAt, exposedAt: f.exposedAt }
   const endsAt = trialEndsAt(t)
