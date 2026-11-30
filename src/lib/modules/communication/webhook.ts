@@ -26,7 +26,9 @@ export async function storeWebhook(body: unknown): Promise<string[]> {
     // An item past Meta's 7 days of retries is never stored: its key may be pruned already (src/domains/infra/replay.ts).
     // Its time: the entry's, or the message's or status's own (unix seconds, as a string).
     const v = item.value as { message?: { timestamp?: unknown }; status?: { timestamp?: unknown } }
-    const own = Number(v.message?.timestamp ?? v.status?.timestamp)
+    // A status with no timestamp carries '' (splitWebhook's str()): no time, never Number('') = 0, which reads as 1970.
+    const ts = v.message?.timestamp ?? v.status?.timestamp
+    const own = ts === '' || ts === null || ts === undefined ? NaN : Number(ts)
     if (tooOld(item.at ?? (Number.isFinite(own) ? own : null), Date.now())) continue
     // An item with no id of its own (an account or quality update, a history page) is keyed by a digest of its
     // value and the entry's time: Meta's retry collapses; the same event sent again later is a new row.

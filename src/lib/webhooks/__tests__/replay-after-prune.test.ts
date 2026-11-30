@@ -60,6 +60,11 @@ describe('Meta: an item past its retries is never stored', () => {
     await storeWebhook(body(s(now), String(s(now))))
     expect(stored).toHaveLength(2)
   })
+  it('no time anywhere is no time, not 1970: the status is stored (e2e 46-messages)', async () => {
+    const { storeWebhook } = await import('@/lib/modules/communication/webhook')
+    await storeWebhook(body(undefined, ''))
+    expect(stored.filter((t) => String(t).includes('status'))).toHaveLength(1)
+  })
 })
 
 describe('Mux: the signature itself carries its time (5 minutes)', () => {
