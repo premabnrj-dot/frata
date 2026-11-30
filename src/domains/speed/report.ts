@@ -38,9 +38,14 @@ export type PerfBatch = { s: SignedInSurface; dep: string; e: PerfRow[] }
  */
 export function toPerfRows(report: Report, surface: SignedInSurface): PerfRow[] {
   const out: PerfRow[] = []
+  const seen = new Set<string>()
   for (const e of report.e) {
     const hit = routeOf(e.p)
     if (!hit || hit.surface !== surface) continue
+    // A landing has one TTFB, FCP, LCP and CLS, and a page one INP per report: a repeat is dropped, never counted twice
+    // (security review of lane M, M1). nav is one per navigation, so it may repeat.
+    const once = e.m === 'inp' ? `inp|${hit.route}` : e.m === 'nav' ? null : e.m
+    if (once) { if (seen.has(once)) continue; seen.add(once) }
     out.push({ r: hit.route, m: e.m, v: Math.round(Math.min(CLAMP[e.m], e.v)) })
   }
   return out

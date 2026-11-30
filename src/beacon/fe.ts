@@ -85,7 +85,7 @@ if (W.top === W.self && !W.__fe && !location.pathname.startsWith('/console')) {
       try { new PerformanceObserver((l) => l.getEntries().forEach(f)).observe({ type, buffered: true, ...more }) } catch { /* not supported */ }
     }
     // An undefined pid is left out by JSON.stringify.
-    const vital = (m: string, v: number, p: string, pid?: string) => push({ k: 'web_vital', m, v: Math.min(600000, Math.round(v)), p, pid: pid! })
+    const vital = (m: string, v: number, p: string, pid?: string) => push({ k: 'web_vital', m, v: Math.min(600000, Math.round(v)), p: p.slice(0, 200), pid: pid! })
     obs('largest-contentful-paint', (e) => { lcp = e.startTime })
     obs('layout-shift', (e) => {
       if (e.hadRecentInput) return

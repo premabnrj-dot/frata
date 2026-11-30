@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { bySurface, type RouteRollup, type ShopRollup } from '@/domains/speed/rollups'
 import { statementDeltas, type StatementCounter, type StatementDelta } from '@/domains/speed/statements'
 import { PERF_METRICS, SURFACES, TARGET_WINDOW_DAYS } from '@/domains/speed/targets'
-import { breaches, type Breach } from '@/domains/speed/verdict'
+import { breaches, surfaceVerdicts, type Breach, type SurfaceVerdict } from '@/domains/speed/verdict'
 import { vercelSpeedOf, type VercelSpeedData } from '@/domains/speed/vercel'
 import { istDayKey } from '@/domains/time/day'
 import type { StaffOk } from '@/lib/auth/require-staff'
@@ -37,7 +37,11 @@ import { errName } from '@/lib/log'
 //                                                       index hit) and the statements' last hour, from the two newest
 //                                                       snapshots (resets counted whole).
 //   probeHistory(staff, hours?)          → ProbeRun[]    the synthetic probe's runs, newest first.
-//   speedBreaches(staff, now)            → Breach[]      browser targets missed over the window (Admin › Today's source).
+//   speedVerdicts(staff, now)            → SpeedVerdicts every browser target × surface over the window, each with its
+//                                                       counts: events (n), stores judged and the busiest store's share.
+//                                                       Console and the store websites are judged on the MEDIAN of stores'
+//                                                       own numbers (security review of lane M, M1); show n beside it.
+//   speedBreaches(staff, now)            → Breach[]      the same verdicts, missed only (Admin › Today's source).
 //
 // The cron (src/app/api/cron/infra/route.ts) calls snapshotDatabase, pullVercelSpeed and probeShops: reads only, each
 // deadlined, each writes one speed_snapshots row (drizzle/0197) and prunes rows past 35 days.
@@ -85,18 +89,30 @@ export const realUsers = cache(async (staff: StaffOk, from: string, to: string, 
   }
 })
 
+export type SpeedVerdicts =
+  | { ok: true; from: string; to: string; verdicts: SurfaceVerdict[] }
+  | { ok: false; why: 'not_connected' | 'unavailable' }
+
+/** Every browser target judged over the 28-day window, with its counts. */
+export async function speedVerdicts(staff: StaffOk, now: Date): Promise<SpeedVerdicts> {
+  const w = speedWindow(now)
+  const r = await realUsers(staff, w.from, w.to, false)
+  if (!r.ok) return r
+  return { ok: true, from: w.from, to: w.to, verdicts: surfaceVerdicts(bySurface(r.routes), r.shops) }
+}
+
 /** The last answer, kept 10 minutes per instance: the same for every staff member (no shop, no person in it), and Today's
  *  counts run on every Admin page, so a 28-day read is not one more connection per click. */
 let breachMemo: { until: number; value: Breach[] } | null = null
 
-/** Every browser target missed over the window, per surface. Not connected: none. Unreadable: throws, so Today says it
- *  couldn't check (never a silent 0). */
+/** Every browser target missed over the window, per surface, with its counts. Not connected: none. Unreadable: throws,
+ *  so Today says it couldn't check (never a silent 0). */
 export async function speedBreaches(staff: StaffOk, now: Date): Promise<Breach[]> {
   if (breachMemo && breachMemo.until > now.getTime()) return breachMemo.value
   const w = speedWindow(now)
   const r = await realUsers(staff, w.from, w.to, false)
   if (!r.ok) { if (r.why === 'not_connected') return []; throw new Error('speed: the visits database is unreadable') }
-  const value = breaches(bySurface(r.routes))
+  const value = breaches(bySurface(r.routes), r.shops)
   breachMemo = { until: now.getTime() + 10 * 60_000, value }
   return value
 }

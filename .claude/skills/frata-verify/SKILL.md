@@ -2,7 +2,7 @@
 name: frata-verify
 description: Use before saying a Frata change works - to run the gates, typecheck, tests and production build, run the end-to-end browser flows (npm run e2e), check a mockup, prove tenant isolation on a real Postgres, run the built app locally against that database with storefront and console Host headers, and exercise webhooks and cron with curl.
 metadata:
-  version: 1.16.0
+  version: 1.16.1
   owner: owner
   verified: 2026-11-23
   covers: ["scripts/verify/**", "e2e/run.mjs", "e2e/stack.mjs", "scripts/check-mockup.mjs"]
@@ -55,9 +55,14 @@ proof has 19 checks: RLS everywhere; exact grants; definers (frata_admin runs ex
 fold across midnight; retention. The main proof:
 no tenant → no rows; A sees only A; (13 checks, incl. support visits, invites, both roles' reach, no API-role EXECUTE on any app_* function; the setting ends with the transaction; A
 cannot write into B (orders, outbox); host and membership lookups; API roles
-denied; `frata_app` has no BYPASSRLS; § S0, Admin › Speed's one health definer and its snapshots table (staff only). Load
-`pg_stat_statements` (`shared_preload_libraries`, then `create extension … with schema extensions`) to exercise the
-statements part of `admin_db_health()` as production has it. Changed a policy? Also break it on purpose
+denied; `frata_app` has no BYPASSRLS; § S0, Admin › Speed's one health definer and its snapshots table (staff only). To
+exercise the statements part of `admin_db_health()` as production has it, load `pg_stat_statements` on a fresh database
+BEFORE `verify:tenancy` (the extension grants its two views to PUBLIC, which the proof refuses for `frata_builder`, so the
+setup revokes that, as Supabase's own grants should be checked to):
+`alter system set shared_preload_libraries = 'pg_stat_statements'`, restart, then in the new database
+`create schema if not exists extensions; create extension pg_stat_statements with schema extensions; revoke all on
+extensions.pg_stat_statements, extensions.pg_stat_statements_info from public;` (run 2026-11-30: both proofs pass).
+Changed a policy? Also break it on purpose
 (e.g. disable RLS on a table) and confirm the proof fails.
 
 ## Studio's agent — never the live API (V3a, 2026-11-23)

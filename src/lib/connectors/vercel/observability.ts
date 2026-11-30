@@ -27,7 +27,10 @@ export async function tooWide(deadline: number): Promise<boolean | null> {
   try {
     const r = await fetchWithTimeout(`${BASE}/v9/projects/${encodeURIComponent(VERCEL_PROJECT_ID)}/env?${team()}`, { headers: auth(), redirect: 'error', cache: 'no-store' }, Math.min(5_000, deadline - Date.now()))
     await r.body?.cancel()
-    return r.ok
+    // Only a clear answer decides (security review of lane M, L2): read = too wide; 401, 403, 404 = it can't read env.
+    // A 429 or 5xx says nothing about the token: stop and report, never go ahead.
+    if (r.ok) return true
+    return r.status === 401 || r.status === 403 || r.status === 404 ? false : null
   } catch { return null }
 }
 

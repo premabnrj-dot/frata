@@ -20,6 +20,7 @@ describe.skipIf(!host)('/api/perf ingest (real visits database)', () => {
   beforeAll(async () => {
     process.env.ANALYTICS_DATABASE_URL = `postgres://frata_app:${process.env.INT_APP_PASSWORD ?? 'app'}@${host}/${dbName}`
     process.env.VERCEL_GIT_COMMIT_SHA = 'abcdef1234567890'
+    process.env.ANALYTICS_INGEST_ON = '1'
     const postgres = (await import('postgres')).default
     owner = postgres(`postgres://postgres@${host}/${dbName}`, { max: 1, onnotice: () => {} })
     await owner.unsafe(`alter role frata_app password '${process.env.INT_APP_PASSWORD ?? 'app'}'`)
@@ -68,5 +69,15 @@ describe.skipIf(!host)('/api/perf ingest (real visits database)', () => {
 
   it('answers 401 to someone signed in nowhere the report touches', async () => {
     expect((await ingestReport(post({ e: [{ p: '/partner', m: 'nav', v: 1 }] }), async () => null)).status).toBe(401)
+  })
+
+  it('counts a person\'s ENTRIES a minute, not their requests (security review of lane M, M1)', async () => {
+    const one = async () => ({ tenantId: A, userId: 'u-cap' })
+    const report = { e: Array.from({ length: 25 }, (_, i) => ({ p: '/console/orders', m: 'nav', v: 100 + i })) }
+    expect((await ingestReport(post(report), one)).status).toBe(204)
+    expect((await ingestReport(post(report), one)).status).toBe(204)
+    expect((await ingestReport(post(report), one)).status).toBe(429) // 75 > 60
+    expect((await ingestReport(post({ e: [{ p: '/console', m: 'nav', v: 1 }] }), one)).status).toBe(204) // 51 ≤ 60
+    await settle()
   })
 })

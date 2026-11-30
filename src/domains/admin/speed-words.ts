@@ -16,6 +16,15 @@ export function speedNumber(v: number, unit: Target['unit']): string {
   return v < 1000 ? `${Math.round(v)} ms` : `${(v / 1000).toFixed(1)} s`
 }
 
+/** The numbers behind a verdict: how many events, and from how many stores when it is the median of stores. */
+export function countWords(b: Pick<Breach, 'n' | 'shops' | 'topShare' | 'basis' | 'verdict'>): string {
+  const n = b.n ?? b.verdict.n
+  const events = `${n.toLocaleString('en-IN')} ${n === 1 ? 'event' : 'events'}`
+  if (b.basis !== 'median_of_shops' || b.shops === null || b.shops === undefined) return events
+  const top = b.topShare ? `, the busiest ${Math.round(b.topShare * 100)}%` : ''
+  return `${events} from ${b.shops} ${b.shops === 1 ? 'store' : 'stores'}${top}`
+}
+
 /** A missed target, as one Today line: "Console: click to the new page’s content is 1.4 s (target 500 ms)". */
 export function breachWords(b: Breach): { title: string; line: string } {
   const t = b.target, v = b.verdict
@@ -23,6 +32,6 @@ export function breachWords(b: Breach): { title: string; line: string } {
   const p75 = v.p75 === null ? '' : ` is ${speedNumber(v.p75, t.unit)}`
   return {
     title: `${SURFACE_NAMES[b.surface]}: ${measure}${p75} (target ${speedNumber(t.good, t.unit)})`,
-    line: `${Math.floor((v.inside ?? 0) * 100)}% inside ${speedNumber(t.limit, t.unit)} · last 28 days`,
+    line: `${Math.floor((v.inside ?? 0) * 100)}% inside ${speedNumber(t.limit, t.unit)} · ${countWords(b)} · last 28 days`,
   }
 }

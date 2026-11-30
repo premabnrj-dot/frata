@@ -510,4 +510,21 @@ begin
   if perf_maintain() <> 0 then raise exception 'FAIL: perf maintenance is not idempotent'; end if;
 end $$;
 
-\echo 'analytics tenancy proof — all 19 checks passed'
+-- 18. One shop can't steer the shared numbers (security review of lane M, M1; 0008): 40 rows from one shop in one hour
+-- add 25 to the cross-shop hour and all 40 to the shop's own day; Admin's 40 (the nil shop) all count.
+do $$
+declare today date := (now() at time zone 'Asia/Kolkata')::date; s uuid := '66666666-6666-6666-6666-666666666666';
+begin
+  delete from perf_events;
+  insert into perf_events (tenant_id, day, at, surface, route, metric, value)
+  select s, today, now() - interval '2 minutes' + g * interval '1 millisecond', 'console', '/console/cap', 'nav', 300 from generate_series(1, 40) g;
+  insert into perf_events (tenant_id, day, at, surface, route, metric, value)
+  select '00000000-0000-0000-0000-000000000000', today, now() - interval '2 minutes' + g * interval '1 millisecond', 'admin', '/admin/cap', 'nav', 300 from generate_series(1, 40) g;
+  update perf_fold_state set through = now() - interval '3 minutes';
+  if perf_fold() <> 80 then raise exception 'FAIL: the capped fold did not take its 80 rows'; end if;
+  if (select sum(n) from perf_hourly where route = '/console/cap') <> 25 then raise exception 'FAIL: one shop added % rows to a shared hour, not 25', (select sum(n) from perf_hourly where route = '/console/cap'); end if;
+  if (select n from perf_tenant_daily where tenant_id = s and metric = 'nav') <> 40 then raise exception 'FAIL: the shop''s own day lost rows to the cap'; end if;
+  if (select sum(n) from perf_hourly where route = '/admin/cap') <> 40 then raise exception 'FAIL: Frrata''s own rows were capped'; end if;
+end $$;
+
+\echo 'analytics tenancy proof — all 20 checks passed'

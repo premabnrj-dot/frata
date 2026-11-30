@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { breachWords } from '@/domains/admin/speed-words'
+import { breachWords, countWords } from '@/domains/admin/speed-words'
 import { sourceOf, sourcesFor } from '@/domains/admin/today'
 import { BeaconZ, toBatch } from '@/domains/analytics/event'
 import { byDeployment, byPeriod, byRoute, bySurface } from '../rollups'
@@ -13,7 +13,7 @@ import { APP_ROUTES, routeOf, shopRouteOf } from '../routes'
 import { SAMPLE, SHOP_SAMPLE } from '../sampling'
 import { statementDeltas } from '../statements'
 import { TARGETS, targetOf } from '../targets'
-import { breaches, verdictOf } from '../verdict'
+import { breaches, surfaceVerdicts, verdictOf } from '../verdict'
 
 /** A deterministic stream of values (a log-normal-ish page time around `mid` ms). */
 function values(n: number, mid: number, seed: number): number[] {
@@ -231,6 +231,42 @@ describe('Admin › Today — a missed target is a source', () => {
   })
   it('says the surface, the measure, its p75 and the target', () => {
     const [b] = breaches([{ surface: 'shop', metric: 'lcp', buckets: histogramOf(Array(40).fill(3500)) }])
-    expect(breachWords(b!)).toEqual({ title: 'Store websites: LCP is 3.3 s (target 2.0 s)', line: '0% inside 2.5 s · last 28 days' })
+    expect(breachWords(b!)).toEqual({ title: 'Store websites: LCP is 3.3 s (target 2.0 s)', line: '0% inside 2.5 s · 40 events · last 28 days' })
+  })
+})
+
+describe('one store can\'t steer every store\'s verdict (security review of lane M, M1)', () => {
+  const nav = (tenantId: string, values: number[]) => ({ tenantId, surface: 'console' as const, metric: 'nav' as const, buckets: histogramOf(values) })
+  const fast = ['a', 'b', 'c', 'd'].map((t) => nav(t, Array(30).fill(300)))
+  const flood = nav('x', Array(5000).fill(10_000))
+  it('judges Console on the median of stores: a flood from one store doesn\'t miss the target', () => {
+    const pooled = [{ surface: 'console' as const, metric: 'nav' as const, buckets: [fast, flood].flat().reduce<number[]>((a, r) => a.map((x, i) => x + r.buckets[i]!), Array(64).fill(0)) }]
+    expect(breaches(pooled).some((b) => b.surface === 'console' && b.targetId === 'nav')).toBe(true) // pooled: steered
+    const v = surfaceVerdicts(pooled, [...fast, flood]).find((x) => x.surface === 'console' && x.targetId === 'nav')!
+    expect(v.basis).toBe('median_of_shops')
+    expect(v.verdict.state).toBe('met')
+    expect(v.n).toBe(5120)
+    expect(v.shops).toBe(5)
+    expect(v.topShare).toBeCloseTo(5000 / 5120)
+    expect(breaches(pooled, [...fast, flood]).some((b) => b.surface === 'console')).toBe(false)
+  })
+  it('a flood can\'t hide a real slowdown either: the median follows most stores', () => {
+    const slow = ['a', 'b', 'c'].map((t) => nav(t, Array(30).fill(1500)))
+    const quick = nav('x', Array(5000).fill(50))
+    const [b] = breaches([], [...slow, quick])
+    expect(b?.targetId).toBe('nav')
+    expect(countWords(b!)).toBe('5,090 events from 4 stores, the busiest 98%')
+  })
+  it('keeps Admin and the partner workspace pooled, with their count', () => {
+    const v = surfaceVerdicts([{ surface: 'admin', metric: 'nav', buckets: histogramOf(Array(25).fill(200)) }], [])
+    expect(v).toEqual([expect.objectContaining({ surface: 'admin', targetId: 'nav', basis: 'pooled', n: 25, shops: null, topShare: null })])
+  })
+  it('takes a landing\'s numbers once a report, and each page\'s INP once', () => {
+    const r = ReportZ.parse({ e: [{ p: '/console', m: 'lcp', v: 1 }, { p: '/console', m: 'lcp', v: 2 }, { p: '/console', m: 'inp', v: 3 }, { p: '/console', m: 'inp', v: 4 },
+      { p: '/console/orders', m: 'inp', v: 5 }, { p: '/console/orders', m: 'nav', v: 6 }, { p: '/console/orders', m: 'nav', v: 7 }] })
+    expect(toPerfRows(r, 'console').map((x) => `${x.m}:${x.v}`)).toEqual(['lcp:1', 'inp:3', 'inp:5', 'nav:6', 'nav:7'])
+  })
+  it('the beacon cuts every path it sends to 200 characters', () => {
+    expect(readFileSync('public/fe.js', 'utf8').match(/\.slice\(0,200\)/g)?.length).toBeGreaterThanOrEqual(2)
   })
 })

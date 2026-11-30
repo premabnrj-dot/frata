@@ -253,8 +253,10 @@ Don't give `frata_admin` a password until A2·5 needs it.
 5. On a phone, open a shop in Chrome, in Safari and from Instagram, leave each tab, then ask an agent to check the
    events arrived.
 
-**E. Admin › Speed (speed plan 2026-11-29 SP·0)**, after the code that reads them is on `main`:
-1. Paste migrations 0006–0007: `FROM=0006 node scripts/ops/analytics-paste.mjs` into the SQL editor. The cron jobs
+**E. Admin › Speed (speed plan 2026-11-29 SP·0).** Step 1 goes BEFORE the code that sends the new numbers reaches
+`main`: until 0006 is in, a phone's beacon carrying TTFB, FCP or the bag and pay times breaks the events table's metric
+check, and that visit's whole beacon is lost (security review of lane M, L5). 0006 accepts the old beacons too.
+1. Paste migrations 0006–0008: `FROM=0006 node scripts/ops/analytics-paste.mjs` into the SQL editor. The cron jobs
    `perf-fold` and `perf-maintain` should then be listed beside the two above.
 2. Give `frata_admin` its password in this database (it may run one function here, `admin_perf`):
    `alter role frata_admin with password '<openssl rand -hex 24>';`
@@ -265,6 +267,10 @@ Don't give `frata_admin` a password until A2·5 needs it.
    domains token. The hourly pull refuses it if it can read the project's env. Unset, Admin › Speed says Vercel isn't
    connected.
 5. The main database's migrations (`speed_snapshots`, the extended `admin_db_health()`) go out with the release, as usual.
+6. On the main database, check that no app role can read pg_stat_statements' own views (the extension grants them to
+   PUBLIC where it is installed by hand): `select has_table_privilege('frata_builder', 'extensions.pg_stat_statements',
+   'select')` should be false; if not, `revoke all on extensions.pg_stat_statements, extensions.pg_stat_statements_info
+   from public` (staff read them only through `admin_db_health()`).
 
 ## Later
 

@@ -14,7 +14,7 @@ const pass = process.env.INT_DB_PASSWORD ?? 'x'
 describe.skipIf(!host)('Admin › Speed on real databases', () => {
   let lib: typeof import('../speed')
   let owner: import('postgres').Sql, aOwner: import('postgres').Sql
-  let fake: Server, envWide = false
+  let fake: Server, envStatus = 403
   const queries: { metric: string; aggregation: string; scope: unknown }[] = []
   const staff = { ok: true as const, userId: 'aaaaaaaa-0000-0000-0000-0000000000fa', email: 'speed@frata.test', role: 'support' as const, sessionId: '00000000-0000-4000-8000-000000000000', confirmedAt: new Date() }
 
@@ -30,7 +30,7 @@ describe.skipIf(!host)('Admin › Speed on real databases', () => {
       let body = ''
       req.on('data', (c) => { body += c })
       req.on('end', () => {
-        if (req.url?.startsWith('/v9/projects/')) { res.writeHead(envWide ? 200 : 403); res.end('{}'); return }
+        if (req.url?.startsWith('/v9/projects/')) { res.writeHead(envStatus); res.end('{}'); return }
         if (req.method === 'GET') { res.writeHead(200, { 'x-vercel-cache': 'HIT' }); res.end('a shop page'); return }
         const q = JSON.parse(body)
         queries.push(q)
@@ -60,6 +60,13 @@ describe.skipIf(!host)('Admin › Speed on real databases', () => {
       (date_trunc('hour', now()), 'console', '/console/orders', 'nav', 'abc', 50, '${hist(1400, 50)}'),
       (date_trunc('hour', now()), 'admin', '/admin', 'nav', 'abc', 50, '${hist(200, 50)}'),
       (date_trunc('hour', now()), 'shop', '/products/[handle]', 'lcp', 'abc', 50, '${hist(1500, 50)}')`)
+    // Console is judged on the median of stores (security review M1): two slow stores, one quick store with a flood.
+    await aOwner`delete from perf_tenant_daily`
+    await aOwner.unsafe(`insert into perf_tenant_daily (tenant_id, day, surface, metric, n, buckets) values
+      ('a1a1a1a1-0000-4000-8000-000000000001', (now() at time zone 'Asia/Kolkata')::date, 'console', 'nav', 30, '${hist(1400, 30)}'),
+      ('a1a1a1a1-0000-4000-8000-000000000002', (now() at time zone 'Asia/Kolkata')::date, 'console', 'nav', 20, '${hist(1400, 20)}'),
+      ('a1a1a1a1-0000-4000-8000-000000000003', (now() at time zone 'Asia/Kolkata')::date, 'console', 'nav', 950, '${hist(100, 950)}'),
+      ('a1a1a1a1-0000-4000-8000-000000000003', (now() at time zone 'Asia/Kolkata')::date, 'shop', 'lcp', 50, '${hist(1500, 50)}')`)
     const w = lib.speedWindow(at)
     const r = await lib.realUsers(staff, w.from, w.to)
     expect(r.ok && r.routes.map((x) => `${x.surface}:${x.route}:${x.metric}:${x.n}`).sort()).toEqual(['admin:/admin:nav:50', 'console:/console/orders:nav:50', 'shop:/products/[handle]:lcp:50'])
@@ -67,7 +74,10 @@ describe.skipIf(!host)('Admin › Speed on real databases', () => {
     expect(b.map((x) => `${x.surface}:${x.targetId}`)).toEqual(['console:nav'])
     const { breachWords } = await import('@/domains/admin/speed-words')
     expect(breachWords(b[0]!).title).toBe('Console: click to the new page’s content is 1.3 s (target 500 ms)')
-    expect(breachWords(b[0]!).line).toBe('0% inside 1.0 s · last 28 days')
+    expect(breachWords(b[0]!).line).toBe('0% inside 1.0 s · 1,000 events from 3 stores, the busiest 95% · last 28 days')
+    const v = await lib.speedVerdicts(staff, at)
+    expect(v.ok && v.verdicts.map((x) => `${x.surface}:${x.targetId}:${x.basis}:${x.verdict.state}:${x.n}`).sort()).toEqual([
+      'admin:nav:pooled:met:50', 'console:nav:median_of_shops:missed:1000', 'shop:lcp:median_of_shops:met:50'])
   })
 
   it('snapshots the statements hourly and reads the hour between two snapshots', async () => {
@@ -104,7 +114,9 @@ describe.skipIf(!host)('Admin › Speed on real databases', () => {
       expect(v.data.routes.find((r) => r.route === '/console/orders')).toEqual({ route: '/console/orders', ttfbP75: 40, ttfbP95: 921, invocations: 279, errors: 2, timeouts: 2 })
       expect(v.data.cacheHitShare).toBe(0.75)
     }
-    envWide = true
+    envStatus = 429 // a Vercel hiccup says nothing about the token: stop, never go ahead (security review L2)
+    expect((await lib.pullVercelSpeed(new Date(), Date.now() + 10_000)).why).toBe('unavailable')
+    envStatus = 200
     expect((await lib.pullVercelSpeed(new Date(), Date.now() + 10_000)).why).toBe('token_too_wide')
     const after = await lib.vercelSpeed(staff)
     expect(after.state === 'failing' && after.why === 'token_too_wide' && after.lastOk?.data.routes.length).toBe(1)
