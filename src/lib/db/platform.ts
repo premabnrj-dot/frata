@@ -115,9 +115,9 @@ export async function accessFor(userId: string, sessionId: string, stepupHash: s
     builds: all.filter((m) => m.role === 'builder' && !m.supportSessionId).map((m) => ({ tenantId: m.tenantId, tenantName: m.tenantName })) }
 }
 
-/** Sign-out ends this browser's staff step-up first (by its cookie's hash). */
+/** Sign-out ends this browser's staff step-up (its cookie's hash) and its owner's open visits, a dead session too (0200). */
 export async function endStaffStepup(hash: string): Promise<void> {
-  await db().execute(sql`select app_staff_signout(${hash})`)
+  await db().execute(sql`select app_staff_signout_v2(${hash})`)
 }
 
 /** Turns this user's open invites into memberships. Returns how many. */

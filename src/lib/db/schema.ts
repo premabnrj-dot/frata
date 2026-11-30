@@ -97,7 +97,7 @@ export const at = (name: string) => timestamp(name, { withTimezone: true })
 export const STAFF_ROLES = ['admin', 'support'] as const
 export type StaffRole = (typeof STAFF_ROLES)[number]
 
-/** Frrata staff. Platform scope: frata_app reads it only through app_access_for. */
+/** Frrata staff. Platform scope: frata_app reads it only through app_access_for_v2. */
 export const platformStaff = pgTable('platform_staff', {
   userId: uuid('user_id').primaryKey(),
   email: text('email').notNull(),

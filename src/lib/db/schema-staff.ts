@@ -5,7 +5,7 @@ import { at, createdAt, id, platformStaff } from './schema'
 // =============================================================================
 // FILE: src/lib/db/schema-staff.ts — STAFF PASSKEYS (docs/specs/2026-11-12-staff-passkeys.md; ADR-0007 amended).
 // Platform rows, no tenant. NO grant to any app role: every read and write goes through the app_staff_* definers
-// (drizzle/0109), and app_access_for reads the step-ups. Every row belongs to a staff member and goes when they do
+// (drizzle/0109), and app_access_for_v2 reads the step-ups. Every row belongs to a staff member and goes when they do
 // (on delete cascade from platform_staff). Credential ids, public keys and challenges are base64url text; tokens and
 // codes are stored only as SHA-256 hex.
 // =============================================================================
@@ -119,7 +119,7 @@ export const staffNotices = pgTable('staff_notices', {
 /**
  * Platform switches (owner, 2026-11-16: "offer me option to turn off pass key … we should be able to turn it on when we
  * want"). One row per switch, live while `until` is in the future, so a switch left on ends by itself. `passkeys_off`:
- * the passkey check counts as made for getting in (app_access_for, app_partner_need; drizzle/0151) for people who are
+ * the passkey check counts as made for getting in (app_access_for_v2, app_partner_need; drizzle/0151) for people who are
  * already staff or live partner people (Builders included); signing in still needs the email, and adding, approving or
  * removing a passkey still needs a real one. At most 7 days a time. Definers only: no role reads or writes this table;
  * Frrata's operator sets it on the owner's word, and a trigger writes the audit row.

@@ -13,7 +13,7 @@
 import assert from 'node:assert/strict'
 import { CONSOLE, USERS, authCalls, partnerOn, signedIn } from '../lib.mjs'
 
-const LOCAL = process.env.AUTH_LOCAL_CLAIMS !== 'off'
+const LOCAL = !['off', 'false', '0'].includes((process.env.AUTH_LOCAL_CLAIMS ?? '').trim().toLowerCase())
 const KESAR = 'd7342b03-4f9e-45db-b5e0-3760967cb3c7'
 const PT = 'dddddddd-0000-4000-8000-000000000103'
 const SIGNED_OUT = 'Sign in to continue'
@@ -26,8 +26,12 @@ export default {
     const open = async (ctx) => { const p = await ctx.newPage(); p.setDefaultTimeout(15_000); p.on('pageerror', (e) => t.errors.push(e.message)); return p }
     /** The console's answer to this context, by its document (no browser, no prefetches): signed in or out. */
     const consoleSays = async (ctx, path = '/console') => {
-      const html = await (await ctx.request.get(CONSOLE + path, { maxRedirects: 0 })).text()
-      return html.includes(SIGNED_OUT) ? 'signed out' : 'signed in'
+      const r = await ctx.request.get(CONSOLE + path, { maxRedirects: 0 })
+      const html = await r.text()
+      if (r.status() >= 300 && r.status() < 400) return /\/login|\/partner\/sign-in/.test(r.headers().location ?? '') ? 'signed out' : `redirect ${r.headers().location}`
+      if (html.includes(SIGNED_OUT)) return 'signed out'
+      if (html.includes('No store on this account')) return 'no store'
+      return html.includes('Kesar Studio') ? 'signed in' : `status ${r.status()}, ${html.length} bytes`
     }
     await db`insert into tenants (id, slug, name) values (${PT}, 'session-live', 'Session Live') on conflict (id) do nothing`
     await db`insert into shop_settings (tenant_id, pickup_pincode) values (${PT}, '452009') on conflict (tenant_id) do nothing`
@@ -126,6 +130,25 @@ export default {
             assert.equal(await consoleSays(ctx), 'signed out', `no support visit once the session is gone (switch ${off ? 'on' : 'off'})`)
           } finally { await ctx.close() }
         }
+      })
+
+      await t.step('sign out on a session already dead: the step-up goes and the support visit ends, audited, then /login', async () => {
+        await db`delete from platform_switches where key = 'passkeys_off'`
+        await db`update support_sessions set ended_at = coalesce(ended_at, now()) where staff_user_id = ${M.id}`
+        const [visit] = await db`insert into support_sessions (tenant_id, staff_user_id, staff_email, reason, expires_at) values (${KESAR}, ${M.id}, ${M.email}, 'setup_help', now() + interval '30 minutes') returning id`
+        const ctx = await signedIn(t.browser, 'frata')
+        try {
+          const p = await open(ctx)
+          await p.goto(CONSOLE + '/admin'); await p.getByRole('link', { name: 'Merchants' }).first().waitFor()
+          await db`delete from auth.sessions where id = ${ctx.frrataSession}` // revoked while the page is open
+          await p.locator('button:visible', { hasText: 'Sign out' }).first().click()
+          await p.waitForURL(/\/login/)
+          const [v] = await db`select ended_at from support_sessions where id = ${visit.id}`
+          assert.ok(v.ended_at, 'the visit ended')
+          assert.equal((await db`select count(*)::int n from staff_stepups where session_id = ${ctx.frrataSession}`)[0].n, 0, 'the step-up went')
+          assert.equal((await db`select count(*)::int n from audit_events where support_session_id = ${visit.id} and action = 'support.end'`)[0].n, 1, 'one support.end row')
+          assert.ok(!(await ctx.cookies()).some((c) => c.name === 'frrata_staff' && c.value), 'the step-up cookie is cleared')
+        } finally { await ctx.close() }
       })
 
       await t.step('a partner\'s step-up opens the workspace only while the session lives', async () => {

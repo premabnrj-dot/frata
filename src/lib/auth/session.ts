@@ -26,8 +26,8 @@ import { partnerCookieName } from './partner-cookie'
 // =============================================================================
 
 /** Outside a render React's cache does not dedupe (a route handler, a server action), so a door that asks several of
- *  the checks below asked Supabase and app_access_for once per check. Inside `oncePerCall` each runs once per argument
- *  (speed review of the Studio phase, MED-4: requireStudio asked app_access_for three times on every poll). */
+ *  the checks below asked Supabase and the access read once per check. Inside `oncePerCall` each runs once per argument
+ *  (speed review of the Studio phase, MED-4: requireStudio asked the access read three times on every poll). */
 const calls = new AsyncLocalStorage<Map<string, Promise<unknown>>>()
 export const oncePerCall = <T>(work: () => Promise<T>): Promise<T> => (calls.getStore() ? work() : calls.run(new Map(), work))
 const once = <A extends string[], R>(name: string, fn: (...a: A) => Promise<R>) => (...a: A): Promise<R> => {
@@ -37,6 +37,15 @@ const once = <A extends string[], R>(name: string, fn: (...a: A) => Promise<R>) 
   let p = m.get(k) as Promise<R> | undefined
   if (!p) { p = fn(...a); m.set(k, p) }
   return p
+}
+
+// Which path this instance runs, logged once, at its first sign-in check (security review LOW2): the mode only, never a
+// value or a token.
+let modeLogged = false
+const logModeOnce = () => {
+  if (modeLogged) return
+  modeLogged = true
+  console.info(`[auth] sign-in check: ${AUTH_LOCAL_CLAIMS ? 'local claims + live session' : 'getUser + live session (AUTH_LOCAL_CLAIMS off)'}`)
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -86,6 +95,7 @@ const CLAIMS_ONLY = 'claims-only'
 /** Never under React's cache inside withClaimsOnly (security review 2026-11-29, LOW-5): only the call that asked for
  *  local claims gets them. */
 const live = (): Promise<Live | null> => {
+  logModeOnce()
   const claimsOnly = !!calls.getStore()?.has(CLAIMS_ONLY)
   const mode = AUTH_LOCAL_CLAIMS || claimsOnly ? 'local' : 'checked'
   return claimsOnly ? liveFor(mode) : liveCached(mode)

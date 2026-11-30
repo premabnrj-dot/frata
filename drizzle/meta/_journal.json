@@ -1401,6 +1401,20 @@
       "when": 1796011749053,
       "tag": "0199_partner_one_client",
       "breakpoints": true
+    },
+    {
+      "idx": 200,
+      "version": "7",
+      "when": 1796012807904,
+      "tag": "0200_staff_signout_ends_visits",
+      "breakpoints": true
+    },
+    {
+      "idx": 201,
+      "version": "7",
+      "when": 1796012811780,
+      "tag": "0201_drop_access_for_v1",
+      "breakpoints": true
     }
   ]
 }

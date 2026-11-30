@@ -6,7 +6,7 @@ import { ingestReport, type Identify } from '@/lib/perf/ingest'
 
 // The signed-in speed reporter's ingest (plan 2026-11-29-speed SP·0 0·2; src/lib/perf/ingest.ts has every rule). Who is
 // asking is decided HERE, by the server's own checks, per surface the report touches: Console rows take the store
-// requireMember resolved (the frata_tenant cookie only selects among what app_access_for returned), Admin's and the
+// requireMember resolved (the frata_tenant cookie only selects among what app_access_for_v2 returned), Admin's and the
 // partner workspace's take no shop. A Builder's Console report is dropped (requireMember refuses a Builder).
 const identify: Identify = async (surface) => {
   if (surface === 'console') {

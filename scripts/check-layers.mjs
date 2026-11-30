@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Fails: a `src/domains/**` file importing React, Next, Drizzle, postgres or the db; a page, layout or browser file importing the db; a bare `getSession(`; CATALOGUE read outside its allowed files.
+// Fails: a `src/domains/**` file importing React, Next, Drizzle, postgres or the db; a page, layout or browser file importing the db; a bare `getSession(`; a call of the old `app_access_for(` (no session check); CATALOGUE read outside its allowed files.
 //
 // Two rules that were paragraphs in a skill until they became checks here.
 //
@@ -52,6 +52,9 @@ const FORBIDDEN_IN_DOMAINS = [
 const DOMAIN_EXEMPT = []
 
 const SESSION = /\.?\bgetSession\s*\(/
+// 3b. THE ACCESS READ CHECKS THE SESSION (speed plan 1·3, security review LOW1): the old definer answered for a user id
+//     with no live-session check and is dropped after live (drizzle/0201). Only app_access_for_v2, through accessFor.
+const OLD_ACCESS = /\bapp_access_for\s*\(/
 // 4. THEME MANIFESTS COME THROUGH A SOURCE (Theme Studio TS0a, ADR-0011). Reading CATALOGUE directly would ignore every
 //    theme that isn't code (studio themes, TS2). Allowed: the source itself, the catalogue, Admin (code versions only),
 //    tests.
@@ -97,6 +100,7 @@ for (const file of walk('src')) {
       }
     }
     if (SESSION.test(line)) fail(rel, i, 'getSession() — use signedInUser() (src/lib/auth/session.ts: getClaims, then the session live in the database)')
+    if (OLD_ACCESS.test(line)) fail(rel, i, 'app_access_for( — the old definer skips the live-session check and is dropped (drizzle/0201); accessFor calls app_access_for_v2')
     if (CATALOGUE_READ.test(line) && !CATALOGUE_OK.some((p) => rel.includes(p))) fail(rel, i, 'reads CATALOGUE — read manifests through a ManifestSource (manifestsFor)')
   }
 }

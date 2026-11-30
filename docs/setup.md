@@ -187,20 +187,26 @@ that still calls `app_create_shop`, `app_create_shop_v2` or the 10-argument `app
   `drizzle/0129_partner_passkeys_access.sql:486-529` with its grants `:741-753`. **Re-run the revoke/grant** with them: a
   function re-created without its revoke is executable by anon, authenticated and service_role.
 
-### The sign-in checked on our side: 0196 before the push (speed plan 1·3)
+### The sign-in checked on our side: 0196 and 0200 before the push, 0199 after it is live (speed plan 1·3)
 
-1. **Before the push:** apply `drizzle/0196_session_live_access.sql` and its row (`node scripts/prod-migrate.mjs`). It only
-   adds `app_session_live` and `app_access_for_v2`; the build calls v2 with the flag on or off, and an older build keeps
-   calling `app_access_for` (left in place). Without 0196 every signed-in request fails.
+1. **Before the push:** apply `drizzle/0196_session_live_access.sql` and `drizzle/0200_staff_signout_ends_visits.sql`, each
+   with its row (`node scripts/prod-migrate.mjs`). They only add `app_session_live`, `app_access_for_v2` and
+   `app_staff_signout_v2`; an older build keeps calling `app_access_for` and `app_staff_signout` (left in place). Without
+   0196 every signed-in request fails.
 2. **On by default:** the owner confirmed the current JWT key is ECC P-256 (Supabase → JWT Keys, 2026-11-29), so the
    token is verified locally and Supabase Auth is not asked. **Rollback:** Vercel `AUTH_LOCAL_CLAIMS` = `off`
    (Production) and redeploy: every request then asks Supabase as well (`getUser`), the path before 1·3, kept one
-   release. A key rotation back to the legacy secret needs nothing: getClaims then asks Supabase itself. Supabase session
-   time-box or inactivity limits hold only up to the token's `exp` (≤ 1 h), not at once.
+   release (`false` and `0`, any case, also mean off; each function logs its mode once at start). A key rotation back to
+   the legacy secret needs nothing: getClaims then asks Supabase itself.
+   **Supabase session time-box or inactivity limits** (Authentication → Sessions) end a session only when its token next
+   refreshes: with the check on, a token already issued keeps working until its `exp` (≤ 1 h) unless the same limit is
+   enforced in `app_session_live` (`auth.sessions.created_at`, `refreshed_at`). Ending a session at once: delete its row.
 3. **A signing key compromised:** revoke it AND delete the sessions (`auth.sessions`): the key list is cached up to 10
    minutes in each function and 10 at Supabase's edge, but a deleted session is refused on the next request.
-4. **Later, one release on:** an `-- apply: after-live` migration drops `app_access_for(uuid, uuid, text, text)` and
-   tenancy.sql asserts it is gone. A rollback past it re-creates 0151's function WITH 0129's revoke/grant.
+4. **After the build is live** and the old deployment's functions have run out: `node scripts/prod-migrate.mjs --after-live
+   drizzle/0201_drop_access_for_v1.sql` drops `app_access_for(uuid, uuid, text, text)` (tenancy.sql § 113 asserts it gone;
+   `check:layers` refuses the name in `src/`). A rollback past it re-creates 0151's function WITH 0129's revoke/grant
+   (`drizzle/0129_partner_passkeys_access.sql:735-753`): without the revoke, anon and authenticated could run it.
 
 ### The shop's setting sent ahead of the first read: `DB_PIPELINE_TENANT` (speed plan 1·7b, off until checked)
 
