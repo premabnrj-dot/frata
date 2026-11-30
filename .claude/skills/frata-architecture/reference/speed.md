@@ -126,6 +126,8 @@ Rules:
 - Done rows go after 30 days: sent or dead outbox rows and processed webhook events of every provider, one hour of
   creation time a call through BRIN (`app_prune_done`, drizzle/0202; `pruneDone` last in the daily cron, ≤ 8 s),
   never one statement over the whole table. 1.5M outbox + 750k webhook rows: 4–5 s. Nothing still to send or to
-  process is deleted, however old (`tenancy.sql` § 3·6).
+  process is deleted, however old (`tenancy.sql` § 3·6). A pruned key no longer blocks a replay, so no provider's
+  event is stored past `EVENT_MAX_AGE_MS` (8 days, `src/domains/infra/replay.ts`) by a time it signed: Mux and SES at
+  the signature, Razorpay's `created_at` and Meta's entry or status time at the store (`replay-after-prune.test.ts`).
 - `npm run load` (e2e/README.md § The flash drop) is the check for a change to placement, the pool or the outbox.
 

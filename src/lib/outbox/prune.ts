@@ -1,6 +1,9 @@
 import 'server-only'
 import { sql } from 'drizzle-orm'
 import { db } from '@/lib/db'
+import { PRUNE_WINDOW_MS } from '@/domains/infra/replay'
+
+export { PRUNE_WINDOW_MS }
 
 // =============================================================================
 // FILE: src/lib/outbox/prune.ts — sent outbox rows and processed webhook events go after 30 days (speed plan 3·6, 3·7)
@@ -12,7 +15,6 @@ import { db } from '@/lib/db'
 // The daily cron (/api/cron/outbox) gives it what time is left; what is not reached goes the next day.
 // =============================================================================
 
-export const PRUNE_WINDOW_MS = 30 * 86_400_000
 /** Days of slices walked behind the 30-day line each run (a cron missed for a day or two is caught up hour by hour). */
 export const PRUNE_DAYS = 3
 const HOUR = 3_600_000

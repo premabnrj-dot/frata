@@ -1,7 +1,7 @@
 import { sessionToken as customerSessionToken } from '@/lib/ekcode/handshake'
 import { z } from 'zod'
 import { Address, addressErrors } from '@/domains/checkout/address'
-import { LIMITS, uncount, withinLimit } from '@/lib/db/rate-limit'
+import { LIMITS, uncount, withinLimit, type Limit } from '@/lib/db/rate-limit'
 import { Bag, Code, codeToTry, codeTried, publicQuote, reply, shopRequest } from '@/lib/http/shop-api'
 import { placeOrder } from '@/lib/orders/place'
 import { cleanAttribution } from '@/domains/analytics/attribution'
@@ -32,16 +32,27 @@ export async function POST(request: Request) {
   // An email given at checkout: per shop and across shops, failing closed (email plan, security review H4). Over the
   // limit the order still goes through, without the email: an order never waits on a mail rule.
   // Counted per inbox (no +tag, Gmail's dots), keyed (src/lib/email/hash.ts).
+  // Like the phone's, these count ORDERS: given back below unless the try wrote a new order (flash drop 2026-11-30: a
+  // shopper told "busy" three times lost the order email on the fourth try, 31 of 1,500 orders at 3,000 a minute).
+  const counted = new Date()
   const inbox = address.data.email ? inboxLimitKey(address.data.email) : null
-  if (inbox && !(await withinLimit(LIMITS.orderEmailShop, `${r.tenantId}:${inbox}`, new Date(), true)
-    && await withinLimit(LIMITS.orderEmailGlobal, inbox, new Date(), true))) address.data.email = null
+  const emailCounts: [Limit, string][] = []
+  if (inbox) {
+    const okShop = await withinLimit(LIMITS.orderEmailShop, `${r.tenantId}:${inbox}`, counted, true); emailCounts.push([LIMITS.orderEmailShop, `${r.tenantId}:${inbox}`])
+    const okGlobal = okShop && await withinLimit(LIMITS.orderEmailGlobal, inbox, counted, true); if (okShop) emailCounts.push([LIMITS.orderEmailGlobal, inbox])
+    if (!okGlobal) address.data.email = null
+  }
   // The phone's limit counts ORDERS (shopper batch 2026-11-12): a try is counted here, before placement, so two at once
   // can't both slip under it, and given back below unless it wrote a new order — a "changed" (409), a refusal, a busy
   // (503), a network retry that found its order, a failure. The per-IP cap (shopRequest) counts every try, first.
   const phoneKey = `${r.tenantId}:${address.data.phone}`
-  const counted = new Date()
   let settled = false
-  const giveBack = async () => { if (!settled) { settled = true; await uncount(LIMITS.placeOrderPhone, phoneKey, counted) } }
+  const giveBack = async () => {
+    if (settled) return
+    settled = true
+    await uncount(LIMITS.placeOrderPhone, phoneKey, counted)
+    for (const [l, subject] of emailCounts) await uncount(l, subject, counted)
+  }
   if (!(await withinLimit(LIMITS.placeOrderPhone, phoneKey, counted, true))) {
     await giveBack()
     return reply({ error: 'Too many orders from this phone in the last hour. Message the shop on WhatsApp if you need help.' }, 429)
