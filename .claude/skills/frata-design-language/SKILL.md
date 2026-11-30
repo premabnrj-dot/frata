@@ -2,7 +2,7 @@
 name: frata-design-language
 description: Use when building or changing any Frata UI - a console page, table, filter, form, dialog, badge, empty or error state, the storefront, a theme - or when choosing a colour, font, spacing or motion, or how to show money, an order number, a date, a status or COD risk.
 metadata:
-  version: 10.10.1
+  version: 10.10.2
   owner: owner
   verified: 2026-11-23
   covers: ["src/app/base.css", "src/app/globals.css", "src/app/shop.css", "src/app/site.css", "src/components/brand/site-home.tsx"]
@@ -205,7 +205,7 @@ No other size: `check:scale` fails `text-[Npx]` in app code.
   Draw it with `src/components/ui/skeleton-page.tsx` (the page's own frame as still grey lines, the title only, no
   other words, no shimmer; a folder whose children have other titles draws a grey title bar). A skeleton root carries
   `data-loading`; the real page's `PageHeader` carries `data-page-ready`, so "the page has arrived" is never the
-  skeleton. The top progress bar stays for every move. Re-measure when a page's server time changes. Ekatan's failure (a
+  skeleton. The top progress bar stays for every move. Not on a page whose actions must draw their own reply under it (Orders and an order: their skeletons were removed 2026-11-30, frata-gotchas row 70). Re-measure when a page's server time changes. Ekatan's failure (a
   search-param link committed nothing under a `loading.tsx`) is gone on 15.5.29; the flow guards it.
 - **A server-action form's submit is `<Submit>`** (`src/components/ui/submit.tsx`, 2026-11-11): while the action runs
   it refuses clicks (aria-disabled, keeping focus) and runs the top bar; the label stays, naming the outcome. A GET

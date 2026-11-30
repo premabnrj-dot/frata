@@ -107,16 +107,17 @@ export default {
         await p.goto(CONSOLE + '/console/products')
         await p.locator('[data-page-ready]').first().waitFor()
         await mark()
-        // Hold every server render of Orders back by 1.5 s: the skeleton must be on screen before it arrives.
-        await p.route(/\/console\/orders(\?|$)/, async (r) => { if (r.request().headers().rsc) await new Promise((res) => setTimeout(res, 1500)); await r.continue() })
-        await p.getByRole('navigation', { name: 'Console' }).getByRole('link', { name: 'Orders' }).first().click()
+        // Hold every server render of Analytics back by 1.5 s: the skeleton must be on screen before it arrives. (Analytics,
+        // not Orders: Orders lost its skeleton, 2026-11-30 — under it an order page's own reply sometimes never drew.)
+        await p.route(/\/console\/analytics(\?|$)/, async (r) => { if (r.request().headers().rsc) await new Promise((res) => setTimeout(res, 1500)); await r.continue() })
+        await p.getByRole('navigation', { name: 'Console' }).getByRole('link', { name: 'Analytics' }).first().click()
         await p.locator('[data-loading]').first().waitFor({ timeout: 1400 })
         assert.equal(await p.locator('[data-page-ready]').count(), 0, 'the skeleton is not the page: no data-page-ready yet')
-        await p.waitForURL(/\/console\/orders/)
+        await p.waitForURL(/\/console\/analytics/)
         await p.locator('[data-page-ready]').first().waitFor()
         await noSkeleton()
-        await stillSoft('Orders')
-        await p.unroute(/\/console\/orders(\?|$)/)
+        await stillSoft('Analytics')
+        await p.unroute(/\/console\/analytics(\?|$)/)
       })
 
       await t.step('F. Products search asks the rows route, not the page: rows change, ?q= is set, no page render', async () => {
