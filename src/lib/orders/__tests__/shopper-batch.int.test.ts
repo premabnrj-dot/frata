@@ -2,7 +2,9 @@
 // tests on A see none of its offers or holds; skipped unless INT_DB_HOST is set, as in CI), with Razorpay's answer and
 // the cache purge stubbed:
 //  1. the product page's stock is checkout's: stock − held − owed; an order whose stock or hold takes the last piece of
-//     a size purges that product's pages, and the catalogue only once the product has no piece left (speed 2·4); a retry that finds its order is no new order (`fresh`, the phone limit's count);
+//     a size purges that product's pages and the catalogue (the Storefront API's size filter reads it); one that leaves
+//     a size at "Only N left" purges the product's pages only; above that, nothing (speed 2·4); a retry that finds its
+//     order is no new order (`fresh`, the phone limit's count);
 //  2. a dismissed Razorpay sheet ends the hold (pay_by := now) unless Razorpay has a payment in flight; a retry renews it
 //     and queues its payment check; a capture after the release is still recorded and takes the stock;
 //  3. an offer used up (total limit) leaves the bar and the cards, and the order that used it up purges the pages; the
@@ -94,13 +96,13 @@ describe.skipIf(!host)('the shopper batch', () => {
       expect(rows.map((r) => [r.held, map.get(r.variantId) ?? 0])).toEqual(rows.map((r) => [r.variantId === made.v1 ? 1 : 0, r.variantId === made.v1 ? 1 : 0]))
     })
     // A COD order takes the last free piece of M (stock 2 → 1, but that one is held): sold out, so the product's pages
-    // are purged; L still has pieces, so no card changed and the catalogue keeps its copy (speed 2·4).
+    // are purged, and the catalogue too though L still has pieces: the API's size filter reads M from it (speed 2·4).
     purged.length = 0
     const k = key()
     const r1 = await placeOrder(A, { host: HOST, idempotencyKey: k, bag: [{ variantId: made.v1, qty: 1 }], address: address(phone()), method: 'cod', expectedTotal: await codTotal([{ variantId: made.v1, qty: 1 }]), facts: {} })
     expect(r1).toMatchObject({ kind: 'placed', fresh: true })
     await settled()
-    expect(purged).toEqual([`product:${A}:int-batch-${stamp}`])
+    expect(purged).toEqual([`product:${A}:int-batch-${stamp}`, `catalogue:${A}`])
     expect(await shown(made.v1)).toBe(0)
     // The same try again (the response lost): its order, found, not a new one (the phone limit gives the try back).
     const again = await placeOrder(A, { host: HOST, idempotencyKey: k, bag: [{ variantId: made.v1, qty: 1 }], address: address(phone()), method: 'cod', expectedTotal: 0, facts: {} })
@@ -155,9 +157,14 @@ describe.skipIf(!host)('the shopper batch', () => {
     expect((await catalogueEntry(A)).offers).toEqual([])
     void sale
 
-    // 4. The product's last pieces (M sold, L's other 8): no piece left, so its card says Sold out: the catalogue too.
+    // 4. L left at 3 ("Only 3 left"): the product's pages only. Then its last 3: the catalogue too.
     purged.length = 0
-    const rest = [{ variantId: made.v2, qty: 8 }]
+    const five = [{ variantId: made.v2, qty: 5 }]
+    expect(await placeOrder(A, { host: HOST, idempotencyKey: key(), bag: five, address: address(phone()), method: 'cod', expectedTotal: await codTotal(five), facts: {} })).toMatchObject({ kind: 'placed' })
+    await settled()
+    expect(purged).toEqual([`product:${A}:int-batch-${stamp}`])
+    purged.length = 0
+    const rest = [{ variantId: made.v2, qty: 3 }]
     expect(await placeOrder(A, { host: HOST, idempotencyKey: key(), bag: rest, address: address(phone()), method: 'cod', expectedTotal: await codTotal(rest), facts: {} })).toMatchObject({ kind: 'placed' })
     await settled()
     expect(purged).toEqual([`product:${A}:int-batch-${stamp}`, `catalogue:${A}`])

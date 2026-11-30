@@ -26,7 +26,7 @@ import { keysFor, noteKeysAnswer } from '@/lib/payments/keys'
 import { createOrder } from '@/lib/payments/razorpay'
 import { refreshSoldLater } from '@/lib/queries/sold-out'
 import { linkCustomer } from '@/lib/queries/customers'
-import { freeStock } from '@/domains/catalogue/availability'
+import { freeStock, LOW_STOCK_AT } from '@/domains/catalogue/availability'
 import { cogsOf, lineSnapshot, unitCosts } from './lines'
 import { takeStock } from './stock'
 
@@ -123,7 +123,7 @@ async function priorOf(tx: Tx, tenantId: string, input: PlaceInput): Promise<Pla
 }
 
 export async function placeOrder(tenantId: string, input: PlaceInput, now = new Date()): Promise<PlaceResult> {
-  const soldOut: string[] = []
+  const soldOut: string[] = [], low: string[] = []
   let offerFilled = false
   let placed: PlaceResult | Written
   try { placed = await withTenant(tenantId, async (tx): Promise<PlaceResult | Written> => {
@@ -219,6 +219,9 @@ export async function placeOrder(tenantId: string, input: PlaceInput, now = new 
     for (const l of live) {
       const r = l.kind === 'in_stock' ? rows.find((x) => x.variantId === l.variantId) : undefined
       if (r && freeStock(r) - l.qty <= 0 && !soldOut.includes(l.variantId)) soldOut.push(l.variantId)
+      // Left at "Only N left" or fewer: the product page's count changes, so its own pages purge (refreshSold), never
+      // the catalogue for this alone. Above that, nothing a page shows changed: no purge at a drop's every order.
+      else if (r && freeStock(r) - l.qty <= LOW_STOCK_AT && !low.includes(l.variantId)) low.push(l.variantId)
     }
     // An offer this order filled up (its total limit or budget) leaves the bar, the cards and the product pages.
     if (fit.fills(kept)) offerFilled = true
@@ -237,10 +240,11 @@ export async function placeOrder(tenantId: string, input: PlaceInput, now = new 
     throw e
   }
   if (placed.kind !== 'new') return placed
-  // The last piece went, or an offer filled up: the cached pages catch up, after the reply (refreshSold: the product's
-  // own pages, the catalogue only when the product or an offer is gone; checkout reads live stock and uses either way).
+  // The last pieces went, a count left low, or an offer filled up: the cached pages catch up, after the reply
+  // (refreshSold: the product's own pages; the catalogue when a variant or an offer is gone; checkout reads live stock
+  // and uses either way).
   // The order is committed: a purge never turns it into "we could not place the order" (the 60 s backstop).
-  if (soldOut.length || offerFilled) refreshSoldLater(tenantId, soldOut, { offer: offerFilled })
+  if (soldOut.length || low.length || offerFilled) refreshSoldLater(tenantId, [...soldOut, ...low], { offer: offerFilled })
   const out: Placed = { kind: 'placed', token: orderToken(placed.id), number: placed.number, method: placed.method, total: placed.total, pay: null, code: placed.code ?? null, fresh: placed.fresh }
   if (placed.method === 'cod') return out
   const pay = await startPayment(tenantId, placed.id, placed.pay)
