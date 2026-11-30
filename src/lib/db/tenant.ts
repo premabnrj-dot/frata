@@ -1,6 +1,7 @@
 import 'server-only'
 import { sql } from 'drizzle-orm'
 import { db, poolReleased, type Tx } from './index'
+import { DB_PIPELINE_TENANT } from '@/lib/env'
 
 // =============================================================================
 // FILE: src/lib/db/tenant.ts
@@ -32,7 +33,12 @@ export async function withTenant<T>(tenantId: string, work: (tx: Tx) => Promise<
 }
 
 /**
- * ⚠️ THE SETTING RIDES IN FRONT OF THE FIRST READ, NOT BEFORE IT (speed plan 1·7b, 2026-11-29). With `prepare: false`
+ * ⚠️ BEHIND A SWITCH, OFF BY DEFAULT (impact review 2026-11-30): DB_PIPELINE_TENANT (src/lib/env.ts). Off, the setting
+ * is sent and awaited first, as before 1·7b. On, it rides in front of the first read (below). Proved on Postgres
+ * through a recording proxy, not yet through Supavisor's transaction mode, where frata-gotchas row 29 lost pipelined
+ * answers OUTSIDE a transaction: the owner turns it on after a watched check against the real pooler (docs/setup.md).
+ *
+ * THE SETTING RIDES IN FRONT OF THE FIRST READ, NOT BEFORE IT (speed plan 1·7b, 2026-11-29). With `prepare: false`
  * postgres.js describes every statement that has a parameter first (Parse + Describe, a round trip, then Bind +
  * Execute, another) and sends nothing behind it meanwhile; a statement with none goes in one message and the next can
  * follow it on the wire. So the shop's id goes in as a literal (it matched UUID above: hex and dashes, nothing to
@@ -44,6 +50,10 @@ export async function withTenant<T>(tenantId: string, work: (tx: Tx) => Promise<
  */
 function withTenantTx<T>(tenantId: string, work: (tx: Tx) => Promise<T>, opts?: { snapshot?: boolean }): Promise<T> {
   return db().transaction(async (tx) => {
+    if (!DB_PIPELINE_TENANT) {
+      await tx.execute(sql`select set_config('app.tenant_id', ${tenantId}, true)`)
+      return work(tx)
+    }
     // `.then` is what sends a drizzle statement: called here, synchronously, so it is queued before work's first read.
     const scoped = new Promise<unknown>((ok, no) => { tx.execute(sql.raw(`select set_config('app.tenant_id', '${tenantId}', true)`)).then(ok, no) })
     const [out] = await Promise.all([work(tx), scoped])

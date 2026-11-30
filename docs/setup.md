@@ -202,6 +202,16 @@ that still calls `app_create_shop`, `app_create_shop_v2` or the 10-argument `app
 4. **Later, one release on:** an `-- apply: after-live` migration drops `app_access_for(uuid, uuid, text, text)` and
    tenancy.sql asserts it is gone. A rollback past it re-creates 0151's function WITH 0129's revoke/grant.
 
+### The shop's setting sent ahead of the first read: `DB_PIPELINE_TENANT` (speed plan 1·7b, off until checked)
+
+Every tenant transaction saves two round trips when `withTenant` sends `set_config` without waiting for its answer. It
+ships OFF: on Postgres it is proved on the wire (`src/lib/db/__tests__/tenant-pipeline.int.test.ts`), but Supavisor's
+transaction mode once lost pipelined answers outside a transaction (frata-gotchas row 29). To turn it on:
+1. Previews read no secrets (no database), so the check is Production itself, at a quiet hour: set
+   `DB_PIPELINE_TENANT` = `on` (Production), redeploy, click through Home, Orders, an order, Settings and a product, and
+   watch Vercel's logs for 30 minutes: no `[db] a pooled connection did not answer`, no request near 60 s.
+2. **Rollback:** unset it (or anything but `on`) and redeploy: the setting is awaited again, as before.
+
 ### 7. Messages: Frrata's Meta app (C1, 2026-11-07)
 
 Until these are set, Console › Apps › Messages says "WhatsApp isn't switched on for Frrata yet" and nothing is called.
