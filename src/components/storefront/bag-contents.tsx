@@ -1,10 +1,12 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { pick, urlFor } from '@/domains/media/sizes'
 import { inr, type PublicQuote } from './shop-client'
 import { bag } from './bag-store'
+import { seed } from './bag-seed'
 import { OfferProgress, OfferRows, useQuote } from './bag-quote'
+export { warmQuote } from './bag-quote'
 import { ADDED_TO_BAG, PRICING_BAG } from './bag-words'
 
 const kindLine = (l: PublicQuote['lines'][number]) => l.kind === 'preorder' && l.shipsBy ? `Pre-order · ships by ${new Date(`${l.shipsBy}T00:00:00+05:30`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })}`
@@ -25,6 +27,19 @@ export function BagContents({ onCheckout, onKeepShopping, added = null }: { onCh
     if (n.length) { setNotes(n); bag.reconcile(q.lines.filter((l) => l.problem === 'reduced'), q.missing) }
   }, [q])
 
+  // What the bag shows now: each line in the bag, with the quantity as the shopper has it (applied here at the tap) and the
+  // price the server last gave, or the line Add to bag drew from the product page until the quote has it.
+  const lines = items.flatMap((i) => {
+    const l = q?.lines.find((x) => x.variantId === i.variantId) ?? seed.get(i.variantId)
+    return l ? [l.problem ? l : { ...l, qty: i.qty }] : []
+  })
+  const marked = useRef(false)
+  useEffect(() => {
+    if (marked.current || !added || !lines.some((l) => l.variantId === added)) return
+    marked.current = true
+    performance.mark('frrata:add-to-bag:end')
+  })
+
   if (!items.length) return (
     <div className="py-10 text-center">
       <p className="mb-4">Your bag is empty.</p>
@@ -39,7 +54,7 @@ export function BagContents({ onCheckout, onKeepShopping, added = null }: { onCh
       {/* feedback-ok: rule 4 — the bag drawer is a modal dialog: its own load failure stays inside it (the bag page draws the same lines) */}
       {error && <p role="alert" className="text-sm text-store-bad">{error}</p>}
       <ul className="divide-y divide-store-line">
-        {(q?.lines ?? []).map((l) => (
+        {lines.map((l) => (
           <li key={l.variantId} data-added={l.variantId === added || undefined} className="store-bag-line flex gap-3 py-3">
             {l.image ? <img src={urlFor(l.image.base, pick(l.image.widths, 160))} alt="" width={56} height={70} data-photo className="h-[70px] w-14 shrink-0 rounded-sm object-cover" /> : <span className="h-[70px] w-14 shrink-0 rounded-sm bg-store-chip" />}
             <div className="min-w-0 flex-1 space-y-1">
