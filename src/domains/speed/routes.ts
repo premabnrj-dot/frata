@@ -17,7 +17,7 @@ export const APP_ROUTES = [
   '/console', '/console/activity', '/console/analytics', '/console/analytics/[source]', '/console/apps', '/console/apps/[app]',
   '/console/apps/communication', '/console/apps/delivery_zones', '/console/apps/ekcode', '/console/apps/gst', '/console/apps/true_profit',
   '/console/brand', '/console/brand/checkout', '/console/collections', '/console/collections/[handle]', '/console/collections/new',
-  '/console/content', '/console/customers', '/console/fixtures/neel', '/console/fixtures/ui', '/console/import', '/console/look',
+  '/console/content', '/console/customers', '/console/fixtures/neel', '/console/fixtures/transition', '/console/fixtures/ui', '/console/import', '/console/look',
   '/console/look/customize', '/console/look/history', '/console/notices', '/console/offers', '/console/offers/[id]', '/console/offers/new',
   '/console/orders', '/console/orders/[number]', '/console/orders/print', '/console/preview/[[...path]]', '/console/products',
   '/console/products/[handle]', '/console/products/import', '/console/products/new', '/console/products/photos', '/console/products/tax',
