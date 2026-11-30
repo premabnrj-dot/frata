@@ -17,9 +17,10 @@ export function Gauge({ value, good, limit, label }: { value: number; good: numb
         <i className="bg-warn" style={{ width: `${l - g}%` }} />
         <i className="bg-danger" style={{ width: `${100 - l}%` }} />
       </div>
-      <b className="absolute -top-[3px] h-4 w-px bg-muted-foreground" style={{ left: `${g}%` }} />
-      <b className="absolute -top-[3px] h-4 w-px bg-muted-foreground" style={{ left: `${l}%` }} />
-      <i className="absolute -top-[3px] h-4 w-[3px] rounded-xs bg-foreground" style={{ left: `${Math.min(98, pct(value, max))}%` }} />
+      <b className="absolute -top-0.75 h-4 w-px bg-muted-foreground" style={{ left: `${g}%` }} />
+      <b className="absolute -top-0.75 h-4 w-px bg-muted-foreground" style={{ left: `${l}%` }} />
+      {/* Past the scale the mark rests at its end; the number beside it says the truth. */}
+      <i className={`absolute -top-0.75 h-4 w-0.75 rounded-xs bg-foreground ${value >= max ? 'right-0' : ''}`} style={value >= max ? undefined : { left: `${pct(value, max)}%` }} />
     </div>
   )
 }

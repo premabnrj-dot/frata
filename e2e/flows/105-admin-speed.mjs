@@ -121,7 +121,7 @@ export default {
         const { ctx, p } = await open('frata', { viewport: { width: 390, height: 844 } })
         for (const tab of ['', '?tab=pages', '?tab=database', '?tab=background']) {
           await p.goto(CONSOLE + '/admin/speed' + tab)
-          await p.getByRole('heading', { name: 'Speed', level: 1 }).waitFor()
+          await p.locator('[data-page-ready]').waitFor()
           assert.ok(await noSideways(p), `no sideways scroll on ${tab || 'overview'}`)
           await p.screenshot({ path: t.out(`${tab.replace(/\W/g, '') || 'overview'}-390`), fullPage: true })
         }

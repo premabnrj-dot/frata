@@ -121,7 +121,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const noticesItem = item('/admin/notices', 'Notices', 'bell')
   const emailItem = item('/admin/email', 'Email health', 'messages')
   const infraItem = item('/admin/infrastructure', 'Infrastructure', 'risk')
-  const speedItem: NavItem = { href: '/admin/speed', label: 'Speed', icon: 'profit', badge: <Suspense fallback={null}><SpeedCount staff={staff} /></Suspense> }
+  const speedItem: NavItem = { href: '/admin/speed', label: 'Speed', icon: 'activity', badge: <Suspense fallback={null}><SpeedCount staff={staff} /></Suspense> }
   const activity = item('/admin/activity', 'Activity', 'activity')
   const foot: NavItem[] = ownStore ? [{ href: '/console', label: `${ownStore} console`, icon: 'external' }] : []
   const groups = [

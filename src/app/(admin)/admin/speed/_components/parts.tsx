@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { ChipLink } from '@/components/data/chip-link'
-import { DataTableBody, DataTableHead } from '@/components/data/data-table'
+import { DataTable, DataTableBody, DataTableHead } from '@/components/data/data-table'
 import { Badge } from '@/components/ui/badge'
 import { button } from '@/components/ui/button'
 import { PERIODS, PERIOD_WORDS, TONE_BADGE, TONE_WORDS, type PeriodKey, type Tone } from '@/domains/admin/speed-view'
@@ -16,8 +16,10 @@ export const speedHref = (q: Record<string, string | undefined>): string => {
   return `/admin/speed${s ? `?${s}` : ''}`
 }
 
-export function ToneBadge({ tone }: { tone: Tone }) {
-  return <Badge tone={TONE_BADGE[tone]}>{TONE_WORDS[tone]}</Badge>
+const SHORT: Record<Tone, string> = { inside: 'Inside', near: 'Near', outside: 'Outside', few: 'Too few clicks' }
+/** `short`: the tables' own word (Outside, Near, Inside); a card or panel says the whole (Outside target). */
+export function ToneBadge({ tone, short = false }: { tone: Tone; short?: boolean }) {
+  return <Badge tone={TONE_BADGE[tone]}>{short ? SHORT[tone] : TONE_WORDS[tone]}</Badge>
 }
 
 /** 24 hours · 7 days · 28 days, as links: the period is in the address. */
@@ -37,7 +39,7 @@ export function Figs({ items }: { items: { label: string; value: ReactNode; note
         <div key={f.label} data-figure="" className="grid min-w-0 gap-0.5 px-4 py-3.5 max-md:px-3">
           <dt className="text-label font-medium text-muted-foreground">{f.label}</dt>
           <dd className="font-num text-stat font-semibold max-md:text-title">{f.value}</dd>
-          <dd className="text-label text-muted-foreground">{f.note}</dd>
+          <dd className="font-num text-label text-muted-foreground">{f.note}</dd>
         </div>
       ))}
     </dl>
@@ -49,21 +51,19 @@ export function Bands({ vercel, visits }: { vercel?: 'not_connected' | null; vis
   return (
     <>
       {vercel ? <NeedsBand tone="neutral" title="Vercel isn’t connected"
-        line="· Server times are missing" action={<Link href="/admin/infrastructure" className={button({ variant: 'secondary', size: 'sm' })}>Open Infrastructure</Link>} /> : null}
+        line="· Page times are missing" action={<Link href="/admin/infrastructure" className={button({ variant: 'secondary', size: 'sm' })}>Open Infrastructure</Link>} /> : null}
       {visits === 'unavailable' ? <NeedsBand tone="bad" title="The visits database didn’t answer" line="· Click times are missing" action={<a href="" className={button({ variant: 'secondary', size: 'sm' })}>Try again</a>} /> : null}
       {visits === 'not_connected' ? <NeedsBand tone="neutral" title="The visits database isn’t connected" line="· Click times are missing" action={<Link href="/admin/infrastructure" className={button({ variant: 'secondary', size: 'sm' })}>Open Infrastructure</Link>} /> : null}
     </>
   )
 }
 
-/** A table inside a card: the shared head and body, the phone's rows (data-rows), no second frame. */
+/** A table inside a card: the shared table without its own frame. */
 export function CardTable({ label, head, children }: { label: string; head: ReactNode; children: ReactNode }) {
-  return (
-    <div className="overflow-x-auto">
-      <table data-rows="list" role="table" aria-label={label} className="w-full text-sm">
-        <DataTableHead>{head}</DataTableHead>
-        <DataTableBody>{children}</DataTableBody>
-      </table>
-    </div>
-  )
+  return <DataTable flush label={label}><DataTableHead>{head}</DataTableHead><DataTableBody>{children}</DataTableBody></DataTable>
+}
+
+/** A source that could not be read: its band and the way to try again (a failed read is a band, never a field's error). */
+export function ReadFailed({ what }: { what: string }) {
+  return <NeedsBand tone="bad" title={`We couldn’t read ${what}`} line="Nothing was changed. Try again in a minute." action={<a href="" className={button({ variant: 'secondary', size: 'sm' })}>Try again</a>} />
 }

@@ -6,10 +6,11 @@ import { Facts } from '@/components/data/facts'
 import { RecordFrame } from '@/components/data/record-frame'
 import { Pager } from '@/components/data/pager'
 import { Section } from '@/components/layout/section'
+import { ShareBar } from '@/components/charts/share-bar'
 import { Tag } from '@/components/ui/badge'
 import { button } from '@/components/ui/button'
 import { NoMatch } from '@/components/ui/empty'
-import { msWords, pageSlice, percentWords, PAGE_SIZE, SURFACE_FILTERS, speedNumberFor, type PageRow, type PeriodKey } from '@/domains/admin/speed-view'
+import { surfaceLabel, msWords, pageSlice, PAGE_SIZE, SURFACE_FILTERS, speedNumberFor, type PageRow, type PeriodKey } from '@/domains/admin/speed-view'
 import type { Surface } from '@/domains/speed/targets'
 import { formatCount } from '@/lib/format'
 import type { LabPages } from '@/lib/admin/speed-extra'
@@ -32,7 +33,7 @@ function Panel({ r, lab }: { r: PageRow; lab: LabPages['pages'][string] | null }
       <div className="flex flex-wrap items-center gap-2"><ToneBadge tone={r.tone} /><Tag><span className="font-mono">{r.route}</span></Tag></div>
       <dl className="grid grid-cols-2 overflow-hidden rounded-lg border border-border [&>div:last-child]:border-l [&>div]:border-line-soft">
         <div className="grid gap-0.5 px-3.5 py-3"><dt className="text-label font-medium text-muted-foreground">{r.metric === 'lcp' ? 'LCP p75' : 'Click to content p75'}</dt><dd className="font-num text-title font-semibold">{msWords(r.clickP75)}</dd><dd className="text-label text-muted-foreground">target {speedNumberFor(r)}</dd></div>
-        <div className="grid gap-0.5 px-3.5 py-3"><dt className="text-label font-medium text-muted-foreground">Server p95</dt><dd className="font-num text-title font-semibold">{msWords(r.serverP95)}</dd><dd className="text-label text-muted-foreground">{r.calls === null ? 'no calls read' : `${formatCount(r.calls)} calls`}</dd></div>
+        <div className="grid gap-0.5 px-3.5 py-3"><dt className="text-label font-medium text-muted-foreground">Server p95</dt><dd className="font-num text-title font-semibold">{msWords(r.serverP95)}</dd><dd className="text-label text-muted-foreground"><span className="font-num">{r.calls === null ? 'no calls read' : `${formatCount(r.calls)} calls`}</span></dd></div>
       </dl>
       {lab ? (
         <div className="grid gap-1.5">
@@ -40,20 +41,17 @@ function Panel({ r, lab }: { r: PageRow; lab: LabPages['pages'][string] | null }
           {PARTS.map(([k, label]) => (
             <div key={k} className="grid grid-cols-[120px_minmax(0,1fr)_64px] items-center gap-2.5 text-sm">
               <span>{label}</span>
-              <span className="block h-2 rounded-sm bg-sunk"><i className={`block h-2 rounded-sm ${k === 'database' || k === 'render' ? 'bg-chart' : 'bg-warn-mark'}`} style={{ width: `${(lab.parts[k] / total) * 100}%` }} /></span>
+              <ShareBar share={lab.parts[k] / total} tone={k === 'database' || k === 'render' ? 'chart' : 'muted'} />
               <span className="text-right font-num">{msWords(lab.parts[k])}</span>
             </div>
           ))}
         </div>
       ) : null}
-      <Facts className="grid-cols-[130px_minmax(0,1fr)]" rows={[
-        ...(lab ? [['Statements', <span key="s" className="font-num">{lab.statements} · {lab.repeated} repeated</span>], ['Transactions', <span key="t" className="font-num">{lab.transactions}</span>] as [string, React.ReactNode]] as [string, React.ReactNode][] : []),
-        ['Clicks measured', <span key="c" className="font-num">{formatCount(r.clickN)}</span>],
-        ['Inside the limit', <span key="i" className="font-num">{percentWords(r.inside)}</span>],
-        ['Server p75', <span key="p" className="font-num">{msWords(r.serverP75)} · last 24 hours</span>],
-        ['Server errors', <span key="e" className="font-num">{r.errors}{r.timeouts ? ` · ${r.timeouts} timed out` : ''}</span>],
-        ...(lab ? [['First-load script', <span key="f" className="font-num">{lab.firstLoadKb.toFixed(1)} kB · limit {lab.budgetKb}</span>] as [string, React.ReactNode]] : []),
-      ]} />
+      {lab ? <Facts className="grid-cols-[130px_minmax(0,1fr)]" rows={[
+        ['Statements', <span key="s" className="font-num">{lab.statements} · {lab.repeated} repeated</span>],
+        ['Transactions', <span key="t" className="font-num">{lab.transactions}</span>],
+        ['First-load script', <span key="f" className="font-num">{lab.firstLoadKb.toFixed(1)} kB · limit {lab.budgetKb}</span>],
+      ]} /> : null}
     </div>
   )
 }
@@ -74,15 +72,15 @@ export function PagesTab({ all, rows, counts, q, lab, openRow, prev, next }: {
       </nav>
       {all.length && !rows.length ? <NoMatch title="No pages match" /> : (
         <Section flush ariaLabel="Pages">
-          <CardTable label="Pages" head={<><th scope="col">Page</th><th scope="col" className="!text-right max-md:hidden">Calls</th><th scope="col" className="!text-right" title="Last 24 hours">Server p75</th><th scope="col" className="!text-right" title="Last 24 hours">Server p95</th><th scope="col" className="!text-right">Click p75</th><th scope="col" className="!text-right">Target</th></>}>
+          <CardTable label="Pages" head={<><th scope="col">Page</th><th scope="col" className="!text-right max-md:hidden">Calls</th><th scope="col" className="!text-right">Server p75</th><th scope="col" className="!text-right">Server p95</th><th scope="col" className="!text-right">Click p75</th><th scope="col" className="!text-right">Target</th></>}>
             {slice.shown.map((r) => (
               <DataTableRow key={r.key} selected={openRow?.key === r.key}>
-                <Td cell="a"><Link data-row-link prefetch={false} scroll={false} href={link(q, { open: r.key })} className="grid min-h-6 font-medium hover:underline">{r.name}</Link></Td>
+                <Td cell="a"><Link data-row-link prefetch={false} scroll={false} href={link(q, { open: r.key })} className="grid min-h-6 font-medium hover:underline">{r.name}</Link><span className="block text-label text-muted-foreground">{surfaceLabel(r.surface)}</span></Td>
                 <Td cell="hide" className="text-right font-num">{r.calls === null ? '—' : formatCount(r.calls)}</Td>
                 <Td cell="hide" className="text-right font-num">{msWords(r.serverP75)}</Td>
                 <Td cell="hide" className="text-right font-num">{msWords(r.serverP95)}</Td>
                 <Td cell="b" className="text-right font-num">{msWords(r.clickP75)}{r.metric === 'lcp' && r.clickP75 !== null ? <span className="text-muted-foreground"> LCP</span> : null}</Td>
-                <Td cell="d" className="text-right"><ToneBadge tone={r.tone} /></Td>
+                <Td cell="d" className="text-right"><ToneBadge tone={r.tone} short /></Td>
               </DataTableRow>
             ))}
           </CardTable>
