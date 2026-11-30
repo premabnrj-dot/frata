@@ -4,8 +4,9 @@ import { useEffect } from 'react'
 
 // =============================================================================
 // FILE: src/lib/perf/reporter.tsx — THE SIGNED-IN SPEED REPORTER (plan 2026-11-29-speed SP·0 0·2; spec § How it is
-// measured 2). Mounted once by the shell (src/components/shell/app-shell.tsx) on Console, Admin and the partner
-// workspace, in the shell's own chunk (next.config.ts appShell): no new async entry, no page's script grows.
+// measured 2). Mounted once by the shell (src/components/shell/app-shell.tsx, through reporter-late.tsx) on Console, Admin
+// and the partner workspace, as its own late chunk: after hydration, so no page's first load grows (speed plan 1·10; it
+// cost the shell chunk 0.9 kB on every page when it was bundled there).
 //
 // What it sends to /api/perf (src/lib/perf/ingest.ts checks it all again): the path (the server keeps a template), a
 // metric and a number. Never a query, a selector, a URL or anything about the person; the server decides who and which
