@@ -2,7 +2,7 @@
 name: frata-architecture
 description: Use when adding a page, route, server action, query, database table, migration, webhook, cron or connector to Frata, or when deciding where code belongs, how tenant isolation and auth are enforced, how money is stored, or how data reaches a component.
 metadata:
-  version: 3.27.0
+  version: 3.27.1
   owner: owner
   verified: 2026-11-29
   decisions: [ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0006, ADR-0007, ADR-0008, ADR-0012, ADR-0013, ADR-0015, ADR-0018, ADR-0020]
@@ -32,7 +32,7 @@ src/components/  rendering primitives: data/, layout/, ui/, nav/
   `/s/*` on the console host is a 404.
 - Console: `requireMember(roles)` (`src/lib/auth/require-member.ts`) gives the
   tenant id — a membership or an active support session, both from
-  `app_access_for`. Storefront: `tenantForHost(host)` (`src/lib/db/platform.ts`).
+  `app_access_for_v2` (a live session only; `check:layers` refuses the old name). Storefront: `tenantForHost(host)` (`src/lib/db/platform.ts`).
   **The Storefront API's host** (ADR-0018, V1 SA0): `storefrontKeyFor(key)` (`src/lib/queries/storefront-keys.ts`), called
   only inside `apiRequest()` (`src/lib/storefront-api/request.ts`), from the key in the path through the definer
   `app_storefront_key`. **These are the only three sources of a tenant id.**
@@ -259,7 +259,7 @@ src/components/  rendering primitives: data/, layout/, ui/, nav/
   works on). Both tables are definers-only for `frata_app` (check:tenant fails any grant but Admin's select). A partner
   person's shop access is still a `members` row with role `partner`, now pointing at its person
   (`members.partner_member_id`, CHECK `(role = 'partner') = (partner_member_id is not null)`); only definers write those rows
-  (`app_partner_*`, `app_remove_partner`, the handover ones, `admin_end_partner` / `admin_reinstate_partner`), and `app_access_for` counts one only while the member, the partner (approved, not
+  (`app_partner_*`, `app_remove_partner`, the handover ones, `admin_end_partner` / `admin_reinstate_partner`), and `app_access_for_v2` counts one only while the member, the partner (approved, not
   suspended) and the link are live (`app_pm_live`). Who may do what: `PARTNER_CAN` in `src/domains/partners/team.ts` decides what
   a page offers (Team, Your details, Hand over in Clients: owner only), the definers are the lock (owner-only team and handover, with a passkey check in the last 5 minutes; a colleague never accepts a
   handover). Invites are claimed by the invited, confirmed email on `/join` (no token); 7 days; ≤ 50 people;

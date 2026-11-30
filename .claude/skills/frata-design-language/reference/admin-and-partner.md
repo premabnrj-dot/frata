@@ -102,7 +102,7 @@ The nine rules (board Rules), binding on every Admin screen and mockup:
   with no passkey turns Give key off with its reason. A Builder's page is one panel: "Only a Partner owner or a Lead can
   sign in a computer."
 - **F3 store switcher**: in the account block at every width and in More on
-  phones, only with two or more places to go; it lists what app_access_for
+  phones, only with two or more places to go; it lists what app_access_for_v2
   returned, current one marked.
 
 Two surfaces, two looks. **The console is neutral, dense and numeric. The
