@@ -7,11 +7,13 @@ import { AppShell } from '@/components/shell/app-shell'
 import type { NavItem } from '@/components/shell/nav'
 import { NavPill } from '@/components/shell/nav'
 import { todayCounts } from '@/lib/admin/today'
+import { speedBreaches } from '@/lib/admin/speed'
+import { outsideSurfaces } from '@/domains/admin/speed-view'
 import type { TodayArea } from '@/domains/admin/today'
 import { button } from '@/components/ui/button'
 import { Panel } from '@/components/ui/panel'
 import { adminHealth } from '@/lib/admin/health'
-import { ADMIN_ONLY, ANY_STAFF, requireStaff } from '@/lib/auth/require-staff'
+import { ADMIN_ONLY, ANY_STAFF, requireStaff, type StaffOk } from '@/lib/auth/require-staff'
 import { requireMember, ANY_MEMBER } from '@/lib/auth/require-member'
 import { gateState } from '@/lib/admin/passkeys'
 import { StaffGate } from '@/components/passkeys/lazy-gates'
@@ -41,6 +43,12 @@ const HEALTH_KEEP_MS = 60_000
 async function AdminCount({ counts, area }: { counts: Promise<Partial<Record<TodayArea, number>> | null>; area: TodayArea }) {
   const n = (await counts)?.[area]
   return n ? <NavPill n={n} label="waiting" /> : null
+}
+
+/** Speed's count: the surfaces outside their target over 28 days (mockup docs/mockups/2026-11-29-admin-speed.html); none when it can't be read. */
+async function SpeedCount({ staff }: { staff: StaffOk }) {
+  const n = await speedBreaches(staff, new Date()).then((b) => outsideSurfaces(b).length).catch(() => 0)
+  return n ? <NavPill n={n} label="outside target" /> : null
 }
 
 /** The frame and the refusal. ⚠️ It guards nothing below: every page calls requireStaff itself. */
@@ -113,6 +121,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const noticesItem = item('/admin/notices', 'Notices', 'bell')
   const emailItem = item('/admin/email', 'Email health', 'messages')
   const infraItem = item('/admin/infrastructure', 'Infrastructure', 'risk')
+  const speedItem: NavItem = { href: '/admin/speed', label: 'Speed', icon: 'profit', badge: <Suspense fallback={null}><SpeedCount staff={staff} /></Suspense> }
   const activity = item('/admin/activity', 'Activity', 'activity')
   const foot: NavItem[] = ownStore ? [{ href: '/console', label: `${ownStore} console`, icon: 'external' }] : []
   const groups = [
@@ -120,11 +129,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     { label: 'Merchants', items: [merchants, trialsItem, offersItem, namesItem, apiItem] },
     { label: 'People', items: [partnersItem, staffItem] },
     { label: 'Money', items: [plans, billingItem, ...costsItems] },
-    { label: 'Platform', items: [appsItem, ekcodeItem, themesItem, noticesItem, emailItem, infraItem, activity] },
+    { label: 'Platform', items: [appsItem, ekcodeItem, themesItem, noticesItem, emailItem, infraItem, speedItem, activity] },
   ]
   return (
     <AppShell rail={railFrom((await cookies()).get('rail')?.value)} ink title="Frrata Admin" tag="STAFF" navLabel="Frrata Admin" groups={groups}
-      tabs={[today, merchants, partnersItem]} more={[trialsItem, offersItem, namesItem, apiItem, staffItem, plans, billingItem, ...costsItems, appsItem, ekcodeItem, themesItem, noticesItem, emailItem, infraItem, activity]} foot={foot} email={staff.email}>
+      tabs={[today, merchants, partnersItem]} more={[trialsItem, offersItem, namesItem, apiItem, staffItem, plans, billingItem, ...costsItems, appsItem, ekcodeItem, themesItem, noticesItem, emailItem, infraItem, speedItem, activity]} foot={foot} email={staff.email}>
       {/* Passkeys off from Admin › Staff (owner 2026-11-23, docs/mockups/2026-11-23-admin-passkeys-switch.html § Off):
           on every Admin page until an Admin turns them on; Support staff see it without the button. */}
       {rate && rate.kind !== 'fresh' && (rateFirst || (rateAfter && !pk.off)) && <RateBanner state={rate} admin={isMasterAdmin(staff.role)} />}
