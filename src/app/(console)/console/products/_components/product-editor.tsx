@@ -36,6 +36,7 @@ import { commonPrice, targetsOf, targetsWords } from '@/domains/catalogue/common
 import { rupeesText } from '@/domains/money/rupees'
 import { formatInr } from '@/lib/format'
 import { paise } from '@/domains/money/paise'
+import { settle } from '@/lib/settle'
 
 // The panels a merchant opens one at a time (folded, or beside the form) load after the first paint (speed plan 1·10:
 // the editor's first load was 176 kB gzipped against a 150 kB budget). Each is memoised: a key press in the name
@@ -193,12 +194,12 @@ export function ProductEditor({ initial, shop, photos, types, tenantId, blobRead
         handle: d.handle, seoTitle: d.seoTitle, seoDescription: d.seoDescription, categoryId: d.category?.id ?? null,
         attributes: d.attributes, colours: d.colours, tags: d.tags, tax: d.tax, ...(shop.label ? { label: d.label } : {}),
         ...(d.stories ? { stories: d.stories } : {}), ...(d.pairs ? { pairs: d.pairs.map((p) => p.id) } : {}),
-      }, d.collections, renames)
+      }, d.collections, renames, tenantId) // the store this page was drawn for: a mismatch is refused (asMember)
       if (r.ok) {
         setSaved(d); setVersion(r.version); setErrors({}); setRenames([])
         toast.ok(status === 'active' || status === 'unlisted' ? 'Saved. Your store shows it now.' : 'Saved.')
         if (r.handle !== initial.handle) router.replace(`/console/products/${r.handle}`)
-        else router.refresh()
+        else settle(router)
         return true
       }
       const marked = r.errors ?? {}

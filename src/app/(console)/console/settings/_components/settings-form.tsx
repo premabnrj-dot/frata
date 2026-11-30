@@ -32,6 +32,7 @@ import { Badge } from '@/components/ui/badge'
 import { OWNER_ONLY_WORDS, type AskPage } from '@/domains/settings/owner-only'
 import { AskOwner } from './ask-owner'
 import type { Tile } from '@/domains/catalogue/packs'
+import { settle } from '@/lib/settle'
 // Only the Policies section draws the five pages (their templates are the heaviest part of this page): loaded when shown.
 // Store details only: the Pickup PIN code field and its city lookup (O1·5), kept out of every other page's first load.
 const PincodeField = dynamic(() => import('./pincode-field').then((m) => m.PincodeField))
@@ -124,8 +125,8 @@ export function SettingsForm({ sectionKey, head, initial, version: startVersion,
 
   function save() {
     start(async () => {
-      const r = await saveSection(section.key, values, version, took ?? undefined)
-      if (r.ok) { setSaved(values); setVersion(r.version); setErrors({}); if (section.key === 'business') setUnratedNow(r.unrated ?? null); setTook(null); toast.ok(section.key === 'invoices' ? 'Saved. New slips and invoices use it. Invoices already issued keep theirs.' : 'Saved. Your store shows it now.'); router.refresh(); return }
+      const r = await saveSection(section.key, values, version, took ?? undefined, undefined, tenantId) // the page's store: a mismatch is refused
+      if (r.ok) { setSaved(values); setVersion(r.version); setErrors({}); if (section.key === 'business') setUnratedNow(r.unrated ?? null); setTook(null); toast.ok(section.key === 'invoices' ? 'Saved. New slips and invoices use it. Invoices already issued keep theirs.' : 'Saved. Your store shows it now.'); settle(router); return }
       const fields = r.errors ?? {}
       setErrors(fields)
       if (Object.keys(fields).length) { setAttempt((a) => a + 1); return }
