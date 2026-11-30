@@ -40,12 +40,17 @@ export const confirmedRecently = (p: PartnerOk, now = Date.now()) => now - p.con
 export const requirePartner = cache(async (): Promise<PartnerResult> => {
   const user = await requireUser()
   if (!user.ok) return { ok: false, reason: user.reason, message: user.message }
+  // The access and the step-up need only the user: started with the partner read, not after it (speed review F16). Their
+  // answers are awaited only for an approved, live partner; a refusal below never waits on them, and their failures
+  // surface only there (as before).
+  const access$ = accessOf(user.userId), proof$ = partnerProof(user.userId)
+  access$.catch(() => undefined); proof$.catch(() => undefined)
   const partner = await myPartner(user.userId).catch((err) => { console.error('[requirePartner]', err instanceof Error ? err.name : err); return null })
   if (!partner || partner.declinedAt) return { ok: false, reason: 'not_partner', message: 'This email is not a Frrata partner' }
   if (!partner.approvedAt) return { ok: false, reason: 'in_review', message: 'Your application is in review' }
   // Frrata paused this partner (Admin): the workspace says so; access to every store already ended in the database.
   if (partner.suspendedAt) return { ok: false, reason: 'suspended', message: 'Frrata has paused this partner account' }
-  const [access, proof] = await Promise.all([accessOf(user.userId), partnerProof(user.userId)])
+  const [access, proof] = await Promise.all([access$, proof$])
   // With the passkeys-off switch on (drizzle/0151, owner 2026-11-16) the database counts the check as made without a
   // step-up cookie: the session comes from sign-in and the hash is empty, and every app_partner_* definer re-reads the
   // same switch. Without the switch a missing cookie never yields partnerConfirmedAt, so this path stays closed.
