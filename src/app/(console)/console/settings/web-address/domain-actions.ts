@@ -1,6 +1,6 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
+import { rerender } from '@/lib/rerender'
 import { z } from 'zod'
 import { dnsHostOf } from '@/domains/addresses/dns-hosts'
 import { CAN_MANAGE, requireMember } from '@/lib/auth/require-member'
@@ -50,14 +50,14 @@ async function hostsOf(tenantId: string, slug: string | null): Promise<string[]>
 }
 /** The shop's own name, read on the server (never taken from the browser: security review D2·10 L1). */
 const slugOf = async (tenantId: string) => (await addressFacts(tenantId).catch(() => null))?.slug ?? null
-/** What every write here re-renders: the console layout, as the rename does. A page-only revalidatePath of the page the
- *  action ran from left the caller's transition pending now and then, its update never applied (frata-gotchas). */
-const CONSOLE_LAYOUT = '/console'
+// Every write here redraws the page in its reply (rerender: from the root layout down, the address under the shop's name
+// included). A caller's transition that never settled (frata-gotchas row 70) is not cured by which path is revalidated: the
+// reply is the same whole page either way; the callers settle() instead.
 
 async function refreshAll(who: Who) {
   refreshShop(who.tenantId, 'shop')
   refreshHosts(...(await hostsOf(who.tenantId, await slugOf(who.tenantId))))
-  revalidatePath(CONSOLE_LAYOUT, 'layout')
+  rerender()
 }
 
 /** Every limit must pass, each failing closed. */
@@ -80,7 +80,7 @@ export async function connectDomainAction(raw: string): Promise<Connected | { ok
   try {
     const r = await claimDomain(who.tenantId, who.userId, input.data)
     if (!r.ok) return { ok: false, error: ERR_WORDS[r.error] }
-    revalidatePath(CONSOLE_LAYOUT, 'layout')
+    rerender()
     return { ok: true, id: r.claim.id, host: r.claim.facts.host, www: r.claim.facts.www, records: r.claim.records, dns: r.claim.dnsHost }
   } catch (err) {
     console.error('[connectDomainAction]', errName(err))
@@ -113,7 +113,7 @@ export async function checkDomainAction(id: string): Promise<{ ok: true; check: 
   if (!who || !Id.safeParse(id).success) return { ok: false, error: ERR_WORDS.support }
   if (!(await checkLimits(who))) return { ok: false, error: ERR_WORDS.busy }
   const check = await checkDomainRow(who.tenantId, id, { forDialog: true })
-  if (check.state === 'connected') revalidatePath(CONSOLE_LAYOUT, 'layout')
+  if (check.state === 'connected') rerender()
   return { ok: true, check }
 }
 
@@ -162,7 +162,7 @@ export async function undoMainAction(): Promise<Done> {
 export async function razorpayOkAction(id: string, ok: boolean): Promise<Done> {
   if (!Id.safeParse(id).success) return { ok: false, error: WRITE_WORDS.unknown! }
   const r = await write('domain.razorpay_ok', id, (tx, w) => tx.execute(sql`select app_domain_razorpay_ok(${w.tenantId}::uuid, ${w.userId}::uuid, ${id}::uuid, ${ok === true})`))
-  if (r.ok) revalidatePath(CONSOLE_LAYOUT, 'layout')
+  if (r.ok) rerender()
   return r.ok ? { ok: true } : r
 }
 
@@ -172,7 +172,7 @@ export async function removeDomainAction(id: string): Promise<Done> {
   const hosts = await hostsOf(who.tenantId, await slugOf(who.tenantId))
   const r = await write('domain.removed', id, (tx, w) => tx.execute(sql`select app_remove_domain(${w.tenantId}::uuid, ${w.userId}::uuid, ${id}::uuid)`))
   // The Website's domain may be the one removed (the definer stops its keys): purge their cached answers too (V1 SA0).
-  if (r.ok) { refreshShop(who.tenantId, 'shop'); refreshHosts(...hosts); await refreshKeys(who.tenantId); revalidatePath(CONSOLE_LAYOUT, 'layout') }
+  if (r.ok) { refreshShop(who.tenantId, 'shop'); refreshHosts(...hosts); await refreshKeys(who.tenantId); rerender() }
   return r.ok ? { ok: true } : r
 }
 
@@ -187,7 +187,7 @@ export async function addShopNameAction(slug: string): Promise<Done> {
   const problem = slugProblem(p.data)
   if (problem) return { ok: false, error: problem === 'reserved' ? 'That address is reserved' : WRITE_WORDS.bad_slug! }
   const r = await write('shop.name_added', p.data, (tx, w) => tx.execute(sql`select app_add_shop_name(${w.tenantId}::uuid, ${w.userId}::uuid, ${p.data})`))
-  if (r.ok) { refreshHosts(shopHost(p.data)); revalidatePath(CONSOLE_LAYOUT, 'layout') }
+  if (r.ok) { refreshHosts(shopHost(p.data)); rerender() }
   return r.ok ? { ok: true } : r
 }
 
@@ -199,7 +199,7 @@ export async function dropAddedNameAction(): Promise<Done> {
     dropped = x?.n ?? null
   })
   if (r.ok && dropped) refreshHosts(shopHost(dropped))
-  if (r.ok) revalidatePath(CONSOLE_LAYOUT, 'layout')
+  if (r.ok) rerender()
   return r.ok ? { ok: true } : r
 }
 
@@ -208,6 +208,6 @@ export async function nameRazorpayOkAction(name: string, ok: boolean): Promise<D
   const p = Slug.safeParse(name)
   if (!p.success) return { ok: false, error: WRITE_WORDS.unknown! }
   const r = await write('shop.name_razorpay_ok', p.data, (tx, w) => tx.execute(sql`select app_name_razorpay_ok(${w.tenantId}::uuid, ${w.userId}::uuid, ${p.data}, ${ok === true})`))
-  if (r.ok) revalidatePath(CONSOLE_LAYOUT, 'layout')
+  if (r.ok) rerender()
   return r.ok ? { ok: true } : r
 }

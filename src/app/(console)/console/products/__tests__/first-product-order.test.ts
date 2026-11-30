@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 // is entered, and a refused photo never opens one.
 const calls = vi.hoisted(() => [] as string[])
 vi.mock('server-only', () => ({}))
-vi.mock('next/cache', () => ({ revalidatePath: () => {} }))
+vi.mock('next/cache', () => ({ revalidatePath: () => {}, revalidateTag: () => {} }))
 vi.mock('@/lib/queries/storefront', () => ({ refreshShop: () => {} }))
 vi.mock('@/lib/queries/catalogue', () => ({ firstProductFormFor: async () => ({ sells: [], defaultHsn: '', types: [] }) }))
 vi.mock('@/lib/media/uploaded', () => ({

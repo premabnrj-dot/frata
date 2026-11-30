@@ -1,6 +1,6 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
+import { rerender } from '@/lib/rerender'
 import { asMember } from '@/lib/auth/as-member'
 import { auditEvents } from '@/lib/db/schema'
 import { removeKeys, saveKeys } from '@/lib/payments/keys'
@@ -33,7 +33,7 @@ export async function connectRazorpay(input: { keyId: string; keySecret: string 
     if (!r.ok) return { ok: false, error: r.error }
     if (r.value === 'support') return { ok: false, error: 'Only the store’s owner can connect Razorpay, not Frrata support.' }
     refreshShop(r.tenantId, 'shop')
-    revalidatePath('/console', 'layout')
+    rerender()
     return { ok: true }
   } catch (err) {
     console.error('[connectRazorpay]', err instanceof Error ? err.name : 'error')
@@ -52,7 +52,7 @@ export async function disconnectRazorpay(): Promise<Result> {
     if (!r.ok) return { ok: false, error: r.error }
     if (r.value === 'support') return { ok: false, error: 'Only the store’s owner can disconnect Razorpay.' }
     refreshShop(r.tenantId, 'shop')
-    revalidatePath('/console', 'layout')
+    rerender()
     return { ok: true }
   } catch (err) {
     console.error('[disconnectRazorpay]', err instanceof Error ? err.name : 'error')

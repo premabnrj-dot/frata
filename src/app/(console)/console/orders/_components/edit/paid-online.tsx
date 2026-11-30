@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
 import { paise } from '@/domains/money/paise'
 import { retryOrderRefund, shipWithoutChange } from '../../edit-actions'
+import { settle } from '@/lib/settle'
 
 // =============================================================================
 // FILE: src/app/(console)/console/orders/_components/edit/paid-online.tsx
@@ -32,7 +33,7 @@ export function WaitingChange({ orderId, asked, total, changes, link, canAct, la
     try {
       const r = await shipWithoutChange(orderId)
       if (r.ok) toast({ text: 'The change is dropped. Pack it as it was.' }); else toast.error(r.error)
-      router.refresh()
+      settle(router)
     } catch { toast.error('We couldn’t do that. Check your connection. Nothing was changed.') } finally { setBusy(false) }
   }
   return (
@@ -65,7 +66,7 @@ export function RefundRows({ rows, canAct }: { rows: RefundView[]; canAct: boole
     try {
       const r = await retryOrderRefund(id)
       if (r.ok) toast({ text: 'Refund sent to Razorpay again.' }); else toast.error(r.error)
-      router.refresh()
+      settle(router)
     } catch { toast.error('We couldn’t send that. Check your connection. Nothing was changed.') } finally { setBusy(null) }
   }
   if (!rows.length) return null

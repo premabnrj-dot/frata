@@ -1,6 +1,6 @@
 import 'server-only'
 import { and, eq, isNull, sql } from 'drizzle-orm'
-import { revalidatePath } from 'next/cache'
+import { rerender } from '@/lib/rerender'
 import { z } from 'zod'
 import type { Tx } from '@/lib/db'
 import { asMember } from '@/lib/auth/as-member'
@@ -134,7 +134,7 @@ async function write(what: { action: string; roles: typeof CAN_BUILD | typeof CA
   const { outcome, version, proposalId } = r.value
   if (outcome === 'live') {
     refreshShop(r.tenantId, 'settings')
-    revalidatePath('/console', 'layout')
+    rerender()
     if (r.value.main) afterMainLogo(r.tenantId, r.value.main)
   }
   return { ok: true, outcome, version, ...(proposalId ? { proposalId } : {}) }

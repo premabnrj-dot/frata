@@ -22,6 +22,7 @@ import { Eye, ExternalLink } from 'lucide-react'
 import Link from 'next/link'
 import type { PreviewKey } from '@/lib/queries/storefront-api'
 import type { Target } from './link-select'
+import { settle } from '@/lib/settle'
 // Closed until an edit is asked for: loaded then, so Content's first load stays inside its pin (O1·8).
 const Dialog = dynamic(() => import('@/components/ui/dialog').then((m) => m.Dialog))
 
@@ -55,8 +56,8 @@ export function Pages({ pages, canSave, lock, ctx, templates, preview = null }: 
     setBusy(false)
     if (!r.ok) { setError({ text: r.error, field: r.field }); return }
     setEdit(null)
-    toast({ text: `${edit.draft.title} saved`, undo: async () => { const u = await undoPageAction({ id: r.id, version: r.version }); router.refresh(); return u } })
-    router.refresh()
+    toast({ text: `${edit.draft.title} saved`, undo: async () => { const u = await undoPageAction({ id: r.id, version: r.version }); settle(router); return u } })
+    settle(router)
   }
   const add = async () => {
     if (!adding) return
@@ -66,7 +67,7 @@ export function Pages({ pages, canSave, lock, ctx, templates, preview = null }: 
     if (!r.ok) { setError({ text: r.error, field: r.field }); return }
     setAdding(null)
     toast.ok(`${adding.title} added`)
-    router.refresh()
+    settle(router)
   }
   // Preview on website: pick the key when there are several, then the link once (never stored, never a toast).
   const [pv, setPv] = useState<{ page: PageRowView; step: 'pick' | 'link' | 'refused'; keyId: string | null; url?: string; host?: string; error?: string } | null>(null)

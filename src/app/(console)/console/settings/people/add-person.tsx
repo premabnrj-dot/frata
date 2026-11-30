@@ -11,6 +11,7 @@ import { useToast } from '@/components/ui/toast'
 import { ROLE_LABEL } from '@/domains/tenancy/roles'
 import { ROLE_LINE, type GivenRole } from '@/domains/tenancy/people'
 import { addPersonAction } from './people-actions'
+import { settle } from '@/lib/settle'
 
 type Choice = GivenRole | 'partner'
 
@@ -37,7 +38,7 @@ export function AddPerson({ roles, partnerOpen, gstOn, atLimit, room }: {
     if (!r.ok) return setError({ text: r.error, field: r.field })
     setOpen(false); setEmail(''); setError(null); setRole(null)
     toast.ok(`Invitation sent to ${r.email}.`)
-    router.refresh()
+    settle(router)
   })
   return (
     <>

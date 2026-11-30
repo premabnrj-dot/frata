@@ -8,6 +8,7 @@ import { button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
 import { DOC_LOGO_PX, MAX_DOC_IMAGE_BYTES, MAX_SOURCE_BYTES } from '@/domains/media/sizes'
 import { setDocLogo } from '../actions'
+import { settle } from '@/lib/settle'
 
 // The logo for paper (Settings › Invoices and slips, D2). React-PDF reads PNG or JPEG only, so the browser redraws the chosen
 // file as a PNG (at most 600 px a side, transparency kept) and uploads that to the shop's documents folder; the
@@ -44,14 +45,14 @@ export function DocLogo({ tenantId, current }: { tenantId: string; current: stri
         const res = await upload(`tenants/${tenantId}/documents/${crypto.randomUUID()}.png`, png, { access: 'public', handleUploadUrl: '/api/console/upload', contentType: 'image/png' })
         const r = await setDocLogo(res.url)
         if (!r.ok) { toast.error(r.error); return }
-        toast.ok('Logo saved. New slips and invoices use it.'); router.refresh()
+        toast.ok('Logo saved. New slips and invoices use it.'); settle(router)
       } catch (e) { toast.error(e instanceof Error ? e.message : 'That upload was refused.') }
     })
   }
   const remove = () => start(async () => {
     const r = await setDocLogo(null)
     if (!r.ok) toast.error(r.error)
-    else { toast.ok('Logo removed. Documents show your store’s initial.'); router.refresh() }
+    else { toast.ok('Logo removed. Documents show your store’s initial.'); settle(router) }
   })
 
   return (

@@ -1,6 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { rerender } from '@/lib/rerender'
 import { z } from 'zod'
 import { asMember } from '@/lib/auth/as-member'
 import { CONSOLE_ROLES } from '@/domains/tenancy/roles'
@@ -22,7 +23,7 @@ export async function markNoticesReadAction(ids: string[]): Promise<void> {
       await markNoticesRead(tx, auth.membership.tenantId, auth.userId, parsed.data)
       return true
     })
-    if (r.ok && r.value) revalidatePath('/console', 'layout')
+    if (r.ok && r.value) rerender()
   } catch (err) { console.error('[notices] read', errName(err)) }
 }
 

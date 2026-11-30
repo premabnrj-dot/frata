@@ -9,6 +9,7 @@ import { useToast } from '@/components/ui/toast'
 import { cleanMobile } from '@/domains/checkout/mobile'
 import { STATES } from '@/domains/checkout/states'
 import { addOrderNote, editOrderContact } from '../actions'
+import { settle } from '@/lib/settle'
 
 // =============================================================================
 // FILE: src/app/(console)/console/orders/_components/contact-and-notes.tsx
@@ -54,7 +55,7 @@ export function EditContact({ orderId, number, contact }: { orderId: string; num
       if (Object.keys(marked).length) { setError(null); setFieldErrors(marked); setAttempt((a) => a + 1) } else { setError(r.error); setFieldErrors({}) }
       return
     }
-    setOpen(false); setError(null); setFieldErrors({}); router.refresh()
+    setOpen(false); setError(null); setFieldErrors({}); settle(router)
   }
   return (
     <>
@@ -101,7 +102,7 @@ export function AddNote({ orderId }: { orderId: string }) {
     const r = await addOrderNote(orderId, body).catch(() => ({ ok: false as const, error: 'We couldn’t save that note. Check your connection.' }))
     setBusy(false)
     if (!r.ok) { toast.error(r.error); return }
-    setBody(''); fields.set({}); router.refresh()
+    setBody(''); fields.set({}); settle(router)
   }
   return (
     <form ref={formRef} onSubmit={add} noValidate className="grid gap-2">

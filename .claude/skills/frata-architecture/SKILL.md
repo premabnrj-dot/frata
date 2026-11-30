@@ -2,7 +2,7 @@
 name: frata-architecture
 description: Use when adding a page, route, server action, query, database table, migration, webhook, cron or connector to Frata, or when deciding where code belongs, how tenant isolation and auth are enforced, how money is stored, or how data reaches a component.
 metadata:
-  version: 3.28.3
+  version: 3.29.0
   owner: owner
   verified: 2026-11-30
   decisions: [ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0006, ADR-0007, ADR-0008, ADR-0012, ADR-0013, ADR-0015, ADR-0018, ADR-0020]
@@ -51,7 +51,7 @@ src/components/  rendering primitives: data/, layout/, ui/, nav/
   Frrata) is derived in the definer. `check:tenant` § 9 and `check:api` hold the shape; proof block 81 the database.
 - Console writes go through `asMember(roles, (tx, ctx) => …)`
   (`src/lib/auth/as-member.ts`): it opens the tenant transaction and, in support
-  mode, writes the audit row in the same transaction (`check:actions`).
+  mode, writes the audit row in the same transaction (`check:actions`). Bulk, `store` and `rerender()`: reference/speed.md § Writes.
 - **Admin** (ADR-0007): `requireStaff(roles)` first; reads and writes through
   `src/lib/admin/*` functions that take `StaffOk` and use `adminDb()` as
   `frata_admin`. Never `withTenant` in Admin. A new table states its
@@ -362,7 +362,7 @@ the action returns `ActionResult` — `{ ok?: string, error?: string, fields?: R
 the form shows it (toast.ok / toast.error, `<FieldMessage name>` under each field, `go` followed after the toast). Never
 `redirect('?error=…')`: any link could put words there (check:feedback refuses it). Client code that calls an action
 itself uses `useToast()` (`toast.error` for a refusal, `toast.ok` or `toast({ text, undo })` for a success), plain
-pending state and `settle(router)` after it, never a `useTransition` around the action (frata-gotchas: Next 15.5).
+pending state and `settle(router)` after it (never `router.refresh()`), never a `useTransition` around the action (frata-gotchas).
 
 ## Record actions (1D Orders, 2026-11-07)
 

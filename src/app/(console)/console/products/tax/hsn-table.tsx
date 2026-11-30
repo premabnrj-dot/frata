@@ -9,6 +9,7 @@ import { useToast } from '@/components/ui/toast'
 import { inGap, OWN_RATES, rateOn, ruleOn, searchHsn } from '@/domains/tax/rates'
 import { UQCS, UQC_NAMES } from '@/domains/tax/units'
 import { setProductsTax } from './actions'
+import { settle } from '@/lib/settle'
 
 type Row = { id: string; title: string; handle: string; status: string; hsn: string | null; uqc: string; gstBps: number | null; typeName: string | null; minPrice: number | null }
 const rs = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
@@ -41,7 +42,7 @@ export function HsnTable({ rows, charges, inclusive }: { rows: Row[]; charges: b
       // The result is a toast (§ Feedback 1, 2); a refusal keeps the sheet open with what was picked.
       if (!r.ok) { toast.error(r.error); return }
       toast.ok(`HSN ${hsn} on ${r.changed} product${r.changed === 1 ? '' : 's'}.`)
-      setSheet(false); setPicked(new Set()); router.refresh()
+      setSheet(false); setPicked(new Set()); settle(router)
     })
   }
 

@@ -18,6 +18,7 @@ import { DoneStep } from './done-step'
 import { FileStep } from './file-step'
 import { Bar, Steps } from './parts'
 import { readFile } from './read-file'
+import { settle } from '@/lib/settle'
 
 // =============================================================================
 // THE IMPORT, IN THE BROWSER (plan 2026-11-12-product-import PI·1 · 6–7): the file is read here (read-file.ts) and
@@ -120,7 +121,7 @@ export function Importer({ data }: { data: Omit<ImportPage, 'history'> }) {
         setStep({ at: 'import', f, jobId: id, next: r.next, total, added: sum })
         if (r.done) {
           setStep({ at: 'done', f, jobId: id, added: r.added, leftOut: r.leftOut, inShop: r.inShop })
-          router.refresh()
+          settle(router)
           return
         }
       }
@@ -141,7 +142,7 @@ export function Importer({ data }: { data: Omit<ImportPage, 'history'> }) {
     if (!data.running) return
     const r = await stopImport(data.running.id)
     setStep({ at: 'file', ...(r.ok ? {} : { error: r.error }) })
-    router.refresh()
+    settle(router)
   })
 
   const at = step.at === 'file' ? 0 : step.at === 'check' ? 1 : step.at === 'import' ? 2 : 3

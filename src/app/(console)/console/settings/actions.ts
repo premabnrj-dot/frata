@@ -3,6 +3,7 @@
 import { saveBrand } from '@/lib/content/save'
 import { and, eq, getTableColumns, sql } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
+import { rerender } from '@/lib/rerender'
 import { parseSection, sectionFor, editorsOf, type Patch, type Values } from '@/domains/settings/sections'
 import { parseFields } from '@/domains/settings/fields'
 import { packChange } from '@/domains/catalogue/packs'
@@ -58,8 +59,10 @@ class StaleRest extends Error {}
  * `only`: a part the page saves on its own button ("Save what you sell"): only its keys are read from `values`, merged
  * over the stored row (parseFields), so the rest of the page is never parsed from the request or written (security review
  * 2026-11-29 MED-2).
+ * `store`: the store the page was drawn for (a whole form): refused when it is not the one this request acts in
+ * (security review 2026-11-29 M3: a page kept by the browser can be another store's).
  */
-export async function saveSection(sectionKey: string, values: Values, version: number, took?: string, only?: SavedAlone): Promise<SaveResult> {
+export async function saveSection(sectionKey: string, values: Values, version: number, took?: string, only?: SavedAlone, store?: string): Promise<SaveResult> {
   const section = sectionFor(sectionKey)
   if (!section || !Number.isInteger(version)) return { ok: false, error: 'This page is out of date. Reload it.' }
   const part = only === undefined ? null : Object.hasOwn(SAVED_ALONE, only) && SAVED_ALONE[only].section === section.key ? SAVED_ALONE[only].keys : undefined
@@ -72,7 +75,7 @@ export async function saveSection(sectionKey: string, values: Values, version: n
   // The fields a support visit's audit row names: what is written (locked fields dropped below leave it).
   const detail = { fields: parsed ? Object.keys(parsed.patch) : [] as string[] }
   try {
-    const r = await asMember(section.editors, { action: `settings.${section.key}`, detail }, async (tx, auth) => {
+    const r = await asMember(section.editors, { action: `settings.${section.key}`, detail, store }, async (tx, auth) => {
       const tenantId = auth.membership.tenantId
       let patch: Patch
       if (part) {
@@ -120,7 +123,7 @@ export async function saveSection(sectionKey: string, values: Values, version: n
     })
     if (!r.ok) return { ok: false, error: r.error }
     refreshShop(r.tenantId, 'shop')
-    revalidatePath('/console', 'layout')
+    rerender()
     return { ok: true, version: r.value.version, ...(r.value.unrated ? { unrated: r.value.unrated } : {}) }
   } catch (err) {
     if (err instanceof FieldErrors) return { ok: false, error: 'Fix the marked fields, then save.', errors: err.errors }
@@ -227,7 +230,7 @@ export async function changeAddress(slug: string): Promise<{ ok: true } | { ok: 
   refreshHosts(...all.map((n) => hostFor(n)))
   refreshShop(auth.membership.tenantId, 'shop')
   if (before) revalidatePath(`/s/${hostFor(before.slug)}`, 'layout')
-  revalidatePath('/console', 'layout')
+  rerender()
   return { ok: true }
 }
 
@@ -253,7 +256,7 @@ export async function saveShipCosts(input: ShipCostsInput): Promise<{ ok: true; 
     if (!r.ok) return { ok: false, error: r.error }
     if (r.value === 'handed_over') return { ok: false, error: 'The store’s owner sets its shipping costs now.' }
     if (!r.value) return { ok: false, error: 'We couldn’t save. Nothing was changed. Try again in a minute.' }
-    revalidatePath('/console', 'layout')
+    rerender()
     // The date as the page says it, so the form shows it at once (not only after the refresh).
     return { ok: true, confirmedOn: dayIN(new Date()) }
   } catch (err) {

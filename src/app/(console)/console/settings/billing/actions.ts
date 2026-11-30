@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { billingGatewayIsTest, billingKeyId, checkoutSigned, createCustomer, createMandateOrder, createOrder, fetchPayment, isBillingGatewayConfigured, type Method, moneyOf } from '@/lib/billing/gateway'
 import { billingAttemptResult } from '@/lib/db/platform'
 import { revalidatePath } from 'next/cache'
+import { rerender } from '@/lib/rerender'
 import { parseBillingDetails } from '@/domains/billing/details'
 import { asMember } from '@/lib/auth/as-member'
 import { CAN_MANAGE, requireMember } from '@/lib/auth/require-member'
@@ -203,7 +204,7 @@ export async function changePlan(code: string, from?: unknown): Promise<{ ok: tr
       return x!
     })
     if (!r.ok) return { ok: false, error: r.error }
-    revalidatePath('/console', 'layout')
+    rerender()
     return { ok: true, startsAt: new Date(r.value.starts_at).toISOString(), upgrade: r.value.upgrade }
   } catch (e) {
     const m = /plan: (.{1,120})/.exec(e instanceof Error ? (e.cause instanceof Error ? e.cause.message : e.message) : '')
@@ -219,7 +220,7 @@ export async function cancelPlanChange(): Promise<{ ok: true } | { ok: false; er
   if (me.membership.supportSessionId) return { ok: false, error: 'A Frrata support visit cannot change the store’s plan.' }
   const r = await asMember(CAN_MANAGE, { action: 'billing.plan.cancel' }, async (tx, auth) => { await tx.execute(sql`select app_cancel_plan_change(${auth.userId}::uuid)`) })
   if (!r.ok) return { ok: false, error: r.error }
-  revalidatePath('/console', 'layout')
+  rerender()
   return { ok: true }
 }
 
@@ -233,7 +234,7 @@ export async function takeMoreDays(): Promise<{ ok: true } | { ok: false; error:
     const r = await asMember(CAN_MANAGE, { action: 'trial.extend' }, async (tx, auth) => { await tx.execute(sql`select app_trial_extend(${auth.userId}::uuid)`) })
     if (!r.ok) return { ok: false, error: r.error }
     refreshShop(me.membership.tenantId, 'shop')
-    revalidatePath('/console', 'layout')
+    rerender()
     return { ok: true }
   } catch (e) {
     const m = /trial: (.{1,160})/.exec(e instanceof Error ? (e.cause instanceof Error ? e.cause.message : e.message) : '')?.[1]

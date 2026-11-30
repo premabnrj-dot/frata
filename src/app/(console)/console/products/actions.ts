@@ -12,6 +12,8 @@ import { checkStoryPhotos, savePairs } from '@/lib/catalogue/extras'
 import { cleanPairIds, UUID, type Piece } from '@/domains/catalogue/stories'
 import { reorderPhotos, type PhotoMove } from '@/domains/catalogue/photo-order'
 import { refreshShop } from '@/lib/queries/storefront'
+import { refreshProduct } from '@/lib/storefront/refresh'
+import { purgeFor, shopperPrints } from '@/lib/catalogue/shopper-print'
 import { searchPieces } from '@/lib/queries/catalogue'
 import { asMember } from '@/lib/auth/as-member'
 import { memberAudit } from '@/lib/auth/member-audit'
@@ -75,7 +77,8 @@ export async function createProduct(input: { title: string; kind?: string }): Pr
   }
 }
 
-export async function saveProduct(productId: string, version: number, input: ProductInput, manualCollections: string[] = [], renames: { from: string; to: string }[] = []): Promise<Result<{ version: number; handle: string }>> {
+/** `store`: the store the editor was drawn for: refused when it is not the one this request acts in (M3). */
+export async function saveProduct(productId: string, version: number, input: ProductInput, manualCollections: string[] = [], renames: { from: string; to: string }[] = [], store?: string): Promise<Result<{ version: number; handle: string }>> {
   const parsed = cleanProduct(input, new Date(), 4, { blankPrices: true })
   if (!parsed.ok) return { ok: false, error: 'Some fields need a look before saving.', errors: parsed.errors }
   const p = parsed.product
@@ -87,7 +90,7 @@ export async function saveProduct(productId: string, version: number, input: Pro
   const families = new Set(COLOUR_FAMILIES.map((c) => c.id))
   if (p.colours.some((c) => c.family && !families.has(c.family))) return { ok: false, error: 'That colour family is not one we know.' }
   try {
-    const r = await asMember(ANY_MEMBER, { action: 'product.save', target: p.title }, async (tx, auth) => {
+    const r = await asMember(ANY_MEMBER, { action: 'product.save', target: p.title, store }, async (tx, auth) => {
       const tenantId = auth.membership.tenantId
       const stories = p.stories ? checkStoryPhotos(p.stories, tenantId, storeHost(BLOB_STORE_ID)) : null
       if (p.stories && !stories) throw new Stop({ ok: false, error: 'That photo didn’t come from this store. Upload it again.' })
@@ -98,6 +101,9 @@ export async function saveProduct(productId: string, version: number, input: Pro
       // Locked: Publish (setStatus) locks it too, so a draft's blank prices can't land after Publish read the priced rows.
       const [cur] = await tx.select({ handle: products.handle, publishedAt: products.publishedAt, status: products.status }).from(products).where(and(eq(products.tenantId, tenantId), eq(products.id, productId))).for('update')
       if (!cur) throw new Stop({ ok: false, error: 'This product isn’t in your store.' })
+      // What shoppers could see of it before this save (F24): a draft is seen by none, so it purges nothing.
+      const live = cur.status !== 'draft'
+      const before = live ? await shopperPrints(tx, tenantId, productId) : null
       // A draft saves before every size is priced (PR·0); a live product keeps a price on every size it sells.
       if (cur.status === 'active' || cur.status === 'unlisted') {
         const unpriced = p.variants.filter((v) => v.price <= 0)
@@ -167,12 +173,21 @@ export async function saveProduct(productId: string, version: number, input: Pro
         if (keep.length) await tx.insert(collectionProducts).values(keep.map((collectionId) => ({ tenantId, collectionId, productId, position: 0 })))
       }
       await memberAudit(tx, auth, 'product.save', p.title)
-      return { version: row.version, handle: p.handle }
+      return { version: row.version, handle: p.handle, purge: purgeFor(live, before, live ? await shopperPrints(tx, tenantId, productId) : null) }
     })
     if (!r.ok) return { ok: false, error: r.error }
-    refreshShop(r.tenantId, 'catalogue')
+    // Only what shoppers can see moved (F24): its card → the catalogue (every product entry too); its page alone → that
+    // product's own entry (the handle did not change: a new handle changes the card); nothing for a draft or a save that
+    // changed nothing a shopper sees (a cost, say).
+    const { purge, ...saved } = r.value
+    if (purge === 'catalogue') refreshShop(r.tenantId, 'catalogue')
+    else {
+      if (purge === 'product') refreshProduct(r.tenantId, saved.handle)
+      // Build keys and Studio previews read drafts (draftCatalogue): their own tag, so a draft edit shows at once.
+      refreshShop(r.tenantId, 'drafts')
+    }
     revalidatePath('/console/products', 'layout')
-    return { ok: true, ...r.value }
+    return { ok: true, ...saved }
   } catch (err) {
     if (err instanceof Stop) return err.result
     const why = reason(err)

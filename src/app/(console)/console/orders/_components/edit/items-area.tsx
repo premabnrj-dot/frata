@@ -6,6 +6,7 @@ import { createContext, useContext, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Toaster, useToast } from '@/components/ui/toast'
 import { undoItemsEdit } from '../../edit-actions'
+import { settle } from '@/lib/settle'
 
 // =============================================================================
 // FILE: src/app/(console)/console/orders/_components/edit/items-area.tsx
@@ -30,7 +31,7 @@ function Area({ orderId, number, undoEvent, children }: { orderId: string; numbe
     const r = await undoItemsEdit(undoEvent)
     // A refusal (a refund already with Razorpay, the window passed) is an error toast (§ Feedback 1).
     if (r.ok) toast({ text: `${number}: change undone.` }); else toast.error(r.error)
-    router.refresh()
+    settle(router)
   } : null
   return (
     <Edit.Provider value={{ open: () => setEditing(true), undo }}>

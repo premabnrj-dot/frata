@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/toast'
 import { addPersonAction, cancelInviteAction, cancelPartnerRequestAction, removePersonAction } from './people-actions'
+import { settle } from '@/lib/settle'
 
 /** Remove a person: their access ends, so a dialog naming both outcomes (design language § Words 8). */
 export function RemovePerson({ member, name }: { member: string; name: string }) {
@@ -17,7 +18,7 @@ export function RemovePerson({ member, name }: { member: string; name: string })
   const remove = () => start(async () => {
     const r = await removePersonAction(member)
     if (!r.ok) return setError(r.error)
-    setOpen(false); toast.ok(`Removed ${name}.`); router.refresh()
+    setOpen(false); toast.ok(`Removed ${name}.`); settle(router)
   })
   return (
     <>
@@ -40,7 +41,7 @@ export function InviteButton({ kind, id, email, role }: { kind: 'cancel' | 'canc
     const r = kind === 'cancel' ? await cancelInviteAction(id!) : kind === 'cancel_partner' ? await cancelPartnerRequestAction() : await addPersonAction({ email: email!, role: role! })
     if (!r.ok) return toast.error(r.error)
     toast.ok(kind === 'again' ? `Invitation sent to ${email}.` : 'Invitation cancelled.')
-    router.refresh()
+    settle(router)
   })
   return kind === 'again'
     ? <Button size="sm" variant="secondary" disabled={pending} onClick={run}>Send invitation again</Button>

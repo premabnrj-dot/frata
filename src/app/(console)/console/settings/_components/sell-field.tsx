@@ -10,6 +10,7 @@ import type { Tile } from '@/domains/catalogue/packs'
 import { OWNER_ONLY_WORDS } from '@/domains/settings/owner-only'
 import { cn } from '@/lib/utils'
 import { saveSection } from '../actions'
+import { settle } from '@/lib/settle'
 
 /** The words the block adds (the approved mockup's, 2026-11-29 § What you sell). */
 const HEAD_ID = 'sell-h'
@@ -59,7 +60,7 @@ export function SellField({ tiles, saved, inUse, locked, version, onSaved, onDir
     const r = await saveSection('store', { sells }, version, undefined, 'sells')
       .catch(() => ({ ok: false as const, error: 'We couldn’t save. Nothing was changed. Try again in a minute.' }))
     setPending(false)
-    if (r.ok) { onSaved(r.version, tiles.map((t) => t.key).filter((k) => sells.includes(k))); toast.ok(SELL_WORDS.saved); router.refresh(); return }
+    if (r.ok) { onSaved(r.version, tiles.map((t) => t.key).filter((k) => sells.includes(k))); toast.ok(SELL_WORDS.saved); settle(router); return }
     const reload = { label: 'Reload', run: () => window.location.reload() }
     const conflict = 'conflict' in r && r.conflict, refused = 'locked' in r && r.locked
     // A mistake in the list stays at the tiles; a conflict or a lock is a toast with Reload (frata-design-language § Feedback).

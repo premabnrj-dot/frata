@@ -7,6 +7,7 @@ import { useToast } from '@/components/ui/toast'
 import { chartFromText, inches, type Chart } from '@/domains/catalogue/size-charts'
 import { createType, saveSizeChart } from '../type-actions'
 import { Icon } from '@/components/icons/icon'
+import { settle } from '@/lib/settle'
 
 export type TypeRow = { id: string; name: string; sizeChart: Chart; uses: number }
 
@@ -38,7 +39,7 @@ export function SizeChartPanel({ types, typeId, onType }: { types: TypeRow[]; ty
         </div>
         {newName === null
           ? <button type="button" className="h-9 text-sm underline" onClick={() => setNewName('')}>New type</button>
-          : <form className="flex flex-wrap items-end gap-1.5" onSubmit={(e) => { e.preventDefault(); start(async () => { const r = await createType(newName, copy ? typeId : null); if (!r.ok) return toast.error(r.error); setNewName(null); setCopy(false); router.refresh(); onType(r.id) }) }}>
+          : <form className="flex flex-wrap items-end gap-1.5" onSubmit={(e) => { e.preventDefault(); start(async () => { const r = await createType(newName, copy ? typeId : null); if (!r.ok) return toast.error(r.error); setNewName(null); setCopy(false); settle(router); onType(r.id) }) }}>
               <input aria-label="New type name" autoFocus value={newName} placeholder="Saree" onChange={(e) => setNewName(e.target.value)} className="h-11 md:h-9 w-36 rounded-md border border-input bg-card px-2 text-sm" />
               {type && type.sizeChart.rows.length > 0 && <label className="inline-flex min-h-6 items-center gap-1.5 text-sm"><input type="checkbox" checked={copy} onChange={(e) => setCopy(e.target.checked)} />Copy the {type.name} chart</label>}
               <Button type="submit" variant="secondary" disabled={pending || !newName.trim()}>Create</Button>
@@ -87,7 +88,7 @@ export function SizeChartPanel({ types, typeId, onType }: { types: TypeRow[]; ty
           <textarea id="how" rows={2} value={edit.howToMeasure} onChange={(e) => setEdit({ ...edit, howToMeasure: e.target.value })} className="w-full rounded-md border border-input px-2 py-1 text-sm" />
           <div className="flex gap-2">
             <Button type="button" variant="secondary" onClick={() => setEdit(null)} disabled={pending}>Keep the chart as it was</Button>
-            <Button type="button" disabled={pending} onClick={() => start(async () => { const c = chartFromText(edit); if (typeof c === 'string') return toast.error(c); const r = await saveSizeChart(type.id, c); if (!r.ok) return toast.error(r.error); setEdit(null); router.refresh() })}>
+            <Button type="button" disabled={pending} onClick={() => start(async () => { const c = chartFromText(edit); if (typeof c === 'string') return toast.error(c); const r = await saveSizeChart(type.id, c); if (!r.ok) return toast.error(r.error); setEdit(null); settle(router) })}>
               {pending ? 'Saving…' : `Save for all ${type.name}`}
             </Button>
           </div>

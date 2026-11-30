@@ -2,6 +2,7 @@
 
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
+import { rerender } from '@/lib/rerender'
 import { z } from 'zod'
 import { MODULE_KEYS, MODULES } from '@/domains/modules/registry'
 import { managesInPerson } from '@/domains/tenancy/roles'
@@ -73,7 +74,7 @@ export async function setModuleAction(input: unknown): Promise<{ ok: true } | { 
     if (r.value === 'not_granted') return { ok: false, error: `${def.name} isn't in your plan.` }
     if (r.value.startsWith('needs:')) return { ok: false, error: `Turn on ${MODULES[r.value.slice(6) as keyof typeof MODULES].name} first.` }
     refreshShop(r.tenantId, 'shop')
-    revalidatePath('/console', 'layout')
+    rerender()
     return { ok: true }
   } catch (err) {
     console.error('[setModuleAction]', err instanceof Error ? err.name : 'error')
@@ -146,7 +147,7 @@ export async function startAddonTrialAction(input: unknown): Promise<{ ok: true 
     if (!r.ok) return { ok: false, error: r.error }
     if (r.value === 'not_offered') return { ok: false, error: `${def.name} isn’t offered on your plan.` }
     refreshShop(r.tenantId, 'shop')
-    revalidatePath('/console', 'layout')
+    rerender()
     return { ok: true }
   } catch (err) {
     const code = definerError(err)
@@ -178,7 +179,7 @@ export async function endAddonTrialAction(input: unknown): Promise<{ ok: true } 
     if (!r.ok) return { ok: false, error: r.error }
     if (r.value === 'none') return { ok: false, error: 'There is no trial to end.' }
     refreshShop(r.tenantId, 'shop')
-    revalidatePath('/console', 'layout')
+    rerender()
     return { ok: true }
   } catch (err) {
     const code = definerError(err)

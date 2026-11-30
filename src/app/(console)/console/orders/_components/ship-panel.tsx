@@ -8,6 +8,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/toast'
 import { cameBackOrder, deliverOrder, lostOrder, shipOrder, undoOutcomeAction } from '../actions'
 import { FIELD } from '@/components/ui/field'
+import { settle } from '@/lib/settle'
 
 // =============================================================================
 // FILE: src/app/(console)/console/orders/_components/ship-panel.tsx
@@ -49,8 +50,8 @@ function Panel({ orderId, number, stage, may, shipment, stockTaken, couriers = [
     setBusy(false); setAsk(null)
     if (!r.ok) { toast.error(r.error); return }
     const eventId = r.eventId
-    toast({ text: word === 'shipped' ? `${number} is on the way.` : `${number} marked ${word}.`, undo: async () => { const u = await undoOutcomeAction(eventId); router.refresh(); return u.ok ? { ok: true } : { ok: false, error: u.error } } })
-    router.refresh()
+    toast({ text: word === 'shipped' ? `${number} is on the way.` : `${number} marked ${word}.`, undo: async () => { const u = await undoOutcomeAction(eventId); settle(router); return u.ok ? { ok: true } : { ok: false, error: u.error } } })
+    settle(router)
   }
 
   if (stage === 'done') return null

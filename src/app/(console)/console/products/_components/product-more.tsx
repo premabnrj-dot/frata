@@ -9,6 +9,7 @@ import { Menu, type MenuItem } from '@/components/ui/menu'
 import { useToast } from '@/components/ui/toast'
 import type { Status } from '@/domains/catalogue/availability'
 import { bulkDelete, bulkStatus, duplicateProduct } from '../bulk-actions'
+import { settle } from '@/lib/settle'
 
 /**
  * The editor's header actions (Neel N2, mockup: "Preview · More"): Preview opens the product as a shopper sees it; More
@@ -36,7 +37,7 @@ export function ProductMore({ id, title, handle, status, everLive, shopUrl, dirt
       : status !== 'archived' ? [{ label: 'Archive', danger: true, onSelect: () => start(async () => {
         const r = await bulkStatus([id], 'archived')
         if (!r.ok) { toast.error(r.error); return }
-        toast.ok('Archived. Its page says it is no longer available.'); router.refresh()
+        toast.ok('Archived. Its page says it is no longer available.'); settle(router)
       }) }] : []),
   ]
   return (
