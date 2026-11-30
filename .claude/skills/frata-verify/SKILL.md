@@ -2,7 +2,7 @@
 name: frata-verify
 description: Use before saying a Frata change works - to run the gates, typecheck, tests and production build, run the end-to-end browser flows (npm run e2e), check a mockup, prove tenant isolation on a real Postgres, run the built app locally against that database with storefront and console Host headers, and exercise webhooks and cron with curl.
 metadata:
-  version: 1.17.0
+  version: 1.18.0
   owner: owner
   verified: 2026-11-30
   covers: ["scripts/verify/**", "e2e/run.mjs", "e2e/stack.mjs", "e2e/speed/**", "scripts/check-speed.mjs", "scripts/check-mockup.mjs"]
@@ -51,7 +51,7 @@ INT_DB_HOST=localhost:54330 INT_DB_NAME=frata_proof npx vitest run src/lib/admin
 `verify:tenancy` applies every `drizzle/*.sql` and runs `scripts/verify/tenancy.sql`. It then recreates
 `<name>_analytics` on the same server (the URL's user must be able to create databases and reach `<server>/postgres`,
 or set `ANALYTICS_ADMIN_URL`), applies `drizzle-analytics/*.sql`, and runs `scripts/verify/analytics-tenancy.sql`. That
-proof has 20 checks: RLS everywhere; exact grants; definers (frata_admin runs exactly admin_perf); the shop check's shape and a search_path hijack (4b); ingest isolation; top-N within a shop; speed rows (ingest_perf, the fold, 24 hours = their day, staff's one read, retention, one store's cap on the shared hour); a
+proof has 20 checks: RLS everywhere; exact grants; definers (frata_admin runs exactly admin_perf); the shop check's shape and a search_path hijack (4b); ingest isolation; top-N within a shop; the fold equal to a rebuild and blind to shops with nothing new (10b); speed rows (ingest_perf, the fold, 24 hours = their day, staff's one read, retention, one store's cap on the shared hour); a
 fold across midnight; retention. The main proof:
 no tenant → no rows; A sees only A; (13 checks, incl. support visits, invites, both roles' reach, no API-role EXECUTE on any app_* function; the setting ends with the transaction; A
 cannot write into B (orders, outbox); host and membership lookups; API roles
@@ -177,6 +177,9 @@ stock taken once), a price change mid-checkout, a double submit. Then
 5. Compare every number with `frata-architecture` § Speed. EXPLAIN ANALYZE each
    query the change adds.
 6. Write the numbers in the commit or the spec.
+7. A change to placement, payment, the pool or the outbox also runs the flash drop: `E2E_PORT_OFFSET=<yours> npm run load
+   -- --no-build` (e2e/README.md § The flash drop): orders a minute, the 503 share, placement p95, pool slots, outbox lag,
+   never an oversell, and X1 holding.
 
 **`npm run speed` — the same proof on the e2e stack, repeatable (speed plan 0·6, 2026-11-30).** It boots the stack on its
 own Postgres (`E2E_PORT_OFFSET` honoured; `--no-build` reuses the build), loads `e2e/fixtures/speed-scale.sql` (Kesar

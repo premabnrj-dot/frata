@@ -50,3 +50,24 @@ the database.
 
 Output (screenshots, the app's and fakes' logs) is in `e2e/.out/`, gitignored.
 The `e2e-runner` agent runs this and reads the screenshots.
+
+## The flash drop (`npm run load`, speed plan 0·9; not a gate)
+
+`scripts/load/flash-drop.mjs` boots this stack (`--no-build` reuses the build), puts one variant of the seeded shop on
+sale with `--stock` pieces, and sends shoppers at `--rate` a minute for `--seconds` (defaults 600, 60, 300): each asks
+for a quote and places a pay-on-delivery order from its own network and phone, retrying a 503 "busy" after its
+Retry-After (`--retries 3`). It samples the app's pool (frata_app's backends, and the instance's own sockets to Postgres:
+what Supavisor counts) every 250 ms, waits for the outbox to empty, and prints orders a minute, the 503 share, placement
+p50/p95, stock sold (never oversold), outbox lag and whether X1 holds (no `CONNECTION_DESTROYED`, no recycled pool).
+The report is `e2e/.out/load-report.json`; it exits non-zero on an oversell or a broken X1. Always with a port offset of
+its own: `E2E_PORT_OFFSET=1300 npm run load -- --no-build --rate 1200 --stock 600`. One `next start` serves every
+shopper on a machine the client shares, so the latencies are a floor for one instance, not Vercel's many.
+
+Measured 2026-11-30 (one instance, 4 CPUs, load average in brackets):
+
+| Rate a minute | Accepted a minute | 503 share | Place p50 / p95 | Pool active / connections | Outbox lag p95 | X1 |
+|---|---|---|---|---|---|---|
+| 600 (6.2) | 600 | 0 % | 47 / 137 ms | 5 / 6 | 0.22 s | holds |
+| 600 (2.7) | 601 | 0 % | 38 / 72 ms | 3 / 4 | 0.10 s | holds |
+| 1,200 (3.0) | 1,161 | 7.4 % | 77 / 603 ms | 10 / 10 | 0.8 s | holds |
+| 3,000 (4.1) | 1,348 | 34.5 % | 12.6 / 16.1 s | 10 / 10 | 63 s | holds |

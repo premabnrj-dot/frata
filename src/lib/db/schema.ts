@@ -66,7 +66,9 @@ export const webhookEvents = pgTable('webhook_events', {
   receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
   processedAt: timestamp('processed_at', { withTimezone: true }),
   lastError: text('last_error'),
-}, (t) => [index('webhook_events_unprocessed').on(t.receivedAt).where(sql`${t.processedAt} is null`), index('webhook_events_tenant').on(t.tenantId)])
+}, (t) => [index('webhook_events_unprocessed').on(t.receivedAt).where(sql`${t.processedAt} is null`), index('webhook_events_tenant').on(t.tenantId),
+  // The daily prune of processed events after 30 days (app_prune_done, speed plan 3·7) finds the old pages, not every row.
+  index('webhook_events_received_brin').using('brin', t.receivedAt)])
 
 /** A call to the outside world is a row before it is a request (Ekatan's outbox). */
 export const outbox = pgTable('outbox', {
@@ -85,8 +87,10 @@ export const outbox = pgTable('outbox', {
   createdAt: createdAt(),
 }, (t) => [
   index('outbox_due').on(t.nextAttemptAt).where(sql`${t.sentAt} is null and ${t.deadAt} is null`),
-  // Admin › Infrastructure counts what gave up today (admin_db_health): the outbox is never pruned (speed review 2026-11-11).
+  // Admin › Infrastructure counts what gave up today (admin_db_health). Sent and dead rows go after 30 days
+  // (app_prune_done, speed plan 3·6), batch by batch through the BRIN on created_at.
   index('outbox_dead').on(t.deadAt).where(sql`${t.deadAt} is not null`),
+  index('outbox_created_brin').using('brin', t.createdAt),
   uniqueIndex('outbox_tenant_dedupe').on(t.tenantId, t.dedupeKey),
 ])
 

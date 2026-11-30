@@ -8254,4 +8254,46 @@ do $$ declare who text[]; begin
   if who is distinct from array['frata_app']::text[] then raise exception 'FAIL: 113c app_staff_signout_v2 is executable by %', who; end if;
 end $$;
 rollback;
-\echo 'tenancy proof — all checks passed (through § 112, § D1, § 113, § S0, § 113b and § 113c)'
+-- § 3·6 · The prune (speed plan 3·6 / 3·7, drizzle/0202): app_prune_done deletes only what is done (an outbox row sent
+-- or dead, a webhook event processed) and made before the 30-day line by the database's clock, whatever slice it is
+-- asked for; a row still to send or to process stays however old; a slice over a day is refused; frata_app alone runs it.
+begin;
+insert into outbox (tenant_id, kind, dedupe_key, payload, created_at, sent_at) values
+  ('11111111-1111-1111-1111-111111111111', 'p36', 'p36:sent-old', '{}', now() - interval '31 days', now() - interval '31 days'),
+  ('22222222-2222-2222-2222-222222222222', 'p36', 'p36:dead-old', '{}', now() - interval '31 days', null),
+  ('11111111-1111-1111-1111-111111111111', 'p36', 'p36:sent-new', '{}', now() - interval '29 days', now() - interval '29 days');
+update outbox set dead_at = now() - interval '31 days' where dedupe_key = 'p36:dead-old';
+insert into outbox (tenant_id, kind, dedupe_key, payload, created_at, next_attempt_at) values
+  ('11111111-1111-1111-1111-111111111111', 'p36', 'p36:waiting-old', '{}', now() - interval '40 days', now() + interval '1 day'),
+  ('11111111-1111-1111-1111-111111111111', 'p36', 'p36:waiting-31', '{}', now() - interval '31 days', now() + interval '1 day');
+insert into webhook_events (provider, event_key, tenant_id, payload, received_at, processed_at) values
+  ('razorpay', 'p36:done-old', '11111111-1111-1111-1111-111111111111', '{}', now() - interval '31 days', now() - interval '31 days'),
+  ('whatsapp', 'p36:done-old-wa', '22222222-2222-2222-2222-222222222222', '{}', now() - interval '31 days', now() - interval '31 days'),
+  ('razorpay', 'p36:done-new', '11111111-1111-1111-1111-111111111111', '{}', now() - interval '29 days', now() - interval '29 days'),
+  ('razorpay', 'p36:waiting-old', '11111111-1111-1111-1111-111111111111', '{}', now() - interval '40 days', null),
+  ('razorpay', 'p36:waiting-31', '11111111-1111-1111-1111-111111111111', '{}', now() - interval '31 days', null);
+set local role frata_app;
+do $$ declare r record; who text[]; begin
+  -- An 11-hour slice over the old rows takes the done ones; the backlog call up to now finds nothing more, and the
+  -- 30-day line holds (the 29-day rows stay).
+  select * into r from app_prune_done(now() - interval '31 days 1 hour', now() - interval '30 days 12 hours');
+  if r.outbox_rows <> 2 or r.webhook_rows <> 2 then raise exception 'FAIL: 3·6 the slice took % and %', r.outbox_rows, r.webhook_rows; end if;
+  select * into r from app_prune_done(null, now());
+  if r.outbox_rows <> 0 or r.webhook_rows <> 0 then raise exception 'FAIL: 3·6 the backlog call took % and %', r.outbox_rows, r.webhook_rows; end if;
+  begin perform app_prune_done(now() - interval '3 days', now()); raise exception 'FAIL: 3·6 a slice over a day was taken';
+  exception when invalid_parameter_value then null; end;
+  begin perform app_prune_done(null, null); raise exception 'FAIL: 3·6 a slice with no end was taken';
+  exception when invalid_parameter_value then null; end;
+end $$;
+reset role;
+do $$ declare who text[]; begin
+  if exists (select 1 from outbox where dedupe_key in ('p36:sent-old', 'p36:dead-old')) then raise exception 'FAIL: 3·6 a done outbox row outlived 30 days'; end if;
+  if (select count(*) from outbox where dedupe_key in ('p36:sent-new', 'p36:waiting-old', 'p36:waiting-31')) <> 3 then raise exception 'FAIL: 3·6 the prune took a row it must keep'; end if;
+  if exists (select 1 from webhook_events where event_key in ('p36:done-old', 'p36:done-old-wa')) then raise exception 'FAIL: 3·6 a processed event outlived 30 days'; end if;
+  if (select count(*) from webhook_events where event_key in ('p36:done-new', 'p36:waiting-old', 'p36:waiting-31')) <> 3 then raise exception 'FAIL: 3·6 the prune took an event it must keep'; end if;
+  select array_agg(r.rolname order by r.rolname) into who from pg_roles r
+   where not r.rolsuper and has_function_privilege(r.oid, 'public.app_prune_done(timestamptz, timestamptz)', 'execute');
+  if who is distinct from array['frata_app']::text[] then raise exception 'FAIL: 3·6 app_prune_done is executable by %', who; end if;
+end $$;
+rollback;
+\echo 'tenancy proof — all checks passed (through § 112, § D1, § 113, § S0, § 113b, § 113c and § 3·6)'

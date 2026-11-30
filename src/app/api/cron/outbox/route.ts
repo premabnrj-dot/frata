@@ -5,6 +5,7 @@ import { processMux } from '@/lib/video/process'
 import { NextResponse } from 'next/server'
 import { isCronRequest } from '@/lib/auth/cron'
 import { drainOutbox, eachLimited } from '@/lib/outbox/drain'
+import { pruneDone } from '@/lib/outbox/prune'
 import { addonTrialNotices, deleteEndedBuildKeys, shopsToErase, shopsWithOldPastOrders, shopsWithPendingEvents } from '@/lib/db/platform'
 import { processEvents } from '@/lib/orders/payment'
 import { ERASE_AFTER_DAYS, eraseAbandoned } from '@/lib/orders/erase'
@@ -84,7 +85,11 @@ export async function GET(request: Request) {
   // EkCode (P1): delivery reports not yet applied, then the daily roll-up and retention (ekcode_daily, 0088).
   let ekcode = 0
   try { ekcode = await applyEkcodeEvents(1000); await dailyEkcode() } catch (e) { console.error('[cron] ekcode', errName(e)) }
-  // Email (E·0): the day's counts into email_daily; messages after 180 days, sent outbox rows and SES events after 30.
+  // Email (E·0): the day's counts into email_daily; messages after 180 days.
   try { await emailDaily() } catch (e) { console.error('[cron] email', errName(e)) }
-  return NextResponse.json({ claimed, sent, events, erased, billing, issue, collection, ekcode })
+  // Sent and dead outbox rows and processed webhook events after 30 days (speed plan 3·6, 3·7): in batches, last, with
+  // what time is left (at most 8 s); a backlog goes on the next day.
+  let pruned = null
+  try { pruned = await pruneDone(Math.min(started + 55_000, Date.now() + 8_000)) } catch (e) { console.error('[cron] prune', errName(e)) }
+  return NextResponse.json({ claimed, sent, events, erased, billing, issue, collection, ekcode, pruned })
 }
