@@ -42,7 +42,8 @@ export default {
       for (const [href, url] of [['/console/orders', /\/console\/orders$/], ['/console/products', /\/console\/products$/], ['/console/customers', /\/console\/customers$/]]) {
         await p.locator(`aside a[href="${href}"]`).first().click()
         await p.waitForURL(url)
-        await p.locator('#content h1').first().waitFor()
+        // The page's own header, never a skeleton's title (an h1 inside [data-loading]): the next click waits for the page.
+        await p.locator('[data-page-ready]').first().waitFor()
         // The reporter puts its mark on the frame after the content arrives.
         await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
       }
