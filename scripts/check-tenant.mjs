@@ -58,7 +58,11 @@ const ANALYTICS_DB = /(?:from\s+|import\(\s*)['"]@\/lib\/db\/analytics['"]/
 /** Files outside src/lib/queries that may use the analytics connection, with why. */
 const ANALYTICS_IN_APP = {
   'src/lib/analytics/ingest.ts': 'the visit beacon\'s ingest (A·2): one ingestBatch per beacon, the shop from requireShop (the host), never the body',
+  'src/lib/perf/ingest.ts': 'the signed-in speed reporter\'s ingest (speed plan 0·2): ingestPerf only, the shop from the route\'s own requireMember (or none for Admin and partners), never the body',
+  'src/lib/admin/speed.ts': 'Admin › Speed (speed plan 0·5): adminPerf only, frata_admin\'s one definer there (admin_perf)',
 }
+/** Staff's one read of the analytics database, and the one file that may call it (speed plan 0·5, tenancy review H3). */
+const ADMIN_PERF_IN = 'src/lib/admin/speed.ts'
 /** Storefront API routes with no key, and why (rule 9). */
 const API_ENTRY_POINTS = new Set([
   'src/app/api/storefront/2026-12/openapi.json/route.ts', // the published schema: generated from the closed output schemas, no shop data
@@ -118,6 +122,8 @@ for (const file of walk('src')) {
     if (!/import\s+['"]server-only['"]/.test(text)) failures.push(`${file}  admin module without import 'server-only'`)
     if (/^\s*['"]use server['"]/m.test(text)) failures.push(`${file}  'use server' in src/lib/admin turns it into a public endpoint — put actions under src/app/(admin)`)
   }
+  if (/\badminPerf\(/.test(text) && file !== ADMIN_PERF_IN && file !== 'src/lib/db/analytics.ts') failures.push(`${file}  calls adminPerf — staff's read of the analytics database is made only in ${ADMIN_PERF_IN}`)
+  if (/\badmin_perf\(/.test(text) && file !== 'src/lib/db/analytics.ts') failures.push(`${file}  names admin_perf — only src/lib/db/analytics.ts calls it (adminPerf)`)
   if (ANALYTICS_DB.test(text) && !file.startsWith('src/lib/db/') && !file.startsWith('src/lib/queries/') && !(file in ANALYTICS_IN_APP)) {
     // Type-only passes only when every import of the module is `import type { … }` (a namespace import or import()
     // matches no brace form, so it counts as a value import: impact review 2026-11-11).

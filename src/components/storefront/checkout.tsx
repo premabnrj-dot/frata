@@ -42,6 +42,10 @@ const loadOffers = chunk(() => import('./checkout-offers').then((m) => m.default
 // A code-site store's editable lines (one-address P2·4): their own chunk too; until it is in, the plain lines show.
 type Stepper = typeof import('./checkout-stepper').default
 const loadStepper = chunk(() => import('./checkout-stepper').then((m) => m.default))
+// The tap's code (checkout-place) and Razorpay's opener (checkout-pay) are asked for on mount too, so the first tap on Place
+// order finds them in and the button answers at once (speed plan 2·2). Neither is in checkout's first load.
+const loadPlace = chunk(() => import('./checkout-place'))
+const loadPay = chunk(() => import('./checkout-pay'))
 // The brand frame's marks (note-marks.tsx, P2 mockup .s-msg/.s-err): shown and sized by BRAND_CSS, hidden on a theme shop.
 // Drawn here, not through NoteMark: its own module cost checkout's first load about 0.15 kB (budget 120 kB).
 const mark = (id: string, bad?: boolean) => <svg aria-hidden="true" className={bad ? 'ck-ic-sm hidden text-store-bad' : 'ck-ic-sm hidden'}><use href={id} /></svg>
@@ -88,6 +92,7 @@ export function Checkout({ shopName, legalName, privacyHref, returnLine, gst = {
   const attempt = useRef<{ sig: string; key: string } | null>(null)
   useQuoteToast(toast, q ? quoteError : null, refresh)
   useEffect(() => { const t = setTimeout(() => void summary().catch(() => {}), 3000); return () => clearTimeout(t) }, [])
+  useEffect(() => { const t = setTimeout(() => { void loadPlace().catch(() => {}); void loadPay().then((m) => m.preconnectRazorpay(), () => {}) }, 1000); return () => clearTimeout(t) }, [])
   const [Offers, setOffers] = useState<{ C: Offers } | null>(null)
   useEffect(() => {
     if (Offers) return
@@ -165,12 +170,13 @@ export function Checkout({ shopName, legalName, privacyHref, returnLine, gst = {
   // Pay on delivery no longer offered on this price (say a lost first-order offer took it over the COD limit): undo the
   // choice, never "Place order · ₹0" (impact review 2026-11-11).
   useEffect(() => { if (q && !q.cod && method === 'cod') setMethod(null) }, [q, method])
-  const choose = (m: 'cod' | 'prepaid') => { if (!firstMethod.current) firstMethod.current = m; setMethod(m); setMsg(null) }
+  // "Pay online" chosen: Razorpay's script is fetched now, while the shopper reads the form, not after the order is placed.
+  const choose = (m: 'cod' | 'prepaid') => { if (!firstMethod.current) firstMethod.current = m; setMethod(m); setMsg(null); if (m === 'prepaid') void loadPay().then((p) => p.warmRazorpay(), () => {}) }
 
   // Focus the first wrong field here too: the summary's chunk may be slow or not load (impact review F3).
   const focusWrong = () => requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
   async function check(): Promise<boolean> {
-    const { formErrors } = await import('./checkout-place')
+    const { formErrors } = await loadPlace()
     const e = formErrors(f, gst.deliversWithin, biz.on ? bizCheck.current?.(biz, f.state) ?? null : null)
     setErrors(e)
     // The summary moves focus to the first wrong field and says how many.
@@ -180,9 +186,12 @@ export function Checkout({ shopName, legalName, privacyHref, returnLine, gst = {
 
   async function place() {
     if (!q || !method || busy) return
-    if (!(await check())) return
-    const { cleanGstin } = await import('./checkout-place')
+    // The button answers in the same frame: busy before the first await (a chunk not yet in, a slow network).
     setBusy(true); setMsg(null)
+    if (method === 'prepaid') performance.mark('frrata:pay:start')
+    let cleanGstin: (g: string) => string
+    try { if (!(await check())) { setBusy(false); return }; ({ cleanGstin } = await loadPlace()) }
+    catch { setBusy(false); setMsg({ tone: 'error', text: 'We could not place the order. Nothing was charged. Check your connection and try again.' }); return }
     const items = bag.get()
     const sig = JSON.stringify([items, method, f.phone, code, biz.on ? cleanGstin(biz.gstin) : null])
     if (!attempt.current || attempt.current.sig !== sig) attempt.current = { sig, key: randomKey() }
@@ -233,7 +242,7 @@ export function Checkout({ shopName, legalName, privacyHref, returnLine, gst = {
 
   async function openPay(token: string, pay: Pay) {
     const fail = (text: string) => { setBusy(false); setFailed({ token, total: pay.amount }); setMsg({ tone: 'error', text }) }
-    try { const { openRazorpay } = await import('./checkout-pay'); await openRazorpay({ token }, pay, { done: () => done(token), failed: fail }) }
+    try { const { openRazorpay } = await loadPay(); await openRazorpay({ token }, pay, { done: () => done(token), failed: fail }) }
     catch { fail('Online payment could not open. Check your connection, or pay on delivery instead.') }
   }
 

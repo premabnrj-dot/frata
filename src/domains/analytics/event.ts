@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { CODE_RE, HOST_RE, MAX_EVENTS, MAX_TAG } from './beacon-rules'
+import { shopRouteOf } from '@/domains/speed/routes'
 import type { Agent } from './device'
 
 // =============================================================================
@@ -40,7 +41,8 @@ const Event = z.strictObject({
   /** A creator's `?code=` (the same shape the bag store accepts). */
   cc: z.string().regex(CODE_RE).transform((v) => (looksPersonal(v) ? undefined : v)).optional(),
   gads: z.boolean().optional(), srs: z.boolean().optional(), fb: z.boolean().optional(),
-  m: z.enum(['lcp', 'inp', 'cls']).optional(),
+  /** Web Vitals, and the shop's two marks (speed plan 0·3): bag = add to bag shown, pay = Pay tapped to Razorpay open. */
+  m: z.enum(['lcp', 'inp', 'cls', 'ttfb', 'fcp', 'bag', 'pay']).optional(),
   v: z.int().min(0).max(600_000).optional(),
 }).refine((e) => (e.k === 'web_vital') === (e.m !== undefined && e.v !== undefined), { message: 'a vital and only a vital has a metric and value' })
 
@@ -48,8 +50,9 @@ export const BeaconZ = z.strictObject({ e: z.array(Event).min(1).max(MAX_EVENTS)
 export type Beacon = z.infer<typeof BeaconZ>
 export type BeaconEvent = Beacon['e'][number]
 
-/** What ingest_events() takes: the server's facts about the visit, and the browser's checked events. */
-export type IngestBatch = { d: Agent['device']; b: Agent['browser']; a: Agent['inApp']; c: string; e: readonly BeaconEvent[] }
+/** What ingest_events() takes: the server's facts about the visit (and the deployment, drizzle-analytics/0006), and the
+ *  browser's checked events. */
+export type IngestBatch = { d: Agent['device']; b: Agent['browser']; a: Agent['inApp']; c: string; dep: string; e: readonly BeaconEvent[] }
 
 /** The city as Vercel's header gives it (URL-encoded), cleaned and capped; '' when absent or unreadable. */
 export function cityOf(header: string | null): string {
@@ -82,6 +85,9 @@ export function pathShape(path: string | undefined): string | undefined {
   return 'other'
 }
 
-export function toBatch(beacon: Beacon, agent: Agent, city: string): IngestBatch {
-  return { d: agent.device, b: agent.browser, a: agent.inApp, c: city, e: beacon.e.map((e) => (e.p === undefined ? e : { ...e, p: pathShape(e.p) })) }
+/** A vital's path is kept as its page TEMPLATE (speed plan 0·3, src/domains/speed/routes.ts): Admin › Speed groups by
+ *  page kind, never by a product's handle. Every other event keeps its shape, as before. */
+export function toBatch(beacon: Beacon, agent: Agent, city: string, dep = ''): IngestBatch {
+  return { d: agent.device, b: agent.browser, a: agent.inApp, c: city, dep,
+    e: beacon.e.map((e) => (e.p === undefined ? e : { ...e, p: e.k === 'web_vital' ? shopRouteOf(pathShape(e.p)) : pathShape(e.p) })) }
 }

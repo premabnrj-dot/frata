@@ -7,8 +7,8 @@
 
 export type StaffRoleName = 'admin' | 'support'
 
-export type TodayKind = 'partner_passkey' | 'staff_passkey' | 'partner_review' | 'address_claim' | 'overpaid' | 'issue_run' | 'trial_ending' | 'owner_waiting' | 'theme_new' | 'site_no_reads' | 'cost_due' | 'cash_low'
-export type TodayArea = 'today' | 'merchants' | 'trials' | 'names' | 'partners' | 'staff' | 'billing' | 'costs' | 'cash' | 'themes' | 'storefront_api'
+export type TodayKind = 'partner_passkey' | 'staff_passkey' | 'partner_review' | 'address_claim' | 'overpaid' | 'issue_run' | 'trial_ending' | 'owner_waiting' | 'theme_new' | 'site_no_reads' | 'cost_due' | 'cash_low' | 'speed_missed'
+export type TodayArea = 'today' | 'merchants' | 'trials' | 'names' | 'partners' | 'staff' | 'billing' | 'costs' | 'cash' | 'themes' | 'storefront_api' | 'speed'
 export type TodayTone = 'warn' | 'bad' | 'info'
 
 export type TodaySource = { kind: TodayKind; area: Exclude<TodayArea, 'today'>; roles: readonly StaffRoleName[]; chip: string; tone: TodayTone }
@@ -33,6 +33,9 @@ export const TODAY_SOURCES: readonly TodaySource[] = [
   { kind: 'theme_new', area: 'themes', roles: ALL, chip: 'Theme', tone: 'info' },
   // SA1b: an open store whose own website hasn't read the API for 2 days (its site likely shows nothing).
   { kind: 'site_no_reads', area: 'storefront_api', roles: ALL, chip: 'Website', tone: 'warn' },
+  // Speed plan 2026-11-29 SP·0 0·11: a browser target missed over the last 28 days on a surface (src/domains/speed). No
+  // message is sent: this list is where staff look.
+  { kind: 'speed_missed', area: 'speed', roles: ALL, chip: 'Speed', tone: 'warn' },
 ]
 
 export const sourcesFor = (role: StaffRoleName): TodaySource[] => TODAY_SOURCES.filter((s) => s.roles.includes(role))

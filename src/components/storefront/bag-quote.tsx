@@ -2,13 +2,24 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, inr, type PublicQuote } from './shop-client'
-import { useBag, useOfferCode } from './bag-store'
+import { bag, offerCode, useBag, useOfferCode } from './bag-store'
 import { saysOnline } from '@/domains/checkout/says-online'
 
 // The bag's price from the server and its offer lines: the bag's lines (bag-contents.tsx) and the checkout read them.
 // Apart from the header's bag button (bag.tsx), so a shop page loads none of it until the bag opens.
 
-/** Re-price the bag on the server whenever it changes; the bag follows what can be bought. */
+type QuoteReply = Awaited<ReturnType<typeof api<{ quote: PublicQuote; online: boolean }>>>
+const askQuote = (items: { variantId: string; qty: number }[], pincode: string | null, code: string) => api<{ quote: PublicQuote; online: boolean }>('/api/shop/quote', { bag: items, ...(pincode ? { pincode } : {}), ...(code ? { code } : {}) })
+// A quote started at Add to bag (the drawer's chunk is in by then), taken by the drawer's first read of the same bag.
+let warm: { key: string; at: number; p: Promise<QuoteReply> } | null = null
+const warmKey = (items: unknown, pin: string | null, code: string) => JSON.stringify([items, pin, code])
+export function warmQuote() {
+  const items = bag.get(), code = offerCode.get()
+  if (items.length) warm = { key: warmKey(items, null, code), at: performance.now(), p: askQuote(items, null, code) }
+}
+const takeWarm = (key: string) => { const w = warm; warm = null; return w && w.key === key && performance.now() - w.at < 10_000 ? w.p : null }
+
+/** Re-price the bag on the server whenever it changes (a burst of taps is one ask, 150 ms after the last); the bag follows what can be bought. */
 export function useQuote(pincode?: string) {
   const items = useBag()
   const code = useOfferCode()
@@ -25,14 +36,19 @@ export function useQuote(pincode?: string) {
     if (!items.length) { setQ(null); return null }
     const n = ++seq.current
     setLoading(true)
-    const r = await api<{ quote: PublicQuote; online: boolean }>('/api/shop/quote', { bag: items, ...(pincode && /^[1-9][0-9]{5}$/.test(pincode) ? { pincode } : {}), ...(code ? { code } : {}) })
+    const r = await (takeWarm(warmKey(items, pin, code)) ?? askQuote(items, pin, code))
     if (n !== seq.current) return null
     setLoading(false)
     if (!r.ok) { setError(r.data.error ?? 'Could not load your bag.'); return null }
     setError(null); setQ(r.data.quote); setOnline(r.data.online !== false)
     return r.data.quote
   }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { void refresh() }, [refresh])
+  const first = useRef(true)
+  useEffect(() => {
+    if (first.current) { first.current = false; void refresh(); return }
+    const t = setTimeout(() => void refresh(), 150)
+    return () => clearTimeout(t)
+  }, [refresh])
   return { items, q, online, error, loading, refresh }
 }
 

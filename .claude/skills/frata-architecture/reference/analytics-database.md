@@ -23,5 +23,13 @@ body limit).
 - Its migrations never go to the main project. Both databases are named `postgres`, and 0000 refuses to run there.
   They reach the analytics project only as the paste from `scripts/ops/analytics-paste.mjs` (docs/setup.md
   § Analytics database), never through the main account's Supabase tools.
+- **Speed (plan 2026-11-29-speed SP·0, drizzle-analytics/0006–0007).** The signed-in reporter's rows go into
+  `perf_events` only through `ingest_perf()` (an invoker, like `ingest_events`), under the shop the server's own check
+  resolved, or the nil uuid for Admin and partners; the body never names a shop. `perf_fold()` folds them, and the shop
+  beacon's `web_vital` events, into `perf_hourly` (IST hour × surface × route template × metric × deployment, no shop)
+  and `perf_tenant_daily` (shop first). No app role reads any of them: staff read through `admin_perf()`, the one
+  definer `frata_admin` may run here (`ANALYTICS_ADMIN_DATABASE_URL`, read only in `src/lib/admin/speed.ts`;
+  `analytics-tenancy.sql` § 4 names it). Raw rows 14 days, rollups 13 months. Percentiles come from 64 log buckets,
+  the same engine as Console › Analytics (`src/domains/speed/histogram.ts`; `traffic.ts` p75 reads it).
 - Grant each object by name, with the exact privilege. TRUNCATE ignores RLS. No default-privilege grants, no
   `alter policy` (drop and create), and nothing ever disables RLS. `check:tenant` § 8 fails each.
