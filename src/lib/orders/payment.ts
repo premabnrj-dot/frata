@@ -13,6 +13,7 @@ import { keysFor, markEvent, noteKeysAnswer } from '@/lib/payments/keys'
 import { checkoutSignatureOk, orderPayments, toPayment } from '@/lib/payments/razorpay'
 import { trimRazorpayEvent } from '@/lib/webhooks/razorpay'
 import { refreshSoldOut } from '@/lib/queries/storefront'
+import { refreshSoldLater } from '@/lib/queries/sold-out'
 import { HOLD_MINUTES, startPayment, takeSlot, type Pay } from './place'
 import { takeStock } from './stock'
 import { linkPlacedOrder } from '@/lib/customers/link'
@@ -109,24 +110,22 @@ const byHash = async (tx: Tx, tenantId: string, hash: string) => {
 
 /**
  * The browser's Checkout reply. The signature is checked with OUR stored Razorpay order id; a genuine reply is recorded
- * first as a captured event for the amount we asked (no lock), then applied if the shop has room.
+ * as a captured event for the amount we asked (no lock waited on), in the one transaction that read the order, and that
+ * is the answer (speed 2·5, M3): the shopper is told once the payment is stored. Applying it (a slot, the stock) is
+ * processEvents' — the route runs it after the reply; busy, the next pass (the order page's, the drain's) — so the
+ * order page says "Payment received · confirming" until it lands, never "not paid".
  */
-export async function confirmPayment(tenantId: string, hash: string, reply: { paymentId: string; signature: string }): Promise<{ ok: true } | { ok: false; status: 400 | 404; error: string } | Busy> {
-  const pre = await withTenant(tenantId, async (tx) => {
+export async function confirmPayment(tenantId: string, hash: string, reply: { paymentId: string; signature: string }): Promise<{ ok: true } | { ok: false; status: 400 | 404; error: string }> {
+  return withTenant(tenantId, async (tx) => {
     const o = await byHash(tx, tenantId, hash)
-    return { o, keys: o?.rzp ? await keysFor(tx, tenantId) : null }
+    if (!o || !o.rzp) return { ok: false, status: 404, error: 'Not found' } as const
+    const keys = await keysFor(tx, tenantId)
+    if (!keys || !checkoutSignatureOk(o.rzp, reply.paymentId, reply.signature, keys.keySecret)) return { ok: false, status: 400, error: 'We couldn’t confirm this payment. If money left your account, the store will see it within minutes.' } as const
+    const asked = Number((o.checkout as { onlineTotal?: number } | null)?.onlineTotal ?? -1)
+    await storeRazorpayEventIn(tx, tenantId, `razorpay:checkout.signed:${reply.paymentId}`, { event: 'payment.captured',
+      payload: { payment: { entity: { id: reply.paymentId, order_id: o.rzp, amount: asked, currency: 'INR', status: 'captured' } } } })
+    return { ok: true } as const
   })
-  const o = pre.o
-  if (!o || !o.rzp) return { ok: false, status: 404, error: 'Not found' }
-  if (!pre.keys || !checkoutSignatureOk(o.rzp, reply.paymentId, reply.signature, pre.keys.keySecret)) return { ok: false, status: 400, error: 'We couldn’t confirm this payment. If money left your account, the store will see it within minutes.' }
-  const asked = Number((o.checkout as { onlineTotal?: number } | null)?.onlineTotal ?? -1)
-  await storeRazorpayEvent(tenantId, `razorpay:checkout.signed:${reply.paymentId}`, { event: 'payment.captured',
-    payload: { payment: { entity: { id: reply.paymentId, order_id: o.rzp, amount: asked, currency: 'INR', status: 'captured' } } } })
-  const soldOut: string[] = []
-  const r = await withSlot(tenantId, (tx) => markPaid(tx, { id: o.id, tenantId }, { paymentId: reply.paymentId }, soldOut))
-  if (r === null) return PAID_BUSY
-  if (soldOut.length) await refreshSoldOut(tenantId)
-  return { ok: true }
 }
 
 /** Record a failed attempt (the shopper sees the filled checkout again). */
@@ -162,7 +161,7 @@ export async function releaseHold(tenantId: string, hash: string, now = new Date
       const soldOut: string[] = []
       // Busy: the stored event is applied by the next pass; the order page says "Payment received".
       const paid = await withSlot(tenantId, (tx) => markPaid(tx, { id: o.id, tenantId }, { paymentId: captured.id, fee: captured.fee, tax: captured.tax }, soldOut))
-      if (paid !== null && soldOut.length) await refreshSoldOut(tenantId)
+      if (paid !== null && soldOut.length) refreshSoldLater(tenantId, soldOut)
       return 'paid'
     }
     if (pays.some((p) => p.status === 'authorized' || p.status === 'created')) return 'kept'
@@ -210,7 +209,7 @@ export async function switchToCod(tenantId: string, hash: string, expectedTotal:
       const soldOut: string[] = []
       const paid = await withSlot(tenantId, (tx) => markPaid(tx, { id: pre.o!.id, tenantId }, { paymentId: captured.id, fee: captured.fee, tax: captured.tax }, soldOut))
       if (paid === null) return { kind: 'refused', status: 503, error: PAID_BUSY.error }
-      if (soldOut.length) await refreshSoldOut(tenantId)
+      if (soldOut.length) refreshSoldLater(tenantId, soldOut)
       return { kind: 'paid' }
     }
     // A payment authorized, or created and not yet failed (a UPI collect still open), may still be captured: never
@@ -254,7 +253,7 @@ export async function switchToCod(tenantId: string, hash: string, expectedTotal:
     return { kind: 'switched', total: r.total }
   })
   if (r === null) return { kind: 'refused', status: 503, error: SWITCH_BUSY }
-  if (soldOut.length) await refreshSoldOut(tenantId)
+  if (soldOut.length) refreshSoldLater(tenantId, soldOut)
   return r
 }
 
@@ -295,18 +294,23 @@ export async function retryPayment(tenantId: string, hash: string, now = new Dat
  * Store a verified Razorpay event inside the shop OUR key named (drizzle/0043: no webhook row exists outside a shop).
  * A captured payment also keeps its order's hold while it waits to be applied (a busy drop can defer it): pay_by moves
  * to at least CAPTURE_HOLD_MINUTES from now — only while the hold still runs, so pieces already let go are never held
- * again. One order row, no stock lock; a failure there never fails the store.
+ * again. One transaction (speed 2·5: it was two): the hold's update waits on no lock (an order row another transaction
+ * holds right now is skipped: that one is applying, switching or placing it) and runs in a savepoint, so a failure there
+ * never fails the store.
  */
 export async function storeRazorpayEvent(tenantId: string, key: string, payload: object): Promise<void> {
-  await withTenant(tenantId, (tx) => tx.insert(webhookEvents).values({ provider: 'razorpay', eventKey: `razorpay:${tenantId}:${key.replace(/^razorpay:/, '')}`, tenantId, payload })
-    .onConflictDoNothing({ target: webhookEvents.eventKey }))
+  await withTenant(tenantId, (tx) => storeRazorpayEventIn(tx, tenantId, key, payload))
+}
+export async function storeRazorpayEventIn(tx: Tx, tenantId: string, key: string, payload: object): Promise<void> {
+  await tx.insert(webhookEvents).values({ provider: 'razorpay', eventKey: `razorpay:${tenantId}:${key.replace(/^razorpay:/, '')}`, tenantId, payload })
+    .onConflictDoNothing({ target: webhookEvents.eventKey })
   const ev = payload as { event?: string; payload?: { payment?: { entity?: { order_id?: unknown } }; order?: { entity?: { id?: unknown } } } }
   const rzp = ev.payload?.payment?.entity?.order_id ?? ev.payload?.order?.entity?.id
   if ((ev.event !== 'payment.captured' && ev.event !== 'order.paid') || typeof rzp !== 'string' || !rzp) return
-  await withTenant(tenantId, async (tx) => {
-    await tx.execute(sql`set local lock_timeout = '2s'`)
-    await tx.update(orders).set({ payBy: sql`greatest(${orders.payBy}, now() + make_interval(mins => ${CAPTURE_HOLD_MINUTES}))` })
-      .where(and(eq(orders.tenantId, tenantId), eq(orders.razorpayOrderId, rzp), isNull(orders.paidAt), isNull(orders.switchedToCodAt), isNull(orders.cancelledAt), sql`${orders.payBy} > now()`))
+  await tx.transaction(async (sp) => {
+    await sp.execute(sql`update ${orders} set pay_by = greatest(${orders.payBy}, now() + make_interval(mins => ${CAPTURE_HOLD_MINUTES}))
+      where ${orders.id} in (select o.id from ${orders} o where o.tenant_id = ${tenantId} and o.razorpay_order_id = ${rzp} and o.paid_at is null
+        and o.switched_to_cod_at is null and o.cancelled_at is null and o.pay_by > now() for update skip locked)`)
   }).catch((e) => console.error('[razorpay] keep hold', tenantId, e instanceof Error ? e.name : 'error'))
 }
 
@@ -350,8 +354,8 @@ export async function processEvents(tenantId: string, limit = 20, deadline = Num
     if (!passing(e)) throw e
     n = null
   }
-  // A rolled-back savepoint may have listed a variant: one refresh too many is harmless.
-  if (soldOut.length) await refreshSoldOut(tenantId)
+  // A rolled-back savepoint may have listed a variant: one refresh too many is harmless. After the reply.
+  if (soldOut.length) refreshSoldLater(tenantId, soldOut)
   return n ?? 0
 }
 

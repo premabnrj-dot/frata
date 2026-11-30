@@ -24,7 +24,7 @@ import { discountUses, fits, usedUp } from '@/lib/db/discount-predicates'
 import { discounts, orderDiscounts } from '@/lib/db/schema-discounts'
 import { keysFor, noteKeysAnswer } from '@/lib/payments/keys'
 import { createOrder } from '@/lib/payments/razorpay'
-import { refreshSoldOut } from '@/lib/queries/storefront'
+import { refreshSoldLater } from '@/lib/queries/sold-out'
 import { linkCustomer } from '@/lib/queries/customers'
 import { freeStock } from '@/domains/catalogue/availability'
 import { cogsOf, lineSnapshot, unitCosts } from './lines'
@@ -98,14 +98,20 @@ export const lockTimedOut = (e: unknown) => { const c = (e as { code?: string; c
  * transaction, before any lock.
  */
 export async function takeSlot(tx: Tx, tenantId: string): Promise<boolean> {
+  return (await slotOf(tx, tenantId)) !== null
+}
+/** takeSlot, saying which slot (0 … PLACE_SLOTS − 1) this transaction holds; null when busy. */
+async function slotOf(tx: Tx, tenantId: string): Promise<number | null> {
   await tx.execute(sql`set local lock_timeout = '2s'`)
   const [slot] = await tx.execute<{ s: number }>(sql`select s from generate_series(0, ${PLACE_SLOTS - 1}) s where pg_try_advisory_xact_lock(hashtextextended(${tenantId + ':place'}, s)) limit 1`)
-  return !!slot
+  return slot ? Number(slot.s) : null
 }
 
 const requestHashOf = (i: PlaceInput) => sha256(JSON.stringify([i.address.phone, i.method, [...i.bag].map((b) => [b.variantId, b.qty]).sort(), ...(i.code ? [normalCode(i.code)] : []), ...(i.b2b ? [cleanGstin(i.b2b.gstin)] : [])]))
 
-type Written = { kind: 'new'; id: string; number: number; method: 'cod' | 'prepaid'; total: number; code?: CodeResult | null; fresh: boolean }
+type Written = { kind: 'new'; id: string; number: number; method: 'cod' | 'prepaid'; total: number; code?: CodeResult | null; fresh: boolean
+  /** A new online order: what asking Razorpay for its order needs, read in the placement (speed 2·5, M2). */
+  pay?: PayFacts }
 
 /** The order an earlier try with this key placed, if any; the same key with a different bag is not the same attempt. */
 async function priorOf(tx: Tx, tenantId: string, input: PlaceInput): Promise<PlaceResult | Written | null> {
@@ -125,7 +131,8 @@ export async function placeOrder(tenantId: string, input: PlaceInput, now = new 
     // A plain read: it waits on no lock.
     const earlier = await priorOf(tx, tenantId, input)
     if (earlier) return earlier
-    if (!(await takeSlot(tx, tenantId))) return { kind: 'refused', status: 503, error: BUSY }
+    const slot = await slotOf(tx, tenantId)
+    if (slot === null) return { kind: 'refused', status: 503, error: BUSY }
     // Under the key's lock, again: two tries of the same attempt at once place one order.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${tenantId + ':' + input.idempotencyKey}, 0))`)
     const prior = await priorOf(tx, tenantId, input)
@@ -136,6 +143,9 @@ export async function placeOrder(tenantId: string, input: PlaceInput, now = new 
     if (!shop || !shop.open) return { kind: 'refused', status: 404, error: 'This store isn’t taking orders right now.' }
     // Abandoned online orders lose the shopper's details after 90 days: the daily cron (src/lib/orders/erase.ts).
     if (input.method === 'prepaid' && !shop.online) return { kind: 'refused', status: 422, error: 'Online payment isn’t available at this store right now. Pay on delivery instead.' }
+    // Online: the keys Razorpay's order is made with, read here before any row is locked, so asking Razorpay needs no
+    // transaction of its own (speed 2·5, M2: it read the order, the keys and the shop again).
+    const keys = input.method === 'prepaid' ? await keysFor(tx, tenantId) : null
     // A shop that doesn’t charge GST (not registered, or composition) sells within its own state only: inter-state
     // supply of goods needs a regular registration (CGST s.24(i)). Checkout says so before this; this is the lock.
     if (shop.scheme !== 'regular' && shop.homeState && stateCode(input.address.state) !== shop.homeState)
@@ -157,11 +167,6 @@ export async function placeOrder(tenantId: string, input: PlaceInput, now = new 
     if (q.missing.length || q.lines.some((l) => l.problem) || totalFor(q, input.method) !== input.expectedTotal) return { kind: 'changed', quote: q }
     if (input.method === 'cod' && !q.cod.offer.offered) return { kind: 'refused', status: 422, error: 'Pay on delivery is not offered for this order. Pay online instead.', quote: q }
 
-    // KS-1001 onwards: the shop's own counter, taken in this transaction.
-    const [c] = await tx.insert(tenantCounters).values({ tenantId, kind: 'order', period: '', next: 1002 })
-      .onConflictDoUpdate({ target: [tenantCounters.tenantId, tenantCounters.kind, tenantCounters.period], set: { next: sql`${tenantCounters.next} + 1` } })
-      .returning({ next: tenantCounters.next })
-    const number = c!.next - 1
     const id = randomUUID()
     const cod = input.method === 'cod'
     const m = cod ? q.cod : q.prepaid
@@ -171,7 +176,9 @@ export async function placeOrder(tenantId: string, input: PlaceInput, now = new 
     const cogs = cogsOf(live, costs)
 
     await tx.insert(orders).values({
-      id, tenantId, number, paymentMethod: input.method,
+      // The number is the shop's counter's, taken LAST (below): until then the order holds its slot's own placeholder,
+      // which no committed order has and no placement running beside it can hold (each holds a different slot).
+      id, tenantId, number: -(slot + 1), paymentMethod: input.method,
       subtotal: q.subtotal, discount: m.discount, shipping: q.shipping, codCharge: m.codCharge, gstTotal: m.gst, total: m.total, pricesIncludeGst: shop.pricesIncludeGst,
       merchandiseNet: m.merchandiseNet, cogs,
       waOptInAt: input.waOptIn ? now : null, waOptInNotice: input.waOptIn ? WA_OPT_IN_NOTICE : null,
@@ -215,19 +222,28 @@ export async function placeOrder(tenantId: string, input: PlaceInput, now = new 
     }
     // An offer this order filled up (its total limit or budget) leaves the bar, the cards and the product pages.
     if (fit.fills(kept)) offerFilled = true
-    return { kind: 'new', id, number, method: input.method, total: m.total, code: q.offers.code, fresh: true }
+    // KS-1001 onwards: the shop's own counter, taken in this transaction and LAST (speed 2·5, M4): every placement in the
+    // shop waits on its one row from here to COMMIT, so nothing else runs while it is held.
+    const [c] = await tx.execute<{ number: number }>(sql`with c as (
+        insert into ${tenantCounters} (tenant_id, kind, period, next) values (${tenantId}, 'order', '', 1002)
+        on conflict (tenant_id, kind, period) do update set next = ${tenantCounters}.next + 1 returning next)
+      update ${orders} set number = c.next - 1 from c where ${orders}.tenant_id = ${tenantId} and ${orders}.id = ${id} returning ${orders}.number`)
+    if (!c) throw new Error('placeOrder: the order was not numbered')
+    const number = Number(c.number)
+    return { kind: 'new', id, number, method: input.method, total: m.total, code: q.offers.code, fresh: true,
+      ...(!cod ? { pay: { number, rzp: null, amount: q.prepaid.total, name: input.address.name, phone: input.address.phone, keys, shopName: shop.name } } : {}) }
   }) } catch (e) {
     if (lockTimedOut(e)) return { kind: 'refused', status: 503, error: BUSY }
     throw e
   }
   if (placed.kind !== 'new') return placed
-  // The last piece went, or an offer filled up: the cached pages catch up at once (refreshSoldOut: one purge per shop
-  // per 30 s, a later one in that window trailing it; checkout reads live stock and live uses either way).
-  // The order is committed: a purge that fails never turns it into "we could not place the order" (the 60 s backstop).
-  if (soldOut.length || offerFilled) await refreshSoldOut(tenantId).catch((e: unknown) => console.error('[placeOrder] purge', e instanceof Error ? e.name : 'error'))
+  // The last piece went, or an offer filled up: the cached pages catch up, after the reply (refreshSold: the product's
+  // own pages, the catalogue only when the product or an offer is gone; checkout reads live stock and uses either way).
+  // The order is committed: a purge never turns it into "we could not place the order" (the 60 s backstop).
+  if (soldOut.length || offerFilled) refreshSoldLater(tenantId, soldOut, { offer: offerFilled })
   const out: Placed = { kind: 'placed', token: orderToken(placed.id), number: placed.number, method: placed.method, total: placed.total, pay: null, code: placed.code ?? null, fresh: placed.fresh }
   if (placed.method === 'cod') return out
-  const pay = await startPayment(tenantId, placed.id)
+  const pay = await startPayment(tenantId, placed.id, placed.pay)
   return pay.ok ? { ...out, pay: pay.pay } : { ...out, payError: pay.error }
 }
 
@@ -276,36 +292,41 @@ async function fitOffers(tx: Tx, tenantId: string, offers: DiscountTerms[], pric
   return { offers: offers.filter((t) => !out.has(t.id)), fills }
 }
 
+/** What asking Razorpay for an order's payment needs. */
+type PayFacts = { number: number; rzp: string | null; amount: number; name: string; phone: string; keys: Awaited<ReturnType<typeof keysFor>>; shopName: string }
+
 /**
  * Give an unpaid online order a Razorpay order to pay against (created once, reused on retry). Only after the
- * order row is committed: the one synchronous outbound call in checkout (ADR-0006 amendment).
+ * order row is committed: the one synchronous outbound call in checkout (ADR-0006 amendment). `known`: the facts the
+ * placement that just committed this order read (no transaction to read them again); without them (a retry), read.
  */
-export async function startPayment(tenantId: string, orderId: string): Promise<{ ok: true; pay: Pay } | { ok: false; error: string }> {
-  const o = await withTenant(tenantId, async (tx) => {
+export async function startPayment(tenantId: string, orderId: string, known?: PayFacts): Promise<{ ok: true; pay: Pay } | { ok: false; error: string }> {
+  const o = known ?? await withTenant(tenantId, async (tx): Promise<PayFacts | null> => {
     const [r] = await tx.select({ number: orders.number, rzp: orders.razorpayOrderId, checkout: orders.checkout, name: orders.customerName, phone: orders.phone, paidAt: orders.paidAt, cancelledAt: orders.cancelledAt, switched: orders.switchedToCodAt })
       .from(orders).where(and(eq(orders.tenantId, tenantId), eq(orders.id, orderId)))
+    if (!r || r.paidAt || r.cancelledAt || r.switched) return null
     const keys = await keysFor(tx, tenantId)
     const shop = await checkoutShop(tx, tenantId, null)
-    return r ? { ...r, keys, shopName: shop?.name ?? '' } : null
+    return { number: r.number, rzp: r.rzp, amount: Number((r.checkout as { onlineTotal?: number } | null)?.onlineTotal ?? 0), name: r.name, phone: r.phone, keys, shopName: shop?.name ?? '' }
   })
-  if (!o || o.paidAt || o.cancelledAt || o.switched) return { ok: false, error: 'This order is not waiting for an online payment.' }
+  if (!o) return { ok: false, error: 'This order is not waiting for an online payment.' }
   if (!o.keys) return { ok: false, error: 'Online payment is not working right now.' }
-  const amount = Number((o.checkout as { onlineTotal?: number } | null)?.onlineTotal ?? 0)
   let rzp = o.rzp
   if (!rzp) {
-    const made = await createOrder(o.keys, { amount, receipt: `${o.number}-${orderId.slice(0, 8)}`, notes: { frata_order: orderId } })
+    const made = await createOrder(o.keys, { amount: o.amount, receipt: `${o.number}-${orderId.slice(0, 8)}`, notes: { frata_order: orderId } })
     // 401/403: Settings shows "Needs attention" until a call with these keys works again.
     await noteKeysAnswer(tenantId, o.keys, made)
     if (!made.ok) {
       console.error('[startPayment] razorpay order', made.status)
       return { ok: false, error: 'Online payment is not working right now.' }
     }
-    // Stored only if none is set: two tabs racing get the same Razorpay order.
+    // Stored only if none is set: two tabs racing get the same Razorpay order (the one stored first, read only then).
     rzp = await withTenant(tenantId, async (tx) => {
-      await tx.update(orders).set({ razorpayOrderId: made.id }).where(and(eq(orders.tenantId, tenantId), eq(orders.id, orderId), isNull(orders.razorpayOrderId)))
+      const [set] = await tx.update(orders).set({ razorpayOrderId: made.id }).where(and(eq(orders.tenantId, tenantId), eq(orders.id, orderId), isNull(orders.razorpayOrderId))).returning({ rzp: orders.razorpayOrderId })
+      if (set?.rzp) return set.rzp
       const [r] = await tx.select({ rzp: orders.razorpayOrderId }).from(orders).where(and(eq(orders.tenantId, tenantId), eq(orders.id, orderId)))
       return r?.rzp ?? made.id
     })
   }
-  return { ok: true, pay: { keyId: o.keys.keyId, razorpayOrderId: rzp!, amount, name: o.name, phone: o.phone, shop: o.shopName } }
+  return { ok: true, pay: { keyId: o.keys.keyId, razorpayOrderId: rzp!, amount: o.amount, name: o.name, phone: o.phone, shop: o.shopName } }
 }
