@@ -1,7 +1,7 @@
 {
  "note": "Deterministic speed budgets (speed plan 0·6): per page (one warm document request) and per action, the most statements, tenant transactions (BEGINs) and Auth-server calls allowed. Written by `npm run speed -- --write-pins`; judged by `npm run check:speed`. Lower on purpose, never raise to get green.",
  "measured": {
-  "commit": "110a71df",
+  "commit": "dd35175e",
   "date": "2026-11-30",
   "dataset": {
    "orders": 5010,
@@ -174,22 +174,22 @@
  },
  "actions": {
   "console: confirm an order": {
-   "stmts": 78,
-   "tx": 9,
+   "stmts": 42,
+   "tx": 5,
    "auth": 1
   },
   "console: a settings save": {
-   "stmts": 56,
-   "tx": 17,
+   "stmts": 32,
+   "tx": 9,
    "auth": 0
   },
   "admin: send a notice to one store": {
-   "stmts": 43,
+   "stmts": 24,
    "tx": 0,
    "auth": 0
   },
   "partner: save a client’s billing": {
-   "stmts": 21,
+   "stmts": 11,
    "tx": 0,
    "auth": 0
   }

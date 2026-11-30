@@ -1,74 +1,74 @@
 {
- "ran": "2026-11-30T05:28:24.645Z",
+ "ran": "2026-11-30T10:03:22.275Z",
  "pages": {
   "console:/console": {
    "parts": {
-    "auth": 27,
+    "auth": 15,
     "access": 0,
     "connect": 0,
-    "database": 105,
-    "render": 28
+    "database": 76,
+    "render": 21
    },
    "statements": 26,
    "repeated": 1,
    "transactions": 4,
-   "firstLoadKb": 137.2,
+   "firstLoadKb": 136.5,
    "budgetKb": 138.3
   },
   "console:/console/orders": {
    "parts": {
-    "auth": 17,
-    "access": 23,
+    "auth": 16,
+    "access": 24,
     "connect": 0,
-    "database": 93,
-    "render": 9
+    "database": 69,
+    "render": 6
    },
    "statements": 21,
    "repeated": 0,
    "transactions": 6,
-   "firstLoadKb": 148.3,
+   "firstLoadKb": 147.7,
    "budgetKb": 148.5
   },
   "console:/console/orders/[number]": {
    "parts": {
-    "auth": 17,
+    "auth": 13,
     "access": 0,
     "connect": 0,
-    "database": 73,
-    "render": 41
+    "database": 34,
+    "render": 25
    },
    "statements": 36,
    "repeated": 0,
    "transactions": 4,
-   "firstLoadKb": 144.2,
+   "firstLoadKb": 143.7,
    "budgetKb": 150
   },
   "console:/console/products": {
    "parts": {
-    "auth": 14,
-    "access": 35,
+    "auth": 13,
+    "access": 19,
     "connect": 0,
-    "database": 55,
+    "database": 31,
     "render": 17
    },
    "statements": 20,
    "repeated": 0,
    "transactions": 5,
-   "firstLoadKb": 138.4,
+   "firstLoadKb": 137.9,
    "budgetKb": 150
   },
   "console:/console/products/[handle]": {
    "parts": {
-    "auth": 13,
-    "access": 67,
+    "auth": 15,
+    "access": 44,
     "connect": 0,
-    "database": 57,
-    "render": 30
+    "database": 37,
+    "render": 19
    },
    "statements": 32,
    "repeated": 1,
    "transactions": 4,
-   "firstLoadKb": 149.1,
+   "firstLoadKb": 148.6,
    "budgetKb": 150
   },
   "console:/console/customers": {
@@ -76,125 +76,125 @@
     "auth": 14,
     "access": 0,
     "connect": 0,
-    "database": 56,
-    "render": 8
+    "database": 30,
+    "render": 7
    },
    "statements": 15,
    "repeated": 0,
    "transactions": 4,
-   "firstLoadKb": 129.3,
+   "firstLoadKb": 128.7,
    "budgetKb": 150
   },
   "console:/console/notices": {
    "parts": {
-    "auth": 20,
+    "auth": 13,
     "access": 0,
     "connect": 0,
-    "database": 30,
-    "render": 16
+    "database": 20,
+    "render": 7
    },
    "statements": 15,
    "repeated": 0,
    "transactions": 4,
-   "firstLoadKb": 128.9,
+   "firstLoadKb": 128.3,
    "budgetKb": 150
   },
   "console:/console/apps/communication": {
    "parts": {
-    "auth": 25,
-    "access": 28,
+    "auth": 13,
+    "access": 24,
     "connect": 0,
-    "database": 41,
+    "database": 26,
     "render": 4
    },
    "statements": 21,
    "repeated": 4,
    "transactions": 5,
-   "firstLoadKb": 138.5,
+   "firstLoadKb": 138,
    "budgetKb": 150
   },
   "console:/console/analytics": {
    "parts": {
-    "auth": 26,
-    "access": 60,
+    "auth": 12,
+    "access": 39,
     "connect": 0,
-    "database": 74,
-    "render": 27
+    "database": 57,
+    "render": 19
    },
    "statements": 29,
    "repeated": 1,
    "transactions": 5,
-   "firstLoadKb": 137.8,
+   "firstLoadKb": 137.1,
    "budgetKb": 150
   },
   "console:/console/offers": {
    "parts": {
-    "auth": 25,
-    "access": 27,
+    "auth": 12,
+    "access": 17,
     "connect": 0,
-    "database": 29,
-    "render": 12
+    "database": 26,
+    "render": 8
    },
    "statements": 22,
    "repeated": 0,
    "transactions": 5,
-   "firstLoadKb": 127.9,
+   "firstLoadKb": 127.2,
    "budgetKb": 150
   },
   "console:/console/settings": {
    "parts": {
-    "auth": 13,
-    "access": 5,
+    "auth": 12,
+    "access": 3,
     "connect": 0,
-    "database": 38,
-    "render": 9
+    "database": 23,
+    "render": 5
    },
    "statements": 19,
    "repeated": 1,
    "transactions": 8,
-   "firstLoadKb": 127.9,
+   "firstLoadKb": 127.2,
    "budgetKb": 150
   },
   "console:/console/apps": {
    "parts": {
-    "auth": 24,
+    "auth": 13,
     "access": 0,
     "connect": 0,
-    "database": 38,
-    "render": 29
+    "database": 18,
+    "render": 14
    },
    "statements": 23,
    "repeated": 4,
    "transactions": 4,
-   "firstLoadKb": 130.9,
+   "firstLoadKb": 130.2,
    "budgetKb": 150
   },
   "console:/console/content": {
    "parts": {
-    "auth": 15,
-    "access": 14,
+    "auth": 16,
+    "access": 13,
     "connect": 0,
-    "database": 19,
-    "render": 21
+    "database": 22,
+    "render": 17
    },
    "statements": 35,
    "repeated": 8,
    "transactions": 6,
-   "firstLoadKb": 129,
+   "firstLoadKb": 128.3,
    "budgetKb": 150
   },
   "console:/console/brand": {
    "parts": {
-    "auth": 13,
+    "auth": 14,
     "access": 0,
     "connect": 0,
-    "database": 22,
-    "render": 10
+    "database": 17,
+    "render": 12
    },
    "statements": 22,
    "repeated": 0,
    "transactions": 4,
-   "firstLoadKb": 145.6,
+   "firstLoadKb": 145.2,
    "budgetKb": 150
   },
   "console:/console/look": {
@@ -202,209 +202,209 @@
     "auth": 12,
     "access": 0,
     "connect": 0,
-    "database": 22,
-    "render": 24
+    "database": 18,
+    "render": 17
    },
    "statements": 33,
    "repeated": 7,
    "transactions": 5,
-   "firstLoadKb": 134.4,
+   "firstLoadKb": 133.8,
    "budgetKb": 150
   },
   "console:/console/collections": {
    "parts": {
-    "auth": 15,
+    "auth": 11,
     "access": 0,
     "connect": 0,
-    "database": 43,
-    "render": 11
+    "database": 33,
+    "render": 13
    },
    "statements": 20,
    "repeated": 0,
    "transactions": 4,
-   "firstLoadKb": 127.9,
+   "firstLoadKb": 127.2,
    "budgetKb": 150
   },
   "console:/console/activity": {
    "parts": {
-    "auth": 15,
+    "auth": 12,
     "access": 0,
     "connect": 0,
-    "database": 26,
-    "render": 6
+    "database": 23,
+    "render": 7
    },
    "statements": 16,
    "repeated": 0,
    "transactions": 4,
-   "firstLoadKb": 127.9,
+   "firstLoadKb": 127.2,
    "budgetKb": 150
   },
   "admin:/admin": {
    "parts": {
-    "auth": 18,
+    "auth": 12,
     "access": 0,
     "connect": 0,
-    "database": 17,
-    "render": 36
+    "database": 11,
+    "render": 29
    },
    "statements": 18,
    "repeated": 1,
    "transactions": 0,
-   "firstLoadKb": 134.7,
+   "firstLoadKb": 134.2,
    "budgetKb": 150
   },
   "admin:/admin/merchants": {
    "parts": {
-    "auth": 11,
+    "auth": 15,
     "access": 0,
     "connect": 0,
-    "database": 29,
-    "render": 38
+    "database": 19,
+    "render": 48
    },
    "statements": 27,
    "repeated": 1,
    "transactions": 0,
-   "firstLoadKb": 137.3,
+   "firstLoadKb": 136.7,
    "budgetKb": 150
   },
   "admin:/admin/merchants/[id]": {
    "parts": {
-    "auth": 18,
+    "auth": 14,
     "access": 0,
     "connect": 0,
-    "database": 22,
+    "database": 23,
     "render": 25
    },
    "statements": 30,
    "repeated": 1,
    "transactions": 0,
-   "firstLoadKb": 140.4,
+   "firstLoadKb": 139.9,
    "budgetKb": 150
   },
   "admin:/admin/plans": {
    "parts": {
-    "auth": 14,
+    "auth": 12,
     "access": 0,
     "connect": 0,
-    "database": 14,
-    "render": 22
+    "database": 16,
+    "render": 24
    },
    "statements": 22,
    "repeated": 1,
    "transactions": 0,
-   "firstLoadKb": 140.4,
+   "firstLoadKb": 139.9,
    "budgetKb": 150
   },
   "admin:/admin/billing": {
+   "parts": {
+    "auth": 12,
+    "access": 0,
+    "connect": 0,
+    "database": 17,
+    "render": 26
+   },
+   "statements": 19,
+   "repeated": 1,
+   "transactions": 0,
+   "firstLoadKb": 139.9,
+   "budgetKb": 150
+  },
+  "admin:/admin/activity": {
    "parts": {
     "auth": 14,
     "access": 0,
     "connect": 0,
     "database": 14,
-    "render": 23
-   },
-   "statements": 19,
-   "repeated": 1,
-   "transactions": 0,
-   "firstLoadKb": 140.4,
-   "budgetKb": 150
-  },
-  "admin:/admin/activity": {
-   "parts": {
-    "auth": 15,
-    "access": 0,
-    "connect": 0,
-    "database": 14,
-    "render": 27
+    "render": 25
    },
    "statements": 20,
    "repeated": 1,
    "transactions": 0,
-   "firstLoadKb": 134.7,
+   "firstLoadKb": 134.2,
    "budgetKb": 150
   },
   "admin:/admin/trials": {
    "parts": {
-    "auth": 18,
+    "auth": 10,
     "access": 0,
     "connect": 0,
-    "database": 10,
+    "database": 13,
     "render": 22
    },
    "statements": 19,
    "repeated": 1,
    "transactions": 0,
-   "firstLoadKb": 134.7,
+   "firstLoadKb": 134.2,
    "budgetKb": 150
   },
   "admin:/admin/partners": {
    "parts": {
-    "auth": 13,
+    "auth": 12,
     "access": 0,
     "connect": 0,
-    "database": 21,
-    "render": 22
+    "database": 17,
+    "render": 19
    },
    "statements": 24,
    "repeated": 2,
    "transactions": 0,
-   "firstLoadKb": 144.4,
+   "firstLoadKb": 143.9,
    "budgetKb": 150
   },
   "partner:/partner": {
    "parts": {
+    "auth": 13,
+    "access": 0,
+    "connect": 0,
+    "database": 0,
+    "render": 21
+   },
+   "statements": 5,
+   "repeated": 0,
+   "transactions": 0,
+   "firstLoadKb": 141.1,
+   "budgetKb": 150
+  },
+  "partner:/partner/clients/[link]": {
+   "parts": {
+    "auth": 17,
+    "access": 0,
+    "connect": 0,
+    "database": 0,
+    "render": 24
+   },
+   "statements": 5,
+   "repeated": 0,
+   "transactions": 0,
+   "firstLoadKb": 144.7,
+   "budgetKb": 150
+  },
+  "partner:/partner/details": {
+   "parts": {
     "auth": 12,
+    "access": 0,
+    "connect": 0,
+    "database": 0,
+    "render": 16
+   },
+   "statements": 2,
+   "repeated": 0,
+   "transactions": 0,
+   "firstLoadKb": 136.9,
+   "budgetKb": 150
+  },
+  "partner:/partner/team": {
+   "parts": {
+    "auth": 14,
     "access": 0,
     "connect": 0,
     "database": 0,
     "render": 29
    },
-   "statements": 5,
-   "repeated": 0,
-   "transactions": 0,
-   "firstLoadKb": 141.7,
-   "budgetKb": 150
-  },
-  "partner:/partner/clients/[link]": {
-   "parts": {
-    "auth": 13,
-    "access": 0,
-    "connect": 0,
-    "database": 0,
-    "render": 31
-   },
-   "statements": 5,
-   "repeated": 0,
-   "transactions": 0,
-   "firstLoadKb": 145.3,
-   "budgetKb": 150
-  },
-  "partner:/partner/details": {
-   "parts": {
-    "auth": 14,
-    "access": 0,
-    "connect": 0,
-    "database": 0,
-    "render": 15
-   },
-   "statements": 2,
-   "repeated": 0,
-   "transactions": 0,
-   "firstLoadKb": 137.5,
-   "budgetKb": 150
-  },
-  "partner:/partner/team": {
-   "parts": {
-    "auth": 12,
-    "access": 0,
-    "connect": 0,
-    "database": 0,
-    "render": 27
-   },
    "statements": 4,
    "repeated": 0,
    "transactions": 0,
-   "firstLoadKb": 144.6,
+   "firstLoadKb": 144.1,
    "budgetKb": 150
   },
   "partner:/partner/credits": {
@@ -413,26 +413,26 @@
     "access": 0,
     "connect": 0,
     "database": 0,
-    "render": 24
+    "render": 25
    },
    "statements": 3,
    "repeated": 0,
    "transactions": 0,
-   "firstLoadKb": 144.9,
+   "firstLoadKb": 144.4,
    "budgetKb": 150
   },
   "partner:/partner/developer": {
    "parts": {
-    "auth": 12,
+    "auth": 14,
     "access": 0,
     "connect": 0,
     "database": 0,
-    "render": 15
+    "render": 16
    },
    "statements": 3,
    "repeated": 0,
    "transactions": 0,
-   "firstLoadKb": 140.8,
+   "firstLoadKb": 140.3,
    "budgetKb": 150
   }
  }
