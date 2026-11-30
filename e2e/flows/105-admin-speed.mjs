@@ -7,11 +7,14 @@
 // scrolls sideways on a phone, a failed source that takes the whole page down.
 // =============================================================================
 import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
 import { CONSOLE, USERS, signedIn } from '../lib.mjs'
 
 /** The histogram bucket a value falls in (src/domains/speed/histogram.ts: floor(ln(v + 1) / ln 1.2), capped at 63). */
 const bucket = (v) => Math.min(63, Math.max(0, Math.floor(Math.log(v + 1) / Math.log(1.2))))
 const buckets = (v, n) => { const b = Array(64).fill(0); b[bucket(v)] = n; return `{${b.join(',')}}` }
+/** Admin › Speed's lab file (lane T, `npm run speed`); the stack's `next start` reads it from this checkout. */
+const LAB = new URL('../../docs/research/2026-11-29-speed/lab-pages.json', import.meta.url)
 const noSideways = (p) => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)
 
 export default {
@@ -77,7 +80,12 @@ export default {
         await panel.waitFor()
         const text = await panel.innerText()
         assert.match(text, /Outside target/); assert.match(text, /\/console\/products\/\[handle\]/); assert.match(text, /Click to content p75/)
-        assert.ok(!/Where the time went/.test(text), 'no lab file: no breakdown')
+        // The lab's breakdown (src/lib/admin/speed-extra.ts) comes from the committed lab file `npm run speed` writes; no file, no breakdown.
+        const lab = existsSync(LAB) ? JSON.parse(readFileSync(LAB, 'utf8')).pages['console:/console/products/[handle]'] : null
+        if (lab) {
+          assert.match(text, /Where the time went/, 'the lab file is there: its breakdown shows')
+          assert.match(text, new RegExp(`${lab.statements} · ${lab.repeated} repeated`), 'the breakdown is this page\'s, from the lab file')
+        } else assert.ok(!/Where the time went/.test(text), 'no lab file: no breakdown')
         await p.screenshot({ path: t.out('pages-panel-1280'), fullPage: true })
         const href = await panel.getByRole('link', { name: 'Export timings' }).getAttribute('href')
         const r = await ctx.request.get(CONSOLE + href)
