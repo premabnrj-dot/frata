@@ -62,7 +62,7 @@ class StaleRest extends Error {}
  * `store`: the store the page was drawn for (a whole form): refused when it is not the one this request acts in
  * (security review 2026-11-29 M3: a page kept by the browser can be another store's).
  */
-export async function saveSection(sectionKey: string, values: Values, version: number, took?: string, only?: SavedAlone, store?: string): Promise<SaveResult> {
+export async function saveSection(store: string, sectionKey: string, values: Values, version: number, took?: string, only?: SavedAlone): Promise<SaveResult> {
   const section = sectionFor(sectionKey)
   if (!section || !Number.isInteger(version)) return { ok: false, error: 'This page is out of date. Reload it.' }
   const part = only === undefined ? null : Object.hasOwn(SAVED_ALONE, only) && SAVED_ALONE[only].section === section.key ? SAVED_ALONE[only].keys : undefined
@@ -137,12 +137,12 @@ export async function saveSection(sectionKey: string, values: Values, version: n
 }
 
 /** A policy page rewritten by hand, or `null` to follow the settings again. */
-export async function savePolicyText(kind: string, body: string | null): Promise<{ ok: true } | { ok: false; error: string; locked?: true }> {
+export async function savePolicyText(store: string, kind: string, body: string | null): Promise<{ ok: true } | { ok: false; error: string; locked?: true }> {
   if (!POLICY_PAGES.some(([k]) => k === kind)) return { ok: false, error: 'Unknown page.' }
   const text = body?.trim() ?? null
   if (text !== null && (text.length < 1 || text.length > 20000)) return { ok: false, error: 'Between 1 and 20,000 characters.' }
   try {
-    const r = await asMember(CAN_BUILD, { action: `policy.${text === null ? 'reset' : 'edit'}`, target: kind }, async (tx, auth) => {
+    const r = await asMember(CAN_BUILD, { action: `policy.${text === null ? 'reset' : 'edit'}`, target: kind, store }, async (tx, auth) => {
       const tenantId = auth.membership.tenantId
       // PP1: a policy page's own words are the Policies page's, owner-only once the store has an owner (edit and reset).
       if (lockedFor(auth.membership.role, await hasOwnerHeldIn(tx, tenantId), !!auth.membership.supportSessionId).pages.includes('policies')) throw new OwnerOnly('policies')
@@ -240,13 +240,13 @@ export async function changeAddress(slug: string): Promise<{ ok: true } | { ok: 
  * Confirm the three shipping costs: saving them IS confirming them (profit then reads "estimated", not "before
  * shipping costs"). A merchant's cost: owners and admins, and a partner before handover (seesCosts; owner 2026-11-08).
  */
-export async function saveShipCosts(input: ShipCostsInput): Promise<{ ok: true; confirmedOn: string } | { ok: false; error: string; errors?: Record<string, string> }> {
+export async function saveShipCosts(store: string, input: ShipCostsInput): Promise<{ ok: true; confirmedOn: string } | { ok: false; error: string; errors?: Record<string, string> }> {
   const p = parseShipCosts(input)
   if (!p.ok) return { ok: false, error: 'Fix the marked fields, then save.', errors: p.errors as Record<string, string> }
   const v = p.paise
   try {
     // Owners, admins, and a partner before handover (CAN_SET_COSTS, then seesCosts in the same transaction).
-    const r = await asMember(CAN_SET_COSTS, { action: 'settings.ship_costs', detail: { fields: ['shipCostDelivery', 'shipCostReturn', 'shipCostCod'] } }, async (tx, auth) => {
+    const r = await asMember(CAN_SET_COSTS, { action: 'settings.ship_costs', detail: { fields: ['shipCostDelivery', 'shipCostReturn', 'shipCostCod'] }, store }, async (tx, auth) => {
       if (!(await costsVisibleIn(tx, auth.membership.tenantId, auth.membership.role))) return 'handed_over' as const
       const now = new Date()
       const saved = await tx.update(shopSettings).set({ shipCostDelivery: v.delivery, shipCostReturn: v.ret, shipCostCod: v.cod, shipCostsConfirmedAt: now, updatedAt: now })
@@ -270,7 +270,7 @@ export async function saveShipCosts(input: ShipCostsInput): Promise<{ ok: true; 
  * to go back to the shop's initial. Accepted only as this shop's exact path, and only once its bytes are a PNG within
  * the size limits (docImage reads it the way a document will). Never by a Frrata support visit.
  */
-export async function setDocLogo(url: string | null): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function setDocLogo(store: string, url: string | null): Promise<{ ok: true } | { ok: false; error: string }> {
   const editors = editorsOf('invoices')
   const me = await requireMember(editors)
   if (!me.ok) return { ok: false, error: me.message }
@@ -281,7 +281,7 @@ export async function setDocLogo(url: string | null): Promise<{ ok: true } | { o
     return { ok: false, error: 'We couldn’t use that logo. Choose a PNG, JPEG or WebP image.' }
   }
   try {
-    const r = await asMember(editors, { action: 'settings.documents.logo', detail: { set: url !== null } }, async (tx, auth) => {
+    const r = await asMember(editors, { action: 'settings.documents.logo', detail: { set: url !== null }, store }, async (tx, auth) => {
       await tx.update(shopSettings).set({ docLogo: url, updatedAt: new Date() }).where(eq(shopSettings.tenantId, auth.membership.tenantId))
       await tx.insert(auditEvents).values({ tenantId: auth.membership.tenantId, actorUserId: auth.userId, actorEmail: auth.email, actorKind: 'member', action: 'settings.documents.logo', detail: { set: url !== null } })
     })
@@ -299,7 +299,7 @@ export async function setDocLogo(url: string | null): Promise<{ ok: true } | { o
  * shop's own brand photo (`acceptedBase`, the exact stored shape) whose bytes are WebP or JPEG; null goes back to the name.
  * Never by a Frrata support visit.
  */
-export async function setShopLogo(base: string | null): Promise<{ ok: true; waits: boolean } | { ok: false; error: string }> {
+export async function setShopLogo(store: string, base: string | null): Promise<{ ok: true; waits: boolean } | { ok: false; error: string }> {
   // One-address P1·3: the brand record's one writer (src/lib/content/save.ts) saves the logo too, the store's own folder
   // and its bytes checked there; a code-site store's partner on an open store waits for the owner as on Brand.
   const me = await requireMember(editorsOf('store'))
@@ -313,7 +313,7 @@ export async function setShopLogo(base: string | null): Promise<{ ok: true; wait
     url = urlFor(accepted, 400)
   }
   // saveBrand counts the save, checks the file and purges; a partner's change on an open code-site store waits.
-  const r = await saveBrand({ patch: { logos: { main: url } } }, 'settings.brand.logo')
+  const r = await saveBrand({ patch: { logos: { main: url } } }, 'settings.brand.logo', store)
   if (!r.ok) return { ok: false, error: r.fields?.main ? 'That logo could not be used. Choose a PNG, JPEG or WebP image.' : r.error }
   revalidatePath('/console/settings', 'layout')
   return { ok: true, waits: r.outcome === 'waits' }

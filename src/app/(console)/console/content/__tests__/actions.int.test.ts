@@ -49,13 +49,13 @@ describe.skipIf(!host)('Console › Content actions', () => {
 
   it('who may save: owner and Manager yes; staff and a support visit no, and nothing counts', async () => {
     as(OWNER, 'owner')
-    const r = await A.saveContactAction({ version: null, line: 'We reply within the day.' })
+    const r = await A.saveContactAction(T, { version: null, line: 'We reply within the day.' })
     expect(r).toMatchObject({ ok: true, version: 1 })
     const used = await limit()
     as(randomUUID(), 'staff')
-    expect((await A.saveContactAction({ version: 1, line: 'Staff' })).ok).toBe(false)
+    expect((await A.saveContactAction(T, { version: 1, line: 'Staff' })).ok).toBe(false)
     as(OWNER, 'owner', randomUUID())
-    expect((await A.saveContactAction({ version: 1, line: 'Support' })).ok).toBe(false) // a fake visit id: the support audit row's key refuses too; who.ts holds the words
+    expect((await A.saveContactAction(T, { version: 1, line: 'Support' })).ok).toBe(false) // a fake visit id: the support audit row's key refuses too; who.ts holds the words
     expect(await limit()).toBe(used) // refused saves gave their count back
     expect((await row('contact'))[0]!.value).toEqual({ line: 'We reply within the day.' })
     const [a] = await su`select actor_kind, action, detail from audit_events where tenant_id = ${T} order by at desc limit 1`
@@ -66,19 +66,19 @@ describe.skipIf(!host)('Console › Content actions', () => {
   it('the partner saves after handover; the store is told in Notices once per partner an hour, never the saver; the owner\'s save tells no one', async () => {
     const told = async () => (await su`select title, href, type from notices where tenant_id = ${T} and source_kind = 'content' and source_id is not null order by created_at`)
     as(PARTNER, 'partner')
-    const m = await A.saveMenuAction({ key: 'main', version: null, items: [{ id: 'a', label: 'Sarees', link: '/products', icon: null, children: [] }] })
+    const m = await A.saveMenuAction(T, { key: 'main', version: null, items: [{ id: 'a', label: 'Sarees', link: '/products', icon: null, children: [] }] })
     if (!m.ok) throw new Error(m.error)
     expect(await told()).toEqual([{ title: 'Your partner added the main menu', href: '/console/content?tab=menus', type: 'needs_you' }])
-    expect((await A.saveMenuAction({ key: 'main', version: m.version, items: [] })).ok).toBe(true)
-    expect((await A.saveFaqAction({ id: null, version: null, items: [{ q: 'Do you ship abroad?', a: 'Not yet.' }] })).ok).toBe(true)
+    expect((await A.saveMenuAction(T, { key: 'main', version: m.version, items: [] })).ok).toBe(true)
+    expect((await A.saveFaqAction(T, { id: null, version: null, items: [{ q: 'Do you ship abroad?', a: 'Not yet.' }] })).ok).toBe(true)
     expect(await told()).toHaveLength(1) // one line per partner an hour, whatever they touch
     // An hour on: the FAQ's own words, on its own tab.
     await su`update notices set created_at = now() - interval '61 minutes' where tenant_id = ${T} and source_kind = 'content'`
     const [faq] = await su`select id, version from shop_pages where tenant_id = ${T} and template = 'faq'`
-    expect((await A.saveFaqAction({ id: faq!.id, version: faq!.version, items: [{ q: 'Do you ship abroad?', a: 'From January.' }] })).ok).toBe(true)
+    expect((await A.saveFaqAction(T, { id: faq!.id, version: faq!.version, items: [{ q: 'Do you ship abroad?', a: 'From January.' }] })).ok).toBe(true)
     expect((await told()).at(-1)).toEqual({ title: 'Your partner changed the FAQ', href: '/console/content?tab=faq', type: 'needs_you' })
     as(OWNER, 'owner')
-    expect((await A.saveMenuAction({ key: 'main', version: m.version + 1, items: [] })).ok).toBe(true)
+    expect((await A.saveMenuAction(T, { key: 'main', version: m.version + 1, items: [] })).ok).toBe(true)
     expect(await told()).toHaveLength(2)
     const bodies = await su`select title, body from notices where tenant_id = ${T} and source_kind = 'content' and source_id is not null`
     expect(JSON.stringify(bodies)).not.toMatch(/Sarees|abroad|January/) // the place, never the words
@@ -91,18 +91,18 @@ describe.skipIf(!host)('Console › Content actions', () => {
 
   it('a stale save is refused, naming who saved as a role; nothing changes', async () => {
     as(ADMIN, 'admin')
-    expect((await A.saveContactAction({ version: 1, line: 'Manager line' })).ok).toBe(true)
+    expect((await A.saveContactAction(T, { version: 1, line: 'Manager line' })).ok).toBe(true)
     as(OWNER, 'owner')
-    const r = await A.saveContactAction({ version: 1, line: 'Stale' })
+    const r = await A.saveContactAction(T, { version: 1, line: 'Stale' })
     expect(r).toMatchObject({ ok: false, error: expect.stringMatching(/^The manager changed this .*Reload to see it\.$/) })
     expect((await row('contact'))[0]!.value).toEqual({ line: 'Manager line' })
   })
 
   it('Undo: its saver only, once, within a minute', async () => {
     as(OWNER, 'owner')
-    const s = await A.saveMenuAction({ key: 'footer', version: null, items: [{ id: 'a', label: 'Returns', link: '/policies/returns', icon: null, children: [] }] })
+    const s = await A.saveMenuAction(T, { key: 'footer', version: null, items: [{ id: 'a', label: 'Returns', link: '/policies/returns', icon: null, children: [] }] })
     expect(s.ok).toBe(true)
-    const s2 = await A.saveMenuAction({ key: 'footer', version: 1, items: [] })
+    const s2 = await A.saveMenuAction(T, { key: 'footer', version: 1, items: [] })
     if (!s2.ok) throw new Error(s2.error)
     as(ADMIN, 'admin')
     expect((await A.undoContentAction({ id: s2.id, version: s2.version })).ok).toBe(false)
@@ -117,15 +117,15 @@ describe.skipIf(!host)('Console › Content actions', () => {
 
   it('bars: three at most; an end before its start refused; editing an ended bar keeps it ended; a deleted one comes back only with room', async () => {
     as(OWNER, 'owner')
-    const add = (text: string) => A.saveBarAction({ id: null, version: null, text, link: null, scheme: 'paper', startsAt: null, endsAt: null })
-    expect(await A.saveBarAction({ id: null, version: null, text: 'x', link: null, scheme: 'paper', startsAt: '2026-12-02T10:00:00+05:30', endsAt: '2026-12-01T10:00:00+05:30' })).toMatchObject({ ok: false, field: 'endsAt' })
-    expect(await A.saveBarAction({ id: null, version: null, text: 'x', link: 'https://evil.example', scheme: 'paper', startsAt: null, endsAt: null })).toMatchObject({ ok: false, field: 'link' })
+    const add = (text: string) => A.saveBarAction(T, { id: null, version: null, text, link: null, scheme: 'paper', startsAt: null, endsAt: null })
+    expect(await A.saveBarAction(T, { id: null, version: null, text: 'x', link: null, scheme: 'paper', startsAt: '2026-12-02T10:00:00+05:30', endsAt: '2026-12-01T10:00:00+05:30' })).toMatchObject({ ok: false, field: 'endsAt' })
+    expect(await A.saveBarAction(T, { id: null, version: null, text: 'x', link: 'https://evil.example', scheme: 'paper', startsAt: null, endsAt: null })).toMatchObject({ ok: false, field: 'link' })
     const b1 = await add('One'), b2 = await add('Two'), b3 = await add('Three')
     if (!b1.ok || !b2.ok || !b3.ok) throw new Error('bars')
     expect((await add('Four')).ok).toBe(false)
     const ended = await A.endBarAction({ id: b1.id, version: b1.version })
     if (!ended.ok) throw new Error(ended.error)
-    const edited = await A.saveBarAction({ id: b1.id, version: ended.version, text: 'One, edited', link: '/products', scheme: 'ink', startsAt: null, endsAt: null })
+    const edited = await A.saveBarAction(T, { id: b1.id, version: ended.version, text: 'One, edited', link: '/products', scheme: 'ink', startsAt: null, endsAt: null })
     expect(edited.ok).toBe(true)
     expect((await row('announcement')).find((r) => r.id === b1.id)!.stopped_at).not.toBeNull()
     const gone = await A.deleteBarAction({ id: b2.id, version: b2.version })
@@ -137,23 +137,23 @@ describe.skipIf(!host)('Console › Content actions', () => {
 
   it('pages: added hidden; shown only once its words are its own; the address never moves; the FAQ is made with its first question', async () => {
     as(OWNER, 'owner')
-    const p = await A.addPageAction({ title: 'Our story', handle: 'our-story' })
+    const p = await A.addPageAction(T, { title: 'Our story', handle: 'our-story' })
     if (!p.ok) throw new Error(p.error)
     const [pg] = await su`select draft, live from shop_pages where tenant_id = ${T} and id = ${p.id}`
     expect(pg!.live).toBeNull()
     const draft = { ...(pg!.draft as object), hidden: false }
-    expect((await A.savePageAction({ id: p.id, version: p.version, draft })).ok).toBe(false) // the example words still stand
+    expect((await A.savePageAction(T, { id: p.id, version: p.version, draft })).ok).toBe(false) // the example words still stand
     const own = { ...draft, handle: 'moved', fill: { story: { kind: 'text', body: [[{ text: 'Two looms in 2019.' }]] }, 'makers-heading': { kind: 'heading', text: 'How we make it' },
       ...Object.fromEntries([1, 2, 3].flatMap((n) => [[`maker-heading-${n}`, { kind: 'heading', text: `Step ${n}` }], [`maker-words-${n}`, { kind: 'text', body: [[{ text: `Words ${n}` }]] }]])) } }
     const spoofed = { ...own, fill: { ...own.fill, 'makers-heading': { kind: 'heading', text: 'How we\u202Emake it' } } }
-    expect((await A.savePageAction({ id: p.id, version: p.version, draft: spoofed })).ok).toBe(false) // a hidden character in a heading
-    const saved = await A.savePageAction({ id: p.id, version: p.version, draft: own })
+    expect((await A.savePageAction(T, { id: p.id, version: p.version, draft: spoofed })).ok).toBe(false) // a hidden character in a heading
+    const saved = await A.savePageAction(T, { id: p.id, version: p.version, draft: own })
     expect(saved.ok).toBe(true)
     const [shown] = await su`select draft->>'handle' as handle, live from shop_pages where tenant_id = ${T} and id = ${p.id}`
     expect(shown!.handle).toBe('our-story')
     expect(shown!.live).not.toBeNull()
-    const f = await A.saveFaqAction({ id: null, version: null, items: [{ q: 'Can I pay on delivery?', bound: 'cod' }] })
+    const f = await A.saveFaqAction(T, { id: null, version: null, items: [{ q: 'Can I pay on delivery?', bound: 'cod' }] })
     expect(f.ok).toBe(true)
-    expect((await A.saveFaqAction({ id: null, version: null, items: [] })).ok).toBe(false) // one FAQ a store
+    expect((await A.saveFaqAction(T, { id: null, version: null, items: [] })).ok).toBe(false) // one FAQ a store
   })
 })

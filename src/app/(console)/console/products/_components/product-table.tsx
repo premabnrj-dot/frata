@@ -42,7 +42,7 @@ export function ProductTable({ rows, collections }: { rows: Row[]; collections: 
   const ids = rows.filter((r) => picked.has(r.id)).map((r) => r.id)
   const all = ids.length === rows.length
   const toggle = (id: string) => setPicked((s) => { const x = new Set(s); if (x.has(id)) x.delete(id); else x.add(id); return x })
-  const after = () => { setPicked(new Set()); router.refresh() }
+  const after = () => { setPicked(new Set()); settle(router) } // its actions redraw (revalidatePath)
 
   const undoOf = (out: BulkStatus) => out.before.length ? async () => {
     const r = await restoreStatus(out.before)

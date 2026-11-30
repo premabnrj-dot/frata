@@ -15,6 +15,7 @@ import type { FaqItem } from '@/domains/pages/templates'
 import { saveFaqAction, undoPageAction } from '../actions'
 import { refused } from './refused'
 import { settle } from '@/lib/settle'
+import { drawnStore } from '@/lib/drawn-store'
 // Closed until an edit is asked for: loaded then, so Content's first load stays inside its pin (O1·8).
 const Dialog = dynamic(() => import('@/components/ui/dialog').then((m) => m.Dialog))
 
@@ -35,7 +36,7 @@ export function Faq({ id, version, items, answers, canSave, lock }: { id: string
 
   const put = async (next: FaqItem[], said: string) => {
     setBusy(true); setError(null)
-    const r = await saveFaqAction({ id, version, items: next })
+    const r = await saveFaqAction(drawnStore(), { id, version, items: next })
     setBusy(false)
     if (!r.ok) { if (edit) setError(r.error); else refused(toast, router.refresh, r.error, () => void put(next, said)); return false }
     setEdit(null)

@@ -8,6 +8,7 @@ import { dateTimeIN } from '@/lib/format-date'
 import type { FilingStep, Liability } from '@/domains/tax/gsp'
 import { gstConnect, gstDisconnect, gstFile, gstFileOtp, gstPush, gstVerify } from './actions'
 import { FIELD } from '@/components/ui/field'
+import { settle } from '@/lib/settle'
 
 // =============================================================================
 // Filing from Frrata (GST app G2; approved mockup "File from Frrata"): connect with the portal's OTP, push, see the
@@ -41,7 +42,7 @@ export function FilePanel({ period, step, ours, portal, username, pushedAt, file
       return
     }
     if (shown.current !== null) { toast.dismiss(shown.current); shown.current = null }
-    setOtp(''); after?.(); router.refresh()
+    setOtp(''); after?.(); settle(router)
   })
   const otpBox = (label: string) => (
     <input aria-label={label} value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="6-digit OTP" className={`${input} w-36 font-mono tracking-widest`} />

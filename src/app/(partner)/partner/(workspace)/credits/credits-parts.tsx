@@ -12,7 +12,7 @@ import { Switch } from '@/components/ui/switch'
 import { useToast } from '@/components/ui/toast'
 import { freshly } from './fresh'
 import { loadRazorpay, type Answer } from '@/components/billing/razorpay'
-import { settle } from '@/lib/settle'
+import { drawnNow, settle } from '@/lib/settle'
 import { formatInr } from '@/lib/format'
 import { paise } from '@/domains/money/paise'
 import { CREDIT_PRICE, PACK, SEAT_PLANS, TYPED_MAX, TYPED_MIN, typedCreditsValid, withGst, type SeatPlan } from '@/domains/studio/prices'
@@ -83,14 +83,15 @@ function usePay(done: (credits: string) => string, onAdded?: () => void) {
       setPay({ state: 'waiting', amount: s.amount })
       const until = Date.now() + 5 * 60_000 // clock-ok: a 5-minute wait for the bank, in a click's handler
       for (;;) {
+        const since = drawnNow() // a poll: this write follows no press
         const r = await confirmBuyAction(s.purchaseId)
         if (!r.ok) { setPay({ state: 'idle' }); setError(r.error); return }
-        if (r.state === 'added') { setPay({ state: 'idle' }); close(); toast.ok(done(''), {}); settle(router); onAdded?.(); return }
-        if (!live.current) { settle(router); return } // the dialog was closed: the page shows the credits once they land
+        if (r.state === 'added') { setPay({ state: 'idle' }); close(); toast.ok(done(''), {}); settle(router, since); onAdded?.(); return }
+        if (!live.current) { settle(router, since); return } // the dialog was closed: the page shows the credits once they land
         if (r.state === 'declined') { setPay({ state: 'declined' }); return }
         if (r.state === 'refunding') { setPay({ state: 'refunding' }); return }
         const late = Date.now() > until // clock-ok: the same wait, in the handler
-        if (late) { setPay({ state: 'late' }); settle(router); return }
+        if (late) { setPay({ state: 'late' }); settle(router, since); return }
         await new Promise((res) => setTimeout(res, 4_000))
       }
     }

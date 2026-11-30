@@ -64,7 +64,7 @@ async function rows() {
 
 describe.skipIf(!host)('saving a product (the editor)', () => {
   const su = host ? postgres(process.env.ADMIN_URL ?? `postgresql://postgres@${host}/${dbName}`, { max: 1, onnotice: () => {} }) : null
-  let m: { save: typeof import('@/app/(console)/console/products/actions').saveProduct; db: Awaited<ReturnType<typeof rows>> }
+  let m: { save: (...a: Parameters<typeof import('@/app/(console)/console/products/actions').saveProduct> extends [string, ...infer R] ? R : never) => ReturnType<typeof import('@/app/(console)/console/products/actions').saveProduct>; db: Awaited<ReturnType<typeof rows>> }
 
   beforeAll(async () => {
     if (!su) return
@@ -75,7 +75,8 @@ describe.skipIf(!host)('saving a product (the editor)', () => {
     await su`insert into shop_settings select * from save_shop`
     await su`drop table save_shop`
     process.env.DATABASE_URL = `postgresql://frata_app:${pass}@${host}/${dbName}`
-    m = { save: (await import('@/app/(console)/console/products/actions')).saveProduct, db: await rows() }
+    const save = (await import('@/app/(console)/console/products/actions')).saveProduct
+    m = { save: (...a: Parameters<typeof save> extends [string, ...infer R] ? R : never) => save(state.tenantId, ...a), db: await rows() }
   })
   afterAll(async () => {
     if (!su) return
@@ -215,5 +216,30 @@ describe.skipIf(!host)('saving a product (the editor)', () => {
     expect(await m.db.versionOf(state.tenantId, p)).toBe(2)
     expect((await m.db.variantsOf(state.tenantId, p)).map((v) => v.price)).toEqual([129900])
     expect(await m.save(p, 2, input('drop-tee', ['M'], [cell(['M'], { price: '1599' })]))).toMatchObject({ ok: true, version: 3 })
+  })
+
+  it('purges only what shoppers see (F24): card → catalogue; page alone → the product and drafts; cost or a draft → drafts', async () => {
+    state.role = 'owner'
+    const { revalidateTag } = await import('next/cache')
+    const tags = vi.mocked(revalidateTag)
+    const t = state.tenantId
+    const a = await m.db.product(t, 'purge-kurta', [['M']])
+    // Live: priced first, as a live product must be.
+    expect(await m.save(a, 1, input('purge-kurta', ['M'], [cell(['M'])]))).toMatchObject({ ok: true })
+    await m.db.setStatus(t, a, 'active')
+    const saved = async (version: number, change: Partial<ProductInput>, cells = [cell(['M'])]) => {
+      tags.mockClear()
+      expect(await m.save(a, version, { ...input('purge-kurta', ['M'], cells), ...change })).toMatchObject({ ok: true })
+      return tags.mock.calls.map((c) => String(c[0])).filter((x) => x.startsWith('shop:')).sort()
+    }
+    // Its page alone (the description): its own entry by handle, and the drafts a build key reads.
+    expect(await saved(2, { description: 'Hand block printed.' })).toEqual([`shop:${t}:drafts`, `shop:${t}:product:purge-kurta`])
+    // Its card (the title): the catalogue, whose tag every product entry and the drafts carry too.
+    expect(await saved(3, { description: 'Hand block printed.', title: 'Purge kurta, indigo' })).toEqual([`shop:${t}:catalogue`])
+    // Its cost only: shoppers never see it; the drafts only.
+    expect(await saved(4, { description: 'Hand block printed.', title: 'Purge kurta, indigo' }, [cell(['M'], { cost: '400' })])).toEqual([`shop:${t}:drafts`])
+    // A draft, whatever changed: the drafts only.
+    await m.db.setStatus(t, a, 'draft')
+    expect(await saved(5, { description: 'Draft words.', title: 'Draft title' })).toEqual([`shop:${t}:drafts`])
   })
 })

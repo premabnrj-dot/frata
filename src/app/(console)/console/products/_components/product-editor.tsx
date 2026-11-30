@@ -188,13 +188,13 @@ export function ProductEditor({ initial, shop, photos, types, tenantId, blobRead
     // Saving is one at a time, whoever started it (the Save bar, Ctrl+S or "Save and publish"): the bar is off meanwhile.
     setSaving(true)
     try {
-      const r = await saveProduct(id, version, {
+      const r = await saveProduct(tenantId, id, version, {
         title: d.title, description: d.description, typeId: d.typeId, modelHeight: d.modelHeight, modelSize: d.modelSize, options: d.options,
         variants: combos.map((c) => ({ values: c, ...(d.cells[keyOf(c)] ?? EMPTY_CELL) })),
         handle: d.handle, seoTitle: d.seoTitle, seoDescription: d.seoDescription, categoryId: d.category?.id ?? null,
         attributes: d.attributes, colours: d.colours, tags: d.tags, tax: d.tax, ...(shop.label ? { label: d.label } : {}),
         ...(d.stories ? { stories: d.stories } : {}), ...(d.pairs ? { pairs: d.pairs.map((p) => p.id) } : {}),
-      }, d.collections, renames, tenantId) // the store this page was drawn for: a mismatch is refused (asMember)
+      }, d.collections, renames)
       if (r.ok) {
         setSaved(d); setVersion(r.version); setErrors({}); setRenames([])
         toast.ok(status === 'active' || status === 'unlisted' ? 'Saved. Your store shows it now.' : 'Saved.')

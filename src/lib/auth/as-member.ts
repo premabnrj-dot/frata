@@ -14,8 +14,9 @@ import { requireMember, type MemberResult } from './require-member'
 //
 // A WHOLE FORM NAMES THE STORE IT WAS DRAWN FOR (speed plan 1·2, security review 2026-11-29 M3): a page the browser
 // kept (staleTimes) can belong to another store, or to a support visit that ended, while the cookie now picks another.
-// Such a save sends `store` (the shell's data-tenant, `drawnFor()` in src/lib/drawn-for.ts); a mismatch is refused
-// before anything is read or written. It never chooses the store: that is still requireMember's.
+// Such a save sends `store` (its page's tenant: a prop drawn by the page, or the shell's data-tenant through `drawnStore()`
+// in src/lib/drawn-store.ts); a mismatch is refused before anything is read or written, and so is an empty one. It never
+// chooses the store: that is still requireMember's. Every whole-form save takes `store` first (check:actions WHOLE_FORMS).
 // =============================================================================
 
 type Ok = Extract<MemberResult, { ok: true }>
@@ -23,8 +24,9 @@ type Audit = { action: string; target?: string; detail?: object }
 
 export const OTHER_STORE = 'This page is for another store. Reload it and try again.'
 
-/** True when a form named a store and it is not the one this request acts in. A form that names none is not refused. */
-export const otherStore = (store: unknown, tenantId: string) => store !== undefined && store !== null && store !== '' && store !== tenantId
+/** True when a form named a store and it is not the one this request acts in (an empty name counts: a page with no
+ *  shell). A write that names none (a record action by id) is not checked here. */
+export const otherStore = (store: unknown, tenantId: string) => store !== undefined && store !== tenantId
 
 export async function asMember<T>(
   allowed: readonly MemberRole[],

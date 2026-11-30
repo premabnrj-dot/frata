@@ -78,7 +78,7 @@ export async function createProduct(input: { title: string; kind?: string }): Pr
 }
 
 /** `store`: the store the editor was drawn for: refused when it is not the one this request acts in (M3). */
-export async function saveProduct(productId: string, version: number, input: ProductInput, manualCollections: string[] = [], renames: { from: string; to: string }[] = [], store?: string): Promise<Result<{ version: number; handle: string }>> {
+export async function saveProduct(store: string, productId: string, version: number, input: ProductInput, manualCollections: string[] = [], renames: { from: string; to: string }[] = []): Promise<Result<{ version: number; handle: string }>> {
   const parsed = cleanProduct(input, new Date(), 4, { blankPrices: true })
   if (!parsed.ok) return { ok: false, error: 'Some fields need a look before saving.', errors: parsed.errors }
   const p = parsed.product

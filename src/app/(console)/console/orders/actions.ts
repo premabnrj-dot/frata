@@ -6,6 +6,7 @@ import { CANCEL_REASONS, ROLES, type OrderAction } from '@/domains/orders/work'
 import { Address, addressErrors } from '@/domains/checkout/address'
 import { risk } from '@/domains/orders/risk'
 import { asMember } from '@/lib/auth/as-member'
+import { requireMember } from '@/lib/auth/require-member'
 import { oncePerCall } from '@/lib/auth/session'
 import { riskFactsWith, riskMedianFor } from '@/lib/queries/order-risk'
 import { rerender } from '@/lib/rerender'
@@ -152,12 +153,18 @@ export async function cancelOrder(orderId: string, input: unknown) {
 
 export type BulkResult = { ok: true; done: { id: string; eventId: string }[]; skippedHigh: number; failed: { id: string; error: string }[] } | { ok: false; error: string }
 
-/** The selection's ids: uuids only, lower case (so they sort as Postgres sorts uuids), each once, at most a page. */
+/** The selection's ids: uuids only, lower case (so they sort as Postgres sorts uuids), each once. */
 const BULK_MAX = 50
-const pickIds = (orderIds: unknown) => [...new Set((Array.isArray(orderIds) ? orderIds : []).filter((x): x is string => Id.safeParse(x).success).map((x) => x.toLowerCase()))].slice(0, BULK_MAX)
+const OVER = `Select at most ${BULK_MAX} orders at a time.`
+const uniqIds = (orderIds: unknown) => [...new Set((Array.isArray(orderIds) ? orderIds : []).filter((x): x is string => Id.safeParse(x).success).map((x) => x.toLowerCase()))]
+/** At most a page (an Undo's events). */
+const pickIds = (orderIds: unknown) => uniqIds(orderIds).slice(0, BULK_MAX)
 
 type Each = (tx: Tx, tenantId: string, actor: work.Actor, orderId: string) => Promise<work.Done>
 type Picked = { go: string[]; skippedHigh: number; missing: string[] }
+/** Which of the selection to work on: `before` reads what a cache holds (outside the transaction, speed rule P4), `choose`
+ *  decides inside it. */
+type Pick<P> = { before: (tenantId: string) => Promise<P>; choose: (tx: Tx, tenantId: string, ids: string[], before: P | undefined) => Promise<Picked> }
 
 /**
  * A selection in ONE request, ONE sign-in check and ONE tenant transaction (speed plan 1·4, F23: 25 orders were 26
@@ -168,18 +175,28 @@ type Picked = { go: string[]; skippedHigh: number; missing: string[] }
  * far inside the statement budget. A support visit's audit rows are one per order done, as before. The page is drawn
  * again once, after the commit.
  */
-async function each(action: 'confirm' | 'hold' | 'deliver', orderIds: unknown, words: { none: string; failed: string }, fn: Each,
-  pick?: (tx: Tx, tenantId: string, ids: string[]) => Promise<Picked>): Promise<BulkResult> {
-  const ids = pickIds(orderIds).sort()
+async function each<P = undefined>(action: 'confirm' | 'hold' | 'deliver', orderIds: unknown, words: { none: string; failed: string }, fn: Each,
+  pick?: Pick<P>): Promise<BulkResult> {
+  const all = uniqIds(orderIds)
+  // Past BULK_MAX: said back as not done, never dropped without a word (security review 2026-11-30 LOW-2).
+  const ids = all.slice(0, BULK_MAX).sort(), over = all.slice(BULK_MAX).map((id) => ({ id, error: OVER }))
   if (!ids.length) return { ok: false, error: words.none }
   try {
     return await oncePerCall(async () => {
+      // A cached read before the transaction, never inside it (P4: on a miss it takes a second connection while the first
+      // is held): the member's store first (asMember asks again below; oncePerCall answers it once).
+      let pre: { t: string; v: P } | null = null
+      if (pick) {
+        const me = await requireMember(ROLES[action])
+        if (!me.ok) return { ok: false as const, error: me.message }
+        pre = { t: me.membership.tenantId, v: await pick.before(me.membership.tenantId) }
+      }
       const audit = (v: { done: { id: string }[] }) => v.done.map((d) => ({ action: `order.${action}`, target: d.id, detail: {} }))
       const r = await asMember(ROLES[action], { rows: audit }, async (tx, auth) => {
         const tenantId = auth.membership.tenantId
         const actor: work.Actor = { kind: auth.membership.supportSessionId ? 'support' : 'member', userId: auth.userId, email: auth.email ?? '' }
-        const chosen: Picked = pick ? await pick(tx, tenantId, ids) : { go: ids, skippedHigh: 0, missing: [] }
-        const done: { id: string; eventId: string }[] = [], failed: { id: string; error: string }[] = chosen.missing.map((id) => ({ id, error: notFound.error }))
+        const chosen: Picked = pick ? await pick.choose(tx, tenantId, ids, pre?.t === tenantId ? pre.v : undefined) : { go: ids, skippedHigh: 0, missing: [] }
+        const done: { id: string; eventId: string }[] = [], failed: { id: string; error: string }[] = [...chosen.missing.map((id) => ({ id, error: notFound.error })), ...over]
         for (const id of chosen.go) {
           // A savepoint each: a refusal writes nothing; an error rolls back this order alone.
           const v = await tx.transaction((sp) => fn(sp, tenantId, actor, id)).catch((err: unknown): work.Done => {
@@ -211,10 +228,14 @@ async function each(action: 'confirm' | 'hold' | 'deliver', orderIds: unknown, w
  */
 export async function confirmMany(orderIds: string[]): Promise<BulkResult> {
   return each('confirm', orderIds, { none: 'Select the orders to confirm.', failed: 'We couldn’t confirm those. Nothing more was changed.' }, (tx, t, a, id) => work.confirm(tx, t, a, id),
-    async (tx, tenantId, ids) => {
-      const facts = await riskFactsWith(tx, tenantId, { ids }, new Date(), await riskMedianFor(tenantId))
-      const high = ids.filter((id) => { const f = facts.get(id); return f && risk(f).level === 'high' })
-      return { go: ids.filter((x) => facts.has(x) && !high.includes(x)), skippedHigh: high.length, missing: ids.filter((x) => !facts.has(x)) }
+    {
+      before: (tenantId) => riskMedianFor(tenantId),
+      // A median not read (another store, or none cached): the transaction reads its own (riskFactsWith).
+      choose: async (tx, tenantId, ids, median) => {
+        const facts = await riskFactsWith(tx, tenantId, { ids }, new Date(), median)
+        const high = ids.filter((id) => { const f = facts.get(id); return f && risk(f).level === 'high' })
+        return { go: ids.filter((x) => facts.has(x) && !high.includes(x)), skippedHigh: high.length, missing: ids.filter((x) => !facts.has(x)) }
+      },
     })
 }
 

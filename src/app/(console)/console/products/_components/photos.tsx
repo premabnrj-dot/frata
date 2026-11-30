@@ -12,7 +12,7 @@ import { MoreHorizontal } from 'lucide-react'
 import { attachPhotos, editPhoto } from '../actions'
 import type { Uploaded } from './upload-photos'
 import { photoUploadProblem } from './upload-problem'
-import { settle } from '@/lib/settle'
+import { drawnNow, settle } from '@/lib/settle'
 
 export type Photo = { id: string; base: string; widths: number[]; optionValue: string | null; width: number; height: number; alt?: string }
 
@@ -51,12 +51,13 @@ export function Photos({ productId, tenantId, photos, colours, enabled, title = 
         console.error('[photos] upload', e instanceof Error ? e.message : '')
       }
     }
+    const since = drawnNow() // after the uploads: this write follows no press
     if (done.length) {
       const r = await attachPhotos(productId, done)
       if (!r.ok) toast.error(r.error)
     }
     setBusy([])
-    settle(router)
+    settle(router, since)
   }
   const act = (id: string, change: Parameters<typeof editPhoto>[1]) => start(async () => { const r = await editPhoto(id, change); if (!r.ok) toast.error(r.error); setConfirm(null); settle(router) })
   const removing = order.find((x) => x.id === confirm)
