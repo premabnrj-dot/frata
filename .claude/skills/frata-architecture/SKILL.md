@@ -2,9 +2,9 @@
 name: frata-architecture
 description: Use when adding a page, route, server action, query, database table, migration, webhook, cron or connector to Frata, or when deciding where code belongs, how tenant isolation and auth are enforced, how money is stored, or how data reaches a component.
 metadata:
-  version: 3.27.1
+  version: 3.28.0
   owner: owner
-  verified: 2026-11-29
+  verified: 2026-11-30
   decisions: [ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0006, ADR-0007, ADR-0008, ADR-0012, ADR-0013, ADR-0015, ADR-0018, ADR-0020]
   covers: ["src/middleware.ts", "src/lib/db/tenant.ts"]
 ---
@@ -424,7 +424,7 @@ pending state and `settle(router)` after it, never a `useTransition` around the 
 
 - Outbound: `enqueue(tx, { kind, dedupeKey, payload })`; register a sender for
   the kind in the `SENDERS` map, `src/lib/outbox/drain.ts` (move to `src/lib/connectors/<name>/`
-  when the first one lands). Every HTTP call: `fetchWithTimeout` (`check:fetch`).
+  when the first one lands) and its outside service in `src/lib/outbox/lanes.ts` (a test fails on "other"). Every HTTP call: `fetchWithTimeout` (`check:fetch`).
 - Inbound: `src/app/api/webhooks/<provider>/route.ts` — read `request.text()`,
   verify the signature on that text, compute OUR key, insert with
   `onConflictDoNothing`, answer 200. Processing reads `webhook_events where
@@ -451,7 +451,7 @@ pending state and `settle(router)` after it, never a `useTransition` around the 
   `app_outbox_settle`, drizzle/0096): no outbox row is readable without its shop set.
   A sender throws `GiveUp` (dead at once), `Later(code, minutes)` (wait, no attempt
   spent: a 429, a tenant not ready) or a plain `Error` (counted; dead at 8). Payloads are
-  ids only; errors are our codes, never a provider's words (they can quote an address).
+  ids only; errors are our codes, never a provider's words (they can quote an address). Sends, caps, prune: `reference/speed.md` § The outbox at festive scale.
 
 ## Config
 

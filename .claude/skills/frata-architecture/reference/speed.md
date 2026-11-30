@@ -5,6 +5,7 @@ Part of `frata-architecture` (SKILL.md holds the rules every change obeys: layer
 ## Contents
 
 - Speed
+- The outbox at festive scale
 
 ## Speed (review 2026-11-08; findings P1–P15 in `docs/research/2026-11-08-performance-security-motion-review.md`)
 
@@ -112,3 +113,19 @@ Rules:
   as they were. **Every async chunk is one more entry in every console page's script loader** (~20 B gzipped each):
   pages at their pins felt four popup chunks, so related popups share ONE chunk (`setup/popups.ts`), and a rarely drawn
   part of a pinned page (Settings' LockedFacts, Brand's ReviewCard) loads when drawn rather than raising a pin.
+
+## The outbox at festive scale (speed plan 3·6, 2026-11-30)
+
+- A claim of 50 is sent up to `AT_ONCE` (8) rows together, each outside service under its own cap (`CONNECTORS` in
+  `src/lib/outbox/lanes.ts`: SES 6, SES set-up 1, Razorpay 4, Mux 1, Vercel 2, WhatsApp 4, photos 2), and Mux and
+  Vercel rows of one shop go one at a time in claim order. A new sender names its service in `KIND` there (a test fails
+  on one left as "other"). The provider's 429 is still the real guard: the sender's `Later`. Measured on a real
+  Postgres with a 200 ms stub send: 4.9 → 26 rows/s a drain (17/s is the 10× festive need).
+- A row whose turn comes after the drain's deadline goes back as a one-minute `Later` (no attempt spent); the 5-minute
+  cron sends it. No transaction spans a send: the claim and each settle are single statements.
+- Done rows go after 30 days: sent or dead outbox rows and processed webhook events of every provider, one hour of
+  creation time a call through BRIN (`app_prune_done`, drizzle/0202; `pruneDone` last in the daily cron, ≤ 8 s),
+  never one statement over the whole table. 1.5M outbox + 750k webhook rows: 4–5 s. Nothing still to send or to
+  process is deleted, however old (`tenancy.sql` § 3·6).
+- `npm run load` (e2e/README.md § The flash drop) is the check for a change to placement, the pool or the outbox.
+
