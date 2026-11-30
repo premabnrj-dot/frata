@@ -24,7 +24,8 @@ import { errName } from '@/lib/log'
 //            cached for everyone); CORS is a static `*` without credentials (public data; CORS is not authentication);
 //            Cache-Control is explicit (`public, max-age=60, s-maxage=3600, stale-while-revalidate=86400`). One exception,
 //            search (mode 'dynamic'): it varies by its query, so it reads the request, is limited per network, and answers
-//            `public, s-maxage=60, stale-while-revalidate=300` so repeats are CDN hits by URL.
+//            `public, s-maxage=60` so repeats are CDN hits by URL (no stale window: search is not purged by tag, so 60 s is its
+//            whole promise, as the docs say).
 //   'test' — test keys, `t/`: never cached (`private, no-store`); drafts through the preview loaders; CORS only to the
 //            shop's own website or http://localhost:<port>; limited per key only (G·1: previews share their host's
 //            outbound addresses), failing closed.
@@ -89,7 +90,7 @@ export function apiRequest<P, S extends z.ZodType>(opts: {
     // Explicit on a 200, never left to Next (speed plan 2·6): a cached copy is a CDN hit for an hour and served stale for a
     // day while it renews (a purge by tag still ends it at once); a browser keeps it 60 s. Search varies by its query: a
     // minute, then five stale while one caller renews it. Only an answer carries it, never a refusal.
-    const ok200 = !test && !header && !preview ? (dynamic ? 'public, s-maxage=60, stale-while-revalidate=300' : 'public, max-age=60, s-maxage=3600, stale-while-revalidate=86400') : null
+    const ok200 = !test && !header && !preview ? (dynamic ? 'public, s-maxage=60' : 'public, max-age=60, s-maxage=3600, stale-while-revalidate=86400') : null
     // The header tree's answer differs by its header; no CORS header of any kind is ever set there (read from a server).
     if (header) base.Vary = KEY_HEADER
     const refuse = (status = 404, body = NOT_FOUND, extra: Record<string, string> = {}) => answer(status, body, { ...base, ...extra })

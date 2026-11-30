@@ -60,6 +60,7 @@ export const GUIDES: Guide[] = [
     { p: 'A change in the console reaches the API within seconds. A drop, an offer or a brand season starting reaches it within five minutes.' },
     { p: 'Search and filters are cached for 60 seconds per address. Send filter parameters in their order and leave out defaults.' },
     { p: 'Cache answers on your site for a minute. Read again after that.' },
+    { p: 'A failed refresh keeps the last good copy until the store changes.' },
     { p: 'Too many requests from one network, or under one Test or build key, get 429 with Retry-After.' },
   ] },
   { slug: 'preview', title: 'Preview', lead: 'Show a hidden page on the brand’s site before shoppers see it.', body: [

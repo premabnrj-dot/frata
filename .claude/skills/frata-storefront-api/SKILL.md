@@ -2,9 +2,9 @@
 name: frata-storefront-api
 description: Use when adding or changing anything the Storefront API answers (api.frrata.shop, src/app/api/storefront, src/lib/storefront-api, src/domains/storefront-api), a storefront key, a module's API resource, the API host's routing, caching or firewall, or a field a partner's website reads - to keep the one door, the two trees, closed schemas, no merchant cost, additive versions and purges by tag.
 metadata:
-  version: 2.8.2
+  version: 2.9.0
   owner: owner
-  verified: 2026-11-22
+  verified: 2026-11-30
   decisions: [ADR-0002, ADR-0003, ADR-0014, ADR-0018]
 ---
 
@@ -59,7 +59,9 @@ on Frrata's host (ADR-0014). Spec `docs/specs/2026-11-11-storefront-api.md`; pla
 6. **A released version only grows** (`released-api.test.ts` against `__tests__/released/<version>.json`): a new
    optional field or enum value passes; a removal, rename, narrowing or a field turning optional is a new dated version
    (`API_VERSIONS`, `src/domains/storefront-api/versions.ts`), kept ≥ 12 months after its successor.
-7. **Freshness is by purge, not the clock.** The key lookup is cached and tagged by the key's sha256 hex
+7. **Freshness is by purge, not the clock.** A live `k/` 200 says `public, max-age=60, s-maxage=3600,
+   stale-while-revalidate=86400` (speed plan 2·6): a purge ends the stale window at once, a failed renewal keeps the last
+   good copy; search keeps `public, s-maxage=60` with no stale window, since it is not purged by tag. The key lookup is cached and tagged by the key's sha256 hex
    (`skey:<hex>`: an `unstable_cache` tag must be known before the call), with the routes' own hour. **A cached route
    takes the shortest period of every cache it reads** (measured under `next start`, 2026-11-15): the live tree reads
    only the `api*` loaders (`apiShop`, `apiCatalogue`, `apiProduct`, `apiAnnouncement` in `src/lib/queries/storefront.ts`:

@@ -94,7 +94,7 @@ describe('apiRequest (ADR-0018 § 5)', () => {
       params: (_r, s) => { const q = s?.get('q') ?? ''; return q.length >= 1 && q.length <= 60 ? { q } : null }, run: async (_c, p) => ({ q: p.q }) })
     const r = await search(req({}, 'https://api.frrata.shop/2026-12/k/x/search?q=kurta'), at(LIVE))
     expect(await r.json()).toEqual({ q: 'kurta' })
-    expect(r.headers.get('cache-control')).toBe('public, s-maxage=60, stale-while-revalidate=300')
+    expect(r.headers.get('cache-control')).toBe('public, s-maxage=60')
     expect((await search(req({}, 'https://api.frrata.shop/2026-12/k/x/search?q='), at(LIVE))).status).toBe(404)
   })
   it('a filter grammar error is a 400 naming the parameter, cleaned, only after the key checks out', async () => {

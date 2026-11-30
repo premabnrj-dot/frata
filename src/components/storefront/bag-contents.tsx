@@ -38,6 +38,8 @@ export function BagContents({ onCheckout, onKeepShopping, added = null }: { onCh
     if (marked.current || !added || !lines.some((l) => l.variantId === added)) return
     marked.current = true
     performance.mark('frrata:add-to-bag:end')
+    // The beacon reads the measure, not the marks (speed plan 0·3); no start mark (a reload) → nothing to measure.
+    try { performance.measure('frrata:add-to-bag', 'frrata:add-to-bag:start', 'frrata:add-to-bag:end') } catch { /* no start */ }
   })
 
   if (!items.length) return (
