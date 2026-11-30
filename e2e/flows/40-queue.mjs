@@ -175,7 +175,11 @@ export default {
       })
 
       await t.step('? lists only the keys this screen has', async () => {
-        await p.goto(CONSOLE + '/console/orders'); await p.locator('main').click({ position: { x: 5, y: 5 } })
+        await p.goto(CONSOLE + '/console/orders')
+        // The keys listen once the page has hydrated: under Orders' loading.tsx (speed 1·2) its chunks load after the
+        // document, about 250 ms after `load` here (was 40), so a key pressed at `load` went nowhere.
+        await p.waitForLoadState('networkidle')
+        await p.locator('main').click({ position: { x: 5, y: 5 } })
         await p.keyboard.press('?'); const sheet = p.getByRole('dialog', { name: 'Keyboard shortcuts' }); await sheet.waitFor()
         assert.equal(await sheet.getByText('Print the packing slip').count(), 0) // not wired until 1D·5
         await p.keyboard.press('Escape')
