@@ -23,6 +23,7 @@ import type { Paise } from '@/domains/money/paise'
 import { saveBrandAction, undoBrandAction, uploadSvgLogoAction } from '../actions'
 import { ColoursCard, LogoCard, ShapeCard, TypeCard, type SlotState } from './brand-cards'
 import { previewed, VersionSwitch, type Version } from './version-switch'
+import { settle } from '@/lib/settle'
 // Only while a partner's change waits: its script loads when it is drawn (O2a·9 kept these pages under 150 kB).
 const ReviewCard = dynamic(() => import('./review-card').then((m) => m.ReviewCard))
 
@@ -131,11 +132,11 @@ export function BrandEditor({ tenantId, mode, live, version: startVersion, waiti
       return
     }
     setSaved(draft); setServerErrors({}); setAttempt(0); focusTop()
-    if (r.outcome === 'waits') { setSent(true); toast.ok('Sent to the owner.'); router.refresh(); return }
+    if (r.outcome === 'waits') { setSent(true); toast.ok('Sent to the owner.'); settle(router); return }
     setVersion(r.version)
     const v = r.version
-    toast.ok('Saved.', v ? { undo: async () => { const u = await undoBrandAction({ version: v }); if (u.ok) { setVersion(u.version); router.refresh() } return u.ok ? { ok: true } : { ok: false, error: u.error } } } : undefined)
-    router.refresh()
+    toast.ok('Saved.', v ? { undo: async () => { const u = await undoBrandAction({ version: v }); if (u.ok) { setVersion(u.version); settle(router) } return u.ok ? { ok: true } : { ok: false, error: u.error } } } : undefined)
+    settle(router)
   }
 
   const chip = mode === 'preview' ? <Badge tone="neutral">Preview only</Badge> : sent && mode === 'waits' ? <Badge tone="warn">Waiting for the owner</Badge> : null

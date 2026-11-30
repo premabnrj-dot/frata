@@ -19,6 +19,7 @@ import { Section } from '@/components/layout/section'
 import { PageHeader } from '@/components/layout/page-header'
 import { Icon } from '@/components/icons/icon'
 import { FIELD } from '@/components/ui/field'
+import { settle } from '@/lib/settle'
 
 // Search and sharing is a folded card: it loads after the first paint (speed plan 1·10, a page 0.2 kB from its limit).
 const SeoPanel = dynamic(() => import('../../products/_components/seo-panel').then((m) => m.SeoPanel))
@@ -77,7 +78,7 @@ export function CollectionEditor({ initial, products, families, attrOptions, sha
     }
     setSaved(d); setErrors({}); toast.ok('Saved.')
     if (!d.id || r.handle !== initial.handle) router.replace(`/console/collections/${r.handle}`)
-    else router.refresh()
+    else settle(router)
   })
   const remove = () => start(async () => {
     const r = await deleteCollection(d.id!)

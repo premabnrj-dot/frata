@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { RemoveButton } from '@/components/ui/remove-button'
 import { removeShopPartner } from './actions'
+import { settle } from '@/lib/settle'
 
 /** Remove the partner: it ends their access, so a dialog (design-language § Work queues 4). Buttons name both outcomes. */
 export function RemovePartner({ name, shop }: { name: string; shop: string }) {
@@ -17,7 +18,7 @@ export function RemovePartner({ name, shop }: { name: string; shop: string }) {
     const r = await removeShopPartner()
     // The dialog's own refusal is said in it (§ Feedback 4).
     if (!r.ok) return setError(r.error)
-    setOpen(false); setError(null); router.refresh()
+    setOpen(false); setError(null); settle(router)
   })
   return (
     <>

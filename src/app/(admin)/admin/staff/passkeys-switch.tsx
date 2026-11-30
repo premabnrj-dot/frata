@@ -9,6 +9,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/toast'
 import { confirmPasskey } from '@/components/passkeys/passkey-client'
 import { setPasskeysAction } from './actions'
+import { settle } from '@/lib/settle'
 
 /** "Turn passkeys on" (the banner's and the row's): no passkey asked; a refusal says why (impact review, 2026-11-23). */
 export function TurnPasskeysOn({ variant = 'primary' }: { variant?: 'primary' | 'secondary' }) {
@@ -20,7 +21,7 @@ export function TurnPasskeysOn({ variant = 'primary' }: { variant?: 'primary' | 
     const r = await setPasskeysAction(false).catch(() => ({ ok: false as const, error: 'Passkeys stay as they were. Try again.' }))
     setBusy(false)
     if (!r.ok) return toast.error(r.error)
-    router.refresh()
+    settle(router)
   }
   return <Button variant={variant} size="sm" busy={busy} onClick={on}>Turn passkeys on</Button>
 }
@@ -40,7 +41,7 @@ export function PasskeysSwitch({ off, since, admin }: { off: boolean; since: str
     const r = c.ok ? await setPasskeysAction(true) : { ok: false as const, error: c.error }
     setBusy(false)
     if (!r.ok) return setError(r.error)
-    setOpen(false); router.refresh()
+    setOpen(false); settle(router)
   }
   return (
     <Section ariaLabel="Passkeys" className="text-sm"><div className="flex flex-wrap items-center gap-3">

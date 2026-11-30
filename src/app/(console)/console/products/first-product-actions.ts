@@ -1,7 +1,7 @@
 'use server'
 
 import { eq } from 'drizzle-orm'
-import { revalidatePath } from 'next/cache'
+import { rerender } from '@/lib/rerender'
 import { z } from 'zod'
 import { chartSizesOf, firstProductShape } from '@/domains/catalogue/first-product'
 import { fromRupees } from '@/domains/money/paise'
@@ -100,7 +100,7 @@ export async function addFirstProduct(input: FirstProductInput, activate: boolea
     })
     if (!r.ok) return { ok: false, error: r.error }
     refreshShop(r.tenantId, 'catalogue')
-    revalidatePath('/console', 'layout')
+    rerender()
     return { ok: true, ...r.value }
   } catch (err) {
     if (err instanceof Stop) return err.result

@@ -1,6 +1,6 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
+import { rerender } from '@/lib/rerender'
 import { z } from 'zod'
 import { CHUNK_BYTES } from '@/domains/catalogue/import/limits'
 import { CAPABILITIES } from '@/domains/tenancy/roles'
@@ -93,7 +93,7 @@ export async function undoStoreRun(runId: unknown): Promise<({ ok: true } & Undo
     if (!r.ok) return { ok: false, error: r.error }
     if (!r.value) return { ok: false, error: 'That import isn’t in your store.' }
     await removePhotoFiles(r.tenantId, r.value.photos, 'undoStoreRun')
-    revalidatePath('/console', 'layout')
+    rerender()
     return { ok: true, ...r.value }
   } catch (err) {
     return said('undoStoreRun', err, 'We couldn’t undo the import. Nothing was changed.')

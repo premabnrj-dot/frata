@@ -14,6 +14,7 @@ import { MAX_FAQ } from '@/domains/pages/templates-facts'
 import type { FaqItem } from '@/domains/pages/templates'
 import { saveFaqAction, undoPageAction } from '../actions'
 import { refused } from './refused'
+import { settle } from '@/lib/settle'
 // Closed until an edit is asked for: loaded then, so Content's first load stays inside its pin (O1·8).
 const Dialog = dynamic(() => import('@/components/ui/dialog').then((m) => m.Dialog))
 
@@ -38,8 +39,8 @@ export function Faq({ id, version, items, answers, canSave, lock }: { id: string
     setBusy(false)
     if (!r.ok) { if (edit) setError(r.error); else refused(toast, router.refresh, r.error, () => void put(next, said)); return false }
     setEdit(null)
-    toast({ text: said, undo: id ? async () => { const u = await undoPageAction({ id: r.id, version: r.version }); router.refresh(); return u } : undefined })
-    router.refresh()
+    toast({ text: said, undo: id ? async () => { const u = await undoPageAction({ id: r.id, version: r.version }); settle(router); return u } : undefined })
+    settle(router)
     return true
   }
   const swap = (i: number, j: number) => { const out = [...items]; [out[i], out[j]] = [out[j]!, out[i]!]; void put(out, 'Questions moved') }

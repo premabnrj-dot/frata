@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
 import { completeAutopay, completePayNow, startAutopay, startPayNow, stopAutopay } from './actions'
 import { loadRazorpay, type Answer } from '@/components/billing/razorpay'
+import { settle } from '@/lib/settle'
 
 // Autopay and Pay now (billing B3): Razorpay Checkout opens with an order the SERVER made; its answer goes back to the
 // server, which verifies the signature and reads the payment from the gateway itself before anything is saved.
@@ -102,7 +103,7 @@ export function StopAutopay() {
   const [busy, start] = useTransition()
   const [refused, setRefused] = useState<string | null>(null)
   const toast = useToast()
-  const stop = () => start(async () => { const r = await stopAutopay(); if (r.ok) { setOpen(false); toast.ok('Autopay is off.'); router.refresh() } else setRefused(r.error) })
+  const stop = () => start(async () => { const r = await stopAutopay(); if (r.ok) { setOpen(false); toast.ok('Autopay is off.'); settle(router) } else setRefused(r.error) })
   return (
     <>
       <Button variant="danger" onClick={() => { setRefused(null); setOpen(true) }}>Turn off autopay</Button>

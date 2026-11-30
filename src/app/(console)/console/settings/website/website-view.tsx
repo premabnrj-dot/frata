@@ -16,6 +16,7 @@ import { SaveBar, useLeaveGuard } from '@/components/ui/unsaved'
 import { createKeyAction, deleteKeyAction, setWebsiteAction } from './actions'
 import { ExternalLink } from 'lucide-react'
 import { STARTER_URL } from '@/domains/storefront-api/kit'
+import { settle } from '@/lib/settle'
 
 // =============================================================================
 // Settings › Website, the parts a person works (mockup https://claude.ai/artifact/P8rsPfrY53V7Ezq1e4cnVm, as drawn):
@@ -79,7 +80,7 @@ export function WebsiteView(p: {
     setSaving(false); setConfirmFrrata(false)
     if (!r.ok) { toast.error(r.error); return }
     toast.ok('Saved')
-    router.refresh()
+    settle(router)
   }
   const discard = () => { setElsewhere(!!p.saved || building); setChoice(p.saved ?? (p.options[0] ?? null)) }
   const value = choice ? `${choice.domainId}:${choice.www ? 'www' : 'apex'}` : ''
@@ -210,7 +211,7 @@ function Keys(p: { canManage: boolean; keys: KeyView[]; liveCount: number; testA
     setDel(null)
     if (!r.ok) { toast.error(r.error); return }
     toast.ok(`Key “${n}” deleted`)
-    router.refresh()
+    settle(router)
   }
 
   return (

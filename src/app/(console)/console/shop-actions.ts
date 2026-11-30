@@ -2,7 +2,7 @@
 
 import { refreshKeys } from '@/lib/queries/storefront-api'
 import { and, count, eq, isNull, sql } from 'drizzle-orm'
-import { revalidatePath } from 'next/cache'
+import { rerender } from '@/lib/rerender'
 import { notYet, setupSteps, websiteBlocksOpening } from '@/domains/setup/checklist'
 import { asMember } from '@/lib/auth/as-member'
 import { CAN_MANAGE } from '@/lib/auth/require-member'
@@ -64,7 +64,7 @@ export async function openShop(): Promise<Result> {
     refreshShop(r.tenantId, 'shop')
     // Opening ends every test key (the definer: first_opened_at): purge their cached lookups too (V1 SA0).
     await refreshKeys(r.tenantId)
-    revalidatePath('/console', 'layout')
+    rerender()
     return { ok: true }
   } catch (err) {
     // A partner-built shop opens once its owner accepts the handover (owner, 2026-11-08; the database refuses).
@@ -85,7 +85,7 @@ export async function closeShop(): Promise<Result> {
     if (!r.ok) return { ok: false, error: r.error }
     if (r.value) return { ok: false, error: r.value }
     refreshShop(r.tenantId, 'shop')
-    revalidatePath('/console', 'layout')
+    rerender()
     return { ok: true }
   } catch (err) {
     console.error('[closeShop]', err instanceof Error ? err.name : 'error')

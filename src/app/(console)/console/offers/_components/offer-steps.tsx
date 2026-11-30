@@ -7,6 +7,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/toast'
 import type { OfferStatus } from '@/domains/checkout/offer-status'
 import { stepOffer } from '../actions'
+import { settle } from '@/lib/settle'
 
 /** Start, pause, resume, end — the one primary action for the offer's state; ending asks first (it is final). */
 export function OfferSteps({ id, status, title }: { id: string; status: OfferStatus; title: string }) {
@@ -22,7 +23,7 @@ export function OfferSteps({ id, status, title }: { id: string; status: OfferSta
     if (!r.ok) { if (step === 'end') setEndError(r.error); else toast.error(r.error); return }
     close()
     toast.ok(step === 'start' ? 'Started.' : step === 'pause' ? 'Paused. Shoppers no longer get it.' : step === 'resume' ? 'Running again.' : 'Ended.')
-    router.refresh()
+    settle(router)
   })
   if (status === 'ended') return null
   return (

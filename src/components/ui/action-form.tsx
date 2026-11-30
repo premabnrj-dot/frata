@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useId, useRef, useState } from 'r
 import { useRouter } from 'next/navigation'
 import { useToast } from './toast'
 import { FieldError, errorId, useErrorSummary } from './field-error'
-import { settle } from '@/lib/settle'
+import { drawnNow, settle } from '@/lib/settle'
 
 // =============================================================================
 // FILE: src/components/ui/action-form.tsx — A FORM THAT POSTS TO A SERVER ACTION AND SAYS ITS RESULT IN A TOAST
@@ -19,7 +19,8 @@ import { settle } from '@/lib/settle'
 //     followed (the layout's Toaster outlives the move, so the toast stays);
 //   - a network failure → "We could not reach Frrata." with "Nothing was changed.".
 // Posting by hand (not <form action>) because React 19 resets a form after an action: nothing typed may be cleared.
-// Plain pending state and settle(router) after the action, never a transition (frata-gotchas: Next 15.5 leaves a
+// Plain pending state and settle(router) after the action (one render: a refresh only if the reply's own draw never
+// landed, src/lib/settle.ts), never a transition (frata-gotchas: Next 15.5 leaves a
 // transition around an action + refresh unsettled now and then); pending gives itself back after 15 s, with <Submit>.
 // <Submit> inside it reads `pending` from here as well as from useFormStatus.
 // =============================================================================
@@ -86,6 +87,7 @@ export function ActionForm({ action, children, className, noun, refresh = true, 
     const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null
     const data = new FormData(form, submitter && submitter.form === form ? submitter : undefined)
     setPending(true)
+    const drawn = drawnNow()
     const giveBack = window.setTimeout(() => setPending(false), 15_000)
     void (async () => {
       let r: ActionResult
@@ -105,7 +107,8 @@ export function ActionForm({ action, children, className, noun, refresh = true, 
       else if (r?.ok) toast.ok(r.ok)
       if (!bad && !r?.error) { onError?.(null); onDone?.() }
       if (r?.go) router.push(r.go)
-      else if (refresh && !r?.error && !bad) settle(router)
+      // The action's reply redraws the page when it revalidated; settle refreshes only if that never landed.
+      else if (refresh && !r?.error && !bad) settle(router, drawn)
     })()
   }
   const onInput = (e: React.FormEvent<HTMLFormElement>) => {

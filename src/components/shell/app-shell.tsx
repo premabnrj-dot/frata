@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto'
 import { Suspense, type CSSProperties, type ReactNode } from 'react'
+import { Drawn } from './drawn'
 import { signOutAction } from '@/app/(admin)/admin/sign-out/actions'
 import { switchStoreAction } from '@/app/choose/actions'
 import { ANNOUNCER_ID } from './announce'
@@ -126,6 +128,8 @@ export function AppShell({ ink = false, title, tag, places = [], navLabel, group
       {banner}
       <Suspense fallback={null}><NavProgress /></Suspense>
       <PerfReporter />
+      {/* A new id each server draw: settle() knows a write's reply landed (src/lib/settle.ts). */}
+      <Drawn id={randomUUID()} />
       <div className="md:flex">
         {/* Neel § Layout · Sidebar: 232 px from 1280; a 64 px rail from 768 to 1279 (CSS) and by choice ([data-rail], the
             `rail` cookie); the rail's rules are in src/app/neel.css. */}

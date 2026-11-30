@@ -19,6 +19,7 @@ import { checkQualify, saveOffer } from '../actions'
 import { OfferMore, type Pickers } from './offer-more'
 import { InfoTip } from '@/components/ui/info-tip'
 import { FIELD } from '@/components/ui/field'
+import { settle } from '@/lib/settle'
 
 // =============================================================================
 // THE OFFER FORM (spec § Console; mockup "The founder's side"): one short form for the chosen style, a live preview
@@ -99,7 +100,7 @@ export function OfferEditor({ id, initial, locked, pickers, example = null }: { 
     }
     setSaved(v); setErrors({}); toast.ok('Saved.')
     if (!id) router.replace(`/console/offers/${r.id}`)
-    else router.refresh()
+    else settle(router)
   })
   const err = (k: string) => <FieldError name={`o-${k}`} message={errors[k]} />
   const fp = (k: string) => fieldProps(`o-${k}`, errors[k])
