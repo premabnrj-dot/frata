@@ -118,7 +118,7 @@ Rules:
   action answers with the page drawn from the ROOT layout down (the nav pill and counts with it) and empties the
   browser's kept pages. Data a write changes is purged by its own tag (refreshShop and friends).
 - **After an action, `settle(router)`, never `router.refresh()`**: `<Drawn>` (AppShell) counts each server draw; settle
-  refreshes once, 1.5 s later, only if the reply's draw never landed (frata-gotchas row 70). A refusal draws nothing: a
+  refreshes once, 400 ms after the action resolved, only if the reply's draw never landed (frata-gotchas row 70). A refusal draws nothing: a
   plain `router.refresh()` there. A refresh no action asked for: `refreshSettled`.
 - **A bulk action is ONE `asMember` inside `oncePerCall`**: one transaction, a savepoint per record (`tx.transaction`),
   records in id order (overlapping selections lock in one order), at most 50, the support audit rows from the result
@@ -127,6 +127,6 @@ Rules:
   product editor): a mismatch is refused before anything is read (security review 2026-11-29 M3; staleTimes).
 - **A product save purges only what shoppers see** (`src/lib/catalogue/shopper-print.ts`): the card moved → the
   catalogue; the page alone → the product's own tag; a draft or a cost → nothing (F24).
-- **Optimistic rows are a plain-state overlay** (the queue): marked at the press, writes queued one after another, a
-  refusal takes its own mark off with the toast. Not useOptimistic: React entangles every transition in flight, so a
-  refused row would stay marked until the last queued write answered.
+- **Optimistic rows are a plain-state overlay** (the queue): marked at the press, writes wait their turn in Next's action queue, a
+  refusal takes its own mark off with the toast. Not useOptimistic: e2e 92-transition-probe (2026-11-30) still saw 1 of
+  20 transitions around a console action never settle on Next 15.5, and its marks live as long as the transitions do.

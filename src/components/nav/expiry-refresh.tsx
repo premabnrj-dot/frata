@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
-import { refreshSettled } from '@/lib/settle'
+import { refreshSettled } from '@/components/shell/drawn'
 
 /**
  * Refreshes the page (server components, the kept layout too) when a support visit runs out (plan U · T4).
@@ -17,7 +17,7 @@ export function ExpiryRefresh({ ms: left }: { ms: number }) {
     if (ms > 2 ** 31 - 1) return
     // refreshSettled, not one refresh: a refresh that lands while the page's response still streams (the nav's counts) can be
     // dropped by Next 15.5 (frata-gotchas), and the banner then stayed after the visit ended (page weight 2026-11-23:
-    // lighter pages load sooner and met it in 2 of 36 e2e rounds). The second refresh (only if the first never drew) carries the newest state.
+    // lighter pages load sooner and met it in 2 of 36 e2e rounds). The second refresh carries the same, newest state.
     const t = window.setTimeout(() => refreshSettled(router), Math.max(0, ms))
     return () => window.clearTimeout(t)
   }, [left, router])

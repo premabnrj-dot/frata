@@ -23,6 +23,7 @@ import { confirmKey } from '@/domains/ui/shortcuts'
 import { cn } from '@/lib/utils'
 import { confirmMany, confirmOrder, deliverMany, deliverOrder, holdMany, holdOrder, shipOrder, undoMany, undoOrderAction, undoOutcomeAction, undoOutcomeMany, type BulkResult } from '../actions'
 import { pdfHref, printHref, RISK_LABEL, type Tone } from './labels'
+import { drawnNow, settle } from '@/lib/settle'
 
 // =============================================================================
 // FILE: src/app/(console)/console/orders/_components/queue.tsx
@@ -31,8 +32,10 @@ import { pdfHref, printHref, RISK_LABEL, type Tone } from './labels'
 // confirm and Undo. The server page reads and labels the rows; this only
 // acts, through the actions in ../actions.ts (roles and risk are checked
 // there, never trusted from here). Confirm and Hold are instant: the row says
-// so at once, the toast offers Undo for 8 s, and the page refreshes from the
-// server (revalidatePath in the action).
+// so at once, before the server answers; the next key press queues behind the
+// last; the toast offers Undo for 8 s; the action's own reply redraws the page
+// (rerender in the action), the nav's pill with it; a refusal takes the row's
+// mark off and says why.
 // =============================================================================
 
 export type QueueRow = {
@@ -53,10 +56,24 @@ function Rows({ rows, label, slipSize: shopSize, query }: { rows: QueueRow[]; la
   // No row has focus until the person moves to one: the first j lands on the FIRST row (found by e2e, 2026-11-07).
   const [at, setAt] = useState(-1)
   const [picked, setPicked] = useState<Set<string>>(new Set())
-  const [done, setDone] = useState<Record<string, string>>({}) // id → what just happened, until the server's rows arrive
-  // Fresh rows from the server say where each order really is: the marks go (else a held row would refuse c).
-  useEffect(() => { setDone({}) }, [rows])
-  const [busy, setBusy] = useState(false)
+  // OPTIMISTIC ROWS (speed 1·6, owner call 4): id → what was just asked, shown at once, before the server answers. A plain
+  // state overlay cleared by the reply, not useOptimistic: a transition around a console action still fails to settle
+  // now and then on Next 15.5 (e2e 92-transition-probe, 2026-11-30: 1 of 20), and useOptimistic's marks live only as long
+  // as every transition in flight; here a refusal takes its own mark off at once.
+  const [done, setDone] = useState<Record<string, string>>({})
+  // Asked and not answered yet: their marks outlive fresh rows (an earlier confirm's reply), the rest go with them (the
+  // server's rows say where each order really is, else a held row would refuse c).
+  const asking = useRef(new Set<string>())
+  useEffect(() => { setDone((d) => Object.fromEntries(Object.entries(d).filter(([id]) => asking.current.has(id)))) }, [rows])
+  // The next key press is never refused (F14: "Still saving the last change…"): Next runs a client's actions one at a
+  // time, so each write waits its turn there; its rows stay marked until it is answered.
+  const inTurn = <T,>(ids: string[], job: () => Promise<T>): Promise<T> => {
+    for (const id of ids) asking.current.add(id)
+    return job().finally(() => { for (const id of ids) asking.current.delete(id) })
+  }
+  /** After an answer: ok, the reply redraws the page (settle refreshes only if that never lands); refused, the page as it
+   *  is now (a refusal draws nothing). */
+  const after = (ok: boolean, since: number) => { if (ok) settle(router, since); else router.refresh() }
   const lastUndo = useRef<(() => Promise<{ ok: boolean; error?: string }>) | null>(null)
   // The table's rows, found inside a wrapper this component owns (DataTableBody takes no ref).
   const wrap = useRef<HTMLDivElement>(null)
@@ -76,88 +93,86 @@ function Rows({ rows, label, slipSize: shopSize, query }: { rows: QueueRow[]; la
       if (lastUndo.current === undo) lastUndo.current = null
       // One request for a bulk undo, never one per order (they would queue behind each other). An outcome (Shipped,
       // Delivered) is undone through its own guarded action.
-      const r = await (outcome
-        ? (eventIds.length === 1 ? undoOutcomeAction(eventIds[0]!) : undoOutcomeMany(eventIds))
-        : eventIds.length === 1 ? undoOrderAction(eventIds[0]!) : undoMany(eventIds))
-        .catch(() => ({ ok: false as const, error: 'We couldn’t undo that. Open the order to see where it is.' }))
-      unmark(ids); router.refresh()
-      return r.ok ? { ok: true } : { ok: false, error: r.error }
+      return inTurn(ids, async () => {
+        const since = drawnNow()
+        const r = await (outcome
+          ? (eventIds.length === 1 ? undoOutcomeAction(eventIds[0]!) : undoOutcomeMany(eventIds))
+          : eventIds.length === 1 ? undoOrderAction(eventIds[0]!) : undoMany(eventIds))
+          .catch(() => ({ ok: false as const, error: 'We couldn’t undo that. Open the order to see where it is.' }))
+        unmark(ids); after(r.ok, since)
+        return r.ok ? { ok: true } : { ok: false, error: r.error }
+      })
     }
     return undo
   }
-  const saving = () => { toast.error('Still saving the last change…'); return true }
-
-  async function act(row: QueueRow, what: 'confirm' | 'hold') {
-    if (busy && saving()) return
+  const OFFLINE = 'We couldn’t save that. Check your connection. Nothing was changed.'
+  /** One row's write: its mark at once, the write in turn; a refusal takes the mark off and says why. */
+  function one(row: QueueRow, mark: string, call: () => Promise<{ ok: true; eventId: string } | { ok: false; error: string; by?: { email: string | null; at: string } }>, said: string, outcome = false) {
     if (done[row.id]) return
-    setBusy(true); setDone((d) => ({ ...d, [row.id]: what === 'confirm' ? 'Confirmed' : 'On hold' }))
-    let r: Awaited<ReturnType<typeof confirmOrder>>
-    try { r = what === 'confirm' ? await confirmOrder(row.id) : await holdOrder(row.id) }
-    catch { r = { ok: false, error: 'We couldn’t save that. Check your connection. Nothing was changed.' } }
-    finally { setBusy(false) }
-    if (!r.ok) {
-      unmark([row.id])
-      const by = (r as { by?: { email: string | null; at: string } }).by
-      const who = by ? ` by ${by.email ?? 'someone'} at ${new Date(by.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}` : ''
-      toast.error(`${row.number}: ${r.error}${who}.`)
-      return
-    }
-    const undo = undoable([r.eventId], [row.id]); lastUndo.current = undo
-    toast({ text: `${row.number} ${what === 'confirm' ? 'confirmed' : 'put on hold'}.`, undo })
+    setDone((d) => ({ ...d, [row.id]: mark }))
+    void inTurn([row.id], async () => {
+      const since = drawnNow()
+      const r = await call().catch(() => ({ ok: false as const, error: OFFLINE }))
+      if (!r.ok) {
+        unmark([row.id])
+        const by = 'by' in r ? r.by : undefined
+        const who = by ? ` by ${by.email ?? 'someone'} at ${new Date(by.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}` : ''
+        toast.error(`${row.number}: ${r.error}${who}${outcome ? '' : '.'}`)
+        after(false, since)
+        return
+      }
+      after(true, since)
+      const undo = undoable([r.eventId], [row.id], outcome); lastUndo.current = undo
+      toast({ text: said, undo })
+    })
   }
 
-  async function step(row: QueueRow) {
-    if (busy && saving()) return
-    if (done[row.id] || !row.shipStep) return
-    const word = row.shipStep === 'ship' ? 'On the way' : 'Delivered'
-    setBusy(true); setDone((d) => ({ ...d, [row.id]: word }))
-    let r: { ok: true; eventId: string } | { ok: false; error: string }
-    try { r = row.shipStep === 'ship' ? await shipOrder(row.id) : await deliverOrder(row.id) }
-    catch { r = { ok: false, error: 'We couldn’t save that. Check your connection. Nothing was changed.' } }
-    finally { setBusy(false) }
-    if (!r.ok) { unmark([row.id]); toast.error(`${row.number}: ${r.error}`); return }
-    const undo = undoable([r.eventId], [row.id], true); lastUndo.current = undo
-    toast({ text: row.shipStep === 'ship' ? `${row.number} is on the way.` : `${row.number} marked delivered.`, undo })
+  function act(row: QueueRow, what: 'confirm' | 'hold') {
+    one(row, what === 'confirm' ? 'Confirmed' : 'On hold', () => (what === 'confirm' ? confirmOrder(row.id) : holdOrder(row.id)),
+      `${row.number} ${what === 'confirm' ? 'confirmed' : 'put on hold'}.`)
   }
 
-  async function bulkDelivered() {
-    if (busy && saving()) return
+  function step(row: QueueRow) {
+    if (!row.shipStep) return
+    one(row, row.shipStep === 'ship' ? 'On the way' : 'Delivered', () => (row.shipStep === 'ship' ? shipOrder(row.id) : deliverOrder(row.id)),
+      row.shipStep === 'ship' ? `${row.number} is on the way.` : `${row.number} marked delivered.`, true)
+  }
+
+  /** A selection's write: every row it will move marked at once, the write in turn; rows it did not move lose their mark.
+   *  The toast: `head`'s words, then the first failure in its own words (the count for the rest), never a generic one. */
+  function many(ids: string[], mark: string, call: () => Promise<BulkResult>, head: (r: Extract<BulkResult, { ok: true }>) => string[], outcome = false) {
+    setDone((d) => ({ ...d, ...Object.fromEntries(ids.map((id) => [id, mark])) }))
+    setPicked(new Set())
+    void inTurn(ids, async () => {
+      const since = drawnNow()
+      const r = await call().catch((): BulkResult => ({ ok: false, error: OFFLINE })) // one transaction: nothing at all was changed
+      const moved = r.ok ? r.done.map((c) => c.id) : []
+      unmark(ids.filter((id) => !moved.includes(id)))
+      after(moved.length > 0, since)
+      if (!r.ok) { toast.error(r.error); return }
+      const parts = head(r), f = r.failed[0]
+      if (f) parts.push(`${rows.find((x) => x.id === f.id)?.number ?? 'One order'}: ${f.error}${r.failed.length > 1 ? ` (and ${r.failed.length - 1} more)` : ''}`)
+      const undo = moved.length ? undoable(r.done.map((c) => c.eventId), moved, outcome) : undefined
+      lastUndo.current = undo ?? null
+      toast({ text: parts.join(' '), undo })
+    })
+  }
+
+  function bulkDelivered() {
     const ids = rows.filter((r) => picked.has(r.id) && r.shipStep === 'deliver').map((r) => r.id)
     if (!ids.length) { toast.error('None of the selected orders is On the way.'); return }
-    setBusy(true)
-    let r: BulkResult
-    try { r = await deliverMany(ids) } catch { r = { ok: false, error: 'We couldn’t save that. Check your connection. Nothing more was changed.' } } finally { setBusy(false) }
-    if (!r.ok) { toast.error(r.error); return }
-    setDone((d) => ({ ...d, ...Object.fromEntries(r.done.map((c) => [c.id, 'Delivered'])) }))
-    setPicked(new Set())
-    const label = (id: string) => rows.find((x) => x.id === id)?.number ?? 'One order'
-    const parts = [`Marked ${r.done.length} delivered.`]
-    if (r.failed.length) parts.push(`${label(r.failed[0]!.id)}: ${r.failed[0]!.error}${r.failed.length > 1 ? ` (and ${r.failed.length - 1} more)` : ''}`)
-    const undo = r.done.length ? undoable(r.done.map((c) => c.eventId), r.done.map((c) => c.id), true) : undefined
-    lastUndo.current = undo ?? null
-    toast({ text: parts.join(' '), undo })
+    many(ids, 'Delivered', () => deliverMany(ids), (r) => [`Marked ${r.done.length} delivered.`], true)
   }
 
-  async function bulk(what: 'confirm' | 'hold') {
-    if (busy && saving()) return
+  function bulk(what: 'confirm' | 'hold') {
     const ids = rows.filter((r) => picked.has(r.id) && (what === 'confirm' ? r.canConfirm : r.canHold)).map((r) => r.id)
     if (!ids.length) { toast.error(what === 'confirm' ? 'None of the selected orders can be confirmed.' : 'None of the selected orders can be put on hold.'); return }
-    setBusy(true)
-    let r: BulkResult
-    try { r = what === 'confirm' ? await confirmMany(ids) : await holdMany(ids) }
-    catch { r = { ok: false, error: 'We couldn’t save that. Check your connection. Nothing more was changed.' } }
-    finally { setBusy(false) }
-    if (!r.ok) { toast.error(r.error); return }
-    setDone((d) => ({ ...d, ...Object.fromEntries(r.done.map((c) => [c.id, what === 'confirm' ? 'Confirmed' : 'On hold'])) }))
-    setPicked(new Set())
-    const parts = [`${what === 'confirm' ? 'Confirmed' : 'Put on hold'} ${r.done.length}.`]
-    if (r.skippedHigh) parts.push(`Skipped ${r.skippedHigh} high-risk order${r.skippedHigh === 1 ? '' : 's'}. Open ${r.skippedHigh === 1 ? 'it' : 'them'} to decide.`)
-    // Each failure in its own words (the first one; the count for the rest), never a generic "changed".
-    const label = (id: string) => rows.find((x) => x.id === id)?.number ?? 'One order'
-    if (r.failed.length) parts.push(`${label(r.failed[0]!.id)}: ${r.failed[0]!.error}${r.failed.length > 1 ? ` (and ${r.failed.length - 1} more)` : ''}`)
-    const undo = r.done.length ? undoable(r.done.map((c) => c.eventId), r.done.map((c) => c.id)) : undefined
-    lastUndo.current = undo ?? null
-    toast({ text: parts.join(' '), undo })
+    // High risk is the server's call (it skips them); only the rows it will move are marked: it says High here too.
+    const marked = what === 'confirm' ? ids.filter((id) => rows.find((x) => x.id === id)?.risk !== 'high') : ids
+    many(marked.length ? marked : ids, what === 'confirm' ? 'Confirmed' : 'On hold', () => (what === 'confirm' ? confirmMany(ids) : holdMany(ids)), (r) => [
+      `${what === 'confirm' ? 'Confirmed' : 'Put on hold'} ${r.done.length}.`,
+      ...(r.skippedHigh ? [`Skipped ${r.skippedHigh} high-risk order${r.skippedHigh === 1 ? '' : 's'}. Open ${r.skippedHigh === 1 ? 'it' : 'them'} to decide.`] : []),
+    ])
   }
 
   const here = () => { const i = focused(); return i >= 0 ? rows[i] : undefined }
@@ -193,9 +208,9 @@ function Rows({ rows, label, slipSize: shopSize, query }: { rows: QueueRow[]; la
       {count > 0 ? (
         <BulkBar count={count} label="Selected orders">
           {/* What the picked rows can take: Delivered for those on their way; Confirm and Hold for the rest (a mixed pick on All). */}
-          {onWay ? <Button size="sm" onClick={() => bulkDelivered()} aria-disabled={busy}>Mark delivered</Button> : null}
-          {others ? <><Button size="sm" variant={onWay ? 'secondary' : 'primary'} onClick={() => bulk('confirm')} aria-disabled={busy}>Confirm {count}</Button>
-            <Button size="sm" variant="secondary" onClick={() => bulk('hold')} aria-disabled={busy}>Put on hold</Button></> : null}
+          {onWay ? <Button size="sm" onClick={() => bulkDelivered()}>Mark delivered</Button> : null}
+          {others ? <><Button size="sm" variant={onWay ? 'secondary' : 'primary'} onClick={() => bulk('confirm')}>Confirm {count}</Button>
+            <Button size="sm" variant="secondary" onClick={() => bulk('hold')}>Put on hold</Button></> : null}
           {/* Slips for the selected orders that have one, in the queue's order (the print page takes at most 50). */}
           {printable.length ? <Link prefetch={false} href={printHref('slip', printable)} className={button({ variant: 'secondary', size: 'sm' })}>Print {printable.length === 1 ? 'slip' : `${printable.length} slips`}</Link> : null}
           {/* The same slips as one PDF, on A4 or a 4×6 thermal label (Documents D1); the size is remembered on this device. */}
@@ -239,7 +254,7 @@ function Rows({ rows, label, slipSize: shopSize, query }: { rows: QueueRow[]; la
                 </span></Td>
                 {/* One status cell at every width: on a phone it is line 2's badges (cell d), the ship step with it. */}
                 <Td cell="d"><span className="flex flex-wrap items-center gap-1.5">{status(r, now)}
-                  {r.shipStep && !now ? <Button size="sm" variant="secondary" onClick={() => void step(r)} aria-disabled={busy}>{r.shipStep === 'ship' ? 'Mark shipped' : 'Mark delivered'}<span className="sr-only"> {r.number}</span></Button> : null}
+                  {r.shipStep && !now ? <Button size="sm" variant="secondary" onClick={() => void step(r)}>{r.shipStep === 'ship' ? 'Mark shipped' : 'Mark delivered'}<span className="sr-only"> {r.number}</span></Button> : null}
                 </span></Td>
                 <Td cell="b" className="text-right"><Money paise={r.total as Paise} /></Td>
                 <Td cell="hide" className="whitespace-nowrap text-sm text-muted-foreground"><time dateTime={r.placedAt}>{r.placed}</time></Td>

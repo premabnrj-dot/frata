@@ -17,7 +17,6 @@ import { POLICY_PAGES, type PolicyPage } from '@/domains/policies/pages'
 import { draftPatch, sectionFor, type Field, type Values } from '@/domains/settings/sections'
 import { saveSection } from '../actions'
 import { ShopLogo } from './shop-logo'
-import { DocLogo } from './doc-logo'
 import { UnratedNotice } from './unrated'
 import type { Unrated } from '@/domains/tax/rates'
 import { Section } from '@/components/layout/section'
@@ -25,7 +24,6 @@ import { ChipInput } from '@/components/ui/chip-input'
 import { announce } from '@/components/shell/announce'
 import { PINCODE_SHAPE } from '@/domains/signup/slug'
 import type { PinSuggestion } from '@/domains/orders/pin-suggest'
-import { CodPreview } from './cod-preview'
 import { Switch } from '@/components/ui/switch'
 import { STATES, STATE_CODE } from '@/domains/checkout/states'
 import { Badge } from '@/components/ui/badge'
@@ -46,6 +44,11 @@ const LockedFacts = dynamic(() => import('./locked-facts').then((m) => m.LockedF
 const PolicyPages = dynamic(() => import('./policy-pages').then((m) => m.PolicyPages))
 const PolicyPreview = dynamic(() => import('@/components/shop-preview/policy-preview').then((m) => m.PolicyPreview))
 const ContactPreview = dynamic(() => import('@/components/shop-preview/policy-preview').then((m) => m.ContactPreview))
+// Pay on delivery's preview only: its script loads when drawn, as the policy previews do (speed 1·5 took this page past
+// its pin by 0.3 kB).
+const CodPreview = dynamic(() => import('./cod-preview').then((m) => m.CodPreview))
+// Invoices and slips only: the paper logo's upload (1.5 kB), its card's height while its script loads.
+const DocLogo = dynamic(() => import('./doc-logo').then((m) => m.DocLogo), { loading: () => <Section flush className="h-[9.5rem]" /> })
 
 /**
  * One settings page: the fields its section defines, ONE explicit save, an
