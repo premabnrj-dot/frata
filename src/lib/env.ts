@@ -56,6 +56,10 @@ export const ANALYTICS_INGEST_ON = secret(process.env.ANALYTICS_INGEST_ON) === '
  *  well, the path before 1·3. Whether the session is live is the database's answer either way (app_access_for_v2).
  *  Production only (elsewhere on Vercel it reads as unset: on). */
 export const AUTH_LOCAL_CLAIMS = secret(process.env.AUTH_LOCAL_CLAIMS) !== 'off'
+/** withTenant sends the shop's setting without waiting for its answer (speed plan 1·7b, src/lib/db/tenant.ts): `on`
+ *  saves two round trips a tenant transaction. OFF unless set to `on`: proved on Postgres, not yet through Supavisor's
+ *  transaction mode (frata-gotchas row 29); the owner sets it after a watched check in Production (docs/setup.md). Production only. */
+export const DB_PIPELINE_TENANT = secret(process.env.DB_PIPELINE_TENANT) === 'on'
 /** Encrypts each shop's Razorpay secrets and signs order links (src/lib/crypto/secret-box.ts). Production only.
  *  Changing it makes saved Razorpay secrets unreadable: those shops must reconnect. */
 export const PAYMENT_KEYS_SECRET = secret(process.env.PAYMENT_KEYS_SECRET)

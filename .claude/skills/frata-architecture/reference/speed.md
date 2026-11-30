@@ -47,8 +47,9 @@ Rules:
   `prepare: false` postgres.js describes every statement that has a parameter first (Parse + Describe, one round
   trip, then Bind + Execute, another) and sends nothing behind it meanwhile, `Promise.all` or not. Through a proxy
   adding 5 ms each way: 4 parameterised reads in one transaction took 12.9 round trips, the same 4 as 4 parallel
-  transactions 6.6. `withTenant` costs BEGIN + COMMIT around them (its `set_config` rides in front of the first read,
-  `src/lib/db/tenant.ts`). So: fold a page's reads into one `withTenant` when they are few or must agree (one
+  transactions 6.6. `withTenant` costs BEGIN, `set_config` and COMMIT around them (with
+  `DB_PIPELINE_TENANT=on` its `set_config` rides in front of the first read, two round trips fewer; off by default
+  until checked against Supavisor, `src/lib/db/tenant.ts`, frata-gotchas row 29). So: fold a page's reads into one `withTenant` when they are few or must agree (one
   snapshot), which saves statements and pool slots; keep up to about 4 independent heavy reads as parallel
   transactions when folding would make them wait for each other. Never one transaction per helper, one after another
   (P8), and never more than a page's share of the pool's 10 slots. Choose by the page's measured round-trip time.

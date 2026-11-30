@@ -8,7 +8,7 @@ import { mainAddress } from '@/domains/addresses/names'
 import { shopSlugFromHost } from '@/domains/tenancy/host'
 import { SHOP_DOMAIN, shopHost } from '@/lib/public-env'
 import type { NameRow } from '@/domains/addresses/names'
-import { consoleShell } from './trial-pause'
+import { consoleShell } from './shell'
 
 // =============================================================================
 // FILE: src/lib/queries/addresses.ts
@@ -69,7 +69,7 @@ export async function domainClaimFor(tenantId: string, id: string): Promise<{ ho
 }
 
 /** The console's red banner (design rule 76): the shop's main domain, failing for 24 h or more; null otherwise. Shown to
- *  owners and admins only (the layout), from the console's one shell read per request (./trial-pause.ts, speed plan 1·7b). */
+ *  owners and admins only (the layout), from the console's one shell read per request (./shell.ts, speed plan 1·7b). */
 export async function failingMainFor(tenantId: string, now: Date): Promise<{ host: string; since: Date; nameHost: string } | null> {
   return (await consoleShell(tenantId, true)).failing(now)
 }

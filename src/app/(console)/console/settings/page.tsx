@@ -8,11 +8,10 @@ import { Panel } from '@/components/ui/panel'
 import { POLICY_PAGES, policyState } from '@/domains/policies/render'
 import { grievanceComplete, missingForLivePayments, type SectionKey } from '@/domains/settings/sections'
 import { paise } from '@/domains/money/paise'
-import { estimateOf } from '@/domains/settings/ship-costs'
 import { CAN_BUILD, CAN_MANAGE, CAN_SET_COSTS, requireMember } from '@/lib/auth/require-member'
 import { formatInr } from '@/lib/format'
 import { SHOP_DOMAIN, shopHost } from '@/lib/public-env'
-import { settingsOverview } from '@/lib/queries/settings'
+import { settingsOverview, shipRow } from '@/lib/queries/settings-overview'
 import { shopModules } from '@/lib/queries/modules'
 import { ekcodeOffered } from '@/lib/ekcode/offered'
 import { planLine } from '@/lib/queries/billing'
@@ -42,9 +41,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const manages = (CAN_MANAGE as readonly string[]).includes(auth.membership.role)
   // Shipping costs: whoever seesCosts (owners and admins; a partner before handover). Staff never read them.
   const setsCosts = (CAN_SET_COSTS as readonly string[]).includes(auth.membership.role)
-  // One transaction for the page's own reads (speed plan 1·7); the plan's row and the apps come from the shell's reads
-  // the layout already started (shared per request). Policies' row also counts a rewritten privacy page that doesn't
-  // say the checkout offers EkCode (default-on precondition c); without the apps the row counts as before.
+  // The shop's row, and beside it each optional read in its own transaction that fails alone (settings-overview.ts);
+  // the plan's row and the apps come from the shell's reads the layout already started (shared per request). Policies'
+  // row also counts a rewritten privacy page that doesn't say the checkout offers EkCode (default-on precondition c);
+  // without the apps the row counts as before.
   const [read, plan, mods] = await Promise.all([
     settingsOverview(auth.membership.tenantId, auth.membership.role, setsCosts).catch((err) => { console.error('[settings]', errName(err)); return null }),
     manages ? planLine(auth.membership).catch(() => undefined) : null,
@@ -74,10 +74,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     business: missing.some((m) => m.section === 'business') ? missing.filter((m) => m.section === 'business').map((m) => m.label).join(' and ') + ' missing' : parts(f.legalName, f.gstin || 'Not registered for GST'),
     invoices: parts(`${f.invoiceSeries} series`, f.slipSize === 'label' ? '4×6 slips' : 'A4 slips', f.docSignatory ? `signed ${f.docSignatory}` : 'no signatory yet'),
   }
-  const ship = seen?.visible ? seen.costs : null
-  const est = estimateOf(ship)
-  const shipSummary = est ? `Delivery ${inr(est.delivery)} · return ${inr(est.ret)} · COD fee ${inr(est.codFee)}` : 'Not confirmed'
-  const shipNeeds = !est
+  const ship = shipRow(seen, inr)
   const sectionNeeds = (k: SectionKey) => missing.some((m) => m.section === k) || (k === 'policies' && policyGaps > 0)
   const role = auth.membership.role
   // Each page this person may open: its value, and whether it has something to fix (the group counts those).
@@ -87,7 +84,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       // V1 Storefront API: the brand's own website's address, or where it runs today.
       case 'website': { const o = shop?.settings.siteOrigin; return o ? { summary: o.replace(/^https:\/\//, ''), needs: false, mono: true } : { summary: 'Runs on Frrata', needs: false } }
       case 'online-payments': return { summary: online, needs: onlineNeeds }
-      case 'shipping-costs': return seen === null || !seen.visible ? null : { summary: shipSummary, needs: shipNeeds }
+      case 'shipping-costs': return ship
       case 'emails': return { summary: 'Order emails in your store’s name', needs: false }
       case 'notifications': return { summary: 'What Frrata emails you', needs: false }
       case 'people': return { summary: 'Who works on this store', needs: false }

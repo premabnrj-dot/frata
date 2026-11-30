@@ -94,7 +94,20 @@ export type ClientRow = {
 }
 
 export async function partnerClients(c: Caller): Promise<ClientRow[]> {
-  const rows = await db().execute<Record<string, string | number | null>>(sql`select * from app_partner_clients(${c.userId}::uuid, ${c.sessionId}::uuid, ${c.stepup})`)
+  return clientRows(await db().execute<Record<string, string | number | null>>(sql`select * from app_partner_clients(${c.userId}::uuid, ${c.sessionId}::uuid, ${c.stepup})`))
+}
+
+/**
+ * One client store's row, the one the console's layout needs for a partner inside it (speed review F16, drizzle/0199:
+ * it read every client to find one). `tenantId` is the member's own store, from requireMember, never a URL's; the
+ * definer returns only the caller's own partner's links, so another store answers undefined. A store relinked to the
+ * same partner has two rows: the live one first, as in the list.
+ */
+export async function partnerClient(c: Caller, tenantId: string): Promise<ClientRow | undefined> {
+  return clientRows(await db().execute<Record<string, string | number | null>>(sql`select * from app_partner_clients(${c.userId}::uuid, ${c.sessionId}::uuid, ${c.stepup}, ${tenantId}::uuid)`))[0]
+}
+
+function clientRows(rows: Record<string, string | number | null>[]): ClientRow[] {
   return rows.map((r) => ({
     tenantId: r.tenant_id as string, name: r.name as string, slug: (r.slug as string | null) ?? null, linkedAt: new Date(r.linked_at as string),
     firstOpenedAt: d(r.share_starts_at as string | null), removedAt: d(r.removed_at as string | null),

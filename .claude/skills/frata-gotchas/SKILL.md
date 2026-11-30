@@ -2,7 +2,7 @@
 name: frata-gotchas
 description: Use when something in Frata fails in a way that makes no sense - a PDF download that saves as pdf.txt, MODULE_NOT_FOUND in production only, a page that runs behind a layout that refused, npm "Cannot read properties of null (reading 'edgesOut')", "invariant expected layout router to be mounted", a forged session accepted, rows missing or visible across tenants, a migration that drizzle skips, Meta CAPI rejecting a whole batch, a Razorpay signature that never matches, a Tailwind duration class that does nothing, a test that cannot import server-only.
 metadata:
-  version: 1.29.2
+  version: 1.29.3
   owner: owner
   verified: 2026-11-29
 ---
@@ -26,7 +26,7 @@ metadata:
 | `[db] DATABASE_URL must log in as frata_app` | User part is `postgres.<ref>` or `postgres.frata_app.<ref>` | Exactly `frata_app.<ref>` |
 | Every Admin page: "We could not load this screen"; log `(EAUTHQUERY) unsupported or invalid secret format` | `frata_admin` has no password (only frata_app was set), so Supabase's pooler refuses it | `alter role frata_admin with password '<hex>'`; same value in `ADMIN_DATABASE_URL`; Admin now shows this as a panel (`src/lib/admin/health.ts`) |
 | `prepared statement "…" already exists` | Supabase pooler in transaction mode | `postgres(url, { prepare: false })` (already in `src/lib/db/index.ts`) |
-| An Admin page that sends many reads at once hangs to Vercel's 60 s; Supavisor's log shows its connections idle until the client closed them | postgres.js pipelines parameterless queries on one connection, and Supavisor's transaction mode can lose a pipelined answer | Every pool is wrapped in `onePerConnection` (`src/lib/db/one-per-connection.ts`; `src/lib/db/__tests__/pipeline.int.test.ts`). Not `max_pipeline: 0`: it stops `begin` claiming its connection (UNSAFE_TRANSACTION) |
+| An Admin page that sends many reads at once hangs to Vercel's 60 s; Supavisor's log shows its connections idle until the client closed them | postgres.js pipelines parameterless queries on one connection, and Supavisor's transaction mode can lose a pipelined answer | Every pool is wrapped in `onePerConnection` (`src/lib/db/one-per-connection.ts`; `src/lib/db/__tests__/pipeline.int.test.ts`). Not `max_pipeline: 0`: it stops `begin` claiming its connection (UNSAFE_TRANSACTION). **Inside a transaction is a different case** (Supavisor keeps one server connection for its length): `withTenant` sends `set_config` ahead of the first read only with `DB_PIPELINE_TENANT=on` (default off; `src/lib/db/__tests__/tenant-pipeline.int.test.ts` records the wire both ways on Postgres); turn it on only after a watched check against the real pooler shows no lost answer (docs/setup.md) |
 | drizzle-kit silently skips a migration | Journal `when` not increasing | Fix `drizzle/meta/_journal.json` order |
 | Meta CAPI: every event in a batch rejected | One `event_time` older than 7 days, or in ms | Drop > 7 days before batching; seconds |
 | Razorpay signature never matches | Verified a re-serialised body | Verify `await request.text()` exactly as received |

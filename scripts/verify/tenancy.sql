@@ -1214,6 +1214,13 @@ do $$ declare t uuid; n int; inv uuid; m jsonb; begin
   m := app_access_for('aaaaaaaa-0000-0000-0000-000000000010', proof.sess('aaaaaaaa-0000-0000-0000-000000000010'), null, proof.h('aaaaaaaa-0000-0000-0000-000000000010'));
   if jsonb_array_length(m->'memberships') <> 1 or m->'memberships'->0->>'role' <> 'partner' then raise exception 'FAIL: partner membership (%)', m; end if;
   if (select count(*) from app_partner_clients('aaaaaaaa-0000-0000-0000-000000000010', proof.sess('aaaaaaaa-0000-0000-0000-000000000010'), proof.h('aaaaaaaa-0000-0000-0000-000000000010'))) <> 1 then raise exception 'FAIL: partner clients'; end if;
+  -- 0199: one client by its store: that link only; another store's id (not this partner's) nothing; another person nothing.
+  if (select count(*) from app_partner_clients('aaaaaaaa-0000-0000-0000-000000000010', proof.sess('aaaaaaaa-0000-0000-0000-000000000010'), proof.h('aaaaaaaa-0000-0000-0000-000000000010'),
+        (select c.tenant_id from app_partner_clients('aaaaaaaa-0000-0000-0000-000000000010', proof.sess('aaaaaaaa-0000-0000-0000-000000000010'), proof.h('aaaaaaaa-0000-0000-0000-000000000010')) c limit 1))) <> 1
+     or exists (select 1 from app_partner_clients('aaaaaaaa-0000-0000-0000-000000000010', proof.sess('aaaaaaaa-0000-0000-0000-000000000010'), proof.h('aaaaaaaa-0000-0000-0000-000000000010'), '11111111-1111-1111-1111-111111111111'))
+     or exists (select 1 from app_partner_clients('aaaaaaaa-0000-0000-0000-000000000011', proof.sess('aaaaaaaa-0000-0000-0000-000000000011'), proof.h('aaaaaaaa-0000-0000-0000-000000000011'),
+        (select c.tenant_id from app_partner_clients('aaaaaaaa-0000-0000-0000-000000000010', proof.sess('aaaaaaaa-0000-0000-0000-000000000010'), proof.h('aaaaaaaa-0000-0000-0000-000000000010')) c limit 1)))
+  then raise exception 'FAIL: one partner client by its store'; end if;
   if exists (select 1 from app_partner_clients('aaaaaaaa-0000-0000-0000-000000000011', proof.sess('aaaaaaaa-0000-0000-0000-000000000011'), proof.h('aaaaaaaa-0000-0000-0000-000000000011'))) or exists (select 1 from app_partner_clients('aaaaaaaa-0000-0000-0000-000000000013', proof.sess('aaaaaaaa-0000-0000-0000-000000000013'), proof.h('aaaaaaaa-0000-0000-0000-000000000013'))) then raise exception 'FAIL: another person sees P clients'; end if;
   -- links: own shop only
   perform set_config('app.tenant_id', '11111111-1111-1111-1111-111111111111', true);
@@ -4294,7 +4301,7 @@ reset role;
 rollback;
 begin;
 do $$ declare r text; f text; begin
-  foreach f in array array['app_partner_clients(uuid, uuid, text)', 'app_partner_client_shares(uuid, uuid, text)', 'app_partner_bill_summary(uuid, uuid, text)',
+  foreach f in array array['app_partner_clients(uuid, uuid, text, uuid)', 'app_partner_client_shares(uuid, uuid, text)', 'app_partner_bill_summary(uuid, uuid, text)',
     'app_partner_client_bills(uuid, uuid, text, uuid)', 'app_partner_bill_try(uuid, uuid, text)', 'app_partner_deal_set(uuid, uuid, text, uuid, text, bigint, date)',
     'app_partner_bill_add(uuid, uuid, text, uuid, text, text, bigint, date)', 'app_partner_bill_paid(uuid, uuid, text, uuid, boolean)',
     'app_partner_bill_delete(uuid, uuid, text, uuid)', 'app_partner_bill_owner(uuid, uuid, text, uuid)', 'admin_partner_bill_stats()'] loop

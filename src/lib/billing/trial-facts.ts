@@ -6,7 +6,7 @@ import { billingAccounts, frrataInvoices } from '@/lib/db/schema-billing'
 import { shopTrials } from '@/lib/db/schema-trials'
 
 // The trial's facts and its pause window, read inside a caller's transaction (it opens none). Moved from
-// src/lib/queries/trial-pause.ts (speed plan 1·7b) so the console's shell read (src/lib/queries/shell.ts) takes them
+// src/lib/queries/trial-pause.ts (speed plan 1·7b) so the console's shell read (consoleShell, src/lib/queries/shell.ts) takes them
 // without an import cycle; trial-pause.ts re-exports them.
 
 /**

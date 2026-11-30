@@ -2,6 +2,7 @@ import 'server-only'
 import { cache } from 'react'
 import { and, asc, eq, gt, isNotNull, isNull, lt, or, sql } from 'drizzle-orm'
 import { adminDb } from '@/lib/db/admin'
+import { slotWatch, type SlotWatch } from '@/lib/db/one-per-connection'
 import { invites, tenants } from '@/lib/db/schema'
 import { billingAccounts, frrataInvoices, frrataPayments } from '@/lib/db/schema-billing'
 import type { StaffOk } from '@/lib/auth/require-staff'
@@ -138,6 +139,9 @@ export function todayItems(staff: StaffOk): Promise<Gathered> {
   return (s.p ??= gather(staff))
 }
 
+/** A source's own limit from its first query's connection, and the most any source waits for one. */
+const READ_MS = 1_500, WAIT_MS = 4_000
+
 async function gather(staff: StaffOk): Promise<Gathered> {
   const now = new Date()
   const sources = sourcesFor(staff.role)
@@ -147,12 +151,24 @@ async function gather(staff: StaffOk): Promise<Gathered> {
   // page loading for ever) was an answer lost behind another on one connection; Admin's pool now sends one query a
   // connection at a time (onePerConnection, 2026-11-23), so these wait their turn for its two connections instead.
   // Every reader here is plain reads, never a transaction (one that waited on its own pool with both connections held
-  // would never finish). A late or failing source is left out and named ("Couldn't check"), never waited on past 1.5 s.
+  // would never finish). A late or failing source is left out and named ("Couldn't check"). Its 1.5 s start when its
+  // first query is granted a connection (slotWatch, src/lib/db/one-per-connection.ts: a read waiting its turn behind
+  // the others is not late, impact review 2026-11-30); one that never gets a connection is cut at 4 s, the old whole.
+  const t0 = Date.now()
   const lists = await Promise.all(sources.map(async (s): Promise<TodayItem[]> => {
     let timer: ReturnType<typeof setTimeout> | undefined
-    const late = new Promise<'late'>((r) => { timer = setTimeout(() => r('late'), 1_500) })
+    const w: SlotWatch = { queued: false, grantedAt: null }
+    const late = new Promise<'late'>((r) => {
+      const check = () => {
+        const at = Date.now(), from = w.grantedAt
+        if (from !== null ? at - from >= READ_MS : at - t0 >= WAIT_MS) return r('late')
+        timer = setTimeout(check, from !== null ? from + READ_MS - at : Math.min(100, t0 + WAIT_MS - at))
+      }
+      timer = setTimeout(check, READ_MS)
+    })
     try {
-      const got = await Promise.race([READERS[s.kind](staff, now), late])
+      // `await` inside the run: a query starts when awaited, so its grant is seen by this source's watch.
+      const got = await Promise.race([slotWatch.run(w, async () => await READERS[s.kind](staff, now)), late])
       if (got !== 'late') return got
       console.error('[admin today]', s.kind, 'late'); missed.push(s.kind); return []
     } catch (err) {

@@ -1,8 +1,8 @@
 import 'server-only'
-import { liveNamesIn, mainDomainIn } from './addresses'
+import { mainDomainIn } from './addresses'
 import { mainAddress } from '@/domains/addresses/names'
 import { shopHost } from '@/lib/public-env'
-import { paymentStatus, takesLivePayments } from '@/lib/payments/keys'
+import { paymentStatus } from '@/lib/payments/keys'
 import { and, count, eq, getTableColumns, gte, sql } from 'drizzle-orm'
 import { members, pincodes, planVersions, shopPolicies, shopSettings, tenantPlans, tenants } from '@/lib/db/schema'
 import { notices } from '@/lib/db/schema-email'
@@ -64,29 +64,6 @@ export async function shopWithSettingsIn(tx: Tx, tenantId: string) {
     .where(eq(tenants.id, tenantId)).limit(1)
   return row ?? null
 }
-
-/**
- * Everything Settings' list reads, in ONE transaction (speed plan 1·7, F7: it was 5 stages and 8 transactions): the
- * shop and its settings row, the Razorpay connection, the rewritten policy pages, the main own domain and, for whoever
- * may set costs, the shipping costs with whether this member sees them; then the live names, only when the shop takes
- * live payments (D1·8). The plan's row (planLine) and the modules come from the shell's reads (./shell.ts). Null when
- * the shop's row is missing.
- */
-export async function settingsOverview(tenantId: string, role: MemberRole, setsCosts: boolean) {
-  return withTenant(tenantId, async (tx) => {
-    const [shop, pay, overrides, mainDomain, seen] = await Promise.all([
-      shopWithSettingsIn(tx, tenantId),
-      paymentStatus(tx, tenantId),
-      policyOverridesIn(tx, tenantId),
-      mainDomainIn(tx, tenantId),
-      setsCosts ? Promise.all([costsVisibleIn(tx, tenantId, role), shipCostsIn(tx, tenantId)]).then(([visible, costs]) => ({ visible, costs: visible ? costs : null })) : Promise.resolve(null),
-    ])
-    if (!shop) return null
-    const names = takesLivePayments(pay) ? await liveNamesIn(tx, tenantId) : []
-    return { shop, pay, overrides, mainHost: mainAddress(shopHost(shop.slug), mainDomain), names, seen }
-  })
-}
-
 
 /** `sell`: the first thing the store sells, which paints the setup card's store sketch (store-card.tsx). */
 export type Setup = { name: string; address: string; sell: string | null; open: boolean; steps: SetupStep[]; done: number; ready: boolean; left: SetupStep[] }

@@ -11,7 +11,7 @@ import { isModuleKey, type ModuleKey } from '@/domains/modules/registry'
 // =============================================================================
 // FILE: src/lib/modules/facts.ts — a shop's module facts inside a caller's transaction, and the one entry per
 // shop per request that every reader shares (moved out of modules.ts, speed plan 1·7b, so the console's shell read
-// (src/lib/queries/shell.ts) can fill it without importing modules.ts, which imports billing). Inside a caller's
+// (consoleShell, src/lib/queries/shell.ts) can fill it without importing modules.ts, which imports billing). Inside a caller's
 // transaction only: it opens none (the reads go through src/lib/queries, which do).
 // =============================================================================
 

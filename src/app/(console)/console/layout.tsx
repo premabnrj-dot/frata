@@ -18,11 +18,11 @@ import { supportVisit } from '@/lib/queries/support'
 import { TenantCheck } from '@/components/shell/tenant-check'
 import type { Place } from '@/components/shell/app-shell'
 import { BuildingBanner } from '@/components/nav/building-banner'
-import { partnerClients } from '@/lib/db/partners'
+import { partnerClient } from '@/lib/db/partners'
 import { requirePartner } from '@/lib/auth/require-partner'
 import { clientStage } from '@/domains/partners/stage'
 import { MODULE_KEYS, MODULES } from '@/domains/modules/registry'
-import { consoleShell, managesShop } from '@/lib/queries/trial-pause'
+import { consoleShell, managesShop } from '@/lib/queries/shell'
 import { shopModules } from '@/lib/queries/modules'
 import { MODULE_ICON } from '@/components/modules/icons'
 import { BUILDER_LABEL, CONSOLE_ROLES, ROLE_LABEL } from '@/domains/tenancy/roles'
@@ -107,7 +107,8 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
   // session and step-up every workspace definer re-checks.
   const partnerAuth = role === 'partner' ? await requirePartner().catch(logged(null)) : null
   const partner = partnerAuth?.ok ? partnerAuth.partner : null
-  const client = partnerAuth?.ok ? (await partnerClients(partnerAuth).catch(logged([]))).find((c) => c.tenantId === tenantId) : undefined
+  // This store's row only (speed review F16), the store from the membership above, never from the address.
+  const client = partnerAuth?.ok ? await partnerClient(partnerAuth, tenantId).catch(logged(undefined)) : undefined
   // The stage is clientStage's, the one home (src/domains/partners/stage.ts): the banner shows while there is no owner.
   const stage = client ? clientStage({ removedAt: client.removedAt, openInviteExpiresAt: client.inviteExpiresAt, hasOwner: client.hasOwner, firstOpenedAt: client.firstOpenedAt }, now) : null
   // Hand over is the owner's (PARTNER_CAN.handOver): a lead builds the store and sees no banner.

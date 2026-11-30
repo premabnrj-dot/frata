@@ -1,9 +1,9 @@
-// Speed plan 1·7b (2026-11-29): withTenant sends the shop's setting without waiting for its answer, and the work's
-// first read rides behind it on the same connection. On a real Postgres, through a proxy that records what the client
+// Speed plan 1·7b (2026-11-29): with DB_PIPELINE_TENANT on, withTenant sends the shop's setting without waiting for its
+// answer, and the work's first read rides behind it on the same connection; off (the default), it is awaited first. On a real Postgres, through a proxy that records what the client
 // sends before each answer: the first read's Parse leaves before set_config's ReadyForQuery comes back, that read
 // already sees the shop (its setting and the row policy), the setting still ends with the transaction, and an error in
 // the work still rolls everything back. Skipped unless INT_DB_HOST is set (frata_app's password: INT_DB_PASSWORD, 'x').
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createServer, connect, type Socket } from 'node:net'
 import { sql } from 'drizzle-orm'
 
@@ -42,8 +42,10 @@ async function proxy(target: string) {
   return { port: (server.address() as { port: number }).port, logs, close: () => new Promise<void>((r) => server.close(() => r())) }
 }
 
-describe.skipIf(!host)('withTenant pipelines the shop setting', () => {
-  it('the first read leaves behind set_config, sees the shop, and the setting ends with the transaction', async () => {
+describe.skipIf(!host)('withTenant and the shop setting, with DB_PIPELINE_TENANT on and off', () => {
+  for (const mode of ['on', 'off'] as const) it(`${mode}: the first read sees the shop, the setting ends with the transaction; ${mode === 'on' ? 'the read leaves behind set_config' : 'set_config is answered first'}`, async () => {
+    vi.resetModules()
+    process.env.DB_PIPELINE_TENANT = mode === 'on' ? 'on' : ''
     const px = await proxy(host!)
     process.env.DATABASE_URL = `postgresql://frata_app:${pass}@127.0.0.1:${px.port}/${dbName}`
     const { withTenant } = await import('../tenant')
@@ -53,12 +55,13 @@ describe.skipIf(!host)('withTenant pipelines the shop setting', () => {
       const tenantId = '11111111-1111-1111-1111-111111111111'
       const seen = await withTenant(tenantId, async (tx) => (await tx.execute<{ s: string | null }>(sql`select current_setting('app.tenant_id', true) as s, ${1}::int as one`))[0]?.s)
       expect(seen).toBe(tenantId)
-      // On the wire: the read's Parse went out before set_config was answered (no 'Z' between them).
+      // On the wire: on, the read's Parse went out before set_config was answered (no 'Z' between them); off, after.
       const log = px.logs.find((l) => l.some((m) => m.includes('set_config')))!
       const at = log.findIndex((m) => m.includes('set_config'))
-      const next = log.findIndex((m, i) => i > at && m.startsWith('P:'))
+      const next = log.findIndex((m, i) => i > at && m.startsWith('P:') && !m.includes('set_config'))
       expect(log[next]).toContain('current_setting')
-      expect(log.slice(at, next)).not.toContain('Z')
+      if (mode === 'on') expect(log.slice(at, next)).not.toContain('Z')
+      else expect(log.slice(at, next)).toContain('Z')
       // The row policy already applies to the first read: the shop's own row, through RLS.
       const own = await withTenant(tenantId, async (tx) => (await tx.execute<{ n: number }>(sql`select count(*)::int as n from orders`))[0]?.n)
       const none = (await db().execute<{ n: number }>(sql`select count(*)::int as n from orders`))[0]?.n
@@ -71,6 +74,6 @@ describe.skipIf(!host)('withTenant pipelines the shop setting', () => {
       await expect(withTenant(tenantId, async (tx) => { await tx.execute(sql`select 1/0`); return 1 })).rejects.toThrow()
       // Not a shop id: refused before anything is sent.
       await expect(withTenant(`x'); select 1; --`, async () => 1)).rejects.toThrow('not a shop id')
-    } finally { await px.close() }
+    } finally { await px.close(); delete process.env.DB_PIPELINE_TENANT }
   }, 30_000)
 })
