@@ -10,7 +10,8 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isAuthConfigured } from '@/lib/public-
  * ⚠️ getClaims() (verifies the JWT's signature, locally against the project's
  * published keys, or by asking the auth server for a symmetric key) or
  * getUser(); never getSession(): it trusts the cookie, so a forged one passes.
- * Here the answer only decides the redirect; requireMember asks getUser() again.
+ * Here the answer only decides the redirect; every door asks again (src/lib/auth/session.ts: the claims, then the
+ * session live in the database).
  *
  * The redirect lives here, not in a layout: redirecting from a layout during
  * render breaks the App Router ("invariant expected layout router to be mounted").

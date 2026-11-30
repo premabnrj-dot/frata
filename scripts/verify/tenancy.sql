@@ -8049,4 +8049,87 @@ begin
 end $$;
 rollback;
 drop schema d1_evil cascade;
-\echo 'tenancy proof — all checks passed (through § 112 and § D1)'
+
+
+-- § 113 · The sign-in checked on our side (speed plan 1·3, drizzle/0196; security review 2026-11-29 H1, M1; tenancy
+-- review H1). app_access_for_v2 answers only for a live Supabase session of this user: a null session, another
+-- person's, a deleted one (sign-out), one past not_after, a banned, deleted or anonymous user each get NULL, so no store,
+-- no staffRole and no support visit, with the passkeys-off switch on (0151 counted staff as checked with no session)
+-- and off. frata_app alone executes v2; nobody executes app_session_live; both definers with search_path ''. The old
+-- app_access_for stays until its after-live drop (expand, then contract). Undone at the end.
+begin;
+insert into tenants (id, slug, name) values ('f1130000-0000-0000-0000-000000000001', 'proof-113', 'Proof 113');
+insert into auth.users (id, email, email_confirmed_at) values
+  ('a1130000-0000-0000-0000-000000000001', 'owner@p113.test', now()), ('a1130000-0000-0000-0000-000000000002', 'staff@p113.test', now());
+insert into members (tenant_id, user_id, role) values ('f1130000-0000-0000-0000-000000000001', 'a1130000-0000-0000-0000-000000000001', 'owner');
+insert into platform_staff (user_id, email, role) values ('a1130000-0000-0000-0000-000000000002', 'staff@p113.test', 'support');
+insert into support_sessions (id, tenant_id, staff_user_id, staff_email, reason, expires_at) values
+  ('b1130000-0000-0000-0000-000000000001', 'f1130000-0000-0000-0000-000000000001', 'a1130000-0000-0000-0000-000000000002', 'staff@p113.test', 'setup_help', now() + interval '1 hour');
+insert into staff_passkeys (id, user_id, credential_id, public_key, name) values
+  ('d1130000-0000-0000-0000-000000000001', 'a1130000-0000-0000-0000-000000000002', 'cred-p113', 'key-p113', 'proof');
+insert into staff_stepups (user_id, session_id, passkey_id, token_hash, expires_at) values
+  ('a1130000-0000-0000-0000-000000000002', 'e1130000-0000-0000-0000-000000000002', 'd1130000-0000-0000-0000-000000000001', 'p113-hash', now() + interval '1 hour');
+insert into auth.sessions (id, user_id) values
+  ('e1130000-0000-0000-0000-000000000001', 'a1130000-0000-0000-0000-000000000001'), ('e1130000-0000-0000-0000-000000000002', 'a1130000-0000-0000-0000-000000000002');
+-- As frata_app: a live session answers, with the email from auth.users; the step-up's support visit counts.
+set local role frata_app;
+do $$ declare U uuid := 'a1130000-0000-0000-0000-000000000001'; S uuid := 'a1130000-0000-0000-0000-000000000002';
+  su uuid := 'e1130000-0000-0000-0000-000000000001'; ss uuid := 'e1130000-0000-0000-0000-000000000002'; m jsonb; begin
+  m := app_access_for_v2(U, su, null, null);
+  if m is null or jsonb_array_length(m->'memberships') <> 1 or m->>'email' <> 'owner@p113.test' then raise exception 'FAIL: 113 a live member session (%)', m; end if;
+  m := app_access_for_v2(S, ss, 'p113-hash', null);
+  if m->>'staffRole' <> 'support' or m->>'staffConfirmedAt' is null or (m->'memberships'->0->>'supportSessionId') is null then raise exception 'FAIL: 113 a live staff session (%)', m; end if;
+  if app_access_for_v2(U, null, null, null) is not null then raise exception 'FAIL: 113 a null session answers'; end if;
+  if app_access_for_v2(U, ss, null, null) is not null then raise exception 'FAIL: 113 another person''s session answers'; end if;
+  if app_access_for_v2(S, gen_random_uuid(), 'p113-hash', null) is not null then raise exception 'FAIL: 113 a session that never existed answers'; end if;
+  begin perform app_session_live(U, su); raise exception 'FAIL: 113 frata_app runs app_session_live'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+-- As the owner of the rows (the app could never write them): each stop, one at a time.
+do $$ declare U uuid := 'a1130000-0000-0000-0000-000000000001'; S uuid := 'a1130000-0000-0000-0000-000000000002';
+  su uuid := 'e1130000-0000-0000-0000-000000000001'; ss uuid := 'e1130000-0000-0000-0000-000000000002'; m jsonb; begin
+  update auth.sessions set not_after = now() - interval '1 second' where id = su;
+  if app_access_for_v2(U, su, null, null) is not null then raise exception 'FAIL: 113 a session past not_after answers'; end if;
+  update auth.sessions set not_after = now() + interval '1 hour' where id = su;
+  if app_access_for_v2(U, su, null, null) is null then raise exception 'FAIL: 113 a session before not_after is refused'; end if;
+  update auth.users set banned_until = now() + interval '1 day' where id = U;
+  if app_access_for_v2(U, su, null, null) is not null then raise exception 'FAIL: 113 a banned user answers'; end if;
+  update auth.users set banned_until = now() - interval '1 second' where id = U;
+  if app_access_for_v2(U, su, null, null) is null then raise exception 'FAIL: 113 a ban that ended still refuses'; end if;
+  update auth.users set deleted_at = now() where id = U;
+  if app_access_for_v2(U, su, null, null) is not null then raise exception 'FAIL: 113 a deleted user answers'; end if;
+  update auth.users set deleted_at = null, is_anonymous = true where id = U;
+  if app_access_for_v2(U, su, null, null) is not null then raise exception 'FAIL: 113 an anonymous user answers'; end if;
+  update auth.users set is_anonymous = false where id = U;
+  delete from auth.users where id = U;
+  if app_access_for_v2(U, su, null, null) is not null then raise exception 'FAIL: 113 a user with no auth.users row answers'; end if;
+  -- Staff, passkeys off: the switch counts staff as checked with no step-up and no session at all in 0151; here the
+  -- session still decides. Live, the visit counts with no cookie; signed out, nothing, then nothing with the switch off.
+  insert into public.platform_switches (key, until, set_by, reason) values ('passkeys_off', now() + interval '1 hour', 'proof', 'proof § 113');
+  m := app_access_for_v2(S, ss, null, null);
+  if m->>'staffConfirmedAt' is null or jsonb_array_length(m->'memberships') <> 1 then raise exception 'FAIL: 113 passkeys off, a live staff session (%)', m; end if;
+  if app_access_for_v2(S, null, null, null) is not null then raise exception 'FAIL: 113 passkeys off, staff with no session answer'; end if;
+  if (app_access_for('a1130000-0000-0000-0000-000000000002')->'memberships'->0->>'supportSessionId') is null then raise exception 'FAIL: 113 the old function changed (expand only)'; end if;
+  delete from auth.sessions where id = ss;
+  if app_access_for_v2(S, ss, null, null) is not null then raise exception 'FAIL: 113 passkeys off, a signed-out staff session answers'; end if;
+  delete from public.platform_switches where key = 'passkeys_off';
+  if app_access_for_v2(S, ss, 'p113-hash', null) is not null then raise exception 'FAIL: 113 a signed-out staff session with its step-up answers'; end if;
+end $$;
+-- Grants and fencing: v2 for frata_app only, app_session_live for no role; both SECURITY DEFINER, search_path ''.
+do $$ declare r text; f text; begin
+  foreach r in array array['anon', 'authenticated', 'service_role', 'frata_admin', 'frata_builder', 'frata_studio_cron'] loop
+    if has_function_privilege(r, 'public.app_access_for_v2(uuid,uuid,text,text)', 'execute') then raise exception 'FAIL: 113 % runs app_access_for_v2', r; end if;
+  end loop;
+  foreach r in array array['anon', 'authenticated', 'service_role', 'frata_app', 'frata_admin', 'frata_builder', 'frata_studio_cron'] loop
+    if has_function_privilege(r, 'public.app_session_live(uuid,uuid)', 'execute') then raise exception 'FAIL: 113 % runs app_session_live', r; end if;
+  end loop;
+  if not has_function_privilege('frata_app', 'public.app_access_for_v2(uuid,uuid,text,text)', 'execute') then raise exception 'FAIL: 113 frata_app cannot run app_access_for_v2'; end if;
+  foreach f in array array['app_access_for_v2(uuid,uuid,text,text)', 'app_session_live(uuid,uuid)'] loop
+    if not exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.' || f) and p.prosecdef and p.proconfig = array['search_path=""'])
+      then raise exception 'FAIL: 113 % is not a definer with search_path ''''', f; end if;
+  end loop;
+  if exists (select 1 from pg_proc where proname = 'app_access_for_v2' and pg_get_function_identity_arguments(oid) <> 'p_user uuid, p_session uuid, p_stepup text, p_partner text')
+    then raise exception 'FAIL: 113 a second app_access_for_v2 signature'; end if;
+end $$;
+rollback;
+\echo 'tenancy proof — all checks passed (through § 112, § D1 and § 113)'

@@ -8,9 +8,10 @@ import { errName } from '@/lib/log'
 // FILE: src/lib/auth/require-user.ts
 //
 // WHO IS SIGNED IN — before they have a store. Used only where no tenant exists
-// yet (creating a shop). Always getUser(), which asks Supabase, never
-// getSession(), which trusts the cookie. Never throws: a page shows a panel,
-// an action returns a sentence.
+// yet (creating a shop). signedInUser(): the verified token AND its session
+// live in the database (session.ts, speed plan 1·3), so a signed-out token is
+// refused here too; the email is auth.users'. Never getSession(), which trusts
+// the cookie. Never throws: a page shows a panel, an action returns a sentence.
 // =============================================================================
 
 export type UserOk = { ok: true; userId: string; email: string }

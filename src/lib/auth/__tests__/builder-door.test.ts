@@ -8,9 +8,10 @@ vi.mock('react', async (orig) => ({ ...(await orig<typeof import('react')>()), c
 let cookie: string | undefined
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => (cookie ? { value: cookie } : undefined) }) }))
 vi.mock('@/lib/public-env', () => ({ isAuthConfigured: () => true, CONSOLE_HOST: 'localhost:3077' }))
-vi.mock('@/lib/env', () => ({ isDatabaseConfigured: () => true, isAdminDatabaseConfigured: () => true, isBuilderDatabaseConfigured: () => false, DATABASE_URL_BUILDER: '', VERCEL_ENV: '', E2E_FIXTURES: false }))
-const getUser = vi.fn(async () => ({ data: { user: { id: 'u1', email: 'meera@pixelthread.in' } } }))
-const getClaims = vi.fn(async () => ({ data: { claims: {} } }))
+vi.mock('@/lib/env', () => ({ isDatabaseConfigured: () => true, isAdminDatabaseConfigured: () => true, isBuilderDatabaseConfigured: () => false, DATABASE_URL_BUILDER: '', VERCEL_ENV: '', E2E_FIXTURES: false, AUTH_LOCAL_CLAIMS: true }))
+const getUser = vi.fn()
+// A verified token (speed plan 1·3: the claims, then the session live in the database, here accessFor's answer).
+const getClaims = vi.fn(async () => ({ data: { claims: { sub: '0b0b0b0b-0000-4000-8000-000000000001', session_id: '11111111-2222-4333-8444-555555555555', role: 'authenticated' }, header: { alg: 'ES256', kid: 'k1' } } }))
 vi.mock('@/lib/supabase/server', () => ({ createServerSupabase: async () => ({ auth: { getUser, getClaims } }) }))
 const accessFor = vi.fn()
 vi.mock('@/lib/db/platform', () => ({ accessFor }))
@@ -23,13 +24,13 @@ beforeEach(() => { vi.resetModules(); accessFor.mockReset(); cookie = undefined 
 
 describe('a Builder and requireMember', () => {
   it('every tuple refuses a Builder, in words, and nothing is read', async () => {
-    accessFor.mockResolvedValue(builderOnly)
+    accessFor.mockResolvedValue({ email: 'meera@pixelthread.in', ...builderOnly })
     const roles = await import('@/domains/tenancy/roles')
     const { requireMember } = await import('../require-member')
     for (const t of TUPLES) expect(await requireMember(roles[t])).toMatchObject({ ok: false, reason: 'builder', message: 'Builders can’t see this page' })
   })
   it('asMember refuses a Builder before any transaction', async () => {
-    accessFor.mockResolvedValue(builderOnly)
+    accessFor.mockResolvedValue({ email: 'meera@pixelthread.in', ...builderOnly })
     const { asMember } = await import('../as-member')
     const { ANY_MEMBER } = await import('@/domains/tenancy/roles')
     const work = vi.fn()
@@ -57,7 +58,7 @@ describe('a Builder and requireMember', () => {
 
 describe('requireCapability', () => {
   it('gives a Builder an Actor for catalogue.read, console.open and preview.read only', async () => {
-    accessFor.mockResolvedValue(builderOnly)
+    accessFor.mockResolvedValue({ email: 'meera@pixelthread.in', ...builderOnly })
     const { requireCapability } = await import('../require-capability')
     for (const cap of ['catalogue.read', 'console.open', 'preview.read'] as const) {
       const r = await requireCapability(cap)
@@ -76,7 +77,7 @@ describe('requireCapability', () => {
     expect(await requireCapability('shop.manage')).toMatchObject({ ok: false, reason: 'no_access' })
   })
   it('the Builder database refuses when its login is not set (fail closed, owner question 7)', async () => {
-    accessFor.mockResolvedValue(builderOnly)
+    accessFor.mockResolvedValue({ email: 'meera@pixelthread.in', ...builderOnly })
     const { requireCapability } = await import('../require-capability')
     const { withActor, previewTenantOf, assertCan } = await import('@/lib/db/actor')
     const r = await requireCapability('catalogue.read')

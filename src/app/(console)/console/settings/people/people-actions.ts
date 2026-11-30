@@ -12,7 +12,7 @@ import { GIVEN_ROLES } from '@/domains/tenancy/people'
 
 // Settings › People (docs/specs/2026-11-23-add-partner.md; owner 2026-11-23 "redrawn approved"). The owner and a Manager
 // add Staff and Accountants; only the owner adds a Manager or the partner. A Frrata support visit does none of it (the
-// action refuses it and the definers refuse it again). The tenant is requireMember's, the uid getUser()'s; who may give
+// action refuses it and the definers refuse it again). The tenant is requireMember's, the uid the live session's (signedInUser); who may give
 // which role is re-checked in SQL (app_people_may_give).
 
 const SENTENCES: Partial<Record<PeopleError, string>> = {

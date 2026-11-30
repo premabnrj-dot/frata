@@ -86,8 +86,7 @@ export type Membership = {
   tenantId: string
   tenantName: string
   role: MemberRole
-  /** Set when this access is a Frrata support visit, not a membership. */
-  supportSessionId: string | null
+  supportSessionId: string | null // set when this access is a Frrata support visit, not a membership
 }
 
 /** `staffConfirmedAt` / `partnerConfirmedAt`: when this browser session's live staff or partner passkey step-up was
@@ -99,18 +98,19 @@ export type Build = { tenantId: string; tenantName: string }
 
 export type Access = { staffRole: StaffRole | null; staffConfirmedAt: string | null; partnerConfirmedAt: string | null; partnerHeld: string[]; memberships: Membership[]; builds: Build[] }
 
-export async function accessFor(userId: string, sessionId: string | null = null, stepupHash: string | null = null, partnerHash: string | null = null): Promise<Access> {
-  // The first query of every signed-in request: if its pooled connection is lost, a fresh pool answers instead of the
-  // request waiting to Vercel's 60 s (src/lib/db/index.ts withFreshPool; 2026-11-11).
-  const rows = await withFreshPool(() => db().execute<{ a: Access }>(sql`select app_access_for(${userId}::uuid, ${sessionId}::uuid, ${stepupHash}::text, ${partnerHash}::text) as a`))
-  type Raw = { staffRole: StaffRole | null; staffConfirmedAt: string | null; partnerConfirmedAt: string | null; partnerHeld: string[]
+/** app_access_for_v2 (drizzle/0196): the answer only for a LIVE Supabase session of this user (its auth.sessions row, not
+ *  past not_after, the user not banned, deleted or anonymous); null for any other. `sessionId` only from the verified
+ *  token's claims with `sub` = userId (src/lib/auth/session.ts), never from input. `email` is auth.users', fresh. */
+export async function accessFor(userId: string, sessionId: string, stepupHash: string | null, partnerHash: string | null): Promise<(Access & { email: string | null }) | null> {
+  // The first query of every signed-in request: a lost pooled connection is answered by a fresh pool (withFreshPool).
+  const rows = await withFreshPool(() => db().execute<{ a: Access }>(sql`select app_access_for_v2(${userId}::uuid, ${sessionId}::uuid, ${stepupHash}::text, ${partnerHash}::text) as a`))
+  type Raw = { email: string | null; staffRole: StaffRole | null; staffConfirmedAt: string | null; partnerConfirmedAt: string | null; partnerHeld: string[]
     memberships: { tenantId: string; tenantName: string; role: string; supportSessionId: string | null }[] }
-  const a = rows[0]?.a as unknown as Raw | undefined
-  const all = a?.memberships ?? []
-  // A Builder's row is split off here, the one place the role arrives from the database (architecture review: the
-  // refusal is structural, never a branch in each page).
-  return { staffRole: a?.staffRole ?? null, staffConfirmedAt: a?.staffConfirmedAt ?? null, partnerConfirmedAt: a?.partnerConfirmedAt ?? null,
-    partnerHeld: a?.partnerHeld ?? [],
+  const a = rows[0]?.a as unknown as Raw | null | undefined, all = a?.memberships ?? []
+  if (!a) return null
+  // A Builder's row is split off here, where the role arrives from the database: the refusal is structural.
+  return { email: a.email ?? null, staffRole: a.staffRole ?? null, staffConfirmedAt: a.staffConfirmedAt ?? null, partnerConfirmedAt: a.partnerConfirmedAt ?? null,
+    partnerHeld: a.partnerHeld ?? [],
     memberships: all.filter((m) => (MEMBER_ROLES as readonly string[]).includes(m.role)) as Membership[],
     builds: all.filter((m) => m.role === 'builder' && !m.supportSessionId).map((m) => ({ tenantId: m.tenantId, tenantName: m.tenantName })) }
 }
@@ -150,7 +150,7 @@ export type CreateShopError = 'email_unconfirmed' | 'has_shop' | 'bad_name' | 'b
 const CREATE_SHOP_ERRORS: readonly string[] = ['email_unconfirmed', 'has_shop', 'bad_name', 'bad_slug', 'slug_taken', 'no_launch_plan', 'bad_plan', 'bad_code']
 
 /**
- * app_create_shop_v3 (0180): `uid` must come from requireUser() (getUser), never from input. No pickup PIN code (it is
+ * app_create_shop_v3 (0180): `uid` must come from requireUser() (a live session), never input. No pickup PIN code (it is
  * asked in Settings › Store); `signupMs` is the browser's "/start → created" time, kept by the definer only inside a day.
  * `sells` must already be checked against SELLS: it is sent as one array literal
  * (drizzle would expand a JS array into a list of parameters).
@@ -159,7 +159,7 @@ export async function createShop(p: { uid: string; name: string; slug: string; s
   Promise<{ ok: true; tenantId: string; trial: boolean } | { ok: false; error: CreateShopError | 'unknown' }> {
   try {
     // Trials TR1 (drizzle/0065): the chosen plan, and a trial when no verified key has had one. The email key is the
-    // HMAC of getUser()'s email (src/lib/trials/claims.ts); the phone comes only from a code this person verified.
+    // HMAC of the live user's email (auth.users, src/lib/trials/claims.ts); the phone comes only from a code this person verified.
     const rows = await db().execute<{ tenant_id: string; trial: boolean }>(
       sql`select * from app_create_shop_v3(${p.uid}::uuid, ${p.name}, ${p.slug}, ${`{${p.sells.join(',')}}`}::text[], ${p.plan},
         ${p.email?.hmac ?? null}, ${p.email?.version ?? 1}::smallint, ${p.codeId}::uuid, ${p.signupMs}::integer)`,
@@ -197,7 +197,7 @@ export async function themeVersionRows(): Promise<{ id: string; themeKey: string
   return rows.map((r) => ({ id: r.id, themeKey: r.theme_key, version: r.version, releasedAt: d(r.released_at), recalledAt: d(r.recalled_at), withdrawnAt: d(r.withdrawn_at) }))
 }
 
-/** app_change_shop_address: the tenant from requireMember, the uid from getUser(); the function re-checks both. */
+/** app_change_shop_address: the tenant from requireMember, the uid from the live session; the function re-checks both. */
 export async function changeShopAddress(tenantId: string, uid: string, slug: string): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
     await db().execute(sql`select app_change_shop_address(${tenantId}::uuid, ${uid}::uuid, ${slug})`)

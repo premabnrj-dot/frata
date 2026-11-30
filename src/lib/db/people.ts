@@ -8,7 +8,7 @@ import type { Caller } from './partners'
 
 // =============================================================================
 // FILE: src/lib/db/people.ts — Settings › People's writes and reads, each a definer in drizzle/0174 that takes the
-// store from app_current_tenant() and the caller from their own members row. `uid` is ALWAYS getUser()'s; the tenant
+// store from app_current_tenant() and the caller from their own members row. `uid` is ALWAYS the live session's (signedInUser); the tenant
 // ALWAYS requireMember's (inside its transaction). The partner side matches the caller's confirmed sign-in email.
 // =============================================================================
 
