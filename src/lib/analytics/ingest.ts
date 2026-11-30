@@ -5,7 +5,8 @@ import { BeaconZ, cityOf, MAX_BODY_BYTES, toBatch } from '@/domains/analytics/ev
 import { visitorInput } from '@/domains/analytics/visitor'
 import { requireShop } from '@/lib/auth/require-shop'
 import { ingestBatch } from '@/lib/db/analytics'
-import { isCountingVisits } from '@/lib/env'
+import { deploymentOf } from '@/domains/speed/report'
+import { DEPLOYMENT_SHA, isCountingVisits } from '@/lib/env'
 import { ipBucket } from '@/lib/http/client-ip'
 import { errName } from '@/lib/log'
 import { urlProblem } from '@/lib/db/url'
@@ -23,8 +24,9 @@ const PER_IP_MINUTE = 120
 const PER_SHOP_MINUTE = 6_000
 const KEYS = 5_000
 
-/** A fixed-window counter per key for one minute, bounded: the oldest key goes when the map is full (an LRU by insertion). */
-function windowCap(limit: number) {
+/** A fixed-window counter per key for one minute, bounded: the oldest key goes when the map is full (an LRU by insertion).
+ *  In memory, per instance: never a write on any database (the speed reporter's ingest shares it, src/lib/perf/ingest.ts). */
+export function windowCap(limit: number) {
   const m = new Map<string, { n: number; until: number }>()
   return (key: string, now: number) => {
     let c = m.get(key)
@@ -45,7 +47,7 @@ const misses = new Map<string, number>()
 const empty = (status: number) => new Response(null, { status, headers: { 'cache-control': 'no-store' } })
 
 /** The body, refused past the cap as it streams (a missing or lying Content-Length can't get past it). */
-async function readCapped(request: Request): Promise<string | null> {
+export async function readCapped(request: Request, cap = MAX_BODY_BYTES): Promise<string | null> {
   const reader = request.body?.getReader()
   if (!reader) return null
   const chunks: Uint8Array[] = []
@@ -54,7 +56,7 @@ async function readCapped(request: Request): Promise<string | null> {
     const { done, value } = await reader.read()
     if (done) break
     size += value.byteLength
-    if (size > MAX_BODY_BYTES) { await reader.cancel(); return null }
+    if (size > cap) { await reader.cancel(); return null }
     chunks.push(value)
   }
   const all = new Uint8Array(size)
@@ -97,7 +99,7 @@ export async function ingest(request: Request): Promise<Response> {
   // Everything the insert needs is taken now: nothing is read from the request, or shared between requests, later.
   const tenantId = shop.tenantId
   const input = visitorInput(ip, ua)
-  const batch = toBatch(beacon.data, agentOf(ua), cityOf(h.get('x-vercel-ip-city')))
+  const batch = toBatch(beacon.data, agentOf(ua), cityOf(h.get('x-vercel-ip-city')), deploymentOf(DEPLOYMENT_SHA))
   after(() => ingestBatch(tenantId, input, batch).then(() => undefined, (e) => console.error('[ingest]', errName(e), urlProblem(e))))
   return empty(204)
 }

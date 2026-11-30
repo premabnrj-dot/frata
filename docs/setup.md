@@ -253,6 +253,19 @@ Don't give `frata_admin` a password until A2·5 needs it.
 5. On a phone, open a shop in Chrome, in Safari and from Instagram, leave each tab, then ask an agent to check the
    events arrived.
 
+**E. Admin › Speed (speed plan 2026-11-29 SP·0)**, after the code that reads them is on `main`:
+1. Paste migrations 0006–0007: `FROM=0006 node scripts/ops/analytics-paste.mjs` into the SQL editor. The cron jobs
+   `perf-fold` and `perf-maintain` should then be listed beside the two above.
+2. Give `frata_admin` its password in this database (it may run one function here, `admin_perf`):
+   `alter role frata_admin with password '<openssl rand -hex 24>';`
+3. In Vercel, `ANALYTICS_ADMIN_DATABASE_URL`: the same Transaction pooler string as C, user
+   `frata_admin.frbyvvxxqheigcutlamj`, the password from step 2. **Sensitive**, **Production only**.
+4. In Vercel, `VERCEL_OBSERVABILITY_TOKEN`: a new team token (Account Settings → Tokens, scope the team, 90-day
+   expiry) that can read observability and nothing else; **Sensitive**, **Production only**. Never the billing or the
+   domains token. The hourly pull refuses it if it can read the project's env. Unset, Admin › Speed says Vercel isn't
+   connected.
+5. The main database's migrations (`speed_snapshots`, the extended `admin_db_health()`) go out with the release, as usual.
+
 ## Later
 
 - `CRON_SECRET` (Sensitive): the daily cron in `vercel.json` (03:17 UTC) is refused

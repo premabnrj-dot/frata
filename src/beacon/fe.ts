@@ -1,5 +1,6 @@
-import { landingParams } from '@/domains/analytics/attribution'
+import { cleanValue } from '@/domains/analytics/attribution'
 import { CODE_RE, cutCodePoints, HOST_RE, MAX_EVENTS, MAX_TAG } from '@/domains/analytics/beacon-rules'
+import { SHOP_SAMPLE } from '@/domains/speed/sampling'
 
 // =============================================================================
 // FILE: src/beacon/fe.ts — THE SHOP'S VISIT BEACON (A·2; plan docs/plans/2026-11-11-guardrails-infra-a2.md, A2·2 amendment and
@@ -51,15 +52,18 @@ if (W.top === W.self && !W.__fe && !location.pathname.startsWith('/console')) {
     const e: Ev = { k: 'page_view', p: p.slice(0, 200) }
     if (!store((s) => s.getItem('fe.l'))) {
       store((s) => s.setItem('fe.l', '1'))
-      const a = landingParams(location.search)
-      const code = new URLSearchParams(location.search).get('code')
+      // Each key read as A·1's landingParams reads it (cleanValue of the query's value), only the nine the beacon sends
+      // (speed plan 0·3: the whole key list cost the room the new vitals needed).
+      const q = new URLSearchParams(location.search)
+      const a = (k: string) => cleanValue(q.get(k)) ?? NIL
+      const code = q.get('code')
       let rh: string | undefined
       try { rh = D.referrer ? new URL(D.referrer).hostname : NIL } catch { rh = NIL }
       const src: Record<string, string | boolean | undefined> = {
-        l: true, us: cut(a.utm_source), um: cut(a.utm_medium), uc: cut(a.utm_campaign),
+        l: true, us: cut(a('utm_source')), um: cut(a('utm_medium')), uc: cut(a('utm_campaign')),
         rh: rh && rh !== location.hostname && rh.length <= 100 && HOST_RE.test(rh) ? rh : NIL,
         cc: code && CODE_RE.test(code) ? code : NIL,
-        gads: !!(a.gclid || a.gbraid || a.wbraid || a.gad_source) || NIL, srs: !!a.srsltid || NIL, fb: !!a.fbclid || NIL,
+        gads: !!(a('gclid') || a('gbraid') || a('wbraid') || a('gad_source')) || NIL, srs: !!a('srsltid') || NIL, fb: !!a('fbclid') || NIL,
       }
       for (const k in src) if (src[k] !== NIL) e[k] = src[k]!
     }
@@ -69,28 +73,37 @@ if (W.top === W.self && !W.__fe && !location.pathname.startsWith('/console')) {
     setTimeout(marks, 0)
   }
 
-  // Phones' Web Vitals, 1 page load in 4: LCP, CLS (the largest session window), INP (the slowest interaction).
+  // Phones' Web Vitals, 1 page load in 4 (SHOP_SAMPLE): LCP, CLS (the largest session window), INP (the slowest
+  // interaction), TTFB and FCP, each with the landing's path (the server keeps its template); and the shop's two marks
+  // (speed plan 0·3), timed from performance.mark('frrata:add-to-bag:start' | 'frrata:pay:start') to its ':end', sent
+  // when they happen, with the page they happened on. No order, bag or person rides with any of them.
   let vitals: (() => void) | undefined
-  if (matchMedia('(pointer: coarse)').matches && Math.random() < 0.25) {
+  if (matchMedia('(pointer: coarse)').matches && Math.random() < SHOP_SAMPLE) {
     let lcp = 0, cls = 0, win = 0, first = 0, last = 0, inp = 0
+    const P = performance, hp = location.pathname
     const obs = (type: string, f: (e: PerformanceEntry & { value?: number; hadRecentInput?: boolean; interactionId?: number }) => void, more?: object) => {
       try { new PerformanceObserver((l) => l.getEntries().forEach(f)).observe({ type, buffered: true, ...more }) } catch { /* not supported */ }
     }
+    // An undefined pid is left out by JSON.stringify.
+    const vital = (m: string, v: number, p: string, pid?: string) => push({ k: 'web_vital', m, v: Math.min(600000, Math.round(v)), p, pid: pid! })
     obs('largest-contentful-paint', (e) => { lcp = e.startTime })
     obs('layout-shift', (e) => {
       if (e.hadRecentInput) return
       if (e.startTime - last > 1000 || e.startTime - first > 5000) { first = e.startTime; win = 0 }
-      last = e.startTime; win += e.value ?? 0; cls = Math.max(cls, win)
+      last = e.startTime; win += e.value!; cls = Math.max(cls, win)
     })
     obs('event', (e) => { if (e.interactionId) inp = Math.max(inp, e.duration) }, { durationThreshold: 40 })
+    obs('measure', (e) => { if (/^frrata:(add-to-bag|pay)$/.test(e.name)) vital(e.name[7] == 'a' ? 'bag' : 'pay', e.duration, path) })
     let hardPid: string | undefined
     setTimeout(() => { marks(); hardPid = pid }, 0)
     vitals = () => {
       vitals = NIL
-      const put = (m: string, v: number) => push({ k: 'web_vital', m, v: Math.min(600000, Math.round(v)), ...(hardPid ? { pid: hardPid } : {}) })
-      if (lcp) put('lcp', lcp)
-      put('cls', cls * 1000)
-      if (inp) put('inp', inp)
+      const all: Record<string, number | undefined> = {
+        cls: cls * 1000 + 0.1, lcp, inp, fcp: P.getEntriesByName('first-contentful-paint')[0]?.startTime,
+        ttfb: (P.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.responseStart,
+      }
+      // CLS is sent even at 0 (its 0.1 rounds away); the others only when the browser measured them.
+      for (const m in all) if (all[m]) vital(m, all[m]!, hp, hardPid)
     }
   }
 

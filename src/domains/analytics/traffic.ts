@@ -1,3 +1,4 @@
+import { addBuckets, percentile } from '@/domains/speed/histogram'
 import { VISITS_MIN } from './judge'
 import { sourceOfInputs, type Channel } from './source'
 
@@ -150,19 +151,10 @@ export function funnel(t: TrafficTotals, orders: number | null, delivered: numbe
 
 /** The value at the 75th percentile of a 64-bucket log histogram (bucket i holds floor(ln(v+1)/ln 1.2) = i), as the
  * bucket's geometric middle: within ±10% (an upper edge would read up to 20% slow, and judge a shop just under Google's
- * line as not good). Null with no samples. */
-export function p75(buckets: readonly number[]): number | null {
-  const n = buckets.reduce((a, b) => a + b, 0)
-  if (!n) return null
-  let seen = 0
-  for (let i = 0; i < buckets.length; i++) {
-    seen += buckets[i]!
-    if (seen >= n * 0.75) return Math.pow(1.2, i + 0.5) - 1
-  }
-  return Math.pow(1.2, buckets.length - 0.5) - 1
-}
+ * line as not good). Null with no samples. The one percentile engine, shared with Admin › Speed (src/domains/speed). */
+export const p75 = (buckets: readonly number[]): number | null => percentile(buckets, 0.75)
 
-export const addBuckets = (a: readonly number[], b: readonly number[]) => Array.from({ length: Math.max(a.length, b.length) }, (_, i) => (a[i] ?? 0) + (b[i] ?? 0))
+export { addBuckets }
 
 export type Speed = { lcpMs: number | null; inpMs: number | null; cls: number | null; verdict: 'good' | 'improve' | 'poor' | null; samples: number }
 /** Speed on phones, as Google judges it (web.dev thresholds): good when every one is good, poor when any is poor. */

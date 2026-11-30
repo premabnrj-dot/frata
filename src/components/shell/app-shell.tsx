@@ -5,6 +5,7 @@ import { ANNOUNCER_ID } from './announce'
 import { SHELL_FONT_VARS } from './fonts'
 import { BottomBar, SidebarNav, type NavGroup, type NavItem } from './nav'
 import { NavProgress } from './nav-progress'
+import { PerfReporter } from '@/lib/perf/reporter'
 import { Monogram } from '@/components/brand/monogram'
 import { Toaster } from '@/components/ui/toast'
 import { RailToggle } from './rail-toggle'
@@ -124,6 +125,7 @@ export function AppShell({ ink = false, title, tag, places = [], navLabel, group
       <a href="#content" className="sr-only text-sm font-medium text-foreground focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-md focus:bg-card focus:px-3 focus:py-2">Skip to content</a>
       {banner}
       <Suspense fallback={null}><NavProgress /></Suspense>
+      <PerfReporter />
       <div className="md:flex">
         {/* Neel § Layout · Sidebar: 232 px from 1280; a 64 px rail from 768 to 1279 (CSS) and by choice ([data-rail], the
             `rail` cookie); the rail's rules are in src/app/neel.css. */}
