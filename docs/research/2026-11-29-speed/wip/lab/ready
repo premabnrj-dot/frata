@@ -1,1 +1,0 @@
-{"adminUrl":"postgres://postgres@localhost:54340/frata_e2e","counts":{"orders":"5010","lines":"5000","products":"602","variants":"1804","tenants":"61","phones":"5001"},"authPid":9455}

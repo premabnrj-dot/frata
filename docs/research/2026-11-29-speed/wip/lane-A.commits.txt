@@ -1,2 +1,0 @@
-c7f197f 1·7b: withTenant sends the shop's setting without waiting; the first read rides behind it
-3192176 1·9: the app's pool connects with fetch_types off; built-in array types registered statically
