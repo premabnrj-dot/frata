@@ -84,3 +84,29 @@ describe('the phone limit counts orders, not taps', () => {
     expect(site()).toBe(10)
   })
 })
+
+// The order email's limits (3 an hour per inbox at a shop, 15 across shops) count orders too (flash drop 2026-11-30):
+// a shopper told "busy" three times kept the email on the fourth try only if those tries were given back.
+describe('the order email limit counts orders, not taps', () => {
+  beforeEach(() => { counts.clear(); results.length = 0 })
+  const withEmail = { ...body, address: { ...body.address, email: 'Riya.Shopper@example.com' } }
+  const tapMail = async (result: unknown) => { results.push(result); return (await POST(new Request('http://x/api/shop/orders', { method: 'POST', body: JSON.stringify(withEmail) }))).status }
+  const mailCounts = () => [...counts].filter(([k]) => k.startsWith('order_email:')).map(([, n]) => n)
+  const emails = async () => { const { placeOrder } = await import('@/lib/orders/place'); return vi.mocked(placeOrder).mock.calls.map((c) => (c[1] as { address: { email: string | null } }).address.email) }
+  it('three busy tries, then the order: placed with its email, counted once', async () => {
+    const { placeOrder } = await import('@/lib/orders/place')
+    vi.mocked(placeOrder).mockClear()
+    for (let i = 0; i < 3; i++) expect(await tapMail({ kind: 'refused', status: 503, error: 'busy' })).toBe(503)
+    expect(await tapMail(placed(true))).toBe(200)
+    const sent = await emails()
+    expect(sent).toHaveLength(4); expect(sent.every((e) => e !== null)).toBe(true)
+    expect(mailCounts()).toEqual([1, 1]) // the shop's and the global count: one order each
+  })
+  it('a fourth order in the hour still goes, without the email', async () => {
+    const { placeOrder } = await import('@/lib/orders/place')
+    for (let i = 0; i < 3; i++) expect(await tapMail(placed(true))).toBe(200)
+    vi.mocked(placeOrder).mockClear()
+    expect(await tapMail(placed(true))).toBe(200)
+    expect(await emails()).toEqual([null])
+  })
+})

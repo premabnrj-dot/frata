@@ -154,8 +154,10 @@ export default {
 
     await t.step('Removed in Meta: only that account’s connection closes', async () => {
       const removed = (account, time) => hook({ object: 'whatsapp_business_account', entry: [{ id: account, time, changes: [{ field: 'account_update', value: { event: 'PARTNER_REMOVED' } }] }] })
-      await removed('100000000001', 1794080000) // the old, closed account: nothing open to close
-      await removed('100000000002', 1794080100)
+      // Times of now: an entry past Meta's 7 days of retries is never stored (src/domains/infra/replay.ts).
+      const now = Math.floor(Date.now() / 1000)
+      await removed('100000000001', now - 100) // the old, closed account: nothing open to close
+      await removed('100000000002', now)
       await until(async () => (await db`select count(*)::int n from wa_connections where tenant_id = ${KESAR} and disconnected_at is null`)[0].n === 0)
       const [c] = await db`select token_enc, disconnected_by from wa_connections where tenant_id = ${KESAR} order by connected_at desc limit 1`
       assert.equal(c.token_enc, null); assert.equal(c.disconnected_by, '00000000-0000-0000-0000-000000000000')

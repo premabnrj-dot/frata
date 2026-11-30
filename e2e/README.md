@@ -57,7 +57,8 @@ The `e2e-runner` agent runs this and reads the screenshots.
 sale with `--stock` pieces, and sends shoppers at `--rate` a minute for `--seconds` (defaults 600, 60, 300): each asks
 for a quote and places a pay-on-delivery order from its own network and phone, retrying a 503 "busy" after its
 Retry-After (`--retries 3`). It samples the app's pool (frata_app's backends, and the instance's own sockets to Postgres:
-what Supavisor counts) every 250 ms, waits for the outbox to empty, and prints orders a minute, the 503 share, placement
+what Supavisor counts) every 250 ms, waits for the outbox to empty (and runs `/api/cron/drain` once what went back is due:
+no cron runs here), checks every placed order with an email has its sent order email (`orderEmails`), and prints orders a minute, the 503 share, placement
 p50/p95, stock sold (never oversold), outbox lag and whether X1 holds (no `CONNECTION_DESTROYED`, no recycled pool).
 The report is `e2e/.out/load-report.json`; it exits non-zero on an oversell or a broken X1. Always with a port offset of
 its own: `E2E_PORT_OFFSET=1300 npm run load -- --no-build --rate 1200 --stock 600`. One `next start` serves every

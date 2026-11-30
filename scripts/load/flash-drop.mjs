@@ -130,6 +130,37 @@ try {
     if (box.sent + box.dead >= box.made || Date.now() > waitUntil) break
     await sleep(1000)
   }
+  // No cron runs here: what went back (drain_time, Later) is sent by one run of /api/cron/drain once it is due, as
+  // the 5-minute cron would, and the outbox is read again.
+  const [due] = await db`select extract(epoch from max(next_attempt_at) - now()) s, count(*)::int n from outbox
+    where tenant_id = ${TENANT} and created_at >= ${before} and sent_at is null and dead_at is null`
+  let cron = null
+  if (due.n > 0 && Number(due.s ?? 0) < DRAIN_WAIT) {
+    await sleep(Math.max(0, Number(due.s ?? 0)) * 1000 + 1000)
+    cron = await new Promise((done) => {
+      http.get({ host: '127.0.0.1', port: PORTS.app, path: '/api/cron/drain', agent, headers: { host: `localhost:${PORTS.app}`, authorization: 'Bearer e2e-cron' } },
+        (res) => { let b = ''; res.on('data', (c) => (b += c)); res.on('end', () => { try { done({ status: res.statusCode, ...JSON.parse(b) }) } catch { done({ status: res.statusCode }) } }) })
+        .on('error', (e) => done({ status: 0, error: e.code }))
+    })
+    ;[box] = await db`select count(*)::int made, count(sent_at)::int sent, count(dead_at)::int dead,
+        percentile_cont(0.5) within group (order by extract(epoch from sent_at - created_at)) p50,
+        percentile_cont(0.95) within group (order by extract(epoch from sent_at - created_at)) p95,
+        extract(epoch from max(sent_at) - min(created_at)) span
+      from outbox where tenant_id = ${TENANT} and created_at >= ${before}`
+  }
+  // Every placed order with an email has its one order email, and each ends sent; the fake SES saw each.
+  const [mail] = await db`select count(*)::int orders, count(o.email)::int with_email,
+      count(*) filter (where o.email is not null and not exists (select 1 from outbox x where x.tenant_id = o.tenant_id and x.kind = 'email.order' and x.payload->>'orderId' = o.id::text))::int missing,
+      count(*) filter (where o.email is null)::int without_email
+    from orders o where o.tenant_id = ${TENANT} and o.placed_at >= ${before}`
+  const [rows] = await db`select count(*) filter (where sent_at is not null)::int sent, count(*) filter (where dead_at is not null)::int dead,
+      count(*) filter (where sent_at is null and dead_at is null and next_attempt_at > now())::int waiting,
+      count(*) filter (where sent_at is null and dead_at is null and next_attempt_at <= now())::int due
+    from outbox where tenant_id = ${TENANT} and kind = 'email.order' and created_at >= ${before}`
+  const ses = await new Promise((done) => {
+    http.get({ host: '127.0.0.1', port: PORTS.ses, path: '/_test/sent', agent }, (res) => { let b = ''; res.on('data', (c) => (b += c)); res.on('end', () => { try { done(JSON.parse(b).length) } catch { done(null) } }) })
+      .on('error', () => done(null))
+  })
   const kinds = await db`select kind, count(*)::int n, count(sent_at)::int sent, string_agg(distinct last_error, ', ') filter (where sent_at is null) waiting_why from outbox where tenant_id = ${TENANT} and created_at >= ${before} group by kind order by kind`
   const [stock] = await db`select v.stock, (select coalesce(sum(l.qty), 0)::int from order_lines l join orders o on o.id = l.order_id
       where l.variant_id = v.id and o.placed_at >= ${before}) sold from variants v where v.id = ${VARIANT}`
@@ -152,6 +183,7 @@ try {
     stock: { left: stock.stock, sold: stock.sold, oversold: stock.sold > STOCK },
     outbox: { ...box, p50: box.p50 === null ? null : Number(Number(box.p50).toFixed(2)), p95: box.p95 === null ? null : Number(Number(box.p95).toFixed(2)), span: box.span === null ? null : Number(Number(box.span).toFixed(1)),
       rowsPerSecond: box.span ? Number((box.sent / Number(box.span)).toFixed(1)) : null, kinds },
+    orderEmails: { ...mail, rows, sesDeliveries: ses, cron },
     x1: { connectionDestroyed: (log.match(/CONNECTION_DESTROYED/g) ?? []).length, poolRecycled: (log.match(/a pooled connection did not answer/g) ?? []).length,
       serverErrors: attempts.filter((a) => a.status >= 500 && a.status !== 503).length },
   }

@@ -51,8 +51,11 @@ export async function POST(request: Request) {
   // The /48 when it was counted: given back with whatever else a try that writes no order gives back.
   const site = net.filter((c, i) => c.limit === LIMITS.placeOrderSite && within[i] !== null)
   if (within.slice(0, net.length).some((w) => w !== true)) { await uncountAll(site, counted); return reply({ error: TOO_MANY }, 429) }
+  // The email's counts too, like the phone's (flash drop 2026-11-30: a shopper told "busy" three times lost the order email
+  // on the fourth try, 31 of 1,500 orders at 3,000 a minute): an order's email is counted once, by the try that placed it.
+  const mailed = mail.filter((_, j) => within[net.length + 1 + j] !== null)
   let settled = false
-  const giveBack = async (also: Count[] = []) => { const back = settled ? also : [phone, ...site, ...also]; settled = true; await uncountAll(back, counted) }
+  const giveBack = async (also: Count[] = []) => { const back = settled ? also : [phone, ...site, ...mailed, ...also]; settled = true; await uncountAll(back, counted) }
   if (within[net.length] !== true) {
     await giveBack()
     return reply({ error: 'Too many orders from this phone in the last hour. Message the shop on WhatsApp if you need help.' }, 429)

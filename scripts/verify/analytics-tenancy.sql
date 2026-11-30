@@ -315,6 +315,9 @@ do $$ begin
       union all select 'browser', tenant_id, (device, browser, in_app, visitors, ordered_visitors)::text from browser_daily) except all (select * from after_slices))) then
     raise exception 'FAIL: the fold''s rollups differ from a rebuild of the day'; end if;
   if exists (select 1 from source_groups where visitors < 0) or exists (select 1 from city_groups where visitors < 0) then raise exception 'FAIL: a group below zero'; end if;
+  -- A rebuild waits for the fold's lock, so it never interleaves with a fold moving the same groups.
+  if (select prosrc from pg_proc where oid = 'public.analytics_rollup(date)'::regprocedure) !~ 'pg_advisory_xact_lock\(hashtext\(''frata\.analytics_fold''\)\)' then
+    raise exception 'FAIL: analytics_rollup does not take the fold''s lock'; end if;
 end $$;
 -- Shop B's rows are marked by hand (as the owner); a slice for shop A alone leaves them as they are.
 update traffic_daily set views = views + 1000 where tenant_id = '22222222-2222-2222-2222-222222222222';

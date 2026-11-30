@@ -91,6 +91,9 @@ end $$;
 create or replace function analytics_rollup(p_day date) returns void
   language plpgsql security definer set search_path = '' as $$
 begin
+  -- The fold's own lock, waited for (tenancy audit LOW, 2026-11-30): a rebuild never interleaves with a fold moving
+  -- the same groups (this migration's one-off rebuild while pg_cron folds); a fold that finds it held skips its turn.
+  perform pg_advisory_xact_lock(hashtext('frata.analytics_fold'));
   delete from public.traffic_daily where day = p_day;
   insert into public.traffic_daily (tenant_id, day, visitors, views, product_visitors, bag_visitors, checkout_visitors, ordered_visitors, phone, computer, tablet)
   select v.tenant_id, p_day, count(*), sum(v.views),
