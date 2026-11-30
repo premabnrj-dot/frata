@@ -61,7 +61,7 @@ export default {
       await lead.getByRole('list', { name: 'Steps' }).getByText('Passkey').waitFor()
       const [m] = await db`select count(*)::int as n from members where user_id = ${L.id} and role = 'partner' and partner_member_id is not null`
       assert.equal(m.n, 1)
-      const [acc] = await db`select app_access_for(${L.id}::uuid, ${lead.context().frrataSession}::uuid, null, null) as a`
+      const [acc] = await db`select app_access_for_v2(${L.id}::uuid, ${lead.context().frrataSession}::uuid, null, null) as a`
       assert.equal(acc.a.memberships.length, 0, 'no store opens before a passkey')
       assert.equal(acc.a.partnerHeld.length, 1, 'the store waits for the check')
       await lead.screenshot({ path: t.out('save-first') })

@@ -63,7 +63,7 @@ function Tag({ tag }: { tag?: 'STAFF' | 'PARTNER' }) {
 
 /**
  * F3 · one switcher for everyone with two or more places (a partner, an owner with two brands). It lists only what
- * app_access_for returned; choosing a store posts its id to switchStoreAction, which sets frata_tenant only to one
+ * app_access_for_v2 returned; choosing a store posts its id to switchStoreAction, which sets frata_tenant only to one
  * of those. A <details>, so it works before any script loads.
  */
 function Switcher({ places, ink }: { places: Place[]; ink: boolean }) {

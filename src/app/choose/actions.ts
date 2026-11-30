@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { currentStore, TENANT_COOKIE } from '@/lib/auth/require-member'
 
 /**
- * F3 · switch store. The id comes from the form, but it only SELECTS among the stores app_access_for returned for
+ * F3 · switch store. The id comes from the form, but it only SELECTS among the stores app_access_for_v2 returned for
  * this signed-in person (ADR-0007): an id that is not one of them changes nothing. The same setter for "Open store"
  * on the partner's Clients list. A support visit is started and ended in Admin, never here.
  * On `console.open` (T1c): a Builder chooses among the same person's stores, the ones it builds included, so a Builder's

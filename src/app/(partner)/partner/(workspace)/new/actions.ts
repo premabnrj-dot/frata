@@ -40,7 +40,7 @@ export async function createClientStoreAction(input: unknown): Promise<{ ok: tru
     return { ok: false, field, error: SENTENCES[r.error] ?? 'We couldn’t make the store. Nothing was changed.' }
   }
   refreshHosts(hostFor(slug))
-  // Open the new store: it is one of this person's memberships now (app_access_for), so requireMember accepts it.
+  // Open the new store: it is one of this person's memberships now (app_access_for_v2), so requireMember accepts it.
   ;(await cookies()).set(TENANT_COOKIE, r.tenantId, { httpOnly: true, sameSite: 'lax', path: '/', secure: process.env.NODE_ENV === 'production' })
   return { ok: true }
 }

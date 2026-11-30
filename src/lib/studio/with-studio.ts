@@ -136,7 +136,7 @@ async function entry(): Promise<StudioEntry> {
     return { ok: false, reason: 'step', step: { kind: 'check', staff: staffDone, partner: partnerDone } }
   }
   // Both checks made: the switcher's store is not one where they are the partner. Their own partner stores, never a
-  // support visit (app_access_for's list for this user; the switch re-checks it).
+  // support visit (app_access_for_v2's list for this user; the switch re-checks it).
   const stores = await partnerStoresOf(s.userId)
   return stores.length ? { ok: false, reason: 'step', step: { kind: 'store', stores } } : door
 }
@@ -149,7 +149,7 @@ async function theSamePerson() {
   return { staff, partner, s, p }
 }
 
-/** The person's own stores where they are the partner, never a support visit (app_access_for's list; a Lead's only
+/** The person's own stores where they are the partner, never a support visit (app_access_for_v2's list; a Lead's only
  *  while assigned; a Builder's assigned stores under partners, V3b K7). The one list the entry's store step and the Clients buttons read. */
 async function partnerStoresOf(userId: string) {
   // Under partners (V3b K7) a Builder's assigned stores too; under staff, the partner's own stores only.

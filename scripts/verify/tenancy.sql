@@ -5,6 +5,27 @@
 -- =============================================================================
 \set ON_ERROR_STOP on
 
+-- § 0 · Proof-only shim (speed plan 1·3; never in drizzle/, dropped and asserted gone at the end): the old
+-- app_access_for (0151) is gone (0199); app_access_for_v2 answers only for a LIVE Supabase session. The sections written
+-- for the old function call proofauth.access, which first makes the person's auth.users row and the session's
+-- auth.sessions row (a null session: the person's own plain session, never one a step-up is bound to), then asks v2.
+-- § 113 proves v2's gate itself without it.
+create schema proofauth;
+create function proofauth.access(p_user uuid, p_session uuid default null, p_stepup text default null, p_partner text default null) returns jsonb
+  language plpgsql volatile security definer set search_path = '' as $$
+declare v_s uuid := coalesce(p_session, (substr(md5('plain' || p_user::text), 1, 8) || '-' || substr(md5('plain' || p_user::text), 9, 4) || '-4'
+  || substr(md5('plain' || p_user::text), 14, 3) || '-8' || substr(md5('plain' || p_user::text), 18, 3) || '-' || substr(md5('plain' || p_user::text), 21, 12))::uuid);
+begin
+  insert into auth.users (id) values (p_user) on conflict (id) do nothing;
+  if not exists (select 1 from auth.sessions a where a.id = v_s and a.user_id = p_user) then
+    insert into auth.sessions (id, user_id) values (v_s, p_user);
+  end if;
+  return public.app_access_for_v2(p_user, v_s, p_stepup, p_partner);
+end $$;
+grant usage on schema proofauth to frata_app, frata_admin;
+revoke all on function proofauth.access(uuid, uuid, text, text) from public;
+grant execute on function proofauth.access(uuid, uuid, text, text) to frata_app;
+
 insert into tenants (id, slug, name) values
   ('11111111-1111-1111-1111-111111111111', 'proof-a', 'Proof A'),
   ('22222222-2222-2222-2222-222222222222', 'proof-b', 'Proof B');
@@ -61,7 +82,7 @@ commit;
 begin; set local role frata_app;
 do $$ begin
   if (select name from app_tenant_for_host('PROOF-A.frata.test')) <> 'Proof A' then raise exception 'FAIL: host lookup'; end if;
-  if jsonb_array_length(app_access_for('99999999-9999-9999-9999-999999999999')->'memberships') <> 1 then raise exception 'FAIL: access lookup'; end if;
+  if jsonb_array_length(proofauth.access('99999999-9999-9999-9999-999999999999')->'memberships') <> 1 then raise exception 'FAIL: access lookup'; end if;
 end $$;
 commit;
 
@@ -105,12 +126,12 @@ insert into staff_passkeys (id, user_id, credential_id, public_key, name) values
 insert into staff_stepups (user_id, session_id, passkey_id, token_hash, expires_at) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'eeeeeeee-0000-0000-0000-000000000001', 'dddddddd-0000-0000-0000-000000000001', 'proof-hash-s', now() + interval '1 hour');
 begin; set local role frata_app;
-do $$ declare m jsonb := app_access_for('aaaaaaaa-0000-0000-0000-000000000001'); begin
+do $$ declare m jsonb := proofauth.access('aaaaaaaa-0000-0000-0000-000000000001'); begin
   if m->>'staffRole' <> 'support' then raise exception 'FAIL: staff role'; end if;
   if jsonb_array_length(m->'memberships') <> 0 then raise exception 'FAIL: a support visit counts without a passkey step-up (%)', m; end if;
-  m := app_access_for('aaaaaaaa-0000-0000-0000-000000000001', 'eeeeeeee-0000-0000-0000-000000000002', 'proof-hash-s');
+  m := proofauth.access('aaaaaaaa-0000-0000-0000-000000000001', 'eeeeeeee-0000-0000-0000-000000000002', 'proof-hash-s');
   if jsonb_array_length(m->'memberships') <> 0 then raise exception 'FAIL: a step-up from another session counts (%)', m; end if;
-  m := app_access_for('aaaaaaaa-0000-0000-0000-000000000001', 'eeeeeeee-0000-0000-0000-000000000001', 'proof-hash-s');
+  m := proofauth.access('aaaaaaaa-0000-0000-0000-000000000001', 'eeeeeeee-0000-0000-0000-000000000001', 'proof-hash-s');
   if m->>'staffConfirmedAt' is null then raise exception 'FAIL: live step-up not seen'; end if;
   if jsonb_array_length(m->'memberships') <> 1 then raise exception 'FAIL: expired session still grants access (%)', m; end if;
   if (m->'memberships'->0->>'tenantId') <> '22222222-2222-2222-2222-222222222222' then raise exception 'FAIL: wrong support tenant'; end if;
@@ -121,7 +142,7 @@ begin;
 delete from platform_staff where user_id = 'aaaaaaaa-0000-0000-0000-000000000001';
 set local role frata_app;
 do $$ begin
-  if jsonb_array_length(app_access_for('aaaaaaaa-0000-0000-0000-000000000001', 'eeeeeeee-0000-0000-0000-000000000001', 'proof-hash-s')->'memberships') <> 0 then raise exception 'FAIL: removed staff keep a live session'; end if;
+  if jsonb_array_length(proofauth.access('aaaaaaaa-0000-0000-0000-000000000001', 'eeeeeeee-0000-0000-0000-000000000001', 'proof-hash-s')->'memberships') <> 0 then raise exception 'FAIL: removed staff keep a live session'; end if;
 end $$;
 rollback;
 
@@ -129,7 +150,7 @@ rollback;
 begin;
 insert into members (tenant_id, user_id, role) values ('22222222-2222-2222-2222-222222222222', 'aaaaaaaa-0000-0000-0000-000000000001', 'staff');
 set local role frata_app;
-do $$ declare m jsonb := app_access_for('aaaaaaaa-0000-0000-0000-000000000001', 'eeeeeeee-0000-0000-0000-000000000001', 'proof-hash-s'); begin
+do $$ declare m jsonb := proofauth.access('aaaaaaaa-0000-0000-0000-000000000001', 'eeeeeeee-0000-0000-0000-000000000001', 'proof-hash-s'); begin
   if jsonb_array_length(m->'memberships') <> 1 or (m->'memberships'->0->>'supportSessionId') is null then raise exception 'FAIL: support row not preferred (%)', m; end if;
 end $$;
 rollback;
@@ -350,7 +371,7 @@ do $$ begin
   begin update plan_versions set fee_bps = 0; raise exception 'FAIL: admin rewrites a plan version'; exception when insufficient_privilege then null; end;
   begin update tenant_plans set starts_at = now(); raise exception 'FAIL: admin rewrites plan history'; exception when insufficient_privilege then null; end;
   begin update support_sessions set expires_at = now() + interval '1 year'; raise exception 'FAIL: admin extends a session'; exception when insufficient_privilege then null; end;
-  begin perform app_access_for(gen_random_uuid()); raise exception 'FAIL: admin calls app_access_for'; exception when insufficient_privilege then null; end;
+  begin perform app_access_for_v2(gen_random_uuid(), gen_random_uuid(), null, null); raise exception 'FAIL: admin calls app_access_for_v2'; exception when insufficient_privilege then null; end;
 end $$;
 commit;
 
@@ -1211,7 +1232,7 @@ do $$ declare t uuid; n int; inv uuid; m jsonb; begin
   -- the cap counts stores that have not opened
   begin perform app_partner_create_shop_v2('aaaaaaaa-0000-0000-0000-000000000010', proof.sess('aaaaaaaa-0000-0000-0000-000000000010'), proof.h('aaaaaaaa-0000-0000-0000-000000000010'), 'Proof P2', 'proof-p2', 2000, 24, 90, 1); raise exception 'FAIL: past the cap of unopened stores';
   exception when sqlstate 'P0001' then if sqlerrm <> 'too_many' then raise; end if; end;
-  m := app_access_for('aaaaaaaa-0000-0000-0000-000000000010', proof.sess('aaaaaaaa-0000-0000-0000-000000000010'), null, proof.h('aaaaaaaa-0000-0000-0000-000000000010'));
+  m := proofauth.access('aaaaaaaa-0000-0000-0000-000000000010', proof.sess('aaaaaaaa-0000-0000-0000-000000000010'), null, proof.h('aaaaaaaa-0000-0000-0000-000000000010'));
   if jsonb_array_length(m->'memberships') <> 1 or m->'memberships'->0->>'role' <> 'partner' then raise exception 'FAIL: partner membership (%)', m; end if;
   if (select count(*) from app_partner_clients('aaaaaaaa-0000-0000-0000-000000000010', proof.sess('aaaaaaaa-0000-0000-0000-000000000010'), proof.h('aaaaaaaa-0000-0000-0000-000000000010'))) <> 1 then raise exception 'FAIL: partner clients'; end if;
   if exists (select 1 from app_partner_clients('aaaaaaaa-0000-0000-0000-000000000011', proof.sess('aaaaaaaa-0000-0000-0000-000000000011'), proof.h('aaaaaaaa-0000-0000-0000-000000000011'))) or exists (select 1 from app_partner_clients('aaaaaaaa-0000-0000-0000-000000000013', proof.sess('aaaaaaaa-0000-0000-0000-000000000013'), proof.h('aaaaaaaa-0000-0000-0000-000000000013'))) then raise exception 'FAIL: another person sees P clients'; end if;
@@ -1248,7 +1269,7 @@ do $$ declare t uuid; n int; inv uuid; m jsonb; begin
   begin perform app_remove_partner('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000012'); raise exception 'FAIL: an owner removed a partner from another shop';
   exception when sqlstate 'P0001' then if sqlerrm <> 'not_owner' then raise; end if; end;
   perform app_remove_partner(t, 'aaaaaaaa-0000-0000-0000-000000000012');
-  if exists (select 1 from jsonb_array_elements(app_access_for('aaaaaaaa-0000-0000-0000-000000000010', proof.sess('aaaaaaaa-0000-0000-0000-000000000010'), null, proof.h('aaaaaaaa-0000-0000-0000-000000000010'))->'memberships') e where e->>'tenantId' = t::text) then raise exception 'FAIL: removed partner keeps access'; end if;
+  if exists (select 1 from jsonb_array_elements(proofauth.access('aaaaaaaa-0000-0000-0000-000000000010', proof.sess('aaaaaaaa-0000-0000-0000-000000000010'), null, proof.h('aaaaaaaa-0000-0000-0000-000000000010'))->'memberships') e where e->>'tenantId' = t::text) then raise exception 'FAIL: removed partner keeps access'; end if;
   if exists (select 1 from app_partner_clients('aaaaaaaa-0000-0000-0000-000000000010', proof.sess('aaaaaaaa-0000-0000-0000-000000000010'), proof.h('aaaaaaaa-0000-0000-0000-000000000010')) where slug is not null or owner_email is not null or plan_name is not null) then raise exception 'FAIL: removed partner still sees the shop details'; end if;
 end $$;
 commit;
@@ -3350,10 +3371,10 @@ begin
   perform app_partner_remove_member(O, proof.sess(O), proof.h(O), inv3);
   begin perform app_partner_invite(L, proof.sess(L), proof.h(L), 'x2@else.test', 'lead', '{}'); raise exception 'FAIL: invited before accepting'; exception when sqlstate 'P0001' then if sqlerrm <> 'not_owner' then raise; end if; end;
   r := app_partner_accept(L, inv);
-  m := app_access_for(L);
+  m := proofauth.access(L);
   if jsonb_array_length(m->'memberships') <> 0 or jsonb_array_length(m->'partnerHeld') <> 1 then raise exception 'FAIL: a lead without a passkey check opens a store (%)', m; end if;
   perform proof.check(L);
-  m := app_access_for(L, proof.sess(L), null, proof.h(L));
+  m := proofauth.access(L, proof.sess(L), null, proof.h(L));
   if jsonb_array_length(m->'memberships') <> 1 or (m->'memberships'->0->>'tenantId')::uuid <> t1 or m->'memberships'->0->>'role' <> 'partner' then raise exception 'FAIL: the lead works on A only (%)', m; end if;
   if (select count(*) from app_partner_clients(L, proof.sess(L), proof.h(L))) <> 1 or (select count(*) from app_partner_clients(O, proof.sess(O), proof.h(O))) <> 2 then raise exception 'FAIL: clients by role'; end if;
   if (select member_role from app_my_partner(L)) <> 'lead' then raise exception 'FAIL: the lead''s role'; end if;
@@ -3372,9 +3393,9 @@ begin
   begin perform app_partner_assign(O, proof.sess(O), proof.h(O), inv, tz, true); raise exception 'FAIL: assigned another partner''s store'; exception when sqlstate 'P0001' then if sqlerrm <> 'bad_store' then raise; end if; end;
   begin perform app_partner_assign(Z, proof.sess(Z), proof.h(Z), inv, tz, true); raise exception 'FAIL: another partner assigned P''s lead'; exception when sqlstate 'P0001' then if sqlerrm <> 'no_person' then raise; end if; end;
   perform app_partner_assign(O, proof.sess(O), proof.h(O), inv, t2, true);
-  if jsonb_array_length(app_access_for(L, proof.sess(L), null, proof.h(L))->'memberships') <> 3 then raise exception 'FAIL: assign'; end if;
+  if jsonb_array_length(proofauth.access(L, proof.sess(L), null, proof.h(L))->'memberships') <> 3 then raise exception 'FAIL: assign'; end if;
   perform app_partner_assign(O, proof.sess(O), proof.h(O), inv, t2, false);
-  if jsonb_array_length(app_access_for(L, proof.sess(L), null, proof.h(L))->'memberships') <> 2 then raise exception 'FAIL: unassign'; end if;
+  if jsonb_array_length(proofauth.access(L, proof.sess(L), null, proof.h(L))->'memberships') <> 2 then raise exception 'FAIL: unassign'; end if;
   -- a colleague never takes a handover
   h := app_handover_invite(t2, O, 'lead@team.test', proof.sess(O), proof.h(O));
   if exists (select 1 from app_my_handovers(L)) then raise exception 'FAIL: a colleague sees the handover'; end if;
@@ -3382,7 +3403,7 @@ begin
   -- removal: never the owner; a removed lead has nothing
   begin perform app_partner_remove_member(O, proof.sess(O), proof.h(O), own); raise exception 'FAIL: the owner removed'; exception when sqlstate 'P0001' then if sqlerrm <> 'is_owner' then raise; end if; end;
   perform app_partner_remove_member(O, proof.sess(O), proof.h(O), inv);
-  if jsonb_array_length(app_access_for(L, proof.sess(L), null, proof.h(L))->'memberships') <> 0 or exists (select 1 from app_my_partner(L)) or exists (select 1 from app_partner_clients(L, proof.sess(L), proof.h(L)))
+  if jsonb_array_length(proofauth.access(L, proof.sess(L), null, proof.h(L))->'memberships') <> 0 or exists (select 1 from app_my_partner(L)) or exists (select 1 from app_partner_clients(L, proof.sess(L), proof.h(L)))
   then raise exception 'FAIL: a removed lead keeps access'; end if;
   -- the brand unlinks the partner: every partner person's access to that store ends
   inv := app_partner_invite(O, proof.sess(O), proof.h(O), 'x2@else.test', 'lead', array[t1]);
@@ -3394,8 +3415,8 @@ begin
   h := app_handover_invite(t1, O, 'brand@team.test', proof.sess(O), proof.h(O));
   perform app_accept_handover_v2(B, h, null, 1::smallint);
   perform app_remove_partner(t1, B);
-  if exists (select 1 from jsonb_array_elements(app_access_for(X, proof.sess(X), null, proof.h(X))->'memberships') e where (e->>'tenantId')::uuid = t1)
-     or exists (select 1 from jsonb_array_elements(app_access_for(O, proof.sess(O), null, proof.h(O))->'memberships') e where (e->>'tenantId')::uuid = t1)
+  if exists (select 1 from jsonb_array_elements(proofauth.access(X, proof.sess(X), null, proof.h(X))->'memberships') e where (e->>'tenantId')::uuid = t1)
+     or exists (select 1 from jsonb_array_elements(proofauth.access(O, proof.sess(O), null, proof.h(O))->'memberships') e where (e->>'tenantId')::uuid = t1)
   then raise exception 'FAIL: unlinking left a partner person in the store'; end if;
   perform set_config('proof.partner_o', (select id::text from app_my_partner(O)), false);
   perform set_config('proof.t2', t2::text, false);
@@ -3413,7 +3434,7 @@ end $$;
 commit;
 begin; set local role frata_app;
 do $$ declare O uuid := 'aaaaaaaa-0000-0000-0000-000000000030'; X uuid := 'aaaaaaaa-0000-0000-0000-000000000034'; begin
-  if jsonb_array_length(app_access_for(O, proof.sess(O), null, proof.h(O))->'memberships') <> 0 or jsonb_array_length(app_access_for(X, proof.sess(X), null, proof.h(X))->'memberships') <> 0 then raise exception 'FAIL: a suspended partner keeps access'; end if;
+  if jsonb_array_length(proofauth.access(O, proof.sess(O), null, proof.h(O))->'memberships') <> 0 or jsonb_array_length(proofauth.access(X, proof.sess(X), null, proof.h(X))->'memberships') <> 0 then raise exception 'FAIL: a suspended partner keeps access'; end if;
   if (select suspended_at from app_my_partner(O)) is null then raise exception 'FAIL: the workspace can''t tell it is suspended'; end if;
   begin perform app_partner_create_shop_v2(O, proof.sess(O), proof.h(O), 'Late', 'proof-late', 2000, 24, 90, 10); raise exception 'FAIL: a suspended partner made a store'; exception when sqlstate 'P0001' then if sqlerrm <> 'not_partner' then raise; end if; end;
   -- the brand still sees the paused partner on People, so it can remove it
@@ -3427,7 +3448,7 @@ select admin_reinstate_partner('aaaaaaaa-0000-0000-0000-000000000035', current_s
 commit;
 begin; set local role frata_app;
 do $$ declare O uuid := 'aaaaaaaa-0000-0000-0000-000000000030'; begin
-  if not exists (select 1 from jsonb_array_elements(app_access_for(O, proof.sess(O), null, proof.h(O))->'memberships') e where (e->>'tenantId')::uuid = current_setting('proof.t2')::uuid)
+  if not exists (select 1 from jsonb_array_elements(proofauth.access(O, proof.sess(O), null, proof.h(O))->'memberships') e where (e->>'tenantId')::uuid = current_setting('proof.t2')::uuid)
   then raise exception 'FAIL: reinstate did not give the owner back the store'; end if;
   perform set_config('app.tenant_id', current_setting('proof.t2'), true);
   if exists (select 1 from app_shop_people() where partner_paused) then raise exception 'FAIL: a reinstated partner still shows paused'; end if;
@@ -3583,7 +3604,7 @@ begin
   inv := app_partner_invite(Q, proof.sess(Q), proof.h(Q), 'm@kiln.test', 'lead', array[t]);
   perform app_partner_accept(M, inv);
   -- no passkey yet: no store, the store held; a confirm has nothing to use
-  acc := app_access_for(M, proof.sess(M), null, null);
+  acc := proofauth.access(M, proof.sess(M), null, null);
   if jsonb_array_length(acc->'memberships') <> 0 or jsonb_array_length(acc->'partnerHeld') <> 1 then raise exception 'FAIL: a lead with no passkey (%)', acc; end if;
   if (app_partner_pk_state(M, proof.sess(M))->>'passkeys')::int <> 0 then raise exception 'FAIL: state'; end if;
   begin perform app_partner_pk_challenge(M, proof.sess(M), 'confirm', null, ch); raise exception 'FAIL: a confirm with no passkey';
@@ -3730,16 +3751,16 @@ do $$ declare Q uuid := 'aaaaaaaa-0000-0000-0000-000000000090'; M uuid := 'aaaaa
   foreach k in array array['publicKey','credentialId','counter','public_key','credential_id'] loop
     if l->0 ? k then raise exception 'FAIL: the list carries %', k; end if;
   end loop;
-  acc := app_access_for(M, proof.sess(M), null, proof.h(M));
+  acc := proofauth.access(M, proof.sess(M), null, proof.h(M));
   if jsonb_array_length(acc->'memberships') <> 1 or acc->>'partnerConfirmedAt' is null then raise exception 'FAIL: the lead''s store after the check (%)', acc; end if;
   -- the hash counts only in its own place, for its own person and session
-  if jsonb_array_length(app_access_for(M, proof.sess(M), proof.h(M), null)->'memberships') <> 0 or app_access_for(M, proof.sess(M), proof.h(M), null)->>'staffConfirmedAt' is not null then raise exception 'FAIL: a partner hash as a staff hash'; end if;
-  if jsonb_array_length(app_access_for(M, gen_random_uuid(), null, proof.h(M))->'memberships') <> 0 then raise exception 'FAIL: another session'; end if;
-  if exists (select 1 from jsonb_array_elements(app_access_for(Q, proof.sess(Q), null, proof.h(M))->'memberships') e where (e->>'tenantId')::uuid = current_setting('proof.t79')::uuid) then raise exception 'FAIL: another person''s hash'; end if;
-  if jsonb_array_length(app_access_for('aaaaaaaa-0000-0000-0000-000000000033')->'memberships') < 1 then raise exception 'FAIL: a brand owner needs a partner check'; end if;
+  if jsonb_array_length(proofauth.access(M, proof.sess(M), proof.h(M), null)->'memberships') <> 0 or proofauth.access(M, proof.sess(M), proof.h(M), null)->>'staffConfirmedAt' is not null then raise exception 'FAIL: a partner hash as a staff hash'; end if;
+  if jsonb_array_length(proofauth.access(M, gen_random_uuid(), null, proof.h(M))->'memberships') <> 0 then raise exception 'FAIL: another session'; end if;
+  if exists (select 1 from jsonb_array_elements(proofauth.access(Q, proof.sess(Q), null, proof.h(M))->'memberships') e where (e->>'tenantId')::uuid = current_setting('proof.t79')::uuid) then raise exception 'FAIL: another person''s hash'; end if;
+  if jsonb_array_length(proofauth.access('aaaaaaaa-0000-0000-0000-000000000033')->'memberships') < 1 then raise exception 'FAIL: a brand owner needs a partner check'; end if;
   -- sign-out ends the check
   perform app_partner_pk_signout(proof.h(M));
-  if jsonb_array_length(app_access_for(M, proof.sess(M), null, proof.h(M))->'memberships') <> 0 then raise exception 'FAIL: signed out but in'; end if;
+  if jsonb_array_length(proofauth.access(M, proof.sess(M), null, proof.h(M))->'memberships') <> 0 then raise exception 'FAIL: signed out but in'; end if;
 end $$;
 commit;
 -- another partner's owner, with a fresh check: never Kiln's store, never Kiln's people or their request context
@@ -3974,8 +3995,8 @@ begin
   me := (select member_id from app_my_partner(D));
   if me is null or (select member_role from app_my_partner(D)) <> 'builder' then raise exception 'FAIL: a Builder has no partner record'; end if;
   -- access: the Builder's row is 'builder', in n1 only
-  if (select e->>'role' from jsonb_array_elements(app_access_for(D, proof.sess(D), null, proof.h(D))->'memberships') e where (e->>'tenantId')::uuid = n1) <> 'builder'
-     or exists (select 1 from jsonb_array_elements(app_access_for(D, proof.sess(D), null, proof.h(D))->'memberships') e where (e->>'tenantId')::uuid = n2)
+  if (select e->>'role' from jsonb_array_elements(proofauth.access(D, proof.sess(D), null, proof.h(D))->'memberships') e where (e->>'tenantId')::uuid = n1) <> 'builder'
+     or exists (select 1 from jsonb_array_elements(proofauth.access(D, proof.sess(D), null, proof.h(D))->'memberships') e where (e->>'tenantId')::uuid = n2)
   then raise exception 'FAIL: a Builder''s access'; end if;
   -- clients: assigned only, no owner email, invite, plan or terms; has_owner says the stage
   select * into c from app_partner_clients(D, proof.sess(D), proof.h(D)) x;
@@ -4001,12 +4022,12 @@ begin
   exception when sqlstate 'P0001' then if sqlerrm <> 'confirm_first' then raise; end if; end;
   -- Lead and back: the store row follows, every time
   perform app_partner_set_role(G, proof.sess(G), proof.h(G), me, 'lead');
-  if (select e->>'role' from jsonb_array_elements(app_access_for(D, proof.sess(D), null, proof.h(D))->'memberships') e where (e->>'tenantId')::uuid = n1) <> 'partner' then raise exception 'FAIL: Lead row'; end if;
+  if (select e->>'role' from jsonb_array_elements(proofauth.access(D, proof.sess(D), null, proof.h(D))->'memberships') e where (e->>'tenantId')::uuid = n1) <> 'partner' then raise exception 'FAIL: Lead row'; end if;
   perform app_partner_set_role(G, proof.sess(G), proof.h(G), me, 'builder');
-  if (select e->>'role' from jsonb_array_elements(app_access_for(D, proof.sess(D), null, proof.h(D))->'memberships') e where (e->>'tenantId')::uuid = n1) <> 'builder' then raise exception 'FAIL: Builder row'; end if;
+  if (select e->>'role' from jsonb_array_elements(proofauth.access(D, proof.sess(D), null, proof.h(D))->'memberships') e where (e->>'tenantId')::uuid = n1) <> 'builder' then raise exception 'FAIL: Builder row'; end if;
   -- assign n2: the new row is a builder's too
   perform app_partner_assign(G, proof.sess(G), proof.h(G), me, n2, true);
-  if (select e->>'role' from jsonb_array_elements(app_access_for(D, proof.sess(D), null, proof.h(D))->'memberships') e where (e->>'tenantId')::uuid = n2) <> 'builder' then raise exception 'FAIL: assign row'; end if;
+  if (select e->>'role' from jsonb_array_elements(proofauth.access(D, proof.sess(D), null, proof.h(D))->'memberships') e where (e->>'tenantId')::uuid = n2) <> 'builder' then raise exception 'FAIL: assign row'; end if;
   perform app_partner_assign(G, proof.sess(G), proof.h(G), me, n2, false);
   -- a Builder's passkeys are the owner's to manage, as a Lead's
   if app_partner_pk_remove_all(G, proof.sess(G), proof.h(G), me) < 1 then raise exception 'FAIL: the owner could not delete a Builder''s passkeys'; end if;
@@ -4059,7 +4080,7 @@ do $$ declare n int; begin
   begin insert into products (tenant_id, handle, title) values (current_setting('proof.nook1')::uuid, 'b', 'B'); raise exception 'FAIL: a Builder wrote';
   exception when insufficient_privilege then null; end;
   begin update products set title = 'x'; raise exception 'FAIL: a Builder updated'; exception when insufficient_privilege then null; end;
-  begin perform app_access_for(current_setting('proof.nookd')::uuid, null, null, null); raise exception 'FAIL: a Builder ran a definer';
+  begin perform app_access_for_v2(current_setting('proof.nookd')::uuid, gen_random_uuid(), null, null); raise exception 'FAIL: a Builder ran a definer';
   exception when insufficient_privilege then null; end;
 end $$;
 commit;
@@ -6300,20 +6321,20 @@ begin
   select pm.user_id into p from public.partner_members pm where pm.user_id is not null and exists (select 1 from public.app_pm_live(pm.user_id)) limit 1;
   if p is null then raise exception 'FAIL: 88 needs a live partner person'; end if;
   -- Off: nothing changes.
-  if (public.app_access_for(staff, s, null, null)->>'staffConfirmedAt') is not null then raise exception 'FAIL: 88 staff confirmed with the switch off'; end if;
-  if (public.app_access_for(p, s, null, null)->>'partnerConfirmedAt') is not null then raise exception 'FAIL: 88 partner confirmed with the switch off'; end if;
+  if (proofauth.access(staff, s, null, null)->>'staffConfirmedAt') is not null then raise exception 'FAIL: 88 staff confirmed with the switch off'; end if;
+  if (proofauth.access(p, s, null, null)->>'partnerConfirmedAt') is not null then raise exception 'FAIL: 88 partner confirmed with the switch off'; end if;
   begin perform public.app_partner_need(p, s, '', false); raise exception 'FAIL: 88 the workspace let a partner in with the switch off';
   exception when others then if sqlerrm <> 'confirm_first' then raise; end if; end;
   -- On: getting in counts as checked for staff and live partner people only.
   select count(*) into n from public.audit_events where action = 'platform.passkeys_off';
   insert into public.platform_switches (key, until, set_by, reason) values ('passkeys_off', now() + interval '1 hour', 'proof', 'proof');
   if (select count(*) from public.audit_events where action = 'platform.passkeys_off') <> n + 1 then raise exception 'FAIL: 88 turning the switch on left no audit row'; end if;
-  if (public.app_access_for(staff, s, null, null)->>'staffConfirmedAt') is null then raise exception 'FAIL: 88 staff not confirmed with the switch on'; end if;
-  a := public.app_access_for(p, s, null, null);
+  if (proofauth.access(staff, s, null, null)->>'staffConfirmedAt') is null then raise exception 'FAIL: 88 staff not confirmed with the switch on'; end if;
+  a := proofauth.access(p, s, null, null);
   if (a->>'partnerConfirmedAt') is null then raise exception 'FAIL: 88 partner not confirmed with the switch on'; end if;
   if jsonb_array_length(a->'partnerHeld') <> 0 then raise exception 'FAIL: 88 a partner store still held with the switch on'; end if;
   perform public.app_partner_need(p, s, '', true);
-  a := public.app_access_for(outsider, s, null, null);
+  a := proofauth.access(outsider, s, null, null);
   if (a->>'staffConfirmedAt') is not null or (a->>'partnerConfirmedAt') is not null or (a->>'staffRole') is not null
     then raise exception 'FAIL: 88 the switch covered someone who is neither staff nor a partner'; end if;
   begin perform public.app_partner_need(outsider, s, '', false); raise exception 'FAIL: 88 the switch let an outsider through app_partner_need';
@@ -6345,7 +6366,7 @@ begin
     raise exception 'FAIL: 88 a hand-set start stretched the switch';
   exception when check_violation then null; end;
   update public.platform_switches set until = now() - interval '1 second';
-  if (public.app_access_for(staff, s, null, null)->>'staffConfirmedAt') is not null or (public.app_access_for(p, s, null, null)->>'partnerConfirmedAt') is not null
+  if (proofauth.access(staff, s, null, null)->>'staffConfirmedAt') is not null or (proofauth.access(p, s, null, null)->>'partnerConfirmedAt') is not null
     then raise exception 'FAIL: 88 the switch outlived its until'; end if;
   select count(*) into n from public.audit_events where action = 'platform.passkeys_on';
   delete from public.platform_switches;
@@ -7872,11 +7893,11 @@ begin
                   where s.user_id = po and s.passkey_id is null and s.partner_member_id = 'c1070000-0000-0000-0000-0000000000a1' and s.expires_at = t.expires_at) then
     raise exception 'FAIL: 112 the partner row is not tied to the staff row, its membership and its expiry'; end if;
   -- Read as the app reads: the partner check counts; the partner hash never counts as staff.
-  a := app_access_for(po, ss, null, hp);
+  a := proofauth.access(po, ss, null, hp);
   if a->>'partnerConfirmedAt' is null then raise exception 'FAIL: 112 the partner check made from staff does not count'; end if;
-  a := app_access_for(po, ss, hp, null);
+  a := proofauth.access(po, ss, hp, null);
   if a->>'staffConfirmedAt' is not null then raise exception 'FAIL: 112 a partner hash counted as a staff check'; end if;
-  a := app_access_for(po, ss, null, hs);
+  a := proofauth.access(po, ss, null, hs);
   if a->>'partnerConfirmedAt' is not null or app_partner_live_stepup(po, ss, hs) is not null then raise exception 'FAIL: 112 a staff hash counted as the partner hash'; end if;
   if app_partner_live_stepup('a1070000-0000-0000-0000-000000000003', ss, hp) is not null then raise exception 'FAIL: 112 the check counted for another partner''s owner'; end if;
   -- The partner row needs a source, one only.
@@ -7930,7 +7951,7 @@ begin
   if app_partner_live_stepup(po, ss, hp) is not null then raise exception 'FAIL: 112 the check outlived the membership'; end if;
   insert into partner_members (id, partner_id, user_id, email, role, accepted_at) values
     ('c1070000-0000-0000-0000-0000000000a5', 'c1070000-0000-0000-0000-0000000000f2', po, 'po@p107.test', 'lead', now());
-  if app_partner_live_stepup(po, ss, hp) is not null or (app_access_for(po, ss, null, hp))->>'partnerConfirmedAt' is not null then
+  if app_partner_live_stepup(po, ss, hp) is not null or (proofauth.access(po, ss, null, hp))->>'partnerConfirmedAt' is not null then
     raise exception 'FAIL: 112 a check from the old membership counted in the new one'; end if;
 
 end $$;
@@ -8109,7 +8130,7 @@ do $$ declare U uuid := 'a1130000-0000-0000-0000-000000000001'; S uuid := 'a1130
   m := app_access_for_v2(S, ss, null, null);
   if m->>'staffConfirmedAt' is null or jsonb_array_length(m->'memberships') <> 1 then raise exception 'FAIL: 113 passkeys off, a live staff session (%)', m; end if;
   if app_access_for_v2(S, null, null, null) is not null then raise exception 'FAIL: 113 passkeys off, staff with no session answer'; end if;
-  if (app_access_for('a1130000-0000-0000-0000-000000000002')->'memberships'->0->>'supportSessionId') is null then raise exception 'FAIL: 113 the old function changed (expand only)'; end if;
+  if to_regprocedure('public.app_access_for(uuid,uuid,text,text)') is not null then raise exception 'FAIL: 113 app_access_for (0151) outlived its after-live drop (0199)'; end if;
   delete from auth.sessions where id = ss;
   if app_access_for_v2(S, ss, null, null) is not null then raise exception 'FAIL: 113 passkeys off, a signed-out staff session answers'; end if;
   delete from public.platform_switches where key = 'passkeys_off';
@@ -8173,3 +8194,59 @@ end $$;
 rollback;
 
 \echo 'tenancy proof — all checks passed (through § 112, § D1, § 113 and § S0)'
+
+-- § 113b · The sign-in checked on our side, every role (tenancy review 2026-11-29 MED; security LOW1). From the catalog,
+-- not a list: app_access_for_v2 is executable by exactly frata_app and app_session_live by no role but a superuser; every
+-- app_access_for* function calls app_session_live; the old app_access_for is gone (0199, after-live). Then the proof's
+-- own shim (§ 0) is dropped and asserted gone.
+do $$ declare who text[]; f text; begin
+  select array_agg(r.rolname order by r.rolname) into who from pg_roles r
+   where not r.rolsuper and has_function_privilege(r.oid, 'public.app_access_for_v2(uuid,uuid,text,text)', 'execute');
+  if who is distinct from array['frata_app']::text[] then raise exception 'FAIL: 113b app_access_for_v2 is executable by % (wanted frata_app alone)', who; end if;
+  select array_agg(r.rolname order by r.rolname) into who from pg_roles r
+   where not r.rolsuper and has_function_privilege(r.oid, 'public.app_session_live(uuid,uuid)', 'execute');
+  if who is not null then raise exception 'FAIL: 113b app_session_live is executable by %', who; end if;
+  for f in select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'public' and p.proname like 'app\_access\_for%' and pg_get_functiondef(p.oid) !~ 'app_session_live' loop
+    raise exception 'FAIL: 113b % answers without checking the session is live (app_session_live)', f;
+  end loop;
+  if not exists (select 1 from pg_proc where proname = 'app_access_for_v2') then raise exception 'FAIL: 113b no app_access_for_v2'; end if;
+end $$;
+drop schema proofauth cascade;
+do $$ begin
+  if exists (select 1 from pg_namespace where nspname = 'proofauth') then raise exception 'FAIL: 113b the proof shim outlived the proof'; end if;
+end $$;
+\echo 'tenancy proof — all checks passed (through § 113b)'
+
+-- § 113c · Sign-out on a dead session (security review LOW3, drizzle/0200): app_staff_signout_v2 takes only the step-up
+-- cookie's hash. It ends that step-up and every open support visit of its staff member, each with a `support.end` audit
+-- row; an unknown or malformed hash ends nothing. frata_app alone executes it. Undone at the end.
+begin;
+insert into tenants (id, slug, name) values ('f113c000-0000-0000-0000-000000000001', 'proof-113c', 'Proof 113c');
+insert into platform_staff (user_id, email, role) values ('a113c000-0000-0000-0000-000000000001', 'staff@p113c.test', 'support');
+insert into support_sessions (id, tenant_id, staff_user_id, staff_email, reason, expires_at) values
+  ('b113c000-0000-0000-0000-000000000001', 'f113c000-0000-0000-0000-000000000001', 'a113c000-0000-0000-0000-000000000001', 'staff@p113c.test', 'setup_help', now() + interval '1 hour');
+insert into staff_passkeys (id, user_id, credential_id, public_key, name) values
+  ('d113c000-0000-0000-0000-000000000001', 'a113c000-0000-0000-0000-000000000001', 'cred-p113c', 'key-p113c', 'proof');
+insert into staff_stepups (user_id, session_id, passkey_id, token_hash, expires_at) values
+  ('a113c000-0000-0000-0000-000000000001', 'e113c000-0000-0000-0000-000000000001', 'd113c000-0000-0000-0000-000000000001', repeat('c', 64), now() + interval '1 hour');
+set local role frata_app;
+do $$ declare who text[]; begin
+  -- No auth.sessions row at all: the session is dead, and sign-out still ends what the cookie proves.
+  if app_staff_signout_v2(repeat('d', 64)) <> 0 or app_staff_signout_v2('not-a-hash') <> 0 or app_staff_signout_v2(null) <> 0 then raise exception 'FAIL: 113c an unknown hash ended something'; end if;
+  if app_staff_signout_v2(repeat('c', 64)) <> 1 then raise exception 'FAIL: 113c the cookie''s visit did not end'; end if;
+  if app_staff_signout_v2(repeat('c', 64)) <> 0 then raise exception 'FAIL: 113c a spent step-up ended something again'; end if;
+end $$;
+reset role;
+do $$ declare who text[]; begin
+  if exists (select 1 from staff_stepups where token_hash = repeat('c', 64)) then raise exception 'FAIL: 113c the step-up outlived sign-out'; end if;
+  if (select ended_at from support_sessions where id = 'b113c000-0000-0000-0000-000000000001') is null then raise exception 'FAIL: 113c the visit is open'; end if;
+  if not exists (select 1 from audit_events where support_session_id = 'b113c000-0000-0000-0000-000000000001' and action = 'support.end'
+                   and actor_user_id = 'a113c000-0000-0000-0000-000000000001' and actor_kind = 'staff' and detail->>'by' = 'sign-out')
+    then raise exception 'FAIL: 113c no support.end audit row'; end if;
+  select array_agg(r.rolname order by r.rolname) into who from pg_roles r
+   where not r.rolsuper and has_function_privilege(r.oid, 'public.app_staff_signout_v2(text)', 'execute');
+  if who is distinct from array['frata_app']::text[] then raise exception 'FAIL: 113c app_staff_signout_v2 is executable by %', who; end if;
+end $$;
+rollback;
+\echo 'tenancy proof — all checks passed (through § 113c)'

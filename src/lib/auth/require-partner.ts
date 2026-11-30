@@ -13,7 +13,7 @@ import { FRESH_MS } from './require-staff'
 // where requireMember decides as everywhere else.
 //
 // Partner passkeys (T1b; docs/specs/2026-11-15-partner-login.md): a live partner check on this browser session, read in
-// the same app_access_for query every signed-in request runs. Without one the answer is `needs_passkey` with a
+// the same app_access_for_v2 query every signed-in request runs. Without one the answer is `needs_passkey` with a
 // PartnerIdentity — a different type, accepted only by src/lib/db/partner-passkeys.ts — and the workspace layout shows
 // the check in place of any page. A PartnerOk carries the session and the step-up's hash: every app_partner_* definer
 // re-checks them (app_partner_need), so a page or action cannot skip the check by not asking.

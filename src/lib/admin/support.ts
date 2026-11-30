@@ -7,7 +7,7 @@ import { expiresAt, type SupportLength, type SupportReason } from '@/domains/sup
 import { auditStaff } from './audit'
 
 // Support visits (ADR-0007). A staffer has at most one open visit: starting one
-// ends any other. Expiry is enforced by app_access_for on every request.
+// ends any other. Expiry is enforced by app_access_for_v2 on every request.
 
 export async function startSupport(
   staff: StaffOk,
