@@ -32,6 +32,7 @@ Budgets. Each says whether a gate holds it yet:
 | A cold shop page ≤ 12 statements, none repeated | review (loaders are `cache()`d since P3) |
 | No preloaded font (by design, see Fonts below) and `priority` only on the first section's photos | review (P6, P15 fixed) |
 | Console page < 1 s p95; a query < 100 ms at the 10× seed, no seq scan on `orders` | review + EXPLAIN |
+| A page's statements, tenant transactions and Auth-server calls, and an action's: at or under its pin in `scripts/speed-pins.json` (measured at 5,000 orders, 600 products, 60 shops; times are reported, never gated) | `check:speed` (run by `npm run speed`, which needs the e2e stack, so not in `npm run gates`; frata-verify § Speed proof) |
 | **Named exception:** Analytics' window aggregate (one grouped read of a period and the one before) is held to the page's 1 s, not 100 ms (the timings at 10× live in the test's header) | `analytics-speed.int.test.ts` (`SPEED=1`) |
 | **Named exception:** Orders' filter values with counts and saved views' counts (N1c): their own transaction, `jit = off`, an 800 ms ceiling, no count on a timeout; never inside another read | review (speed N1c: 18–212 ms at 150 k) |
 

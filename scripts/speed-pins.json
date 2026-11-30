@@ -1,0 +1,197 @@
+{
+ "note": "Deterministic speed budgets (speed plan 0·6): per page (one warm document request) and per action, the most statements, tenant transactions (BEGINs) and Auth-server calls allowed. Written by `npm run speed -- --write-pins`; judged by `npm run check:speed`. Lower on purpose, never raise to get green.",
+ "measured": {
+  "commit": "110a71df",
+  "date": "2026-11-30",
+  "dataset": {
+   "orders": 5010,
+   "products": 602,
+   "variants": 1804,
+   "tenants": 61
+  }
+ },
+ "pages": {
+  "console/Home": {
+   "stmts": 26,
+   "tx": 4,
+   "auth": 0
+  },
+  "console/Orders": {
+   "stmts": 21,
+   "tx": 6,
+   "auth": 0
+  },
+  "console/Order": {
+   "stmts": 36,
+   "tx": 4,
+   "auth": 0
+  },
+  "console/Products": {
+   "stmts": 20,
+   "tx": 5,
+   "auth": 0
+  },
+  "console/Product": {
+   "stmts": 32,
+   "tx": 4,
+   "auth": 0
+  },
+  "console/Customers": {
+   "stmts": 15,
+   "tx": 4,
+   "auth": 0
+  },
+  "console/Notices": {
+   "stmts": 15,
+   "tx": 4,
+   "auth": 0
+  },
+  "console/Communication": {
+   "stmts": 21,
+   "tx": 5,
+   "auth": 0
+  },
+  "console/Analytics": {
+   "stmts": 29,
+   "tx": 5,
+   "auth": 0
+  },
+  "console/Offers": {
+   "stmts": 22,
+   "tx": 5,
+   "auth": 0
+  },
+  "console/Settings": {
+   "stmts": 19,
+   "tx": 8,
+   "auth": 0
+  },
+  "console/Apps": {
+   "stmts": 23,
+   "tx": 4,
+   "auth": 0
+  },
+  "console/Content": {
+   "stmts": 35,
+   "tx": 6,
+   "auth": 0
+  },
+  "console/Brand": {
+   "stmts": 22,
+   "tx": 4,
+   "auth": 0
+  },
+  "console/Look": {
+   "stmts": 33,
+   "tx": 5,
+   "auth": 0
+  },
+  "console/Look customizer": {
+   "stmts": 24,
+   "tx": 5,
+   "auth": 0
+  },
+  "console/Collections": {
+   "stmts": 20,
+   "tx": 4,
+   "auth": 0
+  },
+  "console/Activity": {
+   "stmts": 16,
+   "tx": 4,
+   "auth": 0
+  },
+  "admin/Today": {
+   "stmts": 18,
+   "tx": 0,
+   "auth": 0
+  },
+  "admin/Merchants": {
+   "stmts": 27,
+   "tx": 0,
+   "auth": 0
+  },
+  "admin/Merchant": {
+   "stmts": 30,
+   "tx": 0,
+   "auth": 0
+  },
+  "admin/Plans": {
+   "stmts": 22,
+   "tx": 0,
+   "auth": 0
+  },
+  "admin/Billing": {
+   "stmts": 19,
+   "tx": 0,
+   "auth": 0
+  },
+  "admin/Activity": {
+   "stmts": 20,
+   "tx": 0,
+   "auth": 0
+  },
+  "admin/Trials": {
+   "stmts": 19,
+   "tx": 0,
+   "auth": 0
+  },
+  "admin/Partners": {
+   "stmts": 24,
+   "tx": 0,
+   "auth": 0
+  },
+  "partner/Clients": {
+   "stmts": 5,
+   "tx": 0,
+   "auth": 0
+  },
+  "partner/Client": {
+   "stmts": 5,
+   "tx": 0,
+   "auth": 0
+  },
+  "partner/Details": {
+   "stmts": 2,
+   "tx": 0,
+   "auth": 0
+  },
+  "partner/Team": {
+   "stmts": 4,
+   "tx": 0,
+   "auth": 0
+  },
+  "partner/Credits": {
+   "stmts": 3,
+   "tx": 0,
+   "auth": 0
+  },
+  "partner/Developer": {
+   "stmts": 3,
+   "tx": 0,
+   "auth": 0
+  }
+ },
+ "actions": {
+  "console: confirm an order": {
+   "stmts": 78,
+   "tx": 9,
+   "auth": 1
+  },
+  "console: a settings save": {
+   "stmts": 56,
+   "tx": 17,
+   "auth": 0
+  },
+  "admin: send a notice to one store": {
+   "stmts": 43,
+   "tx": 0,
+   "auth": 0
+  },
+  "partner: save a client’s billing": {
+   "stmts": 21,
+   "tx": 0,
+   "auth": 0
+  }
+ }
+}
