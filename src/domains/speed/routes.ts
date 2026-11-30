@@ -12,7 +12,7 @@ export const APP_ROUTES = [
   '/admin/ekcode', '/admin/email', '/admin/infrastructure', '/admin/merchants', '/admin/merchants/[id]', '/admin/merchants/[id]/addresses',
   '/admin/merchants/[id]/apps', '/admin/merchants/[id]/modules', '/admin/merchants/[id]/plan', '/admin/merchants/[id]/support',
   '/admin/merchants/new', '/admin/modules', '/admin/names', '/admin/notices', '/admin/offers', '/admin/offers/[tenantId]', '/admin/partners',
-  '/admin/plans', '/admin/plans/[code]', '/admin/rate', '/admin/staff', '/admin/storefront-api', '/admin/themes', '/admin/themes/[key]/[version]',
+  '/admin/plans', '/admin/plans/[code]', '/admin/rate', '/admin/speed', '/admin/staff', '/admin/storefront-api', '/admin/themes', '/admin/themes/[key]/[version]',
   '/admin/trials',
   '/console', '/console/activity', '/console/analytics', '/console/analytics/[source]', '/console/apps', '/console/apps/[app]',
   '/console/apps/communication', '/console/apps/delivery_zones', '/console/apps/ekcode', '/console/apps/gst', '/console/apps/true_profit',
