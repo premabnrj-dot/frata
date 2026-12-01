@@ -11,6 +11,7 @@ import { useToast } from '@/components/ui/toast'
 import type { Status } from '@/domains/catalogue/availability'
 import { addToCollection, bulkDelete, bulkStatus, duplicateProduct, restoreStatus, type BulkDelete, type BulkStatus } from '../bulk-actions'
 import { ProductCells } from './product-cells'
+import { settle } from '@/lib/settle'
 
 /** One row as the server worked it out (page.tsx row()): words and numbers only. */
 export type Row = {
@@ -41,11 +42,11 @@ export function ProductTable({ rows, collections }: { rows: Row[]; collections: 
   const ids = rows.filter((r) => picked.has(r.id)).map((r) => r.id)
   const all = ids.length === rows.length
   const toggle = (id: string) => setPicked((s) => { const x = new Set(s); if (x.has(id)) x.delete(id); else x.add(id); return x })
-  const after = () => { setPicked(new Set()); router.refresh() }
+  const after = () => { setPicked(new Set()); settle(router) } // its actions redraw (revalidatePath)
 
   const undoOf = (out: BulkStatus) => out.before.length ? async () => {
     const r = await restoreStatus(out.before)
-    if (r.ok) router.refresh()
+    if (r.ok) settle(router)
     if (!r.ok) return { ok: false, error: r.error }
     return r.refused.length ? { ok: false, error: `${n(r.refused.length, 'product')} couldn’t go back: ${r.refused.slice(0, 3).map((x) => `${x.title} (${x.needs.join(', ')})`).join('; ')}.` } : { ok: true }
   } : undefined
@@ -63,7 +64,7 @@ export function ProductTable({ rows, collections }: { rows: Row[]; collections: 
     const r = await duplicateProduct(ids[0])
     if (!r.ok) return toast.error(r.error)
     after()
-    toast.ok('Duplicated as a draft.', { undo: async () => { const d = await bulkDelete([r.id]); if (d.ok) router.refresh(); return d.ok && d.deleted ? { ok: true } : { ok: false, error: d.ok ? 'The copy has changed. Delete it from the list.' : d.error } } })
+    toast.ok('Duplicated as a draft.', { undo: async () => { const d = await bulkDelete([r.id]); if (d.ok) settle(router); return d.ok && d.deleted ? { ok: true } : { ok: false, error: d.ok ? 'The copy has changed. Delete it from the list.' : d.error } } })
   })
 
   const collect = (c: { id: string; title: string }) => start(async () => {
@@ -77,7 +78,7 @@ export function ProductTable({ rows, collections }: { rows: Row[]; collections: 
     setDialogError(null)
     const r = await bulkDelete(ids)
     if (!r.ok) return setDialogError(r.error)
-    if (r.kept.length) { setAsking({ step: 'kept', out: r }); if (r.deleted) router.refresh(); return }
+    if (r.kept.length) { setAsking({ step: 'kept', out: r }); if (r.deleted) settle(router); return }
     setAsking(null); setTyped(''); after()
     toast.ok(`Deleted ${n(r.deleted, 'product')}.`)
   })

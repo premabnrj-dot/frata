@@ -9,7 +9,9 @@ import { boolean, date, index, integer, pgTable, primaryKey, text, uuid } from '
 //   events (partitioned by IST day, partitions in the ungranted schema `ev`) — frata_app may INSERT, through
 //     ingest_events(); nobody reads it but the fold;
 //   visitor_days, visitor_salts, fold_state — definers only;
-//   the rollups below — frata_app may SELECT its own shop's rows (RLS, tenant first in every key).
+//   the rollups below — frata_app may SELECT its own shop's rows (RLS, tenant first in every key);
+//   speed (0006–0007, raw SQL only, never read through drizzle): perf_events (INSERT through ingest_perf()),
+//     perf_hourly, perf_tenant_daily and perf_fold_state — definers only; staff read them through admin_perf().
 // Each rollup keeps the RAW source inputs (utm, referrer host, click-id flags, creator code), classified on read by
 // sourceOfInputs, never a stored channel (frata-architecture § Attribution). '' means absent: keys cannot be null.
 // A "visit" is a visitor-day (the hash's salt changes every IST day, so visitor-days add across days).

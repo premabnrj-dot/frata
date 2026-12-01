@@ -1,6 +1,6 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
+import { rerender } from '@/lib/rerender'
 import { z } from 'zod'
 import { EDIT_REASONS } from '@/domains/orders/edit'
 import { ROLES } from '@/domains/orders/work'
@@ -91,7 +91,7 @@ export async function saveItemsEdit(orderId: string, input: unknown): Promise<Sa
     if (!v.ok) return { ok: false, error: v.error, ...('total' in v ? { total: v.total } : {}) }
     if (v.soldOut.length || v.backInStock.length) await refreshSoldOut(r.tenantId).catch((e: unknown) => console.error('[order.items_edit] purge', e instanceof Error ? e.name : 'error'))
     drainSoon()
-    revalidatePath('/console', 'layout')
+    rerender()
     return { ok: true, eventId: v.eventId, total: v.total, ...(v.asked ? { asked: v.asked } : {}), ...(v.refund ? { refund: v.refund } : {}) }
   } catch (err) {
     console.error('[order.items_edit]', err instanceof Error ? err.name : 'error')
@@ -111,7 +111,7 @@ export async function undoItemsEdit(eventId: string): Promise<{ ok: true } | { o
     if (!r.ok) return { ok: false, error: r.error }
     if (!r.value.ok) return { ok: false, error: r.value.error }
     if (r.value.soldOut.length || r.value.backInStock.length) await refreshSoldOut(r.tenantId).catch((e: unknown) => console.error('[order.items_undo] purge', e instanceof Error ? e.name : 'error'))
-    revalidatePath('/console', 'layout')
+    rerender()
     return { ok: true }
   } catch (err) {
     console.error('[order.items_undo]', err instanceof Error ? err.name : 'error')
@@ -132,7 +132,7 @@ export async function shipWithoutChange(orderId: string): Promise<{ ok: true } |
     if (!r.ok) return { ok: false, error: r.error }
     if (!r.value.ok) return { ok: false, error: r.value.error }
     if (r.value.backInStock.length) await refreshSoldOut(r.tenantId).catch((e: unknown) => console.error('[order.edit_drop] purge', e instanceof Error ? e.name : 'error'))
-    revalidatePath('/console', 'layout')
+    rerender()
     return { ok: true }
   } catch (err) {
     console.error('[order.edit_drop]', err instanceof Error ? err.name : 'error')
@@ -157,7 +157,7 @@ export async function retryOrderRefund(refundId: string): Promise<{ ok: true } |
     if (!r.ok) return { ok: false, error: r.error }
     if (!r.value.ok) return { ok: false, error: r.value.error }
     drainSoon()
-    revalidatePath('/console', 'layout')
+    rerender()
     return { ok: true }
   } catch (err) {
     console.error('[order.refund_retry]', err instanceof Error ? err.name : 'error')

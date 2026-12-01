@@ -25,8 +25,10 @@ let stackDb = null
 export const useStackDb = (db) => { stackDb = db }
 
 /**
- * A browser context signed in as `who` on the console host (Supabase's cookie, fake auth answers), with its own
- * Supabase session id. Staff passkeys (2026-11-12): a person on platform_staff gets a passkey step-up for this session
+ * A browser context signed in as `who` on the console host (Supabase's cookie), with its own Supabase session, as
+ * GoTrue makes one: the person in auth.users, a real auth.sessions row in the stack's database, and an ES256 token the
+ * fake auth signed with its published key (speed plan 1·3: the app verifies the token locally, then checks that row
+ * itself, so deleting it signs the browser out). Staff passkeys (2026-11-12): a person on platform_staff gets a passkey step-up for this session
  * written straight into the test database — test seeding, never an app switch — so flows about other things open
  * Admin as before. `passkey: false` leaves it out: 75-staff-passkeys drives the real check with a virtual authenticator.
  */
@@ -35,20 +37,32 @@ export async function signedIn(browser, who = 'owner', opts = {}) {
   const ctx = await browser.newContext(ctxOpts)
   const u = USERS[who]
   const sessionId = randomUUID()
-  // JWT-shaped (HS256, so getClaims asks the fake's /user, as it would for a symmetric key); `who` names the person.
-  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
-  const exp = Math.floor(Date.now() / 1000) + 3600
-  const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: u.id, email: u.email, who, role: 'authenticated', aud: 'authenticated', exp, session_id: sessionId })}.sig`
-  const session = { access_token: token, refresh_token: 'r', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: u.id, email: u.email, aud: 'authenticated' } }
+  if (stackDb) {
+    await stackDb`insert into auth.users (id, email, email_confirmed_at) values (${u.id}, ${u.email}, now()) on conflict (id) do nothing`
+    await stackDb`insert into auth.sessions (id, user_id) values (${sessionId}, ${u.id})`
+  }
+  const { token, exp } = await authToken({ sub: u.id, email: u.email, who, session_id: sessionId })
+  const session = { access_token: token, refresh_token: 'r', token_type: 'bearer', expires_in: 3600, expires_at: exp, user: { id: u.id, email: u.email, aud: 'authenticated' } }
   await ctx.addCookies([{ name: 'sb-localhost-auth-token', value: 'base64-' + Buffer.from(JSON.stringify(session)).toString('base64url'), domain: 'localhost', path: '/' }])
   ctx.frrataSession = sessionId
-  // The browser's Supabase session, live (Studio's bind checks auth.sessions: V3b K6, tenancy L2).
-  if (stackDb) await stackDb`insert into auth.sessions (id, user_id) values (${sessionId}, ${u.id})`
+  ctx.frrataCookie = session
   if (passkey && stackDb && (await stackDb`select 1 from platform_staff where user_id = ${u.id}`).length) await seedStaffStepup(ctx, who)
   // Partner passkeys (T1b): a live partner person gets a partner check for this session the same way. A flow that makes
   // the person a partner after signing in calls seedPartnerStepup itself; 80-partner-team drives the real enrolment.
   if (passkey && stackDb && (await stackDb`select 1 from app_pm_live(${u.id}::uuid)`).length) await seedPartnerStepup(ctx, who)
   return ctx
+}
+
+/** An access token the fake auth signs (ES256, its published key) for these claims: `{ token, exp }`. */
+export async function authToken(claims) {
+  const r = await fetch(`http://localhost:${PORTS.auth}/_test/sign`, { method: 'POST', body: JSON.stringify(claims) })
+  if (!r.ok) throw new Error(`fake auth would not sign a token (${r.status})`)
+  return r.json()
+}
+
+/** Requests the fake auth answered, per path, since the last `reset` (the speed plan's "Auth calls per request"). */
+export async function authCalls({ reset = false } = {}) {
+  return (await fetch(`http://localhost:${PORTS.auth}/_test/calls`, { method: reset ? 'POST' : 'GET' })).json()
 }
 
 /** A partner passkey on the person's live membership and a 12-hour check for this context's session (test seeding). */

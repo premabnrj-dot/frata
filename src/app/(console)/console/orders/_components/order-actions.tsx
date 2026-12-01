@@ -13,6 +13,7 @@ import { paise } from '@/domains/money/paise'
 import { formatInr } from '@/lib/format'
 import { cancelOrder, confirmOrder, holdOrder, issueCreditNote, issuePartCreditNote, packOrder, undoOrderAction, unholdOrder } from '../actions'
 import { PartCreditDialog, type PartLine } from './part-credit'
+import { settle } from '@/lib/settle'
 
 // =============================================================================
 // FILE: src/app/(console)/console/orders/_components/order-actions.tsx
@@ -83,8 +84,8 @@ function Actions(p: OrderActionsProps) {
       router.refresh(); return null
     }
     const eventId = r.eventId
-    toast({ text: `${p.number} ${typeof label === 'function' ? label(r) : label}.`, undo: undo && eventId ? async () => { const u = await undoOrderAction(eventId); router.refresh(); return u.ok ? { ok: true } : { ok: false, error: u.error } } : undefined })
-    router.refresh()
+    toast({ text: `${p.number} ${typeof label === 'function' ? label(r) : label}.`, undo: undo && eventId ? async () => { const u = await undoOrderAction(eventId); settle(router); return u.ok ? { ok: true } : { ok: false, error: u.error } } : undefined })
+    settle(router)
     return r
   }
 

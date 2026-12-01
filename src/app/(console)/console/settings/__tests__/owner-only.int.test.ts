@@ -65,7 +65,7 @@ describe.skipIf(!host)('Settings: owner-only after handover (PP1)', () => {
   }
   const save = async (key: string, change: Record<string, string | boolean> = {}, omit: string[] = []) => {
     const f = await form(key, change, omit)
-    return A.saveSection(key, f.values, f.version)
+    return A.saveSection(T, key, f.values, f.version)
   }
   const policy = async () => (await su`select kind, body from shop_policies where tenant_id = ${T} order by kind`)
 
@@ -75,8 +75,8 @@ describe.skipIf(!host)('Settings: owner-only after handover (PP1)', () => {
     expect(await save('policies', { returnDays: '10' })).toMatchObject({ ok: true })
     expect(await save('contact', { grievanceRole: 'Partner' })).toMatchObject({ ok: true })
     expect(await save('invoices', { docSignatory: 'Pia', invoiceSeries: 'AY-' })).toMatchObject({ ok: true })
-    expect(await A.savePolicyText('privacy', 'Our own words.')).toEqual({ ok: true })
-    expect(await A.savePolicyText('privacy', null)).toEqual({ ok: true })
+    expect(await A.savePolicyText(T, 'privacy', 'Our own words.')).toEqual({ ok: true })
+    expect(await A.savePolicyText(T, 'privacy', null)).toEqual({ ok: true })
     const r = await read()
     expect(r).toMatchObject({ legalName: 'Ayuda Crafts LLP', returnDays: 10, grievanceRole: 'Partner', docSignatory: 'Pia', invoiceSeries: 'AY-' })
     // Before handover there is no one to ask.
@@ -96,13 +96,13 @@ describe.skipIf(!host)('Settings: owner-only after handover (PP1)', () => {
     // The refund time alone (S5a·2, security review LOW-4): the same page, refused the same, nothing written.
     expect(await save('policies', { refundTime: '10-14' })).toEqual({ ok: false, locked: true, error: 'Only the owner or a Manager can change this now.' })
     // Every page's words in one save: refused whole.
-    expect(await A.savePolicyPages([{ kind: 'returns', body: 'Mine.' }, { kind: 'terms', body: null }])).toMatchObject({ ok: false, locked: true })
+    expect(await A.savePolicyPages(T, [{ kind: 'returns', body: 'Mine.' }, { kind: 'terms', body: null }])).toMatchObject({ ok: false, locked: true })
     // Even a save that changes nothing on a locked page is refused: the page is the owner's.
     expect((await save('business')).ok).toBe(false)
     await su`insert into shop_policies (tenant_id, kind, body, updated_by) values (${T}, 'terms', 'The owner''s terms.', ${OWNER})`
-    expect(await A.savePolicyText('terms', 'A partner’s terms.')).toEqual({ ok: false, locked: true, error: 'Only the owner or a Manager can change this now.' })
-    expect(await A.savePolicyText('terms', null)).toEqual({ ok: false, locked: true, error: 'Only the owner or a Manager can change this now.' })
-    expect(await A.savePolicyText('shipping', 'New words.')).toMatchObject({ ok: false, locked: true })
+    expect(await A.savePolicyText(T, 'terms', 'A partner’s terms.')).toEqual({ ok: false, locked: true, error: 'Only the owner or a Manager can change this now.' })
+    expect(await A.savePolicyText(T, 'terms', null)).toEqual({ ok: false, locked: true, error: 'Only the owner or a Manager can change this now.' })
+    expect(await A.savePolicyText(T, 'shipping', 'New words.')).toMatchObject({ ok: false, locked: true })
     expect(await policy()).toEqual([{ kind: 'terms', body: 'The owner\'s terms.' }])
     const after = await read()
     expect(after.version).toBe(before.version)
@@ -145,10 +145,10 @@ describe.skipIf(!host)('Settings: owner-only after handover (PP1)', () => {
     expect(await save('business', { legalName: 'Ayuda Crafts Private Limited' })).toMatchObject({ ok: true })
     expect(await save('contact', { grievanceName: 'Ravi Rao' })).toMatchObject({ ok: true })
     expect(await save('invoices', { docSignatory: 'Ravi Rao', invoiceSeries: 'AC/' })).toMatchObject({ ok: true })
-    expect(await A.savePolicyText('terms', 'Revised terms.')).toEqual({ ok: true })
+    expect(await A.savePolicyText(T, 'terms', 'Revised terms.')).toEqual({ ok: true })
     as(ADMIN, 'admin')
     expect(await save('policies', { returnDays: '15' })).toMatchObject({ ok: true })
-    expect(await A.savePolicyText('terms', null)).toEqual({ ok: true })
+    expect(await A.savePolicyText(T, 'terms', null)).toEqual({ ok: true })
     expect(await read()).toMatchObject({ legalName: 'Ayuda Crafts Private Limited', grievanceName: 'Ravi Rao', docSignatory: 'Ravi Rao', invoiceSeries: 'AC/', returnDays: 15 })
     expect(await policy()).toEqual([])
   })
@@ -157,7 +157,7 @@ describe.skipIf(!host)('Settings: owner-only after handover (PP1)', () => {
     const [s] = await su`insert into support_sessions (tenant_id, staff_user_id, staff_email, reason, expires_at) values (${T}, ${randomUUID()}, 'staff@frrata.test', 'fix_problem', now() + interval '30 minutes') returning id`
     as(randomUUID(), 'owner', s!.id as string)
     expect(await save('business', { legalName: 'Support Pvt Ltd' })).toMatchObject({ ok: false, locked: true })
-    expect(await A.savePolicyText('terms', 'Support terms.')).toMatchObject({ ok: false, locked: true })
+    expect(await A.savePolicyText(T, 'terms', 'Support terms.')).toMatchObject({ ok: false, locked: true })
     expect(await save('contact', { grievanceName: 'Support' })).toMatchObject({ ok: false, locked: true, error: 'Only the owner or a Manager can change the grievance officer now.' })
     expect(await save('contact', { supportPhone: '9811111111' })).toMatchObject({ ok: true })
     expect((await A.askOwnerAction('contact')).ok).toBe(false)

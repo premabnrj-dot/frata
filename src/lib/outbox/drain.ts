@@ -5,6 +5,7 @@ import { moduleForKind } from '@/domains/modules/registry'
 import { shopModules } from '@/lib/queries/modules'
 import { errName } from '@/lib/log'
 import { claimDue, deferRow, GiveUp, Later, markDead, markFailed, markSent, type OutboxRow } from './index'
+import { AT_ONCE, laneOf, runLanes } from './lanes'
 import { sendBillAttempt } from '@/lib/billing/debit'
 import { sendDomainAdd, sendDomainRemove } from '@/lib/domains/senders'
 import { sendReviewAsk } from '@/lib/modules/reviews/sender'
@@ -22,7 +23,8 @@ import { E2E_FIXTURES, VERCEL_ENV } from '@/lib/env'
 //
 // The queue is drained right after a change enqueues (`drainSoon`, in after()),
 // and by the cron as the safety net, batch after batch until it is empty or the
-// time is spent — never one batch of 25 a day. Connectors register a sender per
+// time is spent — never one batch of 25 a day. A batch is sent several rows at
+// once, each service under its own cap (./lanes.ts, speed plan 3·6). Connectors register a sender per
 // `kind` here as they are built; until one exists, its rows wait with a clear error.
 // =============================================================================
 
@@ -57,9 +59,14 @@ export const SENDERS: Record<string, (row: OutboxRow) => Promise<void>> = {
   'edit.remind': sendEditReminder,
   'edit.payment': sendEditPaymentCheck,
 }
-const BATCH = 25
+/** Rows claimed at a time (app_outbox_claim caps a claim at 100). A batch is sent AT_ONCE rows together (./lanes.ts). */
+const BATCH = 50
 
-/** Sends due rows until none are left or `deadline` passes. Two drains at once never send a row twice (SKIP LOCKED). */
+/**
+ * Sends due rows until none are left or `deadline` passes. Two drains at once never send a row twice (SKIP LOCKED).
+ * A batch's rows go up to AT_ONCE together, each outside service under its own cap, one shop's ordered rows in turn
+ * (speed plan 3·6). No transaction is open across a send: the claim and each settle are single statements of their own.
+ */
 export async function drainOutbox(deadline: number): Promise<{ claimed: number; sent: number }> {
   let claimed = 0, sent = 0
   // Only production sends (security review H4): a preview build that shares production's database would otherwise
@@ -69,32 +76,37 @@ export async function drainOutbox(deadline: number): Promise<{ claimed: number; 
   const at = new Date().toISOString()
   const accessOf = new Map<string, Promise<Awaited<ReturnType<typeof shopModules>>['access']>>()
   const shopAccess = (tenantId: string) => { if (!accessOf.has(tenantId)) accessOf.set(tenantId, shopModules(tenantId, at).then((m) => m.access)); return accessOf.get(tenantId)! }
+  const sendOne = async (row: OutboxRow) => {
+    // A row whose turn came after the deadline goes back unspent (a Later of a minute), so a slow lane never holds the
+    // drain past its time; its claim counted an attempt that `later` gives back.
+    if (Date.now() >= deadline) { await deferRow(row.id, 1, 'drain_time'); return }
+    const send = SENDERS[row.kind]
+    try {
+      // A module's message goes only while the module is usable for that shop (moduleAccess): Frrata's pause
+      // defers it, an off switch cancels it (architecture review 2026-11-07).
+      const module = moduleForKind(row.kind)
+      if (module) {
+        const decision = outboxDecision((await shopAccess(row.tenantId))[module])
+        if (decision === 'defer') { await deferRow(row.id); return }
+        if (decision === 'drop') { await markDead(row.id, `${module} is off for this store`); return }
+      }
+      if (!send) throw new Error(`no sender for ${row.kind}`)
+      await send(row)
+      await markSent(row.id)
+      sent++
+    } catch (err) {
+      if (err instanceof GiveUp) { await markDead(row.id, err.message); return }
+      if (err instanceof Later) { await deferRow(row.id, err.minutes, err.code); return }
+      // Our own refusals keep their words; a database or sender error only its name and code (S10: a drizzle
+      // error carries its parameters).
+      await markFailed(row.id, err instanceof Error && !('cause' in err) && err.name === 'Error' ? err.message : errName(err))
+    }
+  }
   while (Date.now() < deadline) {
     const rows = await claimDue(BATCH)
     claimed += rows.length
-    for (const row of rows) {
-      const send = SENDERS[row.kind]
-      try {
-        // A module's message goes only while the module is usable for that shop (moduleAccess): Frrata's pause
-        // defers it, an off switch cancels it (architecture review 2026-11-07).
-        const module = moduleForKind(row.kind)
-        if (module) {
-          const decision = outboxDecision((await shopAccess(row.tenantId))[module])
-          if (decision === 'defer') { await deferRow(row.id); continue }
-          if (decision === 'drop') { await markDead(row.id, `${module} is off for this store`); continue }
-        }
-        if (!send) throw new Error(`no sender for ${row.kind}`)
-        await send(row)
-        await markSent(row.id)
-        sent++
-      } catch (err) {
-        if (err instanceof GiveUp) { await markDead(row.id, err.message); continue }
-        if (err instanceof Later) { await deferRow(row.id, err.minutes, err.code); continue }
-        // Our own refusals keep their words; a database or sender error only its name and code (S10: a drizzle
-        // error carries its parameters).
-        await markFailed(row.id, err instanceof Error && !('cause' in err) && err.name === 'Error' ? err.message : errName(err))
-      }
-    }
+    // A settle that fails (the database, not the sender) leaves its row claimed: it is tried again after its back-off.
+    await runLanes(rows, AT_ONCE, laneOf, sendOne, (row, e) => console.error('[outbox] settle', row.kind, errName(e)))
     if (rows.length < BATCH) break
   }
   return { claimed, sent }

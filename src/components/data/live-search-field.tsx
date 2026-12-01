@@ -7,9 +7,10 @@ import { useEffect, useId, useRef, useState, useTransition } from 'react'
 // =============================================================================
 // FILE: src/components/data/live-search-field.tsx — A LIST'S SEARCH THAT ANSWERS AS YOU TYPE (Neel N1c, Products).
 //
-// For a list small enough to render per search (a shop's catalogue, thousands at most): 250 ms after the last key the
-// page is replaced with ?q= (scroll kept, no history entry per key); Enter goes at once; Esc clears. The page stays
-// the one source of rows. Orders, which can hold 150 k, uses its own rows route instead (orders/_components/orders-list.tsx).
+// For a short list that renders per search (the partner's clients): 250 ms after the last key the page is replaced with
+// ?q= (scroll kept, no history entry per key); Enter goes at once; Esc clears. The page stays the one source of rows.
+// Orders (orders/_components/orders-list.tsx) and Products (products/_components/products-live.tsx) ask a rows route
+// instead: no page render per pause (speed plan 1·10).
 // =============================================================================
 
 const DEBOUNCE_MS = 250

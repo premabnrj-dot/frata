@@ -26,3 +26,27 @@ describe('check:actions exact exports', async () => {
     expect(exactExportProblems(FILE, real.replace('export async function checkAddressOpen', 'async function checkAddressOpen')).join('\n')).toMatch(/no longer exports checkAddressOpen/)
   })
 })
+
+// check:actions WHOLE_FORMS (security review 2026-11-30 MED-1): a whole-form save takes `store: string` first and hands it on.
+describe('check:actions whole-form saves name their store', async () => {
+  const { wholeFormProblems, WHOLE_FORMS } = await import('../check-actions.mjs')
+  const FILE = 'src/app/(console)/console/settings/online-payments/actions.ts'
+  const real = readFileSync(FILE, 'utf8')
+
+  it('every listed save passes as it is', () => {
+    for (const file of Object.keys(WHOLE_FORMS)) expect(wholeFormProblems(file, readFileSync(file, 'utf8')), file).toEqual([])
+  })
+  it('a save that no longer takes the store first fails', () => {
+    const planted = real.replace('export async function disconnectRazorpay(store: string)', 'export async function disconnectRazorpay()')
+    expect(planted).not.toBe(real)
+    expect(wholeFormProblems(FILE, planted).join('\n')).toMatch(/disconnectRazorpay must take `store: string` first/)
+  })
+  it('a save that takes the store but never hands it on fails, and a store named only in a comment is not one', () => {
+    const planted = real.replace("{ action: 'payments.disconnect', store }", "{ action: 'payments.disconnect' /* store */ }")
+    expect(planted).not.toBe(real)
+    expect(wholeFormProblems(FILE, planted).join('\n')).toMatch(/disconnectRazorpay takes `store` but never hands it on/)
+  })
+  it('a listed save that is gone is said', () => {
+    expect(wholeFormProblems(FILE, real, ['connectStripe']).join('\n')).toMatch(/connectStripe is gone/)
+  })
+})

@@ -2,10 +2,10 @@
 name: frata-verify
 description: Use before saying a Frata change works - to run the gates, typecheck, tests and production build, run the end-to-end browser flows (npm run e2e), check a mockup, prove tenant isolation on a real Postgres, run the built app locally against that database with storefront and console Host headers, and exercise webhooks and cron with curl.
 metadata:
-  version: 1.14.0
+  version: 1.18.0
   owner: owner
-  verified: 2026-11-23
-  covers: ["scripts/verify/**", "e2e/run.mjs", "e2e/stack.mjs", "scripts/check-mockup.mjs"]
+  verified: 2026-11-30
+  covers: ["scripts/verify/**", "e2e/run.mjs", "e2e/stack.mjs", "e2e/speed/**", "scripts/check-speed.mjs", "scripts/check-mockup.mjs"]
 ---
 
 # Frata verify
@@ -51,11 +51,18 @@ INT_DB_HOST=localhost:54330 INT_DB_NAME=frata_proof npx vitest run src/lib/admin
 `verify:tenancy` applies every `drizzle/*.sql` and runs `scripts/verify/tenancy.sql`. It then recreates
 `<name>_analytics` on the same server (the URL's user must be able to create databases and reach `<server>/postgres`,
 or set `ANALYTICS_ADMIN_URL`), applies `drizzle-analytics/*.sql`, and runs `scripts/verify/analytics-tenancy.sql`. That
-proof has 13 catalog-driven checks: RLS everywhere; exact grants; definers; ingest isolation; top-N within a shop; a
+proof has 20 checks: RLS everywhere; exact grants; definers (frata_admin runs exactly admin_perf); the shop check's shape and a search_path hijack (4b); ingest isolation; top-N within a shop; the fold equal to a rebuild and blind to shops with nothing new (10b); speed rows (ingest_perf, the fold, 24 hours = their day, staff's one read, retention, one store's cap on the shared hour); a
 fold across midnight; retention. The main proof:
 no tenant → no rows; A sees only A; (13 checks, incl. support visits, invites, both roles' reach, no API-role EXECUTE on any app_* function; the setting ends with the transaction; A
 cannot write into B (orders, outbox); host and membership lookups; API roles
-denied; `frata_app` has no BYPASSRLS. Changed a policy? Also break it on purpose
+denied; `frata_app` has no BYPASSRLS; § S0, Admin › Speed's one health definer and its snapshots table (staff only). To
+exercise the statements part of `admin_db_health()` as production has it, load `pg_stat_statements` on a fresh database
+BEFORE `verify:tenancy` (the extension grants its two views to PUBLIC, which the proof refuses for `frata_builder`, so the
+setup revokes that, as Supabase's own grants should be checked to):
+`alter system set shared_preload_libraries = 'pg_stat_statements'`, restart, then in the new database
+`create schema if not exists extensions; create extension pg_stat_statements with schema extensions; revoke all on
+extensions.pg_stat_statements, extensions.pg_stat_statements_info from public;` (run 2026-11-30: both proofs pass).
+Changed a policy? Also break it on purpose
 (e.g. disable RLS on a table) and confirm the proof fails.
 
 ## Studio's agent — never the live API (V3a, 2026-11-23)
@@ -157,6 +164,8 @@ stock taken once), a price change mid-checkout, a double submit. Then
    lines) in the throwaway Postgres: `scripts/verify/seed-10x.sql` into a fresh `frata_speed` database (apply the
    migrations, `alter role frata_app password 'x'`). A page that reads a window of orders also runs its timing test
    there (`SPEED=1 INT_DB_HOST=localhost:54330 npx vitest run analytics-speed --silent=false`) and EXPLAINs its reads.
+   Then `scripts/verify/seed-10x-more.sql` on top (speed plan 0·0): 500 shops, order events, linked customers, outbox,
+   webhooks, credit notes and restocked returns; a read that walks any of them is judged only with it.
 2. `ALTER SYSTEM SET log_statement='all'; select pg_reload_conf();`
 3. Kill the server (`pkill -f next-server`; a pkill on "next start" misses it),
    then clear `.next/cache/fetch-cache` and `.next/server/route-cache`.
@@ -168,6 +177,31 @@ stock taken once), a price change mid-checkout, a double submit. Then
 5. Compare every number with `frata-architecture` § Speed. EXPLAIN ANALYZE each
    query the change adds.
 6. Write the numbers in the commit or the spec.
+7. A change to placement, payment, the pool or the outbox also runs the flash drop: `E2E_PORT_OFFSET=<yours> npm run load
+   -- --no-build` (e2e/README.md § The flash drop): orders a minute, the 503 share, placement p95, pool slots, outbox lag,
+   never an oversell, and X1 holding.
+
+**`npm run speed` — the same proof on the e2e stack, repeatable (speed plan 0·6, 2026-11-30).** It boots the stack on its
+own Postgres (`E2E_PORT_OFFSET` honoured; `--no-build` reuses the build), loads `e2e/fixtures/speed-scale.sql` (Kesar
+Studio at 5,000 orders, 600 products, 60 other shops; no randomness, the same rows every run), turns on `log_statement=all`
+and measures, per main Console, Admin and partner page (one warm document request, three times) and per key action
+(confirm an order, a settings save, an Admin notice, a partner billing save): statements, tenant transactions (BEGINs),
+Auth-server calls (the fake auth's `authCalls()`) and server time; per click, click → first visible change and click →
+content (`[data-page-ready]`, never `[data-loading]`); and the shop at 390 px, 4× CPU, Slow 4G: LCP, add to bag
+(`frrata:add-to-bag`), the checkout tap, pay (`frrata:pay`). It writes `e2e/.out/speed.json` and a table, and
+`e2e/.out/speed-breakdown.json` (per page: `pre` = request → first statement, each transaction by kind
+access | admin | data with its start and ms, `between` = app time, `tail` = last statement → answer; the file Admin ›
+Speed's side panel reads). Flags: `--quick` (pages and actions only), `--only=pages,clicks,actions,shop`,
+`--write-pins`. Needs the machine's own Postgres 16 and `su postgres` (never `E2E_ADMIN_URL`: it reads the server's log
+file), so CI's service container cannot run it yet.
+
+**`check:speed` holds the deterministic numbers.** `scripts/check-speed.mjs` compares each page's and action's statements,
+transactions and Auth calls with `scripts/speed-pins.json` and fails on any above its pin, any measured row without a pin
+and any pinned row not measured. Times are reported, never gated. It is not in `npm run gates` (it needs the stack):
+`npm run speed` runs it at its end (exit 1 on a failure) and `npm run check:speed` re-judges the last
+`e2e/.out/speed.json`. Run `npm run speed` before saying a change that touches a page's reads, an action or sign-in does
+not add statements; lower a pin with `--write-pins` in the commit that lowers the number, never raise one to go green.
+Proven the way every gate is: plant one extra statement in a page and watch it fail.
 
 ## Header and cookie proof — before claiming a security fix
 

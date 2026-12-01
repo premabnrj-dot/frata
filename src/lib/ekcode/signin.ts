@@ -1,5 +1,6 @@
 import 'server-only'
 import { randomUUID } from 'node:crypto'
+import { after } from 'next/server'
 import { cleanMobile } from '@/domains/checkout/mobile'
 import { NOTICE_VERSION } from '@/domains/ekcode-core/notice'
 import { retryOnce } from '@/domains/ekcode-core/flow'
@@ -37,13 +38,21 @@ export async function sendCode(flow: FlowCookie, typed: string, net: string, pow
   const v = await vault.issueCode(handleDigest, phoneKeys(mobile).lookup, codeId, codeKeys(codeId, code).write, narrow, wide, solved)
   if (v.verdict === 'pow') return { ok: false, reason: 'pow', challenge: powChallenge(v.pow_bits, buckets.narrow, handleDigest) }
   if (v.verdict !== 'ok') return { ok: false, reason: v.verdict, ...(v.until ? { until: new Date(v.until).toISOString() } : {}) }
-  // The attempt row is committed (ADR-0008); now the call.
+  // The attempt row is committed (ADR-0008); now the call — after the reply (speed 2·7, M6): the shopper reaches "Enter
+  // the code" at once and the screen's poll (codeArrived) shows when it is delivered or failed. The code and the number
+  // live only in this closure, never in a row (security review M7: no outbox row, no payload anyone reads). The instance
+  // stopped before it sent: the row stays open, and the screen offers Resend, as for a send with no answer.
   const send = () => sendAuthCode(EKCODE_WA_TOKEN, EKCODE_WA_PHONE_NUMBER_ID, `91${mobile}`, EKCODE_WA_AUTH_TEMPLATE, EKCODE_WA_TEMPLATE_LANG, code, 600)
-  let r = await send()
-  if (!r.ok && retryOnce(r.error)) { await new Promise((ok) => setTimeout(ok, 2_000)); r = await send() }
-  if (r.ok) await vault.markSent(codeId, r.wamid)
-  else if (r.error !== null) await vault.markFailed(codeId, r.error)
-  // No answer at all: the outcome is unknown; the row stays open and the screen offers Resend (flow.ts code_pending).
+  const deliver = async () => {
+    try {
+      let r = await send()
+      if (!r.ok && retryOnce(r.error)) { await new Promise((ok) => setTimeout(ok, 2_000)); r = await send() }
+      if (r.ok) await vault.markSent(codeId, r.wamid)
+      else if (r.error !== null) await vault.markFailed(codeId, r.error)
+      // No answer at all: the outcome is unknown; the row stays open and the screen offers Resend (flow.ts code_pending).
+    } catch (e) { console.error('[ekcode] send', e instanceof Error ? e.name : 'error') }
+  }
+  try { after(deliver) } catch { await deliver() } // outside a request (a test, a script): at once, as before
   return { ok: true, cookie: { h: flow.h, c: codeId, m: mobile } }
 }
 

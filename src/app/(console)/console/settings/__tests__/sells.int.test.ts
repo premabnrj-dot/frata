@@ -58,9 +58,9 @@ describe.skipIf(!host)('Settings › Store details: What you sell (C1b·3)', () 
   const as = (userId: string, role: string) => { who = { userId, role } }
   const page = async (change: Record<string, unknown> = {}) => {
     const row = await read()
-    return A.saveSection('store', { ...S.formValues(S.sectionFor('store')!, { ...row, name: 'Sells test' }), ...change } as never, row.version as number)
+    return A.saveSection(T, 'store', { ...S.formValues(S.sectionFor('store')!, { ...row, name: 'Sells test' }), ...change } as never, row.version as number)
   }
-  const sells = async (list: unknown, version?: number) => A.saveSection('store', { sells: list } as never, version ?? ((await read()).version as number), undefined, 'sells')
+  const sells = async (list: unknown, version?: number) => A.saveSection(T, 'store', { sells: list } as never, version ?? ((await read()).version as number), undefined, 'sells')
 
   it('"Save what you sell" writes the list alone: the rest of Store details stays as stored', async () => {
     as(OWNER, 'owner')
@@ -76,8 +76,8 @@ describe.skipIf(!host)('Settings › Store details: What you sell (C1b·3)', () 
   it('refuses what is not the part, a key not in the list and an old version, changing nothing', async () => {
     as(OWNER, 'owner')
     const before = await read()
-    expect(await A.saveSection('store', { sells: ['women'], tagline: '' } as never, before.version as number, undefined, 'sells')).toEqual({ ok: false, error: 'This page is out of date. Reload it.' })
-    expect(await A.saveSection('contact', { sells: ['women'] } as never, before.version as number, undefined, 'sells')).toEqual({ ok: false, error: 'This page is out of date. Reload it.' })
+    expect(await A.saveSection(T, 'store', { sells: ['women'], tagline: '' } as never, before.version as number, undefined, 'sells')).toEqual({ ok: false, error: 'This page is out of date. Reload it.' })
+    expect(await A.saveSection(T, 'contact', { sells: ['women'] } as never, before.version as number, undefined, 'sells')).toEqual({ ok: false, error: 'This page is out of date. Reload it.' })
     expect(await sells(['women', 'toys'])).toEqual({ ok: false, error: 'Fix the marked fields, then save.', errors: { sells: 'Choose from the list.' } })
     expect(await sells('women')).toMatchObject({ ok: false, errors: { sells: 'Choose from the list.' } })
     expect(await sells(['women'], (before.version as number) - 1)).toMatchObject({ ok: false, conflict: true })

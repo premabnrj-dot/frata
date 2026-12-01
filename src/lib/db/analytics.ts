@@ -3,10 +3,11 @@ import { sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import type { IngestBatch } from '@/domains/analytics/event'
-import { ANALYTICS_DATABASE_URL } from '@/lib/env'
+import type { PerfBatch } from '@/domains/speed/report'
+import { ANALYTICS_ADMIN_DATABASE_URL, ANALYTICS_DATABASE_URL } from '@/lib/env'
 import * as schema from './analytics-schema'
-import { attachPool, POOL, poolReleased, releaseOnQuery } from './index'
-import { onePerConnection } from './one-per-connection'
+import { attachPool, drainPool, POOL, poolReleased, STALE_AFTER_MS, STALE_BUSY_MS } from './index'
+import { idleWatch, onePerConnection } from './one-per-connection'
 import { parseDatabaseUrl } from './url'
 
 // =============================================================================
@@ -23,11 +24,20 @@ import { parseDatabaseUrl } from './url'
 const ANALYTICS_POOL = { ...POOL, max: 5, connect_timeout: 2 } as const
 
 let client: ReturnType<typeof drizzle<typeof schema>> | null = null
+let raw: ReturnType<typeof postgres> | null = null
+const idle = idleWatch(STALE_AFTER_MS, STALE_BUSY_MS)
 
 function analyticsDb() {
+  // A pool silent past its idle timeout slept with the instance (src/lib/db/index.ts STALE_AFTER_MS): drained, reopened.
+  if (raw && idle.stale() !== null) {
+    const old = raw
+    client = null; raw = null
+    drainPool(old)
+  }
   if (!client) {
     attachPool()
-    client = drizzle(onePerConnection(postgres(parseDatabaseUrl(ANALYTICS_DATABASE_URL, 'frata_app', 'ANALYTICS_DATABASE_URL'), ANALYTICS_POOL), ANALYTICS_POOL.max), { schema, logger: releaseOnQuery })
+    raw = onePerConnection(postgres(parseDatabaseUrl(ANALYTICS_DATABASE_URL, 'frata_app', 'ANALYTICS_DATABASE_URL'), ANALYTICS_POOL), ANALYTICS_POOL.max, idle)
+    client = drizzle(raw, { schema, logger: { logQuery: () => { idle.touch(); poolReleased() } } })
   }
   return client
 }
@@ -70,5 +80,39 @@ export async function ingestBatch(tenantId: string, visitorInput: string, batch:
   } finally {
     inFlight--
     poolReleased()
+  }
+}
+
+/**
+ * One signed-in speed report in one round trip (speed plan 0·2, 0·4): ingest_perf() sets the shop around its insert and
+ * refuses another, under the perf_events policy. The tenant is the server's own check (requireMember's store, or
+ * NO_SHOP for Admin and partners), never the body's. Shares the beacon's in-flight cap: 'dropped' when behind.
+ */
+export async function ingestPerf(tenantId: string, batch: PerfBatch): Promise<number | 'dropped'> {
+  if (typeof tenantId !== 'string' || !UUID.test(tenantId)) throw new Error('ingestPerf: not a shop id')
+  if (inFlight >= MAX_IN_FLIGHT) return 'dropped'
+  inFlight++
+  try {
+    const rows = await analyticsDb().execute<{ n: number }>(sql`select ingest_perf(${tenantId}::uuid, ${JSON.stringify(batch)}::jsonb) as n`)
+    return Number((rows as unknown as { n: number }[])[0]?.n ?? 0)
+  } finally {
+    inFlight--
+    poolReleased()
+  }
+}
+
+/**
+ * Staff's ONE read of the visits database (speed plan 0·5; tenancy review H3): admin_perf() as frata_admin, who may run
+ * nothing else there (analytics-tenancy.sql § 4). Called only from src/lib/admin/speed.ts (check:tenant). One
+ * connection per call, ended at once (Admin's own rule, src/lib/db/admin.ts). The answer is unchecked JSON: the caller parses it.
+ */
+export async function adminPerf(from: string, to: string, hourly: boolean): Promise<unknown> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) throw new Error('adminPerf: not a day')
+  const db = postgres(parseDatabaseUrl(ANALYTICS_ADMIN_DATABASE_URL, 'frata_admin', 'ANALYTICS_ADMIN_DATABASE_URL'), { ...POOL, max: 1, idle_timeout: 2, connect_timeout: 3 })
+  try {
+    const [row] = await db<{ p: unknown }[]>`select admin_perf(${from}::date, ${to}::date, ${hourly}) as p`
+    return row?.p ?? null
+  } finally {
+    await db.end({ timeout: 2 })
   }
 }

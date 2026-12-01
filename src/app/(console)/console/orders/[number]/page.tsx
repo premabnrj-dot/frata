@@ -18,7 +18,6 @@ import { ANY_MEMBER, requireMember } from '@/lib/auth/require-member'
 import { ModuleSlot } from '@/components/modules/slots'
 import { dateTimeIN, dayMonthIN, momentIN } from '@/lib/format-date'
 import { orderDetail } from '@/lib/queries/order-detail'
-import { orderPrefixFor } from '@/lib/queries/orders'
 import { EmailsCard } from '../_components/emails-card'
 import { EMAIL_NAMES } from '@/domains/email/words'
 import { AddNote, EditContact } from '../_components/contact-and-notes'
@@ -74,12 +73,13 @@ export default async function OrderPage({ params }: { params: Promise<{ number: 
   const raw = (await params).number
   const n = /^\d{1,9}$/.test(raw) ? Number(raw) : NaN
   const now = new Date()
-  const [d, prefix] = await Promise.all([orderDetail(tenantId, n, now, role).catch((err) => { console.error('[order]', err instanceof Error ? err.name : err); return undefined }), orderPrefixFor(tenantId)])
+  // One transaction: the order, everything around it, its risk and the shop's order letters (speed plan 1·7, F13).
+  const d = await orderDetail(tenantId, n, now, role).catch((err) => { console.error('[order]', err instanceof Error ? err.name : err); return undefined })
   if (d === undefined) return <Panel title="We couldn’t load this order">Nothing was changed. Try again in a minute.</Panel>
   // Another shop's order is the same "not found" as one that does not exist.
   if (d === null) return <Panel title="No such order in your store">Check the number, or find it from <a href="/console/orders?tab=all" className="underline">all orders</a>.</Panel>
 
-  const { o, lines, events, notes, facts, offers, shipment, source, emails } = d
+  const { o, lines, events, notes, facts, offers, shipment, source, emails, prefix } = d
   const label = `${prefix}-${o.number}`
   const state = orderState(o, now)
   const method = currentMethod(o)

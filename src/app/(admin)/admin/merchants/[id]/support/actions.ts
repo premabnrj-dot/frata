@@ -3,7 +3,7 @@
 // ⚠️ THE ONE SANCTIONED FORM-SUPPLIED TENANT ID (ADR-0007). The caller is
 // verified staff choosing a merchant on purpose; the id is a UUID that must
 // name an existing store; staff_user_id comes from requireStaff, never the form.
-// The cookie only SELECTS — app_access_for decides whether it is honoured.
+// The cookie only SELECTS — app_access_for_v2 decides whether it is honoured.
 
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'

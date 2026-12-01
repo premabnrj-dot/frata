@@ -10,6 +10,7 @@ import { FieldError, fieldProps, useErrorSummary } from '@/components/ui/field-e
 import { useToast } from '@/components/ui/toast'
 import { addCreatorCode } from '../actions'
 import { FIELD } from '@/components/ui/field'
+import { settle } from '@/lib/settle'
 
 /** The creator's link (the one builder, shopLink); with no address yet, the code alone. */
 const creatorLink = (address: string, code: string) => { try { return shopLink(`https://${address}`, '/', { code }) } catch { return `?code=${code}` } }
@@ -39,7 +40,7 @@ export function OfferCodes({ id, address, creators, canAdd, publicCode }: {
       if (bad) setAttempt((a) => a + 1); else toast.error(r.error)
       return
     }
-    setLabel(''); setCode(''); setErrors({}); toast.ok('Added. Share its link.'); router.refresh()
+    setLabel(''); setCode(''); setErrors({}); toast.ok('Added. Share its link.'); settle(router)
   })
   return (
     <Section title="Codes">

@@ -36,7 +36,8 @@ Part of `frata-architecture` (SKILL.md holds the rules every change obeys: layer
   `updated_by` is a partner member, the store has an owner, no line for that row in the past hour) and words the line
   from the place, never the content. Compare roles through `holds`, never by hand (check:capabilities).
 - **Writes**: only `src/app/(console)/console/content/actions.ts` (`write()`: the shop's limit `contentSave` counted first
-  and given back on a refusal, fail closed; `asMember`; the saver check; a conditional update on `version`; one
+  and given back on a refusal, fail closed; `asMember` with the page's `store` (a save takes it first, check:actions
+  WHOLE_FORMS); the saver check; a conditional update on `version`; one
   `memberAudit` row with field names only). Undo is the saver's own last save, within a minute, re-checked like a save,
   with its own limit bucket. A save purges through `refreshContent` (`throttledPurge`, shared with `refreshSoldOut`: the
   first in a window at once, repeats in one trailing purge); a page or FAQ save purges `pages` only.

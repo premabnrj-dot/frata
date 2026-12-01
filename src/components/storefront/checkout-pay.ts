@@ -1,3 +1,4 @@
+import { preconnect } from 'react-dom'
 import { api, type OrderRef, type Pay } from './shop-client'
 
 // =============================================================================
@@ -7,15 +8,22 @@ import { api, type OrderRef, type Pay } from './shop-client'
 
 declare global { interface Window { Razorpay?: new (o: object) => { open: () => void; on: (e: string, f: (r: unknown) => void) => void } } }
 
+let script: Promise<boolean> | null = null
 function loadRazorpay(): Promise<boolean> {
   if (window.Razorpay) return Promise.resolve(true)
-  return new Promise((res) => {
+  return (script ??= new Promise((res) => {
     const s = document.createElement('script')
     s.src = 'https://checkout.razorpay.com/v1/checkout.js'
-    s.onload = () => res(true); s.onerror = () => res(false)
+    s.async = true
+    s.onload = () => res(true); s.onerror = () => { script = null; s.remove(); res(false) }
     document.head.appendChild(s)
-  })
+  }))
 }
+
+/** Checkout mounted: open the connection to Razorpay, so the script that follows skips DNS and TLS. */
+export function preconnectRazorpay() { preconnect('https://checkout.razorpay.com') }
+/** "Pay online" chosen: fetch the script now (openRazorpay finds it in); a failed fetch is tried again at the real open. */
+export function warmRazorpay() { preconnectRazorpay(); void loadRazorpay() }
 
 export async function openRazorpay(ref: OrderRef, pay: Pay, on: { done: () => void; failed: (text: string) => void }) {
   if (!(await loadRazorpay()) || !window.Razorpay) { on.failed('Online payment could not open. Check your connection, or pay on delivery instead.'); return }
@@ -37,6 +45,8 @@ export async function openRazorpay(ref: OrderRef, pay: Pay, on: { done: () => vo
   })
   rzp.on('payment.failed', () => { void api('/api/shop/orders/pay', { ...ref, failed: true }) })
   rzp.open()
+  performance.mark('frrata:pay:end')
+  try { performance.measure('frrata:pay', 'frrata:pay:start', 'frrata:pay:end') } catch { /* no start */ }
 }
 
 /** Paying for a change to a paid order (OE·2): the same sheet on the shop's key, its reply to /change. Closing it changes nothing. */

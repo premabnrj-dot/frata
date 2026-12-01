@@ -124,9 +124,11 @@ describe('the hourly run', async () => {
     expect(gw.chargeRecurring).not.toHaveBeenCalled()
   })
   it('a renewal whose email went gets its order with Razorpay’s notification; its clock starts then', async () => {
-    const after = new Date('2026-12-01T03:30:00Z')
+    // The order's own moment is the real clock (run.ts: a full notice from now), so the debit sits well past any notice
+    // lead from today: fixed dates here failed once the calendar caught up with them (2026-11-30).
+    const after = new Date(Date.now() + 7 * 86_400_000)
     sys.renewalsNotified.mockResolvedValueOnce([{ id: 'r1', receipt: 'pc_r1', total: 353882, customerId: 'cust_1', tokenId: 'token_1', debitAfter: after }])
-    const r = await runCredits(new Date('2026-11-30T03:00:00Z'), later())
+    const r = await runCredits(new Date(), later())
     expect(gw.createRenewalOrder).toHaveBeenCalledWith({ amount: 353882, receipt: 'pc_r1', token: 'token_1', paymentAfter: after })
     expect(sys.setOrder).toHaveBeenCalledWith('r1', 'order_ren0001', true)
     expect(r.orders).toBe(1)

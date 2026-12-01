@@ -86,7 +86,7 @@ export function DisconnectOnly({ displayPhone }: { displayPhone: string }) {
   const toast = useToast()
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <Button variant="secondary" disabled={pending} onClick={() => start(async () => { const r = await disconnectWhatsAppAction(); if (!r.ok) toast.error(r.error); else router.refresh() })}>Disconnect {displayPhone}</Button>
+      <Button variant="secondary" disabled={pending} onClick={() => start(async () => { const r = await disconnectWhatsAppAction(); if (!r.ok) toast.error(r.error); else settle(router) })}>Disconnect {displayPhone}</Button>
     </div>
   )
 }

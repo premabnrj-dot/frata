@@ -1,6 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { rerender } from '@/lib/rerender'
 import { z } from 'zod'
 import { asMember } from '@/lib/auth/as-member'
 import { asModule, moduleGate } from '@/lib/auth/as-module'
@@ -65,7 +66,7 @@ export async function connectWhatsAppAction(input: unknown): Promise<Result> {
       await audit(tx, { tenantId: auth.membership.tenantId, userId: auth.userId, email: auth.email }, 'messages.connect', n.displayPhone)
     })
     if (!r.ok) return r
-    revalidatePath('/console', 'layout')
+    rerender()
     return { ok: true }
   } catch (err) {
     // The number or account is open on another shop (the partial unique indexes).
@@ -90,7 +91,7 @@ export async function disconnectWhatsAppAction(): Promise<Result> {
       if (closed) await audit(tx, { tenantId: auth.membership.tenantId, userId: auth.userId, email: auth.email }, 'messages.disconnect', closed.displayPhone)
     })
     if (!r.ok) return r
-    revalidatePath('/console', 'layout')
+    rerender()
     return { ok: true }
   } catch (err) {
     console.error('[disconnectWhatsApp]', err instanceof Error ? err.name : 'error')

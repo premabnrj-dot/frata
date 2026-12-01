@@ -165,7 +165,7 @@ describe.skipIf(!host)('saveCheckout', () => {
     expect(await S.decideBrand({ id: newer.id, decision: 'approve' })).toMatchObject({ ok: false, error: expect.stringMatching(/^Already declined by the owner, today, \d/) })
   })
 
-  // S5a·1 (drizzle/0192_checkout_slots.sql): the new columns as frata_app writes them in its own store, and their CHECKs.
+  // S5a·1 (drizzle/0203_checkout_slots.sql): the new columns as frata_app writes them in its own store, and their CHECKs.
   describe('S5a·1: the refund time, the links flag, the order-placed photo, the approved menus', () => {
     const asApp = <R>(work: (tx: postgres.TransactionSql) => Promise<R>) => {
       const app = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} })

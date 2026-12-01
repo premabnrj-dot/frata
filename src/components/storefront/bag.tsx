@@ -12,7 +12,7 @@ import { CloseMark } from './close-mark'
 // when the bag opens first; meanwhile an open drawer says what its lines say first ("Added to your bag", "Pricing your
 // bag…"). A chunk that could not load is tried again at the next open, and the drawer says so as its lines would.
 type Contents = typeof import('./bag-contents').BagContents
-const loadContents = chunk(() => import('./bag-contents').then((m) => m.BagContents))
+const loadContents = chunk(() => import('./bag-contents'))
 const idle = (f: () => void) => {
   if (typeof requestIdleCallback === 'function') { const h = requestIdleCallback(f, { timeout: 2000 }); return () => cancelIdleCallback(h) }
   const h = setTimeout(f, 1); return () => clearTimeout(h)
@@ -33,16 +33,26 @@ export function BagButton({ checkoutHref, shopHref, label = 'Bag', count = ['Bag
   useEffect(() => {
     if (Contents) return
     let live = true
-    const load = () => void loadContents().then((C) => { if (live) setContents({ C }) }, () => { if (live && open) setUnloaded(true) })
+    const load = () => void loadContents().then((m) => { if (live) setContents({ C: m.BagContents }) }, () => { if (live && open) setUnloaded(true) })
     if (open) load()
     const stop = open || window.location.pathname === '/bag' ? undefined : idle(load)
     return () => { live = false; stop?.() }
   }, [open, Contents])
   useEffect(() => {
-    const o = (e: Event) => { setAdded(typeof (e as CustomEvent).detail === 'string' ? (e as CustomEvent<string>).detail : null); setOpen(true) }
+    // The quote starts with the add, not when the drawer's lines mount (its chunk is asked for now if it is not in yet).
+    const o = (e: Event) => { void loadContents().then((m) => m.warmQuote(), () => {}); setAdded(typeof (e as CustomEvent).detail === 'string' ? (e as CustomEvent<string>).detail : null); setOpen(true) }
     window.addEventListener('frata:open-bag', o)
     return () => window.removeEventListener('frata:open-bag', o)
   }, [])
+  // The Checkout button is a full page load: once the bag has a line, the browser fetches that page ahead.
+  const has = items.length > 0
+  useEffect(() => {
+    if (!has) return
+    const l = document.createElement('link')
+    l.rel = 'prefetch'; l.href = checkoutHref
+    document.head.appendChild(l)
+    return () => l.remove()
+  }, [has, checkoutHref])
   useEffect(() => { if (open && !ref.current?.open) ref.current?.showModal(); if (!open) ref.current?.close() }, [open])
   const n = items.reduce((a, i) => a + i.qty, 0)
   return (

@@ -48,9 +48,9 @@ const productKey = (v: unknown) => { if (typeof v !== 'string' || !v) throw new 
 // playable or going purges that one product, never the catalogue.
 // 'pages' (TS1a): a shop's live pages; a page or FAQ save purges it (queries/pages.ts).
 // 'content' (V1 content): the store's bars, menus and Contact line; a content save purges it (queries/content.ts).
-export function shopCached<A extends (string | number)[], R>(name: string, scope: 'shop' | 'settings' | 'look' | 'catalogue' | 'catalogue:product' | 'reviews' | 'reviews:product' | 'videos' | 'pages' | 'content', fn: Loader<A, R>, revalidate = 60): Loader<A, R> {
+export function shopCached<A extends (string | number)[], R>(name: string, scope: 'shop' | 'settings' | 'look' | 'catalogue' | 'catalogue:drafts' | 'catalogue:product' | 'reviews' | 'reviews:product' | 'videos' | 'pages' | 'content', fn: Loader<A, R>, revalidate = 60): Loader<A, R> {
   return cache((tenantId: string, ...a: A) => unstable_cache(() => fn(tenantId, ...a), ['sf', name, tenantId, ...a.map(String)], {
-    tags: [`shop:${tenantId}`, ...(scope === 'catalogue' || scope === 'videos' || scope === 'look' || scope === 'pages' || scope === 'content' || scope === 'settings' ? [`shop:${tenantId}:${scope}`] : scope === 'catalogue:product' ? [`shop:${tenantId}:catalogue`, `shop:${tenantId}:product:${productKey(a[0])}`] : scope === 'reviews' ? [`shop:${tenantId}:reviews`] : scope === 'reviews:product' ? [`shop:${tenantId}:reviews:${productKey(a[0])}`] : [])], revalidate,
+    tags: [`shop:${tenantId}`, ...(scope === 'catalogue' || scope === 'videos' || scope === 'look' || scope === 'pages' || scope === 'content' || scope === 'settings' ? [`shop:${tenantId}:${scope}`] : scope === 'catalogue:drafts' ? [`shop:${tenantId}:catalogue`, `shop:${tenantId}:drafts`] : scope === 'catalogue:product' ? [`shop:${tenantId}:catalogue`, `shop:${tenantId}:product:${productKey(a[0])}`] : scope === 'reviews' ? [`shop:${tenantId}:reviews`] : scope === 'reviews:product' ? [`shop:${tenantId}:reviews:${productKey(a[0])}`] : [])], revalidate,
   })())
 }
 
@@ -340,9 +340,11 @@ export async function previewProduct(tenantId: string, handle: string): Promise<
 }
 // A build key's drafts (G·2; Studio spec § 5, speed 3): the draft catalogue at 600 products takes 200–370 ms uncached, and
 // every Studio session and preview reads it again and again. One raw entry per store (never per key, never one the live
-// tree reads: its own name), kept 15 s and tagged like the shop's catalogue, so every catalogue save purges it at once;
-// expanded per request as the live entry is.
-const draftCatalogueEntry = shopCached('draft-catalogue-v1', 'catalogue', (t) => coreCatalogue(t, true), 15)
+// tree reads: its own name), kept 15 s and tagged like the shop's catalogue plus its own `drafts` tag: a catalogue purge
+// reaches it, and a product save that purges nothing shoppers see (a draft, a cost, F24) still purges `drafts`, so a
+// build key or Studio preview shows the edit at once.
+// Expanded per request as the live entry is.
+const draftCatalogueEntry = shopCached('draft-catalogue-v1', 'catalogue:drafts', (t) => coreCatalogue(t, true), 15)
 export const draftCatalogue = cache(async (tenantId: string): Promise<StoreCatalogue> => expand(await draftCatalogueEntry(tenantId)))
 /** What draftCatalogue caches, uncached (catalogue-size.int.test.ts: its bytes against the cache's 2 MB limit). */
 export const draftCatalogueRaw = (tenantId: string) => coreCatalogue(tenantId, true)

@@ -1,6 +1,5 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
 import { CREDIT_SERIES_FULL, CreditSeriesFull, issueCredit } from '@/lib/orders/credit'
 import { z } from 'zod'
 import { CANCEL_REASONS, ROLES, type OrderAction } from '@/domains/orders/work'
@@ -8,7 +7,9 @@ import { Address, addressErrors } from '@/domains/checkout/address'
 import { risk } from '@/domains/orders/risk'
 import { asMember } from '@/lib/auth/as-member'
 import { requireMember } from '@/lib/auth/require-member'
-import { riskFactsFor } from '@/lib/queries/order-risk'
+import { oncePerCall } from '@/lib/auth/session'
+import { riskFactsWith, riskMedianFor } from '@/lib/queries/order-risk'
+import { rerender } from '@/lib/rerender'
 import type { Tx } from '@/lib/db'
 import * as work from '@/lib/orders/work'
 import * as out from '@/lib/orders/outcomes'
@@ -47,8 +48,8 @@ async function run<T extends object>(action: OrderAction, target: string, detail
     if (!v.ok) return { ok: false, error: v.error, ...(v.by ? { by: { email: v.by.email, at: v.by.at.toISOString() } } : {}) }
     after?.(r.tenantId, v)
     drainSoon() // an order email the action queued (shipped, delivered, cancelled), after the response
-    // The whole console layout: the nav's To confirm count lives there, and layouts do not re-render on soft navigation.
-    revalidatePath('/console', 'layout')
+    // The page again in this reply, from the root layout down: the nav's To confirm pill with it (src/lib/rerender.ts).
+    rerender()
     return v
   } catch (err) {
     if (err instanceof CreditSeriesFull) return { ok: false, error: CREDIT_SERIES_FULL }
@@ -79,13 +80,16 @@ export async function undoMany(eventIds: unknown): Promise<{ ok: true } | { ok: 
   return undoEach(eventIds, (id) => undoOrderAction(id))
 }
 
-/** Each event through its own guarded undo, in one request; the first refusal in its own words. */
+/** Each event through its own guarded undo, in one request and one sign-in check (oncePerCall); the first refusal in
+ *  its own words. */
 async function undoEach(eventIds: unknown, undo: (id: string) => Promise<{ ok: true } | { ok: false; error: string }>): Promise<{ ok: true } | { ok: false; error: string }> {
   const ids = pickIds(eventIds)
   if (!ids.length) return { ok: false, error: 'There is nothing to undo.' }
-  let bad: string | null = null
-  for (const id of ids) { const r = await undo(id); if (!r.ok && !bad) bad = r.error }
-  return bad ? { ok: false, error: bad } : { ok: true }
+  return oncePerCall(async () => {
+    let bad: string | null = null
+    for (const id of ids) { const r = await undo(id); if (!r.ok && !bad) bad = r.error }
+    return bad ? { ok: false as const, error: bad } : { ok: true as const }
+  })
 }
 
 export async function addOrderNote(orderId: string, body: string) {
@@ -149,48 +153,95 @@ export async function cancelOrder(orderId: string, input: unknown) {
 
 export type BulkResult = { ok: true; done: { id: string; eventId: string }[]; skippedHigh: number; failed: { id: string; error: string }[] } | { ok: false; error: string }
 
-/** The selection's ids: uuids only, each once, at most a page. */
-const pickIds = (orderIds: unknown) => [...new Set(Array.isArray(orderIds) ? orderIds : [])].filter((x): x is string => Id.safeParse(x).success).slice(0, 50)
+/** The selection's ids: uuids only, lower case (so they sort as Postgres sorts uuids), each once. */
+const BULK_MAX = 50
+const OVER = `Select at most ${BULK_MAX} orders at a time.`
+const uniqIds = (orderIds: unknown) => [...new Set((Array.isArray(orderIds) ? orderIds : []).filter((x): x is string => Id.safeParse(x).success).map((x) => x.toLowerCase()))]
+/** At most a page (an Undo's events). */
+const pickIds = (orderIds: unknown) => uniqIds(orderIds).slice(0, BULK_MAX)
+
+type Each = (tx: Tx, tenantId: string, actor: work.Actor, orderId: string) => Promise<work.Done>
+type Picked = { go: string[]; skippedHigh: number; missing: string[] }
+/** Which of the selection to work on: `before` reads what a cache holds (outside the transaction, speed rule P4), `choose`
+ *  decides inside it. */
+type Pick<P> = { before: (tenantId: string) => Promise<P>; choose: (tx: Tx, tenantId: string, ids: string[], before: P | undefined) => Promise<Picked> }
 
 /**
- * Confirm a selection (the queue's bulk action). Risk is worked out HERE, on the server, from the orders
- * themselves — a High-risk order is skipped and counted, never confirmed in bulk (spec § 1D·1; a person opens
- * it to decide). Each order goes through confirmOrder: its own compare-and-set, history row and audit row, and
- * its own words when it cannot ("Already confirmed by …").
+ * A selection in ONE request, ONE sign-in check and ONE tenant transaction (speed plan 1·4, F23: 25 orders were 26
+ * access reads and 25 transactions, one after another). Each order still runs its own guarded work (its compare-and-set,
+ * history row, and its own words when it cannot: "Already confirmed by …") inside its own SAVEPOINT, so an order that
+ * fails rolls back alone and the rest still land. Orders are taken in id order, so two overlapping selections lock their
+ * rows (current: for update) in one order and never wait on each other in a cycle; at most BULK_MAX keeps the transaction
+ * far inside the statement budget. A support visit's audit rows are one per order done, as before. The page is drawn
+ * again once, after the commit.
  */
-export async function confirmMany(orderIds: string[]): Promise<BulkResult> {
+async function each<P = undefined>(action: 'confirm' | 'hold' | 'deliver', orderIds: unknown, words: { none: string; failed: string }, fn: Each,
+  pick?: Pick<P>): Promise<BulkResult> {
+  const all = uniqIds(orderIds)
+  // Past BULK_MAX: said back as not done, never dropped without a word (security review 2026-11-30 LOW-2).
+  const ids = all.slice(0, BULK_MAX).sort(), over = all.slice(BULK_MAX).map((id) => ({ id, error: OVER }))
+  if (!ids.length) return { ok: false, error: words.none }
   try {
-    const ids = pickIds(orderIds)
-    if (!ids.length) return { ok: false, error: 'Select the orders to confirm.' }
-    const auth = await requireMember(ROLES.confirm)
-    if (!auth.ok) return { ok: false, error: auth.message }
-    const facts = await riskFactsFor(auth.membership.tenantId, ids)
-    const high = ids.filter((id) => { const f = facts.get(id); return f && risk(f).level === 'high' })
-    const done: { id: string; eventId: string }[] = [], failed: { id: string; error: string }[] = ids.filter((x) => !facts.has(x)).map((id) => ({ id, error: 'Order not found.' }))
-    for (const id of ids.filter((x) => facts.has(x) && !high.includes(x))) {
-      const r = await confirmOrder(id)
-      if (r.ok) done.push({ id, eventId: r.eventId })
-      else { const by = (r as { by?: { email: string | null } }).by; failed.push({ id, error: by ? `${r.error} by ${by.email ?? 'someone'}` : r.error }) }
-    }
-    return { ok: true, done, skippedHigh: high.length, failed }
+    return await oncePerCall(async () => {
+      // A cached read before the transaction, never inside it (P4: on a miss it takes a second connection while the first
+      // is held): the member's store first (asMember asks again below; oncePerCall answers it once).
+      let pre: { t: string; v: P } | null = null
+      if (pick) {
+        const me = await requireMember(ROLES[action])
+        if (!me.ok) return { ok: false as const, error: me.message }
+        pre = { t: me.membership.tenantId, v: await pick.before(me.membership.tenantId) }
+      }
+      const audit = (v: { done: { id: string }[] }) => v.done.map((d) => ({ action: `order.${action}`, target: d.id, detail: {} }))
+      const r = await asMember(ROLES[action], { rows: audit }, async (tx, auth) => {
+        const tenantId = auth.membership.tenantId
+        const actor: work.Actor = { kind: auth.membership.supportSessionId ? 'support' : 'member', userId: auth.userId, email: auth.email ?? '' }
+        const chosen: Picked = pick ? await pick.choose(tx, tenantId, ids, pre?.t === tenantId ? pre.v : undefined) : { go: ids, skippedHigh: 0, missing: [] }
+        const done: { id: string; eventId: string }[] = [], failed: { id: string; error: string }[] = [...chosen.missing.map((id) => ({ id, error: notFound.error })), ...over]
+        for (const id of chosen.go) {
+          // A savepoint each: a refusal writes nothing; an error rolls back this order alone.
+          const v = await tx.transaction((sp) => fn(sp, tenantId, actor, id)).catch((err: unknown): work.Done => {
+            console.error(`[order.${action}Many]`, err instanceof Error ? err.name : 'error')
+            return { ok: false, error: 'We couldn’t save that. Nothing was changed.' }
+          })
+          if (v.ok) done.push({ id, eventId: v.eventId })
+          else failed.push({ id, error: v.by ? `${v.error} by ${v.by.email ?? 'someone'}` : v.error })
+        }
+        return { done, failed, skippedHigh: chosen.skippedHigh }
+      })
+      if (!r.ok) return { ok: false as const, error: r.error }
+      if (r.value.done.length) {
+        drainSoon() // the Delivered emails, after the response
+        rerender()
+      }
+      return { ok: true as const, ...r.value }
+    })
   } catch (err) {
-    console.error('[order.confirmMany]', err instanceof Error ? err.name : 'error')
-    return { ok: false, error: 'We couldn’t confirm those. Nothing more was changed.' }
+    console.error(`[order.${action}Many]`, err instanceof Error ? err.name : 'error')
+    return { ok: false, error: words.failed }
   }
 }
 
-/** Put a selection on hold (the queue's bulk action), each through holdOrder. */
+/**
+ * Confirm a selection (the queue's bulk action). Risk is worked out HERE, on the server, from the orders themselves, in
+ * the same transaction — a High-risk order is skipped and counted, never confirmed in bulk (spec § 1D·1; a person opens
+ * it to decide). The shop's median is its hourly cached figure, read before the transaction (speed rule P4).
+ */
+export async function confirmMany(orderIds: string[]): Promise<BulkResult> {
+  return each('confirm', orderIds, { none: 'Select the orders to confirm.', failed: 'We couldn’t confirm those. Nothing more was changed.' }, (tx, t, a, id) => work.confirm(tx, t, a, id),
+    {
+      before: (tenantId) => riskMedianFor(tenantId),
+      // A median not read (another store, or none cached): the transaction reads its own (riskFactsWith).
+      choose: async (tx, tenantId, ids, median) => {
+        const facts = await riskFactsWith(tx, tenantId, { ids }, new Date(), median)
+        const high = ids.filter((id) => { const f = facts.get(id); return f && risk(f).level === 'high' })
+        return { go: ids.filter((x) => facts.has(x) && !high.includes(x)), skippedHigh: high.length, missing: ids.filter((x) => !facts.has(x)) }
+      },
+    })
+}
+
+/** Put a selection on hold (the queue's bulk action), each order as holdOrder would. */
 export async function holdMany(orderIds: string[]): Promise<BulkResult> {
-  try {
-    const ids = pickIds(orderIds)
-    if (!ids.length) return { ok: false, error: 'Select the orders to hold.' }
-    const done: { id: string; eventId: string }[] = [], failed: { id: string; error: string }[] = []
-    for (const id of ids) { const r = await holdOrder(id); if (r.ok) done.push({ id, eventId: r.eventId }); else failed.push({ id, error: r.error }) }
-    return { ok: true, done, skippedHigh: 0, failed }
-  } catch (err) {
-    console.error('[order.holdMany]', err instanceof Error ? err.name : 'error')
-    return { ok: false, error: 'We couldn’t hold those. Nothing more was changed.' }
-  }
+  return each('hold', orderIds, { none: 'Select the orders to hold.', failed: 'We couldn’t hold those. Nothing more was changed.' }, (tx, t, a, id) => work.hold(tx, t, a, id))
 }
 
 // ── Ship S·0: a parcel's dates by hand (src/lib/orders/outcomes.ts) ──
@@ -225,7 +276,7 @@ export async function undoOutcomeAction(eventId: string): Promise<ActionResult> 
       out.undoOutcome(tx, auth.membership.tenantId, { kind: auth.membership.supportSessionId ? 'support' : 'member', userId: auth.userId, email: auth.email ?? '', role: auth.membership.role }, eventId))
     if (!r.ok) return { ok: false, error: r.error }
     if (!r.value.ok) return { ok: false, error: r.value.error }
-    revalidatePath('/console', 'layout')
+    rerender()
     return r.value
   } catch (err) {
     console.error('[order.undo_outcome]', err instanceof Error ? err.name : 'error')
@@ -237,16 +288,7 @@ export async function undoOutcomeAction(eventId: string): Promise<ActionResult> 
 export async function undoOutcomeMany(eventIds: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
   return undoEach(eventIds, (id) => undoOutcomeAction(id))
 }
-/** Mark a selection delivered (the queue's bulk action, at most 50), each through deliverOrder. */
+/** Mark a selection delivered (the queue's bulk action, at most 50), each order as deliverOrder would. */
 export async function deliverMany(orderIds: string[]): Promise<BulkResult> {
-  try {
-    const ids = pickIds(orderIds)
-    if (!ids.length) return { ok: false, error: 'Select the orders that were delivered.' }
-    const done: { id: string; eventId: string }[] = [], failed: { id: string; error: string }[] = []
-    for (const id of ids) { const r = await deliverOrder(id); if (r.ok) done.push({ id, eventId: r.eventId }); else failed.push({ id, error: r.error }) }
-    return { ok: true, done, skippedHigh: 0, failed }
-  } catch (err) {
-    console.error('[order.deliverMany]', err instanceof Error ? err.name : 'error')
-    return { ok: false, error: 'We couldn’t mark those. Nothing more was changed.' }
-  }
+  return each('deliver', orderIds, { none: 'Select the orders that were delivered.', failed: 'We couldn’t mark those. Nothing more was changed.' }, (tx, t, a, id) => out.markDelivered(tx, { tenantId: t, actor: a, orderId: id }))
 }

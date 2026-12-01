@@ -17,18 +17,17 @@ import type { PolicyLook } from './policies-form'
 import { draftPatch, sectionFor, type Field, type Values } from '@/domains/settings/sections'
 import { saveSection } from '../actions'
 import { ShopLogo } from './shop-logo'
-import { DocLogo } from './doc-logo'
 import { UnratedNotice } from './unrated'
 import type { Unrated } from '@/domains/tax/rates'
 import { Section } from '@/components/layout/section'
 import { announce } from '@/components/shell/announce'
 import type { PinSuggestion } from '@/domains/orders/pin-suggest'
-import { CodPreview } from './cod-preview'
 import { FieldInput } from './field-input'
 import { Badge } from '@/components/ui/badge'
 import { OWNER_ONLY_WORDS, type AskPage } from '@/domains/settings/owner-only'
 import { AskOwner } from './ask-owner'
 import type { Tile } from '@/domains/catalogue/packs'
+import { settle } from '@/lib/settle'
 // Only the Policies section draws the five pages (their templates are the heaviest part of this page): loaded when shown.
 // Store details only: the Pickup PIN code field and its city lookup (O1·5), kept out of every other page's first load.
 const PincodeField = dynamic(() => import('./pincode-field').then((m) => m.PincodeField))
@@ -56,6 +55,11 @@ const PoliciesForm = dynamic(() => import('./policies-form').then((m) => m.Polic
   ),
 })
 const ContactPreview = dynamic(() => import('@/components/shop-preview/policy-preview').then((m) => m.ContactPreview))
+// Pay on delivery's preview only: its script loads when drawn, as the policy previews do (speed 1·5 took this page past
+// its pin by 0.3 kB).
+const CodPreview = dynamic(() => import('./cod-preview').then((m) => m.CodPreview))
+// Invoices and slips only: the paper logo's upload (1.5 kB), its card's height while its script loads.
+const DocLogo = dynamic(() => import('./doc-logo').then((m) => m.DocLogo), { loading: () => <Section flush className="h-[9.5rem]" /> })
 
 /**
  * One settings page: the fields its section defines, ONE explicit save, an
@@ -68,7 +72,7 @@ export function SettingsForm(props: Parameters<typeof SectionForm>[0] & {
 }) {
   const { policyLook = null, ...rest } = props
   if (props.sectionKey === 'policies') {
-    return <PoliciesForm head={props.head} initial={props.initial} version={props.version} facts={props.facts} overrides={props.overrides} lock={props.lock ?? null} policyLook={policyLook} />
+    return <PoliciesForm head={props.head} initial={props.initial} version={props.version} facts={props.facts} overrides={props.overrides} lock={props.lock ?? null} policyLook={policyLook} tenantId={props.tenantId} />
   }
   return <SectionForm {...rest} />
 }
@@ -145,8 +149,8 @@ function SectionForm({ sectionKey, head, initial, version: startVersion, facts, 
 
   function save() {
     start(async () => {
-      const r = await saveSection(section.key, values, version, took ?? undefined)
-      if (r.ok) { setSaved(values); setVersion(r.version); setErrors({}); if (section.key === 'business') setUnratedNow(r.unrated ?? null); setTook(null); toast.ok(section.key === 'invoices' ? 'Saved. New slips and invoices use it. Invoices already issued keep theirs.' : 'Saved. Your store shows it now.'); router.refresh(); return }
+      const r = await saveSection(tenantId, section.key, values, version, took ?? undefined) // the page's store: a mismatch is refused
+      if (r.ok) { setSaved(values); setVersion(r.version); setErrors({}); if (section.key === 'business') setUnratedNow(r.unrated ?? null); setTook(null); toast.ok(section.key === 'invoices' ? 'Saved. New slips and invoices use it. Invoices already issued keep theirs.' : 'Saved. Your store shows it now.'); settle(router); return }
       const fields = r.errors ?? {}
       setErrors(fields)
       if (Object.keys(fields).length) { setAttempt((a) => a + 1); return }

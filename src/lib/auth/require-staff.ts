@@ -9,12 +9,12 @@ import type { StaffRole } from '@/lib/db/schema'
 // FILE: src/lib/auth/require-staff.ts
 //
 // THE FIRST LINE OF EVERY ADMIN PAGE AND ACTION (ADR-0007). Never throws.
-// Staff = a row in platform_staff, read through app_access_for; signing in is
+// Staff = a row in platform_staff, read through app_access_for_v2; signing in is
 // not staff. Every src/lib/admin function takes the StaffOk this returns, so
 // Admin data cannot be read without passing here first.
 //
 // Staff passkeys (owner, 2026-11-12; ADR-0007 amended; docs/specs/2026-11-12-staff-passkeys.md): staff access needs
-// a live passkey step-up on this browser session, read in the same app_access_for query. Without one the answer is
+// a live passkey step-up on this browser session, read in the same app_access_for_v2 query. Without one the answer is
 // `needs_passkey` with a StaffIdentity — a different type, accepted only by the passkey module (src/lib/admin/passkeys).
 // =============================================================================
 

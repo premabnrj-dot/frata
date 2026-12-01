@@ -36,6 +36,41 @@
       "when": 1794419299021,
       "tag": "0004_brin_day",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795969798294,
+      "tag": "0005_tenant_fn_atomic",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795986910744,
+      "tag": "0006_perf",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795987004835,
+      "tag": "0007_perf_admin",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796011785484,
+      "tag": "0008_perf_shop_cap",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796015513958,
+      "tag": "0009_fold_changed_shops",
+      "breakpoints": true
     }
   ]
 }

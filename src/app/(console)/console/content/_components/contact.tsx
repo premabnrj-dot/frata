@@ -11,6 +11,8 @@ import { useToast } from '@/components/ui/toast'
 import { CONTACT_MAX } from '@/domains/content/kinds-facts'
 import { saveContactAction, undoContentAction } from '../actions'
 import { refused } from './refused'
+import { settle } from '@/lib/settle'
+import { drawnStore } from '@/lib/drawn-store'
 
 // =============================================================================
 // Content › Contact line (final mockup § Contact line): the one line above Chat on WhatsApp on the Contact page; the
@@ -25,11 +27,11 @@ export function ContactLine({ id, version, line, details, canSave, lock }: { id:
   const [busy, setBusy] = useState(false)
   const save = async () => {
     setBusy(true); setError(null)
-    const r = await saveContactAction({ version, line: v })
+    const r = await saveContactAction(drawnStore(), { version, line: v })
     setBusy(false)
     if (!r.ok) { if (r.field) setError(r.error); else refused(toast, router.refresh, r.error, () => void save()); return }
-    toast({ text: 'Contact line saved', undo: id ? async () => { const u = await undoContentAction({ id: r.id, version: r.version }); router.refresh(); return u } : undefined })
-    router.refresh()
+    toast({ text: 'Contact line saved', undo: id ? async () => { const u = await undoContentAction({ id: r.id, version: r.version }); settle(router); return u } : undefined })
+    settle(router)
   }
   return (
     <Section ariaLabel="Contact line" action={!canSave && lock ? <Badge>{lock}</Badge> : null}>

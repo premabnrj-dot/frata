@@ -41,7 +41,7 @@ describe('savePolicyText when the counter cannot be read', async () => {
   beforeEach(() => { calls.written = []; calls.purge = []; calls.hasOwner = false; calls.role = 'owner' })
 
   it('refuses in words and writes nothing (failClosed)', async () => {
-    expect(await savePolicyText('returns', 'Ours.')).toEqual({ ok: false, error: 'Too many saves. Try again in a minute. Nothing was changed.' })
+    expect(await savePolicyText('t-1', 'returns', 'Ours.')).toEqual({ ok: false, error: 'Too many saves. Try again in a minute. Nothing was changed.' })
     expect(calls.written).toEqual([])
     expect(calls.purge).toEqual([])
   })

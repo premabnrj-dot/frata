@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
 import { decideBrandAction, undoBrandAction, undoCheckoutAction } from '../brand/actions'
+import { settle } from '@/lib/settle'
 
 /** Approve change and Decline on a partner's waiting brand change (one-address P1, mockup screen 5), in Notices and on
  *  the review card of Brand and Brand › Checkout (four-screens § 4). The answer names the exact proposal shown and its
@@ -28,9 +29,9 @@ export function BrandDecision({ id, kind = 'brand', onDone, className = 'mt-2 fl
     onDone?.()
     if (decision === 'approve' && r.version) {
       const v = r.version
-      toast.ok('Approved. It’s live.', { undo: async () => { const u = await (kind === 'checkout' ? undoCheckoutAction : undoBrandAction)({ version: v }); if (u.ok) router.refresh(); return u.ok ? { ok: true } : { ok: false, error: u.error } } })
+      toast.ok('Approved. It’s live.', { undo: async () => { const u = await (kind === 'checkout' ? undoCheckoutAction : undoBrandAction)({ version: v }); if (u.ok) settle(router); return u.ok ? { ok: true } : { ok: false, error: u.error } } })
     } else toast.ok('Declined. Nothing changed.')
-    router.refresh()
+    settle(router)
   }
   return (
     <div className={className}>

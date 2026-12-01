@@ -23,8 +23,10 @@ import { closedHere, NOT_FOUND } from './released'
 //   'live' — live keys, `k/`. Its routes are cached copies (mode 'isr': revalidate in the route file) that NEVER touch
 //            the request (a header read there is a runtime error, and an echoed Origin or a per-IP answer would be
 //            cached for everyone); CORS is a static `*` without credentials (public data; CORS is not authentication);
-//            Next owns Cache-Control. One exception, search (mode 'dynamic'): it varies by its query, so it reads the
-//            request, is limited per network, and answers `public, s-maxage=60` so repeats are CDN hits by URL.
+//            Cache-Control is explicit (`public, max-age=60, s-maxage=3600, stale-while-revalidate=86400`). One exception,
+//            search (mode 'dynamic'): it varies by its query, so it reads the request, is limited per network, and answers
+//            `public, s-maxage=60` so repeats are CDN hits by URL (no stale window: search is not purged by tag, so 60 s is its
+//            whole promise, as the docs say).
 //   'test' — test keys, `t/`: never cached (`private, no-store`); drafts through the preview loaders; CORS only to the
 //            shop's own website or http://localhost:<port>; limited per key only (G·1: previews share their host's
 //            outbound addresses), failing closed.
@@ -84,6 +86,10 @@ export function apiRequest<P, S extends z.ZodType>(opts: {
     if (test || header || preview) base['Cache-Control'] = 'private, no-store'
     else base['Access-Control-Allow-Origin'] = '*'
     if (!test && !header && !preview && dynamic) base['Cache-Control'] = 'public, s-maxage=60'
+    // Explicit on a 200, never left to Next (speed plan 2·6): a cached copy is a CDN hit for an hour and served stale for a
+    // day while it renews (a purge by tag still ends it at once); a browser keeps it 60 s. Search varies by its query: a
+    // minute, then five stale while one caller renews it. Only an answer carries it, never a refusal.
+    const ok200 = !test && !header && !preview ? (dynamic ? 'public, s-maxage=60' : 'public, max-age=60, s-maxage=3600, stale-while-revalidate=86400') : null
     // The header tree's answer differs by its header; no CORS header of any kind is ever set there (read from a server).
     if (header) base.Vary = KEY_HEADER
     const refuse = (status = 404, body = NOT_FOUND, extra: Record<string, string> = {}) => answer(status, body, { ...base, ...extra })
@@ -155,7 +161,7 @@ export function apiRequest<P, S extends z.ZodType>(opts: {
       if (result === null) return refuse(404, NOT_FOUND, cors)
       const body = JSON.stringify(opts.schema.parse(result))
       if ((!test && !dynamic && !preview) || header) await markKeySeen(ctx) // a build key's "Used today" too (G·2)
-      return answer(200, body, { ...base, ...cors })
+      return answer(200, body, { ...base, ...cors, ...(ok200 ? { 'Cache-Control': ok200 } : {}) })
     } catch (err) {
       console.error('[api]', opts.resource, errName(err), `key=${ctx.keyId}`)
       if (!dynamic) throw new Error('storefront api: read failed') // keep the last good copy (LOW-1)

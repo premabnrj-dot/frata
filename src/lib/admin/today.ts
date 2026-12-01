@@ -2,6 +2,7 @@ import 'server-only'
 import { cache } from 'react'
 import { and, asc, eq, gt, isNotNull, isNull, lt, or, sql } from 'drizzle-orm'
 import { adminDb } from '@/lib/db/admin'
+import { slotWatch, type SlotWatch } from '@/lib/db/one-per-connection'
 import { invites, tenants } from '@/lib/db/schema'
 import { billingAccounts, frrataInvoices, frrataPayments } from '@/lib/db/schema-billing'
 import type { StaffOk } from '@/lib/auth/require-staff'
@@ -20,6 +21,8 @@ import { domainsNeedingFrrata } from './addresses'
 import { apiShops } from './storefront-api'
 import { apiShopState } from '@/domains/storefront-api/admin-view'
 import { istDayKey } from '@/domains/time/day'
+import { breachWords } from '@/domains/admin/speed-words'
+import { speedBreaches } from './speed'
 
 // =============================================================================
 // FILE: src/lib/admin/today.ts — ADMIN › TODAY AND THE NAV COUNTS (Neel N4; plan, reviews folded in). Each source
@@ -95,6 +98,10 @@ const READERS: Record<TodayKind, Reader> = {
       action: `Open ${r.name}`, href: `/admin/storefront-api?id=${r.tenantId}`, since: r.lastRead ? new Date(`${r.lastRead}T00:00:00+05:30`) : r.openedAt,
     }))
   },
+  // Speed plan 0·11: each browser target missed over 28 days (verdict: p75 over good, or under 95 % inside the limit).
+  speed_missed: async (staff, now) => (await speedBreaches(staff, now)).map((b) => ({
+    kind: 'speed_missed' as const, key: `${b.surface}:${b.targetId}`, ...breachWords(b), action: 'Open Speed', href: `/admin/speed?surface=${b.surface}`, since: null,
+  })),
 }
 
 async function passkeys(staff: StaffOk, now: Date, kind: 'partner' | 'staff'): Promise<TodayItem[]> {
@@ -123,27 +130,45 @@ export function todayItems(staff: StaffOk): Promise<Gathered> {
   return (s.p ??= gather(staff))
 }
 
+/** A source's own limit from its first query's connection, and the most any source waits for one. */
+const READ_MS = 1_500, WAIT_MS = 4_000
+
 async function gather(staff: StaffOk): Promise<Gathered> {
   const now = new Date()
   const sources = sourcesFor(staff.role)
   const missed: TodayKind[] = []
-  // One source at a time, each with its own limit (production, 2026-11-15: nine reads at once on Admin's two pooled
-  // connections left one stuck mid-transaction and the page loading for ever). A late or failing source is left out
-  // and named ("Couldn't check"), never waited on: Today always renders. The whole gather stays under ~4 s.
-  const lists: TodayItem[][] = []
-  const until = Date.now() + 4_000
-  for (const s of sources) {
-    const left = until - Date.now()
-    if (left <= 0) { missed.push(s.kind); continue }
+  // Every source at once, each with its own limit (speed plan 1·8: one at a time, up to 14 reads in a row held every
+  // Admin page until the last one answered). The hang of 2026-11-15 (nine reads at once on Admin's two connections, the
+  // page loading for ever) was an answer lost behind another on one connection; Admin's pool now sends one query a
+  // connection at a time (onePerConnection, 2026-11-23), so these wait their turn for its two connections instead.
+  // Every reader here is plain reads, never a transaction (one that waited on its own pool with both connections held
+  // would never finish). A late or failing source is left out and named ("Couldn't check"). Its 1.5 s start when its
+  // first query is granted a connection (slotWatch, src/lib/db/one-per-connection.ts: a read waiting its turn behind
+  // the others is not late, impact review 2026-11-30); one that never gets a connection is cut at 4 s, the old whole.
+  const t0 = Date.now()
+  const lists = await Promise.all(sources.map(async (s): Promise<TodayItem[]> => {
     let timer: ReturnType<typeof setTimeout> | undefined
-    const late = new Promise<'late'>((r) => { timer = setTimeout(() => r('late'), Math.min(1_500, left)) })
+    const w: SlotWatch = { queued: false, grantedAt: null }
+    const late = new Promise<'late'>((r) => {
+      const check = () => {
+        const at = Date.now(), from = w.grantedAt
+        if (from !== null ? at - from >= READ_MS : at - t0 >= WAIT_MS) return r('late')
+        timer = setTimeout(check, from !== null ? from + READ_MS - at : Math.min(100, t0 + WAIT_MS - at))
+      }
+      timer = setTimeout(check, READ_MS)
+    })
     try {
-      const got = await Promise.race([READERS[s.kind](staff, now), late])
-      if (got === 'late') { console.error('[admin today]', s.kind, 'late'); missed.push(s.kind) } else lists.push(got)
+      // `await` inside the run: a query starts when awaited, so its grant is seen by this source's watch.
+      const got = await Promise.race([slotWatch.run(w, async () => await READERS[s.kind](staff, now)), late])
+      if (got !== 'late') return got
+      console.error('[admin today]', s.kind, 'late'); missed.push(s.kind); return []
     } catch (err) {
-      console.error('[admin today]', s.kind, errName(err)); missed.push(s.kind)
+      console.error('[admin today]', s.kind, errName(err)); missed.push(s.kind); return []
     } finally { clearTimeout(timer) }
-  }
+  }))
+  // Named in the sources' order, as before.
+  const at = new Map(sources.map((s, i) => [s.kind, i]))
+  missed.sort((x, y) => (at.get(x) ?? 0) - (at.get(y) ?? 0))
   return { items: orderItems(lists.flat()), missed }
 }
 

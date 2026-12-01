@@ -15,7 +15,7 @@ import { errName } from '@/lib/log'
 // =============================================================================
 // FILE: src/lib/queries/analytics-series.ts — ANALYTICS' CHARTS (Neel N1b·3; speed review 2026-11-15 shapes).
 //
-// Inside analyticsPage's transaction, after the window read, ONE savepoint holds every series, pipelined, under an
+// Inside analyticsPage's transaction, after the window read, ONE savepoint holds every series (they run in turn on its connection), under an
 // 800 ms ceiling: a failure rolls back to it and the chart sections hide, the page stays (savepoints cannot nest under
 // Promise.all on one connection). Counts and Sales only, which every member already sees: no cost here.
 //  (abc) ONE statement at the finest grain, 3-hour IST slot × payment kind × came back, for the SAME orders the Sales

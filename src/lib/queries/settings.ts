@@ -1,6 +1,9 @@
 import 'server-only'
-import { mainHostFor } from './addresses'
-import { and, eq, getTableColumns, gte, sql } from 'drizzle-orm'
+import { mainDomainIn } from './addresses'
+import { mainAddress } from '@/domains/addresses/names'
+import { shopHost } from '@/lib/public-env'
+import { paymentStatus } from '@/lib/payments/keys'
+import { and, count, eq, getTableColumns, gte, sql } from 'drizzle-orm'
 import { members, pincodes, planVersions, shopPolicies, shopSettings, tenantPlans, tenants } from '@/lib/db/schema'
 import { notices } from '@/lib/db/schema-email'
 import { products, productTypes } from '@/lib/db/schema-catalogue'
@@ -15,7 +18,6 @@ import type { ShipCosts } from '@/domains/settings/ship-costs'
 import { seesCosts, type MemberRole } from '@/domains/tenancy/roles'
 import { hsnDigitsFor, type TurnoverBand } from '@/domains/tax/rates'
 import { readyToOpen, setupSteps, type SetupStep } from '@/domains/setup/checklist'
-import { activeProductCount, paymentStatusFor } from './payments'
 import { checkoutDesignWith, shopBrandWith } from './brand'
 
 // The settings row WITHOUT the shop's shipping-cost estimates: a merchant's cost, read only through shipCostsIn by
@@ -25,12 +27,6 @@ const { shipCostDelivery: _d, shipCostReturn: _r, shipCostCod: _c, shipCostsConf
 /** A shop's name, address slug and settings row (costs left out), in one round trip. Null only if the row is missing. */
 export async function shopWithSettings(tenantId: string) {
   return withTenant(tenantId, (tx) => shopWithSettingsIn(tx, tenantId))
-}
-export async function shopWithSettingsIn(tx: Tx, tenantId: string) {
-  const [row] = await tx.select({ name: tenants.name, slug: tenants.slug, settings: settingsColumns })
-    .from(tenants).innerJoin(shopSettings, eq(shopSettings.tenantId, tenants.id))
-    .where(eq(tenants.id, tenantId)).limit(1)
-  return row ?? null
 }
 
 /**
@@ -75,11 +71,20 @@ export async function storeDetailsFacts(tenantId: string): Promise<{ place: { ci
 export async function policyOverrides(tenantId: string): Promise<Record<string, string>> {
   return withTenant(tenantId, (tx) => policyOverridesIn(tx, tenantId))
 }
+
+/** policyOverrides inside the caller's transaction. */
 export async function policyOverridesIn(tx: Tx, tenantId: string): Promise<Record<string, string>> {
   const rows = await tx.select({ kind: shopPolicies.kind, body: shopPolicies.body }).from(shopPolicies).where(eq(shopPolicies.tenantId, tenantId))
   return Object.fromEntries(rows.map((r) => [r.kind, r.body]))
 }
 
+/** The shop's name, slug and settings row (costs left out), inside the caller's transaction. */
+export async function shopWithSettingsIn(tx: Tx, tenantId: string) {
+  const [row] = await tx.select({ name: tenants.name, slug: tenants.slug, settings: settingsColumns })
+    .from(tenants).innerJoin(shopSettings, eq(shopSettings.tenantId, tenants.id))
+    .where(eq(tenants.id, tenantId)).limit(1)
+  return row ?? null
+}
 
 /** `sell`: the first thing the store sells, which paints the setup card's store sketch (store-card.tsx). */
 export type Setup = { name: string; address: string; sell: string | null; open: boolean; steps: SetupStep[]; done: number; ready: boolean; left: SetupStep[] }
@@ -89,11 +94,22 @@ export type Setup = { name: string; address: string; sell: string | null; open: 
  * two copies of its inputs). Null when the shop's row is missing; throws when the read fails.
  */
 export async function setupFor(tenantId: string): Promise<Setup | null> {
-  const [shop, products, pay] = await Promise.all([shopWithSettings(tenantId), activeProductCount(tenantId), paymentStatusFor(tenantId)])
+  return withTenant(tenantId, (tx) => setupIn(tx, tenantId))
+}
+
+/** setupFor inside the caller's transaction (Home's one snapshot, speed plan 1·7: it was three transactions, then a
+ *  fourth for the address). */
+export async function setupIn(tx: Tx, tenantId: string): Promise<Setup | null> {
+  const [shop, [active], pay, domain] = await Promise.all([
+    shopWithSettingsIn(tx, tenantId),
+    tx.select({ n: count() }).from(products).where(and(eq(products.tenantId, tenantId), eq(products.status, 'active'))),
+    paymentStatus(tx, tenantId),
+    mainDomainIn(tx, tenantId),
+  ])
   if (!shop) return null
-  const address = await mainHostFor(tenantId, shop.slug)
+  const address = mainAddress(shopHost(shop.slug), domain)
   const steps = setupSteps({
-    productCount: products,
+    productCount: active?.n ?? 0,
     legalName: shop.settings.legalName, grievanceName: shop.settings.grievanceName, grievanceEmail: shop.settings.grievanceEmail, grievancePhone: shop.settings.grievancePhone,
     codOn: shop.settings.codOn, paymentsConnected: !!pay?.connected && pay.mode === 'live' && !!pay.webhookSeenAt, publishedAt: shop.settings.publishedAt,
   })

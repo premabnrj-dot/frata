@@ -8,8 +8,10 @@ import { enteredAtSql, inTabSql, momentColumns, standingSql, openSql, orderItems
 import { shopSettings, tenants } from '@/lib/db/schema'
 import { orders } from '@/lib/db/schema-orders'
 import { withTenant } from '@/lib/db/tenant'
+import type { Tx } from '@/lib/db'
+import { setupIn, type Setup } from './settings'
 import { queueCountsWith } from './orders'
-import { riskFactsWith } from './order-risk'
+import { riskFactsWith, riskMedianFor } from './order-risk'
 
 // =============================================================================
 // FILE: src/lib/queries/today.ts
@@ -48,9 +50,36 @@ export type TodaySummary = {
 const asDate = (v: unknown) => (v == null ? null : v instanceof Date ? v : new Date(String(v)))
 
 export async function todaySummary(tenantId: string, now: Date): Promise<TodaySummary> {
+  const median = await riskMedianFor(tenantId, now)
+  return withTenant(tenantId, (tx) => todaySummaryIn(tx, tenantId, now, median), { snapshot: true })
+}
+
+/**
+ * Home in ONE snapshot transaction (speed plan 1·7, F8: it was 3 stages and 5 of its own transactions): the setup card's
+ * facts and, once the store is open, Today's summary, in the same read-only view. The risk median is cached and read
+ * first (never inside the transaction). Null setup: the shop's row is missing. A failed summary is null, never zeros:
+ * its own savepoint, so the setup card still draws.
+ */
+export async function homeFor(tenantId: string, now: Date): Promise<{ setup: Setup | null; today: TodaySummary | null }> {
+  const median = await riskMedianFor(tenantId, now)
   return withTenant(tenantId, async (tx) => {
+    const setup = await setupIn(tx, tenantId)
+    if (!setup?.open) return { setup, today: null }
+    const today = await tx.transaction((sp) => todaySummaryIn(sp, tenantId, now, median)).catch((err) => {
+      console.error('[today]', err instanceof Error ? err.name : 'error'); return null
+    })
+    return { setup, today }
+  }, { snapshot: true })
+}
+
+/**
+ * The summary inside the caller's transaction (Home reads it in the same snapshot as its setup card, speed plan 1·7).
+ * `median`: the shop's cached median (riskMedianFor, read before the transaction; undefined reads it here).
+ */
+export async function todaySummaryIn(tx: Tx, tenantId: string, now: Date, median?: number | null): Promise<TodaySummary> {
+  {
     const day = sql<string>`((${orders.placedAt} at time zone 'Asia/Kolkata')::date)::text`
-    // Five reads at once in the one transaction (speed review P8: postgres-js pipelines them; they ran in turn).
+    // Five reads in the one transaction: they take turns on its connection (frata-architecture § Speed) but share one.
     const [counts, [w], five, [p], week] = await Promise.all([queueCountsWith(tx, tenantId, now), tx.select({
       to_pack: sql<string | null>`min(${enteredAtSql(now)}) filter (where ${inTabSql('to_pack', now)})`,
       on_hold: sql<string | null>`min(${enteredAtSql(now)}) filter (where ${inTabSql('on_hold', now)})`,
@@ -71,7 +100,7 @@ export async function todaySummary(tenantId: string, now: Date): Promise<TodaySu
     // the limit is put back by hand. Each of its two statements gets the 2 s, so the worst case is about 4 s.
     const facts = await tx.transaction(async (sp) => {
       await sp.execute(sql.raw(`set local statement_timeout = ${RISK_TIMEOUT_MS}`))
-      const f = await riskFactsWith(sp, tenantId, { tab: 'to_confirm' }, now)
+      const f = await riskFactsWith(sp, tenantId, { tab: 'to_confirm' }, now, median)
       // SET LOCAL outlives RELEASE: put the limit back, so nothing after this inherits it (impact review U·4).
       await sp.execute(sql.raw('set local statement_timeout to default'))
       return f
@@ -96,5 +125,5 @@ export async function todaySummary(tenantId: string, now: Date): Promise<TodaySu
       high: levels ? [...levels.values()].filter((l) => l === 'high').length : null,
       week: week.map((r) => ({ day: r.day, orders: Number(r.orders), value: Number(r.value) })),
     }
-  }, { snapshot: true })
+  }
 }

@@ -12,6 +12,7 @@ import { Menu } from '@/components/ui/menu'
 import { useToast } from '@/components/ui/toast-context'
 import type { QueueTab } from '@/domains/orders/order-state'
 import { removeView, renameView, restoreView, saveView } from '../view-actions'
+import { settle } from '@/lib/settle'
 
 // =============================================================================
 // FILE: src/app/(console)/console/orders/_components/views.tsx — "+ SAVE VIEW" AND A VIEW'S MENU (Neel N1c·2).
@@ -52,7 +53,7 @@ export function SaveView({ tab, query }: { tab: QueueTab; query: string }) {
       {open ? <NameDialog title="Save view" initial="" cta="Save view" open={open} onClose={() => setOpen(false)} onSave={async (name) => {
         const r = await saveView({ name, tab, query })
         if (!r.ok) return r.error
-        toast.ok(`Saved “${r.name}”.`); router.refresh(); return null
+        toast.ok(`Saved “${r.name}”.`); settle(router); return null
       }} /> : null}
     </>
   )

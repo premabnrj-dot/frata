@@ -13,7 +13,7 @@ import type { MemberRole, StaffRole } from '@/lib/db/schema'
 // THE FIRST LINE OF EVERY CONSOLE PAGE AND EVERY SERVER ACTION (from Ekatan's
 // requireAuth). Never throws — callers show or return its message.
 // Signing in is not access: a user with no membership and no live support
-// session sees nothing. The tenant comes from app_access_for; the
+// session sees nothing. The tenant comes from app_access_for_v2; the
 // `frata_tenant` cookie only SELECTS among what it returned (ADR-0007).
 //
 // ⚠️ A LAYOUT'S CHECK DOES NOT PROTECT ITS PAGES. Next renders the layout and

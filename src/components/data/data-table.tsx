@@ -12,9 +12,10 @@ import { Children, cloneElement, isValidElement, type ReactElement, type ReactNo
 
 export type CellSlot = 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'hide' | 'full'
 
-export function DataTable({ children, rows = 'list', label }: { children: ReactNode; rows?: 'list' | 'form'; label?: string }) {
+/** `flush`: inside a Section that already draws the frame (a card with a title), so the table draws none. */
+export function DataTable({ children, rows = 'list', label, flush = false }: { children: ReactNode; rows?: 'list' | 'form'; label?: string; flush?: boolean }) {
   return (
-    <div className="relative overflow-x-auto rounded-lg border border-border bg-card">
+    <div className={flush ? 'relative overflow-x-auto' : 'relative overflow-x-auto rounded-lg border border-border bg-card'}>
       <table data-rows={rows} role="table" aria-label={label} className="w-full text-sm">{children}</table>
     </div>
   )

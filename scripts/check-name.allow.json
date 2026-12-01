@@ -5,6 +5,11 @@
     "why": "a DOM event name inside the app, never shown; renaming it is churn with no reader"
   },
   {
+    "file": "src/lib/perf/reporter.tsx",
+    "text": "frata:navigation-start",
+    "why": "the same DOM event (NavProgress's startNavigation), listened for to time the leave guard's move; never shown"
+  },
+  {
     "file": "src/components/storefront/bag-store.ts",
     "text": "frata.bag.v1",
     "why": "a shopper's saved bag in localStorage: renaming empties every bag"

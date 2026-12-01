@@ -1,6 +1,7 @@
 import 'server-only'
 import { createHash } from 'node:crypto'
-import { sql } from 'drizzle-orm'
+import { sql, type SQL } from 'drizzle-orm'
+import { after } from 'next/server'
 import { db } from './index'
 import { errName } from '@/lib/log'
 
@@ -38,10 +39,22 @@ export const LIMITS = {
   addressOpenNet: { action: 'address_open:net', max: 300, windowSeconds: 600 },
   addressOpenAll: { action: 'address_open:all', max: 3000, windowSeconds: 600 },
   // Checkout (1C). Subjects are "<tenant>:<ip>" or "<tenant>:<phone>" (hashed with the action below). Mobile networks share IPs: generous per IP.
-  quoteIp: { action: 'shop_quote:ip', max: 300, windowSeconds: 600 },
+  // Speed 2·7 (M5; security review M6): a carrier NAT puts many shoppers behind one address, so a network's ceiling is 5×
+  // what one bag gets. Inside it each bag (a token the server issued and signed: src/lib/http/bag-token.ts) has the old
+  // per-network number of its own. The network stays the ceiling: a token is counted only once its network was within,
+  // so a new token per try buys nothing past it; a client that sends no token gets the network's whole ceiling (a known
+  // choice: the phone's limit still holds placements). No /48 bucket for the quote: it writes nothing, so a /48 could be
+  // locked out by a few /64s' failing tries (security review of 2·5, M1). /api/shop/pincode shares the network bucket.
+  quoteIp: { action: 'shop_quote:ip', max: 1500, windowSeconds: 600 },
+  quoteBag: { action: 'shop_quote:bag', max: 300, windowSeconds: 600 },
   // Delivery Zones: the product page's PIN code check, apart from checkout's quote budget (security review L1).
   deliveryIp: { action: 'shop_delivery:ip', max: 120, windowSeconds: 600 },
-  placeOrderIp: { action: 'shop_place:ip', max: 30, windowSeconds: 3600 },
+  // Placing (fail closed), as the quote: a network's ceiling 4× the old 30 an hour for carrier NAT, each bag the old 30, a
+  // /48 600 — counted, and given back on every try that writes no order (so it counts orders, never a /48's failing
+  // tries). The phone's 5 orders an hour (below) still bounds what any one number places.
+  placeOrderIp: { action: 'shop_place:ip', max: 120, windowSeconds: 3600 },
+  placeOrderBag: { action: 'shop_place:bag', max: 30, windowSeconds: 3600 },
+  placeOrderSite: { action: 'shop_place:site', max: 600, windowSeconds: 3600 },
   placeOrderPhone: { action: 'shop_place:phone', max: 5, windowSeconds: 3600 },
   payIp: { action: 'shop_pay:ip', max: 60, windowSeconds: 600 },
   // The order page reads (and re-reads every 8 s while a payment is confirming) in its own bucket, so its polling never
@@ -203,13 +216,21 @@ export const LIMITS = {
   policySave: { action: 'policy_save:shop', max: 10, windowSeconds: 60 },
 } as const satisfies Record<string, Limit>
 
+const keyOf = (limit: Limit, subject: string) => createHash('sha256').update(`${limit.action}:${subject.trim().toLowerCase()}`).digest('hex')
+const windowOf = (limit: Limit, now: Date) => { const ms = limit.windowSeconds * 1000; return new Date(Math.floor(now.getTime() / ms) * ms).toISOString() }
+
+/** Old windows are swept now and then, after the reply, never on a request's own time (speed 2·7, LOW L2). Outside a
+ *  request (a script, a cron's own loop) it simply runs. A failure only leaves old rows for the next sweep. */
+function sweepSometimes() {
+  if (Math.random() >= 0.01) return
+  const sweep = () => db().execute(sql`delete from rate_limits where window_start < now() - interval '1 day'`).then(() => {}, (err: unknown) => console.error('[rate-limit] sweep', errName(err)))
+  try { after(sweep) } catch { void sweep() }
+}
+
 /** Whether `subject` is already past the limit, WITHOUT counting an attempt. `failClosed`: true when the counter cannot be read. */
 export async function overLimit(limit: Limit, subject: string, now = new Date(), failClosed = false): Promise<boolean> {
-  const key = createHash('sha256').update(`${limit.action}:${subject.trim().toLowerCase()}`).digest('hex')
-  const windowMs = limit.windowSeconds * 1000
-  const windowStart = new Date(Math.floor(now.getTime() / windowMs) * windowMs)
   try {
-    const rows = await db().execute<{ n: number }>(sql`select n from rate_limits where key = ${key} and window_start = ${windowStart.toISOString()}::timestamptz`)
+    const rows = await db().execute<{ n: number }>(sql`select n from rate_limits where key = ${keyOf(limit, subject)} and window_start = ${windowOf(limit, now)}::timestamptz`)
     return (rows[0]?.n ?? 0) >= limit.max
   } catch (err) {
     console.error('[overLimit]', limit.action, errName(err))
@@ -220,31 +241,69 @@ export async function overLimit(limit: Limit, subject: string, now = new Date(),
 /** Gives back one attempt counted by `withinLimit` in the same window (a refusal that was not the subject's doing, such
  *  as "busy, try again"). Never below zero; a failure only leaves the count as it was. */
 export async function uncount(limit: Limit, subject: string, now = new Date()): Promise<void> {
-  const key = createHash('sha256').update(`${limit.action}:${subject.trim().toLowerCase()}`).digest('hex')
-  const windowMs = limit.windowSeconds * 1000
-  const windowStart = new Date(Math.floor(now.getTime() / windowMs) * windowMs)
   try {
-    await db().execute(sql`update rate_limits set n = n - 1 where key = ${key} and window_start = ${windowStart.toISOString()}::timestamptz and n > 0`)
+    await db().execute(sql`update rate_limits set n = n - 1 where key = ${keyOf(limit, subject)} and window_start = ${windowOf(limit, now)}::timestamptz and n > 0`)
   } catch (err) {
     console.error('[uncount]', limit.action, errName(err))
   }
 }
 
+/** `uncount` for several buckets in one statement (each given back once, never below zero). */
+export async function uncountAll(counts: Count[], now = new Date()): Promise<void> {
+  if (!counts.length) return
+  try {
+    await db().execute(sql`update rate_limits set n = n - 1 where n > 0 and (key, window_start) in (${sql.join(counts.map((c) => sql`(${keyOf(c.limit, c.subject)}, ${windowOf(c.limit, now)}::timestamptz)`), sql`, `)})`)
+  } catch (err) {
+    console.error('[uncountAll]', counts.map((c) => c.limit.action).join(','), errName(err))
+  }
+}
+
 /** Counts one attempt; true when it is within the limit. `failClosed`: refuse when the counter cannot be read (placing orders). */
 export async function withinLimit(limit: Limit, subject: string, now = new Date(), failClosed = false): Promise<boolean> {
-  const key = createHash('sha256').update(`${limit.action}:${subject.trim().toLowerCase()}`).digest('hex')
-  const windowMs = limit.windowSeconds * 1000
-  const windowStart = new Date(Math.floor(now.getTime() / windowMs) * windowMs)
   try {
     const rows = await db().execute<{ n: number }>(sql`
-      insert into rate_limits (key, window_start, n) values (${key}, ${windowStart.toISOString()}::timestamptz, 1)
+      insert into rate_limits (key, window_start, n) values (${keyOf(limit, subject)}, ${windowOf(limit, now)}::timestamptz, 1)
       on conflict (key, window_start) do update set n = rate_limits.n + 1
       returning n`)
-    // Old windows are swept now and then, not on every call.
-    if (Math.random() < 0.01) await db().execute(sql`delete from rate_limits where window_start < now() - interval '1 day'`)
+    sweepSometimes()
     return (rows[0]?.n ?? 0) <= limit.max
   } catch (err) {
     console.error('[withinLimit]', limit.action, errName(err))
     return !failClosed
+  }
+}
+
+/** One bucket of `withinLimits`: counted only when every bucket at the indexes in `when` (earlier ones) was within. */
+export type Count = { limit: Limit; subject: string; when?: number[] }
+
+/**
+ * Several buckets counted in ONE statement (speed 2·5: placing an order counted four, one round trip after another).
+ * Each bucket is counted exactly as `withinLimit` counts it, and only when the buckets its `when` names were within, so a
+ * try refused by one counts nothing that depends on it, as calls one after another stopping at the first refusal did.
+ * Returns per bucket: true (within), false (over) or null (not counted: a bucket it depends on was over or not counted).
+ * A database error answers every bucket `!failClosed`. No two buckets may share an action and subject.
+ */
+export async function withinLimits(counts: Count[], now = new Date(), failClosed = false): Promise<(boolean | null)[]> {
+  if (!counts.length) return []
+  const keys = counts.map((c) => keyOf(c.limit, c.subject))
+  if (new Set(keys).size !== keys.length) throw new Error('withinLimits: a bucket twice')
+  const cte = (i: number) => sql.raw(`c${i}`)
+  const parts: SQL[] = counts.map((c, i) => {
+    const deps = (c.when ?? []).map((j) => {
+      if (!(j >= 0 && j < i)) throw new Error('withinLimits: `when` names an earlier bucket')
+      return sql`(select n from ${cte(j)}) <= ${counts[j]!.limit.max}`
+    })
+    // Not counted when a bucket it depends on was over: that bucket's n is past its max, or null (not counted itself).
+    return sql`${cte(i)} as (insert into rate_limits (key, window_start, n) select ${keys[i]}, ${windowOf(c.limit, now)}::timestamptz, 1${deps.length ? sql` where ${sql.join(deps, sql` and `)}` : sql``}
+      on conflict (key, window_start) do update set n = rate_limits.n + 1 returning n)`
+  })
+  try {
+    const [row] = await db().execute<Record<string, number | null>>(sql`with ${sql.join(parts, sql`, `)}
+      select ${sql.join(counts.map((_, i) => sql`(select n from ${cte(i)}) as ${sql.raw(`n${i}`)}`), sql`, `)}`)
+    sweepSometimes()
+    return counts.map((c, i) => { const n = row?.[`n${i}`]; return n === null || n === undefined ? null : Number(n) <= c.limit.max })
+  } catch (err) {
+    console.error('[withinLimits]', counts.map((c) => c.limit.action).join(','), errName(err))
+    return counts.map(() => !failClosed)
   }
 }

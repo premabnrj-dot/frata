@@ -2,9 +2,9 @@
 name: frata-gotchas
 description: Use when something in Frata fails in a way that makes no sense - a PDF download that saves as pdf.txt, MODULE_NOT_FOUND in production only, a page that runs behind a layout that refused, npm "Cannot read properties of null (reading 'edgesOut')", "invariant expected layout router to be mounted", a forged session accepted, rows missing or visible across tenants, a migration that drizzle skips, Meta CAPI rejecting a whole batch, a Razorpay signature that never matches, a Tailwind duration class that does nothing, a test that cannot import server-only.
 metadata:
-  version: 1.29.0
+  version: 1.30.0
   owner: owner
-  verified: 2026-11-22
+  verified: 2026-12-01
 ---
 
 # Frata gotchas
@@ -18,7 +18,7 @@ metadata:
 | `npm install` → `Cannot read properties of null (reading 'edgesOut')` | npm 10's arborist crashes on vitest 4's optional peers | `.npmrc` has `legacy-peer-deps=true`; keep it (Vercel reads it too) |
 | "invariant expected layout router to be mounted" | `redirect()` from a layout during render | Redirect in `src/middleware.ts`; a layout renders a `Panel` |
 | A page runs (and errors, or reads data) although its layout refused | Next renders layout and page in parallel; a layout's check guards nothing below it | Every page and action calls `requireMember` itself; it never throws |
-| A forged auth cookie is accepted | `getSession()` trusts the cookie | `getUser()` only (`check:layers`) |
+| A forged auth cookie is accepted | `getSession()` trusts the cookie | `signedInUser()` only: `getClaims()` then the session live in the database (`check:layers`) |
 | A tenant query returns no rows | Not inside `withTenant`, or connected as a role whose policy does not match | Use `src/lib/queries/`; connect as `frata_app` |
 | Rows of another tenant visible | Connected as `postgres` (bypasses RLS) or a table missing its policy | `DATABASE_URL` must log in as `frata_app.<ref>`; `npm run verify:tenancy` |
 | One request sees another merchant's tenant id | A session-level `SET` on a pooled connection | `set_config(…, true)` — transaction-local — only, in `withTenant` |
@@ -26,7 +26,7 @@ metadata:
 | `[db] DATABASE_URL must log in as frata_app` | User part is `postgres.<ref>` or `postgres.frata_app.<ref>` | Exactly `frata_app.<ref>` |
 | Every Admin page: "We could not load this screen"; log `(EAUTHQUERY) unsupported or invalid secret format` | `frata_admin` has no password (only frata_app was set), so Supabase's pooler refuses it | `alter role frata_admin with password '<hex>'`; same value in `ADMIN_DATABASE_URL`; Admin now shows this as a panel (`src/lib/admin/health.ts`) |
 | `prepared statement "…" already exists` | Supabase pooler in transaction mode | `postgres(url, { prepare: false })` (already in `src/lib/db/index.ts`) |
-| An Admin page that sends many reads at once hangs to Vercel's 60 s; Supavisor's log shows its connections idle until the client closed them | postgres.js pipelines parameterless queries on one connection, and Supavisor's transaction mode can lose a pipelined answer | Every pool is wrapped in `onePerConnection` (`src/lib/db/one-per-connection.ts`; `src/lib/db/__tests__/pipeline.int.test.ts`). Not `max_pipeline: 0`: it stops `begin` claiming its connection (UNSAFE_TRANSACTION) |
+| An Admin page that sends many reads at once hangs to Vercel's 60 s; Supavisor's log shows its connections idle until the client closed them | postgres.js pipelines parameterless queries on one connection, and Supavisor's transaction mode can lose a pipelined answer | Every pool is wrapped in `onePerConnection` (`src/lib/db/one-per-connection.ts`; `src/lib/db/__tests__/pipeline.int.test.ts`). Not `max_pipeline: 0`: it stops `begin` claiming its connection (UNSAFE_TRANSACTION). **Inside a transaction is a different case** (Supavisor keeps one server connection for its length): `withTenant` sends `set_config` ahead of the first read only with `DB_PIPELINE_TENANT=on` (default off; `src/lib/db/__tests__/tenant-pipeline.int.test.ts` records the wire both ways on Postgres); turn it on only after a watched check against the real pooler shows no lost answer (docs/setup.md) |
 | drizzle-kit silently skips a migration | Journal `when` not increasing | Fix `drizzle/meta/_journal.json` order |
 | Meta CAPI: every event in a batch rejected | One `event_time` older than 7 days, or in ms | Drop > 7 days before batching; seconds |
 | Razorpay signature never matches | Verified a re-serialised body | Verify `await request.text()` exactly as received |
@@ -67,10 +67,10 @@ metadata:
 | An opacity or transform read in e2e is "wrong" now and then | It read the first frame of a 120–320 ms transition | `waitForFunction` on the value, or open the context with `reducedMotion: 'reduce'` |
 | Every stored Razorpay key stops opening ("not connected") | The key-derivation salt in `src/lib/crypto/secret-box.ts` ('frata') was changed, e.g. by the rename to Frrata | Never rename it; a known-token test pins it, and `check:name` allows it by name |
 | Shoppers' bags, saved checkout forms or shortcut settings vanish | A localStorage key (`frata.bag.v1` and the like) was renamed | Keys are internal: they keep the old spelling (`scripts/check-name.allow.json`) |
-| After a server action the button stays on "Adding…" / "Checking with Razorpay…" for good and the page never shows the change (now and then; the action's POST returned 200 with the new tree; seen on Settings › Web address and Online payments) | Not found (Next 15.5, 2026-11-09). A `router.refresh()` started while the action's response still streams aborts it; without the refresh the action's own update still failed to commit now and then; a `useTransition` around it then never settles | On Settings › Web address: plain `pending` state (no `useTransition`), and after the action has resolved `settle(router)` refreshes now and again 700 ms later, outside any transition (`src/lib/settle.ts`, also Apps' buttons and Messages' Disconnect, and the shell's own refreshes, TenantCheck and ExpiryRefresh, since 2026-11-23, when lighter pages left the support banner up in 4 of 8 ux runs; 2026-11-11: a heavier console shell lost the race 2 runs in 3, the second refresh brought flow 52 to 6 green in 6 on a clean machine). e2e still meets it ~1 step a run there and elsewhere: an open problem, not solved |
+| After a server action the button stays on "Adding…" / "Checking with Razorpay…" for good and the page never shows the change (now and then; the action's POST returned 200 with the new tree; seen on Settings › Web address and Online payments) | Not found (Next 15.5, 2026-11-09). A `router.refresh()` started while the action's response still streams aborts it; without the refresh the action's own update still failed to commit now and then; a `useTransition` around it then never settles | On Settings › Web address: plain `pending` state (no `useTransition`), and after the action has resolved `settle(router)`, outside any transition (`src/lib/settle.ts`; since speed 1·5, 2026-11-30, it refreshes ONCE, 400 ms after the action resolved, and only if the reply's own draw never landed (lane W's lab, 2026-11-30: on Orders 1 confirm in 3 still never drew on its own): `<Drawn>` in AppShell counts each server draw; refreshes no action asked for keep their two, `refreshSettled` in `src/components/shell/drawn.tsx`; also Apps' buttons and Messages' Disconnect, and the shell's own refreshes, TenantCheck and ExpiryRefresh, since 2026-11-23, when lighter pages left the support banner up in 4 of 8 ux runs; 2026-11-11: a heavier console shell lost the race 2 runs in 3, the second refresh brought flow 52 to 6 green in 6 on a clean machine). e2e still meets it ~1 step a run there and elsewhere: an open problem, not solved. 2026-11-30 (e2e triage, 86-neel-order's note): under a `loading.tsx` the order page's own action reply never drew (the `<Drawn>` count stayed put in every logged run) and the refresh after it was lost too in 3 runs of 7 (the note stayed off the page for 40 s; a second refresh 700 ms later, or one at once, was lost the same way); with Orders' two `loading.tsx` removed the reply drew by itself in 8 runs of 8, with only the order's removed 2 of 7 still lost. The boundary is the trigger. **Fixed 2026-11-30: Orders and the order page carry no `loading.tsx`** (a merchant's own note going missing outweighs a skeleton); a page with an action whose reply must draw gets a skeleton only after e2e proves its reply still draws under it |
 | An Admin page still times out after a fix is in production | The tab was opened on the earlier deploy and keeps calling the code it loaded with (runtime logs: the timeouts carry the OLD `dpl_` id, 2026-11-11) | Check the log line's deployment id before reopening a fixed bug; a hard reload moves the tab |
 | A `<Submit>` button stays dimmed with the top bar running | Its action's transition never settled (the Next 15.5 problem above) | `Submit` gives the button back after 15 s and stops the bar when `pending` ends, even on a redirect to the URL already showing |
-| After an action the page shows the OLD state for a while (e.g. "Closed." beside a checklist that still says open) | The action calls `revalidatePath` (which already re-renders the current page in its response) AND the component then calls `router.refresh()`: the two renders race and the stale one can land last | Rely on the action's `revalidatePath`; drop the extra `router.refresh()` (OpenShop, 2026-11-07: an e2e probe showed the DB closed and the UI open). 24 other call sites still do both — fix each when touched |
+| After an action the page shows the OLD state for a while (e.g. "Closed." beside a checklist that still says open) | The action calls `revalidatePath` (which already re-renders the current page in its response) AND the component then calls `router.refresh()`: the two renders race and the stale one can land last | Rely on the action's redraw (`rerender()`, `src/lib/rerender.ts`); in place of `router.refresh()` call `settle(router)`, which refreshes only when that draw never landed (OpenShop, 2026-11-07: an e2e probe showed the DB closed and the UI open). Swept 2026-11-30 (speed 1·5): 71 console call sites; a `router.refresh()` is left only after a refusal, an action that draws nothing, or a flow of many writes (the photo matcher, the store importer); a write that follows no press passes `drawnNow()` |
 | A sender's `row.tenantId` (or any camelCase field) is `undefined`; `withTenant` fails with Postgres 42601 | `db().execute(sql…)` returns rows as Postgres names the columns (`tenant_id`), whatever type it is cast to | Map raw rows explicitly: `claimDue` returns `fromRaw(r)` (`src/lib/outbox/index.ts`; found by e2e 66-video, 2026-11-09 — every outbox sender had it) |
 | `permission denied for table` on an insert the role should be allowed | A column-level grant (`grant insert (a, b, c)`), and drizzle's insert names EVERY column, as `DEFAULT` — Postgres checks those too | Insert with `sql` naming only the granted columns (`startVideo`, `src/lib/queries/videos.ts`) |
 | A muted loop never plays in e2e | The suite's contexts use `reducedMotion: 'reduce'`, and the loop player rightly stays still then | Open that flow's context with `reducedMotion: 'no-preference'` (`e2e/flows/66-video.mjs`) |
@@ -108,6 +108,20 @@ unloads. Real phones do: web-vitals and GA rely on it.
 `visibilitychange`), as `e2e/flows/72-traffic.mjs` does. Check the unload send by hand on a phone, never by turning the
 beacon into per-event requests.
 
+## The first shop page after a quiet spell fails on the database (2026-12-01)
+**Symptom.** A shop home or the marketing home fails once after a quiet spell, often with a dozen errors from one
+request: `write CONNECTION_CLOSED …pooler.supabase.com:6543`, `TypeError: Cannot read properties of null (reading
+'write')`, `terminating connection due to idle-in-transaction timeout` (25P03), mostly under "revalidating cache with
+key". The next request is fine.
+**Why.** Vercel paused the instance with the main pool's sockets still open. Supavisor and Postgres closed them long
+ago (25P03 is the FATAL the server sent while the instance slept, read on waking). postgres-js does not know until it
+writes, so the first queries after waking land on dead connections.
+**Fix.** `db()` (and the visits pool) drains the old pool and opens a fresh one once it has been silent past
+`STALE_AFTER_MS` (idle timeout + 5 s; `STALE_BUSY_MS` 90 s while a slot is held, so live work is never dropped):
+`idleWatch` in `src/lib/db/one-per-connection.ts`, logged `[db] pool silent N s`. Proof: a proxy that freezes the
+sockets (`src/lib/db/__tests__/idle-pool.int.test.ts`) hangs a query without the guard. Do not shorten the busy bar
+under the roles' timeouts (20 s statement, 30 s idle in transaction).
+
 ## Admin pages hang until Vercel's 60 s limit, "sometimes it works" (root cause 2026-11-11)
 **Symptom.** Admin pages (Merchants, Themes, Plans, Partners, Infrastructure) time out with "Task timed out after 60
 seconds" and log nothing else. They come in bursts, across many deployments, and one fresh try may work.
@@ -122,7 +136,9 @@ query lands on a connection as its idle close fires, or on one left open across 
 **Fix.**
 - `src/lib/db/admin.ts` opens one connection per request (React `cache`) and `after()` ends it.
 - `adminHealth` has a 4 s deadline.
-- The main pool's first query of each request (`accessFor`) runs under `withFreshPool`: past 3 s the pool is recycled
-  and the query retried once.
+- The main pool's first query of each request (`accessFor`) runs under `withFreshPool`: 3 s after its query is
+  granted a slot (`slotWatch`), or 15 s still queued, the pool is recycled and the query retried once. The old pool
+  drains for 30 s (never killed: ending it in 1 s destroyed healthy transactions, speed X1 2026-11-29), and an instance
+  recycles at most once every 30 s.
 **Don't.** Don't lengthen `maxDuration` or add retries around whole pages: the query never left, so waiting longer
 doesn't help.

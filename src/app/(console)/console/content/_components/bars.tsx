@@ -16,6 +16,8 @@ import { BAR_SCHEMES, BAR_TEXT_MAX, MAX_BARS } from '@/domains/content/kinds-fac
 import { deleteBarAction, endBarAction, saveBarAction, undoContentAction } from '../actions'
 import { LinkSelect, type Target } from './link-select'
 import { refused } from './refused'
+import { settle } from '@/lib/settle'
+import { drawnStore } from '@/lib/drawn-store'
 // Closed until an edit is asked for: loaded then, so Content's first load stays inside its pin (O1·8).
 const Dialog = dynamic(() => import('@/components/ui/dialog').then((m) => m.Dialog))
 
@@ -45,18 +47,18 @@ export function Bars({ bars, offer, canSave, lock, targets }: { bars: BarRow[]; 
   const save = async () => {
     if (!edit) return
     setBusy(true); setError(null)
-    const r = await saveBarAction({ id: edit.id, version: edit.version, text: edit.text, link: edit.link, scheme: edit.scheme, startsAt: iso(edit.startsAt), endsAt: iso(edit.endsAt) })
+    const r = await saveBarAction(drawnStore(), { id: edit.id, version: edit.version, text: edit.text, link: edit.link, scheme: edit.scheme, startsAt: iso(edit.startsAt), endsAt: iso(edit.endsAt) })
     setBusy(false)
     if (!r.ok) { setError({ text: r.error, field: r.field }); return }
     setEdit(null)
-    toast({ text: 'Bar saved', undo: edit.id ? async () => { const u = await undoContentAction({ id: r.id, version: r.version }); router.refresh(); return u } : async () => { const u = await deleteBarAction({ id: r.id, version: r.version }); router.refresh(); return u } })
-    router.refresh()
+    toast({ text: 'Bar saved', undo: edit.id ? async () => { const u = await undoContentAction({ id: r.id, version: r.version }); settle(router); return u } : async () => { const u = await deleteBarAction({ id: r.id, version: r.version }); settle(router); return u } })
+    settle(router)
   }
   const mark = async (b: BarRow, how: 'end' | 'delete') => {
     const r = await (how === 'end' ? endBarAction : deleteBarAction)({ id: b.id, version: b.version })
     if (!r.ok) { refused(toast, router.refresh, r.error, () => void mark(b, how)); return }
-    toast({ text: how === 'end' ? 'Bar ended' : 'Bar deleted', undo: async () => { const u = await undoContentAction({ id: b.id, version: r.version }); router.refresh(); return u } })
-    router.refresh()
+    toast({ text: how === 'end' ? 'Bar ended' : 'Bar deleted', undo: async () => { const u = await undoContentAction({ id: b.id, version: r.version }); settle(router); return u } })
+    settle(router)
   }
   const full = bars.length >= MAX_BARS
   const fieldErr = (f: string) => (error?.field === f ? error.text : null)

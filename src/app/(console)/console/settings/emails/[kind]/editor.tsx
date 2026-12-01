@@ -8,6 +8,7 @@ import { placeholdersFor } from '@/domains/messaging/placeholders'
 import { WORD_LIMITS, type EmailWords } from '@/domains/email/words'
 import { saveEmailAction, sendTestAction } from '../actions'
 import { FIELD_BOX } from '@/components/ui/field'
+import { settle } from '@/lib/settle'
 
 const FIELDS: { key: keyof EmailWords; label: string; area?: boolean; max: number }[] = [
   { key: 'subject', label: 'Subject', max: WORD_LIMITS.subject }, { key: 'preview', label: 'Preview line', max: WORD_LIMITS.preview }, { key: 'heading', label: 'Heading', max: WORD_LIMITS.heading },
@@ -30,7 +31,7 @@ export function Editor({ kind, words, defaults, on, readOnly }: { kind: string; 
   }
   const act = (fn: () => Promise<{ ok: boolean; error?: string; message?: string }>, done: string) => start(async () => {
     const r = await fn()
-    if (r.ok) { toast.ok(r.message ?? done); router.refresh() } else toast.error(r.error ?? 'We couldn’t save that. Nothing was changed.')
+    if (r.ok) { toast.ok(r.message ?? done); settle(router) } else toast.error(r.error ?? 'We couldn’t save that. Nothing was changed.')
   })
   return (
     <div className="grid gap-3 text-sm">

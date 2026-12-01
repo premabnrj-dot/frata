@@ -18,10 +18,11 @@ import { supportVisit } from '@/lib/queries/support'
 import { TenantCheck } from '@/components/shell/tenant-check'
 import type { Place } from '@/components/shell/app-shell'
 import { BuildingBanner } from '@/components/nav/building-banner'
-import { partnerClients } from '@/lib/db/partners'
+import { partnerClient } from '@/lib/db/partners'
 import { requirePartner } from '@/lib/auth/require-partner'
 import { clientStage } from '@/domains/partners/stage'
 import { MODULE_KEYS, MODULES } from '@/domains/modules/registry'
+import { consoleShell, managesShop } from '@/lib/queries/shell'
 import { shopModules } from '@/lib/queries/modules'
 import { MODULE_ICON } from '@/components/modules/icons'
 import { BUILDER_LABEL, CONSOLE_ROLES, ROLE_LABEL } from '@/domains/tenancy/roles'
@@ -106,7 +107,8 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
   // session and step-up every workspace definer re-checks.
   const partnerAuth = role === 'partner' ? await requirePartner().catch(logged(null)) : null
   const partner = partnerAuth?.ok ? partnerAuth.partner : null
-  const client = partnerAuth?.ok ? (await partnerClients(partnerAuth).catch(logged([]))).find((c) => c.tenantId === tenantId) : undefined
+  // This store's row only (speed review F16), the store from the membership above, never from the address.
+  const client = partnerAuth?.ok ? await partnerClient(partnerAuth, tenantId).catch(logged(undefined)) : undefined
   // The stage is clientStage's, the one home (src/domains/partners/stage.ts): the banner shows while there is no owner.
   const stage = client ? clientStage({ removedAt: client.removedAt, openInviteExpiresAt: client.inviteExpiresAt, hasOwner: client.hasOwner, firstOpenedAt: client.firstOpenedAt }, now) : null
   // Hand over is the owner's (PARTNER_CAN.handOver): a lead builds the store and sees no banner.
@@ -130,7 +132,11 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
   const offers: NavItem = { href: '/console/offers', label: 'Offers', icon: 'offers' }
   // Started together (speed review M2): the brand (Brand or Look in the menu) and the store's apps.
   const brand$ = accountantRole(role) ? Promise.resolve(false) : shopBrand(tenantId).then((b) => !!b, () => false)
-  const mods$ = shopModules(tenantId, now.toISOString()).catch((err: unknown) => { console.error('[console layout] apps', err instanceof Error ? err.name : err); return null })
+  // The shell's one transaction a request (speed plan 1·7b): the store's apps and, for owners and admins, what the
+  // banners below read (the trial, the pause, a failing main domain). A page's own shopModules shares it.
+  // Started before shopModules so the apps come from the shell's read (handed over as soon as they are read).
+  consoleShell(tenantId, managesShop(role)).catch(() => undefined)
+  const mods$ = shopModules(tenantId).catch((err: unknown) => { console.error('[console layout] apps', err instanceof Error ? err.name : err); return null })
   // One-address P1 (owner call 1): a code-site store has Brand in Look's place; a theme shop keeps Look (O19). The brand
   // loader is the store's cached `settings` read (no extra statement on a warm cache); a failure keeps Look.
   const look: NavItem = (await brand$) ? { href: '/console/brand', label: 'Brand', icon: 'look' } : { href: '/console/look', label: 'Look', icon: 'look' }

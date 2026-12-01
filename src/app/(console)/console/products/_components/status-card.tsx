@@ -10,6 +10,7 @@ import type { Readiness } from '@/domains/catalogue/readiness'
 import { setStatus } from '../actions'
 import { Section } from '@/components/layout/section'
 import { cn } from '@/lib/utils'
+import { drawnNow, settle } from '@/lib/settle'
 
 const CHOICES = [['draft', 'Draft'], ['active', 'Active'], ['unlisted', 'Unlisted']] as const
 type Pick = (typeof CHOICES)[number][0]
@@ -47,9 +48,10 @@ export function StatusCard({ productId, status, publishAt, ready, feed = [], dir
 
   const apply = (to: Status) => start(async () => {
     if (dirty) { if (!saveFirst || !(await saveFirst())) return }
+    const since = drawnNow() // a second write after one press (saveFirst may have drawn already)
     const r = await setStatus(productId, to, to === 'active' ? at : null)
     if (!r.ok) { toast.error(r.error); return }
-    toast.ok(to === 'active' && !at ? 'Published. Your store shows it now.' : 'Done.'); router.refresh()
+    toast.ok(to === 'active' && !at ? 'Published. Your store shows it now.' : 'Done.'); settle(router, since)
   })
   const words = to === 'active' ? (later ? 'Schedule' : status === 'active' ? 'Go live now' : 'Publish') : to === 'unlisted' ? 'Make unlisted' : 'Move to draft'
 

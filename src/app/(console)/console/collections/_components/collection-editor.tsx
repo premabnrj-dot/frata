@@ -1,5 +1,6 @@
 'use client'
 
+import dynamic from 'next/dynamic'
 import { useEffect, useRef, useState, useTransition } from 'react'
 import { RemoveButton } from '@/components/ui/remove-button'
 import { useRouter } from 'next/navigation'
@@ -12,13 +13,16 @@ import { MAX_RULES } from '@/domains/catalogue/collection-rules'
 import { type Row, ruleErrors, toRules } from './rule-rows'
 import { handleFor } from '@/domains/catalogue/variants'
 import { CategoryPicker } from '../../products/_components/organise-card'
-import { SeoPanel } from '../../products/_components/seo-panel'
 import { collectionSeo } from '@/domains/seo/defaults'
 import { deleteCollection, previewRules, saveCollection } from '../actions'
 import { Section } from '@/components/layout/section'
 import { PageHeader } from '@/components/layout/page-header'
 import { Icon } from '@/components/icons/icon'
 import { FIELD } from '@/components/ui/field'
+import { settle } from '@/lib/settle'
+
+// Search and sharing is a folded card: it loads after the first paint (speed plan 1·10, a page 0.2 kB from its limit).
+const SeoPanel = dynamic(() => import('../../products/_components/seo-panel').then((m) => m.SeoPanel))
 
 export type EditorCollection = { id: string | null; title: string; handle: string; description: string; seoTitle: string; seoDescription: string; kind: 'manual' | 'auto'; matchAll: boolean; rules: Row[]; sort: string; productIds: string[] }
 export type ProductPick = { id: string; title: string; status: string }
@@ -74,7 +78,7 @@ export function CollectionEditor({ initial, products, families, attrOptions, sha
     }
     setSaved(d); setErrors({}); toast.ok('Saved.')
     if (!d.id || r.handle !== initial.handle) router.replace(`/console/collections/${r.handle}`)
-    else router.refresh()
+    else settle(router)
   })
   const remove = () => start(async () => {
     const r = await deleteCollection(d.id!)

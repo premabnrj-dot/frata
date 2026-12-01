@@ -44,42 +44,42 @@ describe('savePolicyText', async () => {
   beforeEach(() => { calls.limit = []; calls.purge = []; calls.written = []; calls.allowed = 10; calls.hasOwner = false; calls.role = 'owner' })
 
   it('a number as body is refused in the field’s words, never thrown; an unknown page too', async () => {
-    expect(await savePolicyText('returns', 42 as unknown as string)).toEqual({ ok: false, field: true, error: 'Too long. Keep it to 20,000 characters.', page: 'returns' })
-    expect(await savePolicyText('constructor', 'Ours.')).toEqual({ ok: false, error: 'That page isn’t there. Reload and try again.' })
-    expect(await savePolicyText('returns', 'x'.repeat(20_001))).toMatchObject({ ok: false, field: true })
-    expect(await savePolicyText('returns', `# ${'x'.repeat(61)}`)).toEqual({ ok: false, field: true, error: 'That heading is too long. Keep it to 60 characters.', page: 'returns' })
+    expect(await savePolicyText('t-1', 'returns', 42 as unknown as string)).toEqual({ ok: false, field: true, error: 'Too long. Keep it to 20,000 characters.', page: 'returns' })
+    expect(await savePolicyText('t-1', 'constructor', 'Ours.')).toEqual({ ok: false, error: 'That page isn’t there. Reload and try again.' })
+    expect(await savePolicyText('t-1', 'returns', 'x'.repeat(20_001))).toMatchObject({ ok: false, field: true })
+    expect(await savePolicyText('t-1', 'returns', `# ${'x'.repeat(61)}`)).toEqual({ ok: false, field: true, error: 'That heading is too long. Keep it to 60 characters.', page: 'returns' })
     expect(calls.written).toEqual([])
   })
   it('keeps the body as ownSections reads it: hidden characters gone, "<" kept, NFC', async () => {
-    expect(await savePolicyText('returns', '  <script>alert(1)</script>‮​ ok‍  ')).toEqual({ ok: true })
+    expect(await savePolicyText('t-1', 'returns', '  <script>alert(1)</script>‮​ ok‍  ')).toEqual({ ok: true })
     expect(calls.written).toEqual(['<script>alert(1)</script> ok‍'])
   })
   it('the eleventh save in a minute is refused, counted per store, failing closed', async () => {
-    for (let i = 0; i < 10; i++) expect(await savePolicyText('returns', `Ours ${i}.`)).toEqual({ ok: true })
-    expect(await savePolicyText('returns', 'Ours again.')).toEqual({ ok: false, error: 'Too many saves. Try again in a minute. Nothing was changed.' })
+    for (let i = 0; i < 10; i++) expect(await savePolicyText('t-1', 'returns', `Ours ${i}.`)).toEqual({ ok: true })
+    expect(await savePolicyText('t-1', 'returns', 'Ours again.')).toEqual({ ok: false, error: 'Too many saves. Try again in a minute. Nothing was changed.' })
     expect(calls.written).toHaveLength(10)
     expect(calls.limit.every((a) => a[1] === 't-1' && a[3] === true)).toBe(true)
   })
   it('purges shop:<t>:settings, never the whole store', async () => {
-    await savePolicyText('shipping', null)
+    await savePolicyText('t-1', 'shipping', null)
     expect(calls.purge).toEqual([['t-1', 'settings']])
   })
   it('a caller the lock refuses never spends the store’s count (security review LOW 1)', async () => {
     calls.hasOwner = true; calls.role = 'partner'
-    for (let i = 0; i < 12; i++) expect(await savePolicyText('returns', 'A partner’s words.')).toMatchObject({ ok: false, locked: true })
+    for (let i = 0; i < 12; i++) expect(await savePolicyText('t-1', 'returns', 'A partner’s words.')).toMatchObject({ ok: false, locked: true })
     expect(calls.limit).toEqual([])
     expect(calls.written).toEqual([])
     calls.role = 'owner'
-    expect(await savePolicyText('returns', 'The owner’s words.')).toEqual({ ok: true })
+    expect(await savePolicyText('t-1', 'returns', 'The owner’s words.')).toEqual({ ok: true })
   })
   it('every changed page in one save, counted once; a mistake on any page writes none and names that page', async () => {
-    expect(await savePolicyPages([{ kind: 'returns', body: 'Ours.' }, { kind: 'shipping', body: null }, { kind: 'terms', body: 'Terms.' }])).toEqual({ ok: true })
+    expect(await savePolicyPages('t-1', [{ kind: 'returns', body: 'Ours.' }, { kind: 'shipping', body: null }, { kind: 'terms', body: 'Terms.' }])).toEqual({ ok: true })
     expect(calls.written).toEqual(['Ours.', null, 'Terms.'])
     expect(calls.limit).toHaveLength(1)
     calls.written = []
-    expect(await savePolicyPages([{ kind: 'returns', body: 'Fine.' }, { kind: 'terms', body: `# ${'x'.repeat(61)}` }])).toEqual({ ok: false, field: true, error: 'That heading is too long. Keep it to 60 characters.', page: 'terms' })
-    expect(await savePolicyPages([{ kind: 'returns', body: 'One.' }, { kind: 'returns', body: 'Two.' }])).toMatchObject({ ok: false })
-    expect(await savePolicyPages([])).toMatchObject({ ok: false })
+    expect(await savePolicyPages('t-1', [{ kind: 'returns', body: 'Fine.' }, { kind: 'terms', body: `# ${'x'.repeat(61)}` }])).toEqual({ ok: false, field: true, error: 'That heading is too long. Keep it to 60 characters.', page: 'terms' })
+    expect(await savePolicyPages('t-1', [{ kind: 'returns', body: 'One.' }, { kind: 'returns', body: 'Two.' }])).toMatchObject({ ok: false })
+    expect(await savePolicyPages('t-1', [])).toMatchObject({ ok: false })
     expect(calls.written).toEqual([])
   })
 })

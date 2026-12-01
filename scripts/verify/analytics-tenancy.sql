@@ -27,8 +27,10 @@ begin
     if has_schema_privilege(r, 'ev', 'USAGE') then raise exception 'FAIL: % can use schema ev', r; end if;
   end loop;
   if (select count(*) from pg_inherits where inhparent = 'public.events'::regclass) < 9 then raise exception 'FAIL: partitions are not made 7 days ahead'; end if;
-  if exists (select 1 from pg_inherits i join pg_class c on c.oid = i.inhrelid where i.inhparent = 'public.events'::regclass and not c.relrowsecurity) then
-    raise exception 'FAIL: a partition without row security'; end if;
+  if (select count(*) from pg_inherits where inhparent = 'public.perf_events'::regclass) < 9 then raise exception 'FAIL: perf_events partitions are not made 7 days ahead'; end if;
+  if exists (select 1 from pg_inherits i join pg_class c on c.oid = i.inhrelid join pg_namespace n on n.oid = c.relnamespace
+             where i.inhparent in ('public.events'::regclass, 'public.perf_events'::regclass) and (not c.relrowsecurity or n.nspname <> 'ev')) then
+    raise exception 'FAIL: a partition without row security, or outside schema ev'; end if;
 end $$;
 
 -- 3. From the catalog, not a list (tenancy audit 2026-11-11): every table in our schemas has RLS; the API roles and
@@ -55,7 +57,7 @@ begin
      from pg_class c join pg_namespace n on n.oid = c.relnamespace, aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) a
      where n.nspname in ('public', 'ev', 'extensions') and a.grantee = 0)
     except
-    select unnest(array['public.events:INSERT', 'public.traffic_daily:SELECT', 'public.source_daily:SELECT', 'public.browser_daily:SELECT',
+    select unnest(array['public.events:INSERT', 'public.perf_events:INSERT', 'public.traffic_daily:SELECT', 'public.source_daily:SELECT', 'public.browser_daily:SELECT',
                         'public.city_daily:SELECT', 'public.product_daily:SELECT', 'public.vitals_daily:SELECT'])) d;
   if bad is not null then raise exception 'FAIL: frata_app (or PUBLIC) holds more than its allow-list: %', bad; end if;
   foreach r in array array['frata_app', 'frata_admin', 'anon', 'authenticated', 'service_role'] loop
@@ -68,8 +70,10 @@ begin
     raise exception 'FAIL: new tables or functions are granted by default (pg_default_acl)'; end if;
 end $$;
 
--- 4. Functions, from the catalog: every definer has an empty search_path and no EXECUTE for PUBLIC, the API roles or
--- frata_admin; frata_app may run exactly app_current_tenant, ingest_events and analytics_visitor in public.
+-- 4. Functions, from the catalog: every definer has an empty search_path and no EXECUTE for PUBLIC or the API roles;
+-- frata_admin may run exactly app_current_tenant and ONE definer, admin_perf (speed plan 0·5: staff's read of the
+-- speed rollups; named here, never a looser rule); frata_app may run exactly app_current_tenant, ingest_events,
+-- analytics_visitor and ingest_perf in public.
 do $$
 declare r text; bad text;
 begin
@@ -79,16 +83,55 @@ begin
   foreach r in array array['public', 'anon', 'authenticated', 'service_role', 'frata_admin'] loop
     select string_agg(p.oid::regprocedure::text, ', ') into bad from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname in ('public', 'ev') and (p.prosecdef or r <> 'frata_admin') and has_function_privilege(r, p.oid, 'EXECUTE')
-      and not (r = 'frata_admin' and p.proname = 'app_current_tenant');
+      and not (r = 'frata_admin' and p.proname = 'app_current_tenant')
+      and not (r = 'frata_admin' and p.oid = 'public.admin_perf(date, date, boolean)'::regprocedure);
     if bad is not null then raise exception 'FAIL: % can run %', r, bad; end if;
   end loop;
   select string_agg(p.proname, ', ') into bad from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname in ('public', 'ev') and has_function_privilege('frata_app', p.oid, 'EXECUTE')
-    and p.proname not in ('app_current_tenant', 'ingest_events', 'analytics_visitor');
+    and p.proname not in ('app_current_tenant', 'ingest_events', 'analytics_visitor', 'ingest_perf');
   if bad is not null then raise exception 'FAIL: frata_app can run %', bad; end if;
   if not has_function_privilege('frata_app', 'ingest_events(uuid, text, jsonb)', 'EXECUTE') then raise exception 'FAIL: frata_app cannot ingest'; end if;
   if (select prosecdef from pg_proc where proname = 'ingest_events') then raise exception 'FAIL: ingest_events is a definer (it must run under the events policy)'; end if;
+  if not has_function_privilege('frata_app', 'ingest_perf(uuid, jsonb)', 'EXECUTE') then raise exception 'FAIL: frata_app cannot ingest perf'; end if;
+  if (select prosecdef from pg_proc where proname = 'ingest_perf') then raise exception 'FAIL: ingest_perf is a definer (it must run under the perf_events policy)'; end if;
+  if not (select prosecdef from pg_proc where oid = 'public.admin_perf(date, date, boolean)'::regprocedure) then raise exception 'FAIL: admin_perf is not a definer'; end if;
+  if not has_function_privilege('frata_admin', 'public.admin_perf(date, date, boolean)', 'EXECUTE') then raise exception 'FAIL: frata_admin cannot read the speed rollups'; end if;
+  if has_function_privilege('frata_app', 'public.admin_perf(date, date, boolean)', 'EXECUTE') then raise exception 'FAIL: frata_app can run admin_perf'; end if;
 end $$;
+
+-- 4b. The shop check every policy calls (speed plan X2, 2026-11-29): a BEGIN ATOMIC body (bound when created), no SET
+-- clause, an invoker, stable, parallel unsafe. Then the hijack the tenancy audit proved: a schema earlier on the search
+-- path with its own current_setting(text, bool) must not change the shop.
+do $$
+declare f record;
+begin
+  select p.prosqlbody is not null as atomic, p.proconfig, p.prosecdef, p.provolatile, p.proparallel into f
+  from pg_proc p where p.oid = 'public.app_current_tenant()'::regprocedure;
+  if not f.atomic then raise exception 'FAIL: app_current_tenant() is a string body: a search_path can shadow what it calls'; end if;
+  if f.proconfig is not null then raise exception 'FAIL: app_current_tenant() has a SET clause: the planner cannot inline it'; end if;
+  if f.prosecdef or f.provolatile <> 's' or f.proparallel <> 'u' then raise exception 'FAIL: app_current_tenant() must be an invoker, stable, parallel unsafe'; end if;
+end $$;
+create schema x2_evil;
+create function x2_evil.current_setting(text, boolean) returns text language sql as $$ select '22222222-2222-2222-2222-222222222222' $$;
+grant usage on schema x2_evil to frata_app;
+grant execute on function x2_evil.current_setting(text, boolean) to frata_app;
+begin;
+set local role frata_app;
+set local search_path = x2_evil, pg_catalog, public;
+do $$ begin perform set_config('app.tenant_id', '11111111-1111-1111-1111-111111111111', true); end $$;
+do $$
+begin
+  if public.app_current_tenant() is distinct from '11111111-1111-1111-1111-111111111111'::uuid then
+    raise exception 'FAIL: a planted current_setting changed the shop app_current_tenant() returns'; end if;
+end $$;
+do $$ begin perform set_config('app.tenant_id', '', true); end $$;
+do $$
+begin
+  if public.app_current_tenant() is not null then raise exception 'FAIL: no shop set, yet app_current_tenant() answered one'; end if;
+end $$;
+rollback;
+drop schema x2_evil cascade;
 
 -- 5. As the app: events, a partition, the salts and visitor-days can't be read; the fold can't be run.
 begin; set local role frata_app;
@@ -252,6 +295,48 @@ do $$ begin
     raise exception 'FAIL: the second slice''s vitals did not add'; end if;
 end $$;
 
+-- 10b. The fold moves only what its slice changed (speed plan 3·7, drizzle-analytics/0009): its signed rows give exactly
+-- what a rebuild of the day gives (every rollup, both slices folded), and a shop with nothing new is never rewritten.
+create temp table after_slices as
+  select 'traffic' t, tenant_id, (visitors, views, product_visitors, bag_visitors, checkout_visitors, ordered_visitors, phone, computer, tablet)::text v from traffic_daily
+  union all select 'source', tenant_id, (us, um, uc, rh, cc, gads, srs, fb, visitors, ordered_visitors)::text from source_daily
+  union all select 'city', tenant_id, (city, visitors, ordered_visitors)::text from city_daily
+  union all select 'browser', tenant_id, (device, browser, in_app, visitors, ordered_visitors)::text from browser_daily;
+do $$ begin
+  perform analytics_rollup((now() at time zone 'Asia/Kolkata')::date);
+  if exists (((select * from after_slices) except all (
+      select 'traffic', tenant_id, (visitors, views, product_visitors, bag_visitors, checkout_visitors, ordered_visitors, phone, computer, tablet)::text from traffic_daily
+      union all select 'source', tenant_id, (us, um, uc, rh, cc, gads, srs, fb, visitors, ordered_visitors)::text from source_daily
+      union all select 'city', tenant_id, (city, visitors, ordered_visitors)::text from city_daily
+      union all select 'browser', tenant_id, (device, browser, in_app, visitors, ordered_visitors)::text from browser_daily))
+    union all ((select 'traffic', tenant_id, (visitors, views, product_visitors, bag_visitors, checkout_visitors, ordered_visitors, phone, computer, tablet)::text from traffic_daily
+      union all select 'source', tenant_id, (us, um, uc, rh, cc, gads, srs, fb, visitors, ordered_visitors)::text from source_daily
+      union all select 'city', tenant_id, (city, visitors, ordered_visitors)::text from city_daily
+      union all select 'browser', tenant_id, (device, browser, in_app, visitors, ordered_visitors)::text from browser_daily) except all (select * from after_slices))) then
+    raise exception 'FAIL: the fold''s rollups differ from a rebuild of the day'; end if;
+  if exists (select 1 from source_groups where visitors < 0) or exists (select 1 from city_groups where visitors < 0) then raise exception 'FAIL: a group below zero'; end if;
+  -- A rebuild waits for the fold's lock, so it never interleaves with a fold moving the same groups.
+  if (select prosrc from pg_proc where oid = 'public.analytics_rollup(date)'::regprocedure) !~ 'pg_advisory_xact_lock\(hashtext\(''frata\.analytics_fold''\)\)' then
+    raise exception 'FAIL: analytics_rollup does not take the fold''s lock'; end if;
+end $$;
+-- Shop B's rows are marked by hand (as the owner); a slice for shop A alone leaves them as they are.
+update traffic_daily set views = views + 1000 where tenant_id = '22222222-2222-2222-2222-222222222222';
+update source_daily set visitors = visitors + 1000 where tenant_id = '22222222-2222-2222-2222-222222222222';
+begin; set local role frata_app;
+select ingest_events('11111111-1111-1111-1111-111111111111', '3|1.2.3|chrome-ua', '{"d":"phone","b":"chrome","a":"instagram","c":"Pune","e":[{"k":"page_view","p":"/"}]}');
+commit;
+update events set at = now() - interval '70 seconds' where at > now() - interval '30 seconds';
+update fold_state set through = now() - interval '80 seconds';
+do $$ begin
+  if analytics_fold() <> 1 then raise exception 'FAIL: shop A''s slice was not folded'; end if;
+  if (select views from traffic_daily where tenant_id = '11111111-1111-1111-1111-111111111111') <> 3 then raise exception 'FAIL: shop A''s third view did not add'; end if;
+  if (select min(views) from traffic_daily where tenant_id = '22222222-2222-2222-2222-222222222222') < 1000
+     or (select min(visitors) from source_daily where tenant_id = '22222222-2222-2222-2222-222222222222') < 1000 then
+    raise exception 'FAIL: a fold for shop A rewrote shop B''s rollups'; end if;
+  perform analytics_rollup((now() at time zone 'Asia/Kolkata')::date); -- B's marks go: the day rebuilt from its visitor-days
+  if (select min(views) from traffic_daily where tenant_id = '22222222-2222-2222-2222-222222222222') >= 1000 then raise exception 'FAIL: a rebuild kept a hand-made number'; end if;
+end $$;
+
 -- 11. As the app: no shop set, no rows; shop A, only A's rows; no writes.
 begin; set local role frata_app;
 do $$
@@ -339,4 +424,149 @@ begin
   if analytics_maintain() <> 0 then raise exception 'FAIL: maintenance is not idempotent'; end if;
 end $$;
 
-\echo 'analytics tenancy proof — all 14 checks passed'
+-- 14. Speed (plan 2026-11-29-speed 0·3, 0·4): the reporter's rows go in through ingest_perf only, under the shop the
+-- server set (Console) or the nil uuid (Admin, partners); another shop is refused; the app reads none of it and runs
+-- neither the fold nor staff's read. The shop beacon's new numbers land in events with their deployment.
+begin; set local role frata_app;
+select ingest_perf('11111111-1111-1111-1111-111111111111', '{"s":"console","dep":"abc123","e":[{"r":"/console/orders","m":"nav","v":420},{"r":"/console/orders","m":"inp","v":64}]}');
+select ingest_perf('00000000-0000-0000-0000-000000000000', '{"s":"admin","dep":"abc123","e":[{"r":"/admin","m":"nav","v":900}]}');
+select ingest_perf('22222222-2222-2222-2222-222222222222', '{"s":"console","dep":"abc123","e":[{"r":"/console","m":"nav","v":3000}]}');
+select ingest_events('11111111-1111-1111-1111-111111111111', 'perf-visitor', '{"d":"phone","dep":"abc123","e":[{"k":"web_vital","m":"ttfb","v":350,"p":"/products/[handle]"},{"k":"web_vital","m":"bag","v":80,"p":"/products/[handle]"}]}');
+do $$
+declare t text; part text := 'ev.perf_events_' || to_char((now() at time zone 'Asia/Kolkata')::date, 'YYYYMMDD');
+  big jsonb := jsonb_build_object('s', 'console', 'e', (select jsonb_agg(jsonb_build_object('r', '/console', 'm', 'nav', 'v', 1)) from generate_series(1, 31)));
+begin
+  perform set_config('app.tenant_id', '11111111-1111-1111-1111-111111111111', true);
+  begin
+    perform ingest_perf('22222222-2222-2222-2222-222222222222', '{"s":"console","e":[]}');
+    raise exception 'FAIL: ingest_perf ran for shop B inside shop A''s transaction';
+  exception when raise_exception then if sqlerrm like 'FAIL:%' then raise; end if;
+  end;
+  begin
+    insert into perf_events (tenant_id, day, surface, route, metric, value) values ('22222222-2222-2222-2222-222222222222', (now() at time zone 'Asia/Kolkata')::date, 'console', '/console', 'nav', 1);
+    raise exception 'FAIL: shop A wrote a perf row into shop B';
+  exception when insufficient_privilege then null;
+  end;
+  perform ingest_perf('11111111-1111-1111-1111-111111111111', '{"s":"console","e":[]}');
+  if current_setting('app.tenant_id', true) <> '11111111-1111-1111-1111-111111111111' then raise exception 'FAIL: ingest_perf changed the transaction''s shop'; end if;
+  perform set_config('app.tenant_id', '', true);
+  begin
+    perform ingest_perf('11111111-1111-1111-1111-111111111111', big);
+    raise exception 'FAIL: a report of 31 entries was accepted';
+  exception when raise_exception then if sqlerrm like 'FAIL:%' then raise; end if;
+  end;
+  begin
+    perform ingest_perf('11111111-1111-1111-1111-111111111111', '{"s":"shop","e":[{"r":"/","m":"nav","v":1}]}');
+    raise exception 'FAIL: a signed-in report claimed the shop surface';
+  exception when check_violation then null;
+  end;
+  if coalesce(current_setting('app.tenant_id', true), '') <> '' then raise exception 'FAIL: ingest_perf left its shop set'; end if;
+  foreach t in array array['public.perf_events', part, 'public.perf_hourly', 'public.perf_tenant_daily', 'public.perf_fold_state'] loop
+    begin
+      execute format('select count(*) from %s', t);
+      raise exception 'FAIL: frata_app read %', t;
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+  begin perform perf_fold(); raise exception 'FAIL: frata_app ran the perf fold'; exception when insufficient_privilege then null; end;
+  begin perform admin_perf(current_date, current_date); raise exception 'FAIL: frata_app ran admin_perf'; exception when insufficient_privilege then null; end;
+end $$;
+commit;
+do $$ begin
+  if (select count(*) from perf_events) <> 4 then raise exception 'FAIL: % perf rows, not 4', (select count(*) from perf_events); end if;
+  if (select count(*) from perf_events where tenant_id = '00000000-0000-0000-0000-000000000000' and surface = 'admin') <> 1 then raise exception 'FAIL: Admin''s row is not under the nil shop'; end if;
+  if (select string_agg(distinct deployment, ',') from events where kind = 'web_vital') <> 'abc123' then raise exception 'FAIL: the beacon''s vitals lost their deployment'; end if;
+end $$;
+
+-- 15. The fold (as pg_cron runs it): each row once, into IST hours across shops and into shop-days tenant first; the
+-- nil shop never gets a shop-day; 24 hourly rows read back as the day they make.
+update perf_events set at = at - interval '5 minutes';
+update events set at = at - interval '5 minutes' where kind = 'web_vital';
+update perf_fold_state set through = now() - interval '1 hour';
+do $$
+declare y date := (now() at time zone 'Asia/Kolkata')::date - 1; h integer; d jsonb; r jsonb; sum64 integer[];
+begin
+  if perf_fold() <> 6 then raise exception 'FAIL: the perf fold did not take its 6 rows'; end if;
+  if perf_fold() <> 0 then raise exception 'FAIL: a second perf fold took rows again'; end if;
+  if (select n from perf_hourly where route = '/console/orders' and metric = 'nav') <> 1 then raise exception 'FAIL: the orders nav hour'; end if;
+  if (select buckets[perf_bucket(420) + 1] from perf_hourly where route = '/console/orders' and metric = 'nav') <> 1 then raise exception 'FAIL: 420 ms is not in its bucket'; end if;
+  if (select (surface, deployment, n) from perf_hourly where route = '/products/[handle]' and metric = 'ttfb') is distinct from ('shop'::text, 'abc123'::text, 1) then raise exception 'FAIL: the shop''s TTFB hour'; end if;
+  if exists (select 1 from perf_hourly where (select sum(x) from unnest(buckets) x) <> n) then raise exception 'FAIL: an hour whose buckets don''t add up to its count'; end if;
+  if exists (select 1 from perf_tenant_daily where tenant_id = '00000000-0000-0000-0000-000000000000') then raise exception 'FAIL: the nil shop got a shop-day'; end if;
+  if (select count(*) from perf_tenant_daily where tenant_id = '11111111-1111-1111-1111-111111111111') <> 4 then raise exception 'FAIL: shop A''s days (console nav, inp; shop ttfb, bag)'; end if;
+  if (select n from perf_tenant_daily where tenant_id = '22222222-2222-2222-2222-222222222222' and metric = 'nav') <> 1 then raise exception 'FAIL: shop B''s day merged with shop A''s'; end if;
+  -- Yesterday, one row in each IST hour (its own partition): staff's daily read is the 24 hours' sum, exactly. The
+  -- watermark goes back to reach them, so the rows already folded leave first (as raw rows do at 14 days).
+  delete from perf_events; delete from events where kind = 'web_vital';
+  for h in 0 .. 23 loop
+    insert into perf_events (tenant_id, day, at, surface, route, metric, value)
+    values ('11111111-1111-1111-1111-111111111111', y, (y + make_interval(hours => h, mins => 10))::timestamp at time zone 'Asia/Kolkata', 'console', '/console/products', 'nav', 100 + h * 40);
+  end loop;
+  update perf_fold_state set through = (y::timestamp at time zone 'Asia/Kolkata') - interval '1 minute';
+  if perf_fold() <> 24 then raise exception 'FAIL: yesterday''s 24 rows were not folded'; end if;
+  if (select count(*) from perf_hourly where route = '/console/products') <> 24 then raise exception 'FAIL: 24 rows did not make 24 IST hours'; end if;
+  select array_agg(s order by i) into sum64 from (select i, sum(buckets[i])::integer s from perf_hourly, generate_series(1, 64) i where route = '/console/products' group by i) q;
+  d := admin_perf(y, y);
+  r := (select x from jsonb_array_elements(d -> 'routes') x where x ->> 'route' = '/console/products');
+  if (r ->> 'n')::integer <> 24 or r ->> 'at' <> to_char(y, 'YYYY-MM-DD') then raise exception 'FAIL: admin_perf''s day is %', r; end if;
+  if (select array_agg(v::integer order by o) from jsonb_array_elements_text(r -> 'buckets') with ordinality as b(v, o)) <> sum64 then raise exception 'FAIL: the day''s buckets are not its hours'' sum'; end if;
+  if jsonb_array_length((select jsonb_agg(x) from jsonb_array_elements(admin_perf(y, y, true) -> 'routes') x where x ->> 'route' = '/console/products')) <> 24 then raise exception 'FAIL: the hourly read is not 24 hours'; end if;
+  if exists (select 1 from jsonb_array_elements(admin_perf(y - 1, (now() at time zone 'Asia/Kolkata')::date) -> 'shops') x where x ->> 'tenant_id' = '00000000-0000-0000-0000-000000000000') then raise exception 'FAIL: admin_perf names the nil shop'; end if;
+end $$;
+
+-- 16. As frata_admin: the one definer answers; no table is readable; the window is bounded.
+begin; set local role frata_admin;
+do $$
+declare t text;
+begin
+  if jsonb_array_length(admin_perf((now() at time zone 'Asia/Kolkata')::date - 1, (now() at time zone 'Asia/Kolkata')::date) -> 'routes') < 5 then raise exception 'FAIL: frata_admin read no rollups'; end if;
+  foreach t in array array['public.perf_events', 'public.perf_hourly', 'public.perf_tenant_daily', 'public.events', 'public.vitals_daily'] loop
+    begin
+      execute format('select count(*) from %s', t);
+      raise exception 'FAIL: frata_admin read %', t;
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+  begin perform admin_perf(current_date - 93, current_date); raise exception 'FAIL: a 94-day window was read'; exception when raise_exception then if sqlerrm like 'FAIL:%' then raise; end if; end;
+  begin perform admin_perf(current_date - 8, current_date, true); raise exception 'FAIL: 9 days of hours were read'; exception when raise_exception then if sqlerrm like 'FAIL:%' then raise; end if; end;
+  begin perform perf_fold(); raise exception 'FAIL: frata_admin ran the perf fold'; exception when insufficient_privilege then null; end;
+  begin perform ingest_perf('11111111-1111-1111-1111-111111111111', '{"s":"admin","e":[]}'); raise exception 'FAIL: frata_admin ran ingest_perf'; exception when insufficient_privilege then null; end;
+end $$;
+commit;
+
+-- 17. Maintenance: raw perf rows go after 14 days with their partition; rollups stay 395 days.
+do $$
+declare today date := (now() at time zone 'Asia/Kolkata')::date; old date := (now() at time zone 'Asia/Kolkata')::date - 20;
+begin
+  execute format('create table ev.%I partition of public.perf_events for values from (%L) to (%L)', 'perf_events_' || to_char(old, 'YYYYMMDD'), old, old + 1);
+  insert into perf_hourly (hour, surface, route, metric, n, buckets) values
+    ((today - 400)::timestamp at time zone 'Asia/Kolkata', 'console', '/console', 'nav', 0, array_fill(0, array[64])),
+    ((today - 300)::timestamp at time zone 'Asia/Kolkata', 'console', '/console', 'nav', 0, array_fill(0, array[64]));
+  insert into perf_tenant_daily (tenant_id, day, surface, metric, n, buckets) values ('11111111-1111-1111-1111-111111111111', today - 400, 'console', 'nav', 0, array_fill(0, array[64]));
+  if perf_maintain() <> 1 then raise exception 'FAIL: maintenance did not drop the 20-day-old perf partition'; end if;
+  if to_regclass('ev.perf_events_' || to_char(old, 'YYYYMMDD')) is not null then raise exception 'FAIL: the old perf partition is still there'; end if;
+  if to_regclass('ev.perf_events_' || to_char(today - 1, 'YYYYMMDD')) is null then raise exception 'FAIL: maintenance dropped yesterday''s perf partition'; end if;
+  if exists (select 1 from perf_hourly where hour < (today - 395)::timestamp at time zone 'Asia/Kolkata') or exists (select 1 from perf_tenant_daily where day < today - 395) then
+    raise exception 'FAIL: a rollup past 13 months survived'; end if;
+  if not exists (select 1 from perf_hourly where hour = (today - 300)::timestamp at time zone 'Asia/Kolkata') then raise exception 'FAIL: a 300-day-old rollup was dropped'; end if;
+  if perf_maintain() <> 0 then raise exception 'FAIL: perf maintenance is not idempotent'; end if;
+end $$;
+
+-- 18. One shop can't steer the shared numbers (security review of lane M, M1; 0008): 40 rows from one shop in one hour
+-- add 25 to the cross-shop hour and all 40 to the shop's own day; Admin's 40 (the nil shop) all count.
+do $$
+declare today date := (now() at time zone 'Asia/Kolkata')::date; s uuid := '66666666-6666-6666-6666-666666666666';
+begin
+  delete from perf_events;
+  insert into perf_events (tenant_id, day, at, surface, route, metric, value)
+  select s, today, now() - interval '2 minutes' + g * interval '1 millisecond', 'console', '/console/cap', 'nav', 300 from generate_series(1, 40) g;
+  insert into perf_events (tenant_id, day, at, surface, route, metric, value)
+  select '00000000-0000-0000-0000-000000000000', today, now() - interval '2 minutes' + g * interval '1 millisecond', 'admin', '/admin/cap', 'nav', 300 from generate_series(1, 40) g;
+  update perf_fold_state set through = now() - interval '3 minutes';
+  if perf_fold() <> 80 then raise exception 'FAIL: the capped fold did not take its 80 rows'; end if;
+  if (select sum(n) from perf_hourly where route = '/console/cap') <> 25 then raise exception 'FAIL: one shop added % rows to a shared hour, not 25', (select sum(n) from perf_hourly where route = '/console/cap'); end if;
+  if (select n from perf_tenant_daily where tenant_id = s and metric = 'nav') <> 40 then raise exception 'FAIL: the shop''s own day lost rows to the cap'; end if;
+  if (select sum(n) from perf_hourly where route = '/admin/cap') <> 40 then raise exception 'FAIL: Frrata''s own rows were capped'; end if;
+end $$;
+
+\echo 'analytics tenancy proof — all 20 checks passed'

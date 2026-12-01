@@ -5,6 +5,27 @@
 -- =============================================================================
 \set ON_ERROR_STOP on
 
+-- § 0 · Proof-only shim (speed plan 1·3; never in drizzle/, dropped and asserted gone at the end): the old
+-- app_access_for (0151) is gone (0201); app_access_for_v2 answers only for a LIVE Supabase session. The sections written
+-- for the old function call proofauth.access, which first makes the person's auth.users row and the session's
+-- auth.sessions row (a null session: the person's own plain session, never one a step-up is bound to), then asks v2.
+-- § 113 proves v2's gate itself without it.
+create schema proofauth;
+create function proofauth.access(p_user uuid, p_session uuid default null, p_stepup text default null, p_partner text default null) returns jsonb
+  language plpgsql volatile security definer set search_path = '' as $$
+declare v_s uuid := coalesce(p_session, (substr(md5('plain' || p_user::text), 1, 8) || '-' || substr(md5('plain' || p_user::text), 9, 4) || '-4'
+  || substr(md5('plain' || p_user::text), 14, 3) || '-8' || substr(md5('plain' || p_user::text), 18, 3) || '-' || substr(md5('plain' || p_user::text), 21, 12))::uuid);
+begin
+  insert into auth.users (id) values (p_user) on conflict (id) do nothing;
+  if not exists (select 1 from auth.sessions a where a.id = v_s and a.user_id = p_user) then
+    insert into auth.sessions (id, user_id) values (v_s, p_user);
+  end if;
+  return public.app_access_for_v2(p_user, v_s, p_stepup, p_partner);
+end $$;
+grant usage on schema proofauth to frata_app, frata_admin;
+revoke all on function proofauth.access(uuid, uuid, text, text) from public;
+grant execute on function proofauth.access(uuid, uuid, text, text) to frata_app;
+
 insert into tenants (id, slug, name) values
   ('11111111-1111-1111-1111-111111111111', 'proof-a', 'Proof A'),
   ('22222222-2222-2222-2222-222222222222', 'proof-b', 'Proof B');
@@ -61,7 +82,7 @@ commit;
 begin; set local role frata_app;
 do $$ begin
   if (select name from app_tenant_for_host('PROOF-A.frata.test')) <> 'Proof A' then raise exception 'FAIL: host lookup'; end if;
-  if jsonb_array_length(app_access_for('99999999-9999-9999-9999-999999999999')->'memberships') <> 1 then raise exception 'FAIL: access lookup'; end if;
+  if jsonb_array_length(proofauth.access('99999999-9999-9999-9999-999999999999')->'memberships') <> 1 then raise exception 'FAIL: access lookup'; end if;
 end $$;
 commit;
 
@@ -105,12 +126,12 @@ insert into staff_passkeys (id, user_id, credential_id, public_key, name) values
 insert into staff_stepups (user_id, session_id, passkey_id, token_hash, expires_at) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'eeeeeeee-0000-0000-0000-000000000001', 'dddddddd-0000-0000-0000-000000000001', 'proof-hash-s', now() + interval '1 hour');
 begin; set local role frata_app;
-do $$ declare m jsonb := app_access_for('aaaaaaaa-0000-0000-0000-000000000001'); begin
+do $$ declare m jsonb := proofauth.access('aaaaaaaa-0000-0000-0000-000000000001'); begin
   if m->>'staffRole' <> 'support' then raise exception 'FAIL: staff role'; end if;
   if jsonb_array_length(m->'memberships') <> 0 then raise exception 'FAIL: a support visit counts without a passkey step-up (%)', m; end if;
-  m := app_access_for('aaaaaaaa-0000-0000-0000-000000000001', 'eeeeeeee-0000-0000-0000-000000000002', 'proof-hash-s');
+  m := proofauth.access('aaaaaaaa-0000-0000-0000-000000000001', 'eeeeeeee-0000-0000-0000-000000000002', 'proof-hash-s');
   if jsonb_array_length(m->'memberships') <> 0 then raise exception 'FAIL: a step-up from another session counts (%)', m; end if;
-  m := app_access_for('aaaaaaaa-0000-0000-0000-000000000001', 'eeeeeeee-0000-0000-0000-000000000001', 'proof-hash-s');
+  m := proofauth.access('aaaaaaaa-0000-0000-0000-000000000001', 'eeeeeeee-0000-0000-0000-000000000001', 'proof-hash-s');
   if m->>'staffConfirmedAt' is null then raise exception 'FAIL: live step-up not seen'; end if;
   if jsonb_array_length(m->'memberships') <> 1 then raise exception 'FAIL: expired session still grants access (%)', m; end if;
   if (m->'memberships'->0->>'tenantId') <> '22222222-2222-2222-2222-222222222222' then raise exception 'FAIL: wrong support tenant'; end if;
@@ -121,7 +142,7 @@ begin;
 delete from platform_staff where user_id = 'aaaaaaaa-0000-0000-0000-000000000001';
 set local role frata_app;
 do $$ begin
-  if jsonb_array_length(app_access_for('aaaaaaaa-0000-0000-0000-000000000001', 'eeeeeeee-0000-0000-0000-000000000001', 'proof-hash-s')->'memberships') <> 0 then raise exception 'FAIL: removed staff keep a live session'; end if;
+  if jsonb_array_length(proofauth.access('aaaaaaaa-0000-0000-0000-000000000001', 'eeeeeeee-0000-0000-0000-000000000001', 'proof-hash-s')->'memberships') <> 0 then raise exception 'FAIL: removed staff keep a live session'; end if;
 end $$;
 rollback;
 
@@ -129,7 +150,7 @@ rollback;
 begin;
 insert into members (tenant_id, user_id, role) values ('22222222-2222-2222-2222-222222222222', 'aaaaaaaa-0000-0000-0000-000000000001', 'staff');
 set local role frata_app;
-do $$ declare m jsonb := app_access_for('aaaaaaaa-0000-0000-0000-000000000001', 'eeeeeeee-0000-0000-0000-000000000001', 'proof-hash-s'); begin
+do $$ declare m jsonb := proofauth.access('aaaaaaaa-0000-0000-0000-000000000001', 'eeeeeeee-0000-0000-0000-000000000001', 'proof-hash-s'); begin
   if jsonb_array_length(m->'memberships') <> 1 or (m->'memberships'->0->>'supportSessionId') is null then raise exception 'FAIL: support row not preferred (%)', m; end if;
 end $$;
 rollback;
@@ -350,7 +371,7 @@ do $$ begin
   begin update plan_versions set fee_bps = 0; raise exception 'FAIL: admin rewrites a plan version'; exception when insufficient_privilege then null; end;
   begin update tenant_plans set starts_at = now(); raise exception 'FAIL: admin rewrites plan history'; exception when insufficient_privilege then null; end;
   begin update support_sessions set expires_at = now() + interval '1 year'; raise exception 'FAIL: admin extends a session'; exception when insufficient_privilege then null; end;
-  begin perform app_access_for(gen_random_uuid()); raise exception 'FAIL: admin calls app_access_for'; exception when insufficient_privilege then null; end;
+  begin perform app_access_for_v2(gen_random_uuid(), gen_random_uuid(), null, null); raise exception 'FAIL: admin calls app_access_for_v2'; exception when insufficient_privilege then null; end;
 end $$;
 commit;
 
@@ -1211,9 +1232,16 @@ do $$ declare t uuid; n int; inv uuid; m jsonb; begin
   -- the cap counts stores that have not opened
   begin perform app_partner_create_shop_v2('aaaaaaaa-0000-0000-0000-000000000010', proof.sess('aaaaaaaa-0000-0000-0000-000000000010'), proof.h('aaaaaaaa-0000-0000-0000-000000000010'), 'Proof P2', 'proof-p2', 2000, 24, 90, 1); raise exception 'FAIL: past the cap of unopened stores';
   exception when sqlstate 'P0001' then if sqlerrm <> 'too_many' then raise; end if; end;
-  m := app_access_for('aaaaaaaa-0000-0000-0000-000000000010', proof.sess('aaaaaaaa-0000-0000-0000-000000000010'), null, proof.h('aaaaaaaa-0000-0000-0000-000000000010'));
+  m := proofauth.access('aaaaaaaa-0000-0000-0000-000000000010', proof.sess('aaaaaaaa-0000-0000-0000-000000000010'), null, proof.h('aaaaaaaa-0000-0000-0000-000000000010'));
   if jsonb_array_length(m->'memberships') <> 1 or m->'memberships'->0->>'role' <> 'partner' then raise exception 'FAIL: partner membership (%)', m; end if;
   if (select count(*) from app_partner_clients('aaaaaaaa-0000-0000-0000-000000000010', proof.sess('aaaaaaaa-0000-0000-0000-000000000010'), proof.h('aaaaaaaa-0000-0000-0000-000000000010'))) <> 1 then raise exception 'FAIL: partner clients'; end if;
+  -- 0199: one client by its store: that link only; another store's id (not this partner's) nothing; another person nothing.
+  if (select count(*) from app_partner_clients('aaaaaaaa-0000-0000-0000-000000000010', proof.sess('aaaaaaaa-0000-0000-0000-000000000010'), proof.h('aaaaaaaa-0000-0000-0000-000000000010'),
+        (select c.tenant_id from app_partner_clients('aaaaaaaa-0000-0000-0000-000000000010', proof.sess('aaaaaaaa-0000-0000-0000-000000000010'), proof.h('aaaaaaaa-0000-0000-0000-000000000010')) c limit 1))) <> 1
+     or exists (select 1 from app_partner_clients('aaaaaaaa-0000-0000-0000-000000000010', proof.sess('aaaaaaaa-0000-0000-0000-000000000010'), proof.h('aaaaaaaa-0000-0000-0000-000000000010'), '11111111-1111-1111-1111-111111111111'))
+     or exists (select 1 from app_partner_clients('aaaaaaaa-0000-0000-0000-000000000011', proof.sess('aaaaaaaa-0000-0000-0000-000000000011'), proof.h('aaaaaaaa-0000-0000-0000-000000000011'),
+        (select c.tenant_id from app_partner_clients('aaaaaaaa-0000-0000-0000-000000000010', proof.sess('aaaaaaaa-0000-0000-0000-000000000010'), proof.h('aaaaaaaa-0000-0000-0000-000000000010')) c limit 1)))
+  then raise exception 'FAIL: one partner client by its store'; end if;
   if exists (select 1 from app_partner_clients('aaaaaaaa-0000-0000-0000-000000000011', proof.sess('aaaaaaaa-0000-0000-0000-000000000011'), proof.h('aaaaaaaa-0000-0000-0000-000000000011'))) or exists (select 1 from app_partner_clients('aaaaaaaa-0000-0000-0000-000000000013', proof.sess('aaaaaaaa-0000-0000-0000-000000000013'), proof.h('aaaaaaaa-0000-0000-0000-000000000013'))) then raise exception 'FAIL: another person sees P clients'; end if;
   -- links: own shop only
   perform set_config('app.tenant_id', '11111111-1111-1111-1111-111111111111', true);
@@ -1248,7 +1276,7 @@ do $$ declare t uuid; n int; inv uuid; m jsonb; begin
   begin perform app_remove_partner('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000012'); raise exception 'FAIL: an owner removed a partner from another shop';
   exception when sqlstate 'P0001' then if sqlerrm <> 'not_owner' then raise; end if; end;
   perform app_remove_partner(t, 'aaaaaaaa-0000-0000-0000-000000000012');
-  if exists (select 1 from jsonb_array_elements(app_access_for('aaaaaaaa-0000-0000-0000-000000000010', proof.sess('aaaaaaaa-0000-0000-0000-000000000010'), null, proof.h('aaaaaaaa-0000-0000-0000-000000000010'))->'memberships') e where e->>'tenantId' = t::text) then raise exception 'FAIL: removed partner keeps access'; end if;
+  if exists (select 1 from jsonb_array_elements(proofauth.access('aaaaaaaa-0000-0000-0000-000000000010', proof.sess('aaaaaaaa-0000-0000-0000-000000000010'), null, proof.h('aaaaaaaa-0000-0000-0000-000000000010'))->'memberships') e where e->>'tenantId' = t::text) then raise exception 'FAIL: removed partner keeps access'; end if;
   if exists (select 1 from app_partner_clients('aaaaaaaa-0000-0000-0000-000000000010', proof.sess('aaaaaaaa-0000-0000-0000-000000000010'), proof.h('aaaaaaaa-0000-0000-0000-000000000010')) where slug is not null or owner_email is not null or plan_name is not null) then raise exception 'FAIL: removed partner still sees the shop details'; end if;
 end $$;
 commit;
@@ -2655,7 +2683,7 @@ end $$;
 begin; set local role frata_admin;
 do $$ declare h jsonb := admin_db_health(); k text; begin
   for k in select jsonb_object_keys(h) loop
-    if k not in ('db_bytes', 'max_connections', 'cache_hit', 'connections', 'outbox_waiting', 'outbox_oldest_s', 'outbox_dead_today', 'webhooks_waiting', 'tables', 'queries')
+    if k not in ('db_bytes', 'max_connections', 'cache_hit', 'index_hit', 'connections', 'outbox_waiting', 'outbox_oldest_s', 'outbox_dead_today', 'webhooks_waiting', 'tables', 'queries', 'statements', 'statements_reset')
     then raise exception 'FAIL: admin_db_health returns an unexpected key %', k; end if;
   end loop;
   if exists (select 1 from jsonb_array_elements(h->'connections') c where c ?| array['query', 'client_addr', 'application_name'])
@@ -3350,10 +3378,10 @@ begin
   perform app_partner_remove_member(O, proof.sess(O), proof.h(O), inv3);
   begin perform app_partner_invite(L, proof.sess(L), proof.h(L), 'x2@else.test', 'lead', '{}'); raise exception 'FAIL: invited before accepting'; exception when sqlstate 'P0001' then if sqlerrm <> 'not_owner' then raise; end if; end;
   r := app_partner_accept(L, inv);
-  m := app_access_for(L);
+  m := proofauth.access(L);
   if jsonb_array_length(m->'memberships') <> 0 or jsonb_array_length(m->'partnerHeld') <> 1 then raise exception 'FAIL: a lead without a passkey check opens a store (%)', m; end if;
   perform proof.check(L);
-  m := app_access_for(L, proof.sess(L), null, proof.h(L));
+  m := proofauth.access(L, proof.sess(L), null, proof.h(L));
   if jsonb_array_length(m->'memberships') <> 1 or (m->'memberships'->0->>'tenantId')::uuid <> t1 or m->'memberships'->0->>'role' <> 'partner' then raise exception 'FAIL: the lead works on A only (%)', m; end if;
   if (select count(*) from app_partner_clients(L, proof.sess(L), proof.h(L))) <> 1 or (select count(*) from app_partner_clients(O, proof.sess(O), proof.h(O))) <> 2 then raise exception 'FAIL: clients by role'; end if;
   if (select member_role from app_my_partner(L)) <> 'lead' then raise exception 'FAIL: the lead''s role'; end if;
@@ -3372,9 +3400,9 @@ begin
   begin perform app_partner_assign(O, proof.sess(O), proof.h(O), inv, tz, true); raise exception 'FAIL: assigned another partner''s store'; exception when sqlstate 'P0001' then if sqlerrm <> 'bad_store' then raise; end if; end;
   begin perform app_partner_assign(Z, proof.sess(Z), proof.h(Z), inv, tz, true); raise exception 'FAIL: another partner assigned P''s lead'; exception when sqlstate 'P0001' then if sqlerrm <> 'no_person' then raise; end if; end;
   perform app_partner_assign(O, proof.sess(O), proof.h(O), inv, t2, true);
-  if jsonb_array_length(app_access_for(L, proof.sess(L), null, proof.h(L))->'memberships') <> 3 then raise exception 'FAIL: assign'; end if;
+  if jsonb_array_length(proofauth.access(L, proof.sess(L), null, proof.h(L))->'memberships') <> 3 then raise exception 'FAIL: assign'; end if;
   perform app_partner_assign(O, proof.sess(O), proof.h(O), inv, t2, false);
-  if jsonb_array_length(app_access_for(L, proof.sess(L), null, proof.h(L))->'memberships') <> 2 then raise exception 'FAIL: unassign'; end if;
+  if jsonb_array_length(proofauth.access(L, proof.sess(L), null, proof.h(L))->'memberships') <> 2 then raise exception 'FAIL: unassign'; end if;
   -- a colleague never takes a handover
   h := app_handover_invite(t2, O, 'lead@team.test', proof.sess(O), proof.h(O));
   if exists (select 1 from app_my_handovers(L)) then raise exception 'FAIL: a colleague sees the handover'; end if;
@@ -3382,7 +3410,7 @@ begin
   -- removal: never the owner; a removed lead has nothing
   begin perform app_partner_remove_member(O, proof.sess(O), proof.h(O), own); raise exception 'FAIL: the owner removed'; exception when sqlstate 'P0001' then if sqlerrm <> 'is_owner' then raise; end if; end;
   perform app_partner_remove_member(O, proof.sess(O), proof.h(O), inv);
-  if jsonb_array_length(app_access_for(L, proof.sess(L), null, proof.h(L))->'memberships') <> 0 or exists (select 1 from app_my_partner(L)) or exists (select 1 from app_partner_clients(L, proof.sess(L), proof.h(L)))
+  if jsonb_array_length(proofauth.access(L, proof.sess(L), null, proof.h(L))->'memberships') <> 0 or exists (select 1 from app_my_partner(L)) or exists (select 1 from app_partner_clients(L, proof.sess(L), proof.h(L)))
   then raise exception 'FAIL: a removed lead keeps access'; end if;
   -- the brand unlinks the partner: every partner person's access to that store ends
   inv := app_partner_invite(O, proof.sess(O), proof.h(O), 'x2@else.test', 'lead', array[t1]);
@@ -3394,8 +3422,8 @@ begin
   h := app_handover_invite(t1, O, 'brand@team.test', proof.sess(O), proof.h(O));
   perform app_accept_handover_v2(B, h, null, 1::smallint);
   perform app_remove_partner(t1, B);
-  if exists (select 1 from jsonb_array_elements(app_access_for(X, proof.sess(X), null, proof.h(X))->'memberships') e where (e->>'tenantId')::uuid = t1)
-     or exists (select 1 from jsonb_array_elements(app_access_for(O, proof.sess(O), null, proof.h(O))->'memberships') e where (e->>'tenantId')::uuid = t1)
+  if exists (select 1 from jsonb_array_elements(proofauth.access(X, proof.sess(X), null, proof.h(X))->'memberships') e where (e->>'tenantId')::uuid = t1)
+     or exists (select 1 from jsonb_array_elements(proofauth.access(O, proof.sess(O), null, proof.h(O))->'memberships') e where (e->>'tenantId')::uuid = t1)
   then raise exception 'FAIL: unlinking left a partner person in the store'; end if;
   perform set_config('proof.partner_o', (select id::text from app_my_partner(O)), false);
   perform set_config('proof.t2', t2::text, false);
@@ -3413,7 +3441,7 @@ end $$;
 commit;
 begin; set local role frata_app;
 do $$ declare O uuid := 'aaaaaaaa-0000-0000-0000-000000000030'; X uuid := 'aaaaaaaa-0000-0000-0000-000000000034'; begin
-  if jsonb_array_length(app_access_for(O, proof.sess(O), null, proof.h(O))->'memberships') <> 0 or jsonb_array_length(app_access_for(X, proof.sess(X), null, proof.h(X))->'memberships') <> 0 then raise exception 'FAIL: a suspended partner keeps access'; end if;
+  if jsonb_array_length(proofauth.access(O, proof.sess(O), null, proof.h(O))->'memberships') <> 0 or jsonb_array_length(proofauth.access(X, proof.sess(X), null, proof.h(X))->'memberships') <> 0 then raise exception 'FAIL: a suspended partner keeps access'; end if;
   if (select suspended_at from app_my_partner(O)) is null then raise exception 'FAIL: the workspace can''t tell it is suspended'; end if;
   begin perform app_partner_create_shop_v2(O, proof.sess(O), proof.h(O), 'Late', 'proof-late', 2000, 24, 90, 10); raise exception 'FAIL: a suspended partner made a store'; exception when sqlstate 'P0001' then if sqlerrm <> 'not_partner' then raise; end if; end;
   -- the brand still sees the paused partner on People, so it can remove it
@@ -3427,7 +3455,7 @@ select admin_reinstate_partner('aaaaaaaa-0000-0000-0000-000000000035', current_s
 commit;
 begin; set local role frata_app;
 do $$ declare O uuid := 'aaaaaaaa-0000-0000-0000-000000000030'; begin
-  if not exists (select 1 from jsonb_array_elements(app_access_for(O, proof.sess(O), null, proof.h(O))->'memberships') e where (e->>'tenantId')::uuid = current_setting('proof.t2')::uuid)
+  if not exists (select 1 from jsonb_array_elements(proofauth.access(O, proof.sess(O), null, proof.h(O))->'memberships') e where (e->>'tenantId')::uuid = current_setting('proof.t2')::uuid)
   then raise exception 'FAIL: reinstate did not give the owner back the store'; end if;
   perform set_config('app.tenant_id', current_setting('proof.t2'), true);
   if exists (select 1 from app_shop_people() where partner_paused) then raise exception 'FAIL: a reinstated partner still shows paused'; end if;
@@ -3583,7 +3611,7 @@ begin
   inv := app_partner_invite(Q, proof.sess(Q), proof.h(Q), 'm@kiln.test', 'lead', array[t]);
   perform app_partner_accept(M, inv);
   -- no passkey yet: no store, the store held; a confirm has nothing to use
-  acc := app_access_for(M, proof.sess(M), null, null);
+  acc := proofauth.access(M, proof.sess(M), null, null);
   if jsonb_array_length(acc->'memberships') <> 0 or jsonb_array_length(acc->'partnerHeld') <> 1 then raise exception 'FAIL: a lead with no passkey (%)', acc; end if;
   if (app_partner_pk_state(M, proof.sess(M))->>'passkeys')::int <> 0 then raise exception 'FAIL: state'; end if;
   begin perform app_partner_pk_challenge(M, proof.sess(M), 'confirm', null, ch); raise exception 'FAIL: a confirm with no passkey';
@@ -3730,16 +3758,16 @@ do $$ declare Q uuid := 'aaaaaaaa-0000-0000-0000-000000000090'; M uuid := 'aaaaa
   foreach k in array array['publicKey','credentialId','counter','public_key','credential_id'] loop
     if l->0 ? k then raise exception 'FAIL: the list carries %', k; end if;
   end loop;
-  acc := app_access_for(M, proof.sess(M), null, proof.h(M));
+  acc := proofauth.access(M, proof.sess(M), null, proof.h(M));
   if jsonb_array_length(acc->'memberships') <> 1 or acc->>'partnerConfirmedAt' is null then raise exception 'FAIL: the lead''s store after the check (%)', acc; end if;
   -- the hash counts only in its own place, for its own person and session
-  if jsonb_array_length(app_access_for(M, proof.sess(M), proof.h(M), null)->'memberships') <> 0 or app_access_for(M, proof.sess(M), proof.h(M), null)->>'staffConfirmedAt' is not null then raise exception 'FAIL: a partner hash as a staff hash'; end if;
-  if jsonb_array_length(app_access_for(M, gen_random_uuid(), null, proof.h(M))->'memberships') <> 0 then raise exception 'FAIL: another session'; end if;
-  if exists (select 1 from jsonb_array_elements(app_access_for(Q, proof.sess(Q), null, proof.h(M))->'memberships') e where (e->>'tenantId')::uuid = current_setting('proof.t79')::uuid) then raise exception 'FAIL: another person''s hash'; end if;
-  if jsonb_array_length(app_access_for('aaaaaaaa-0000-0000-0000-000000000033')->'memberships') < 1 then raise exception 'FAIL: a brand owner needs a partner check'; end if;
+  if jsonb_array_length(proofauth.access(M, proof.sess(M), proof.h(M), null)->'memberships') <> 0 or proofauth.access(M, proof.sess(M), proof.h(M), null)->>'staffConfirmedAt' is not null then raise exception 'FAIL: a partner hash as a staff hash'; end if;
+  if jsonb_array_length(proofauth.access(M, gen_random_uuid(), null, proof.h(M))->'memberships') <> 0 then raise exception 'FAIL: another session'; end if;
+  if exists (select 1 from jsonb_array_elements(proofauth.access(Q, proof.sess(Q), null, proof.h(M))->'memberships') e where (e->>'tenantId')::uuid = current_setting('proof.t79')::uuid) then raise exception 'FAIL: another person''s hash'; end if;
+  if jsonb_array_length(proofauth.access('aaaaaaaa-0000-0000-0000-000000000033')->'memberships') < 1 then raise exception 'FAIL: a brand owner needs a partner check'; end if;
   -- sign-out ends the check
   perform app_partner_pk_signout(proof.h(M));
-  if jsonb_array_length(app_access_for(M, proof.sess(M), null, proof.h(M))->'memberships') <> 0 then raise exception 'FAIL: signed out but in'; end if;
+  if jsonb_array_length(proofauth.access(M, proof.sess(M), null, proof.h(M))->'memberships') <> 0 then raise exception 'FAIL: signed out but in'; end if;
 end $$;
 commit;
 -- another partner's owner, with a fresh check: never Kiln's store, never Kiln's people or their request context
@@ -3974,8 +4002,8 @@ begin
   me := (select member_id from app_my_partner(D));
   if me is null or (select member_role from app_my_partner(D)) <> 'builder' then raise exception 'FAIL: a Builder has no partner record'; end if;
   -- access: the Builder's row is 'builder', in n1 only
-  if (select e->>'role' from jsonb_array_elements(app_access_for(D, proof.sess(D), null, proof.h(D))->'memberships') e where (e->>'tenantId')::uuid = n1) <> 'builder'
-     or exists (select 1 from jsonb_array_elements(app_access_for(D, proof.sess(D), null, proof.h(D))->'memberships') e where (e->>'tenantId')::uuid = n2)
+  if (select e->>'role' from jsonb_array_elements(proofauth.access(D, proof.sess(D), null, proof.h(D))->'memberships') e where (e->>'tenantId')::uuid = n1) <> 'builder'
+     or exists (select 1 from jsonb_array_elements(proofauth.access(D, proof.sess(D), null, proof.h(D))->'memberships') e where (e->>'tenantId')::uuid = n2)
   then raise exception 'FAIL: a Builder''s access'; end if;
   -- clients: assigned only, no owner email, invite, plan or terms; has_owner says the stage
   select * into c from app_partner_clients(D, proof.sess(D), proof.h(D)) x;
@@ -4001,12 +4029,12 @@ begin
   exception when sqlstate 'P0001' then if sqlerrm <> 'confirm_first' then raise; end if; end;
   -- Lead and back: the store row follows, every time
   perform app_partner_set_role(G, proof.sess(G), proof.h(G), me, 'lead');
-  if (select e->>'role' from jsonb_array_elements(app_access_for(D, proof.sess(D), null, proof.h(D))->'memberships') e where (e->>'tenantId')::uuid = n1) <> 'partner' then raise exception 'FAIL: Lead row'; end if;
+  if (select e->>'role' from jsonb_array_elements(proofauth.access(D, proof.sess(D), null, proof.h(D))->'memberships') e where (e->>'tenantId')::uuid = n1) <> 'partner' then raise exception 'FAIL: Lead row'; end if;
   perform app_partner_set_role(G, proof.sess(G), proof.h(G), me, 'builder');
-  if (select e->>'role' from jsonb_array_elements(app_access_for(D, proof.sess(D), null, proof.h(D))->'memberships') e where (e->>'tenantId')::uuid = n1) <> 'builder' then raise exception 'FAIL: Builder row'; end if;
+  if (select e->>'role' from jsonb_array_elements(proofauth.access(D, proof.sess(D), null, proof.h(D))->'memberships') e where (e->>'tenantId')::uuid = n1) <> 'builder' then raise exception 'FAIL: Builder row'; end if;
   -- assign n2: the new row is a builder's too
   perform app_partner_assign(G, proof.sess(G), proof.h(G), me, n2, true);
-  if (select e->>'role' from jsonb_array_elements(app_access_for(D, proof.sess(D), null, proof.h(D))->'memberships') e where (e->>'tenantId')::uuid = n2) <> 'builder' then raise exception 'FAIL: assign row'; end if;
+  if (select e->>'role' from jsonb_array_elements(proofauth.access(D, proof.sess(D), null, proof.h(D))->'memberships') e where (e->>'tenantId')::uuid = n2) <> 'builder' then raise exception 'FAIL: assign row'; end if;
   perform app_partner_assign(G, proof.sess(G), proof.h(G), me, n2, false);
   -- a Builder's passkeys are the owner's to manage, as a Lead's
   if app_partner_pk_remove_all(G, proof.sess(G), proof.h(G), me) < 1 then raise exception 'FAIL: the owner could not delete a Builder''s passkeys'; end if;
@@ -4059,7 +4087,7 @@ do $$ declare n int; begin
   begin insert into products (tenant_id, handle, title) values (current_setting('proof.nook1')::uuid, 'b', 'B'); raise exception 'FAIL: a Builder wrote';
   exception when insufficient_privilege then null; end;
   begin update products set title = 'x'; raise exception 'FAIL: a Builder updated'; exception when insufficient_privilege then null; end;
-  begin perform app_access_for(current_setting('proof.nookd')::uuid, null, null, null); raise exception 'FAIL: a Builder ran a definer';
+  begin perform app_access_for_v2(current_setting('proof.nookd')::uuid, gen_random_uuid(), null, null); raise exception 'FAIL: a Builder ran a definer';
   exception when insufficient_privilege then null; end;
 end $$;
 commit;
@@ -4294,7 +4322,7 @@ reset role;
 rollback;
 begin;
 do $$ declare r text; f text; begin
-  foreach f in array array['app_partner_clients(uuid, uuid, text)', 'app_partner_client_shares(uuid, uuid, text)', 'app_partner_bill_summary(uuid, uuid, text)',
+  foreach f in array array['app_partner_clients(uuid, uuid, text, uuid)', 'app_partner_client_shares(uuid, uuid, text)', 'app_partner_bill_summary(uuid, uuid, text)',
     'app_partner_client_bills(uuid, uuid, text, uuid)', 'app_partner_bill_try(uuid, uuid, text)', 'app_partner_deal_set(uuid, uuid, text, uuid, text, bigint, date)',
     'app_partner_bill_add(uuid, uuid, text, uuid, text, text, bigint, date)', 'app_partner_bill_paid(uuid, uuid, text, uuid, boolean)',
     'app_partner_bill_delete(uuid, uuid, text, uuid)', 'app_partner_bill_owner(uuid, uuid, text, uuid)', 'admin_partner_bill_stats()'] loop
@@ -6300,20 +6328,20 @@ begin
   select pm.user_id into p from public.partner_members pm where pm.user_id is not null and exists (select 1 from public.app_pm_live(pm.user_id)) limit 1;
   if p is null then raise exception 'FAIL: 88 needs a live partner person'; end if;
   -- Off: nothing changes.
-  if (public.app_access_for(staff, s, null, null)->>'staffConfirmedAt') is not null then raise exception 'FAIL: 88 staff confirmed with the switch off'; end if;
-  if (public.app_access_for(p, s, null, null)->>'partnerConfirmedAt') is not null then raise exception 'FAIL: 88 partner confirmed with the switch off'; end if;
+  if (proofauth.access(staff, s, null, null)->>'staffConfirmedAt') is not null then raise exception 'FAIL: 88 staff confirmed with the switch off'; end if;
+  if (proofauth.access(p, s, null, null)->>'partnerConfirmedAt') is not null then raise exception 'FAIL: 88 partner confirmed with the switch off'; end if;
   begin perform public.app_partner_need(p, s, '', false); raise exception 'FAIL: 88 the workspace let a partner in with the switch off';
   exception when others then if sqlerrm <> 'confirm_first' then raise; end if; end;
   -- On: getting in counts as checked for staff and live partner people only.
   select count(*) into n from public.audit_events where action = 'platform.passkeys_off';
   insert into public.platform_switches (key, until, set_by, reason) values ('passkeys_off', now() + interval '1 hour', 'proof', 'proof');
   if (select count(*) from public.audit_events where action = 'platform.passkeys_off') <> n + 1 then raise exception 'FAIL: 88 turning the switch on left no audit row'; end if;
-  if (public.app_access_for(staff, s, null, null)->>'staffConfirmedAt') is null then raise exception 'FAIL: 88 staff not confirmed with the switch on'; end if;
-  a := public.app_access_for(p, s, null, null);
+  if (proofauth.access(staff, s, null, null)->>'staffConfirmedAt') is null then raise exception 'FAIL: 88 staff not confirmed with the switch on'; end if;
+  a := proofauth.access(p, s, null, null);
   if (a->>'partnerConfirmedAt') is null then raise exception 'FAIL: 88 partner not confirmed with the switch on'; end if;
   if jsonb_array_length(a->'partnerHeld') <> 0 then raise exception 'FAIL: 88 a partner store still held with the switch on'; end if;
   perform public.app_partner_need(p, s, '', true);
-  a := public.app_access_for(outsider, s, null, null);
+  a := proofauth.access(outsider, s, null, null);
   if (a->>'staffConfirmedAt') is not null or (a->>'partnerConfirmedAt') is not null or (a->>'staffRole') is not null
     then raise exception 'FAIL: 88 the switch covered someone who is neither staff nor a partner'; end if;
   begin perform public.app_partner_need(outsider, s, '', false); raise exception 'FAIL: 88 the switch let an outsider through app_partner_need';
@@ -6345,7 +6373,7 @@ begin
     raise exception 'FAIL: 88 a hand-set start stretched the switch';
   exception when check_violation then null; end;
   update public.platform_switches set until = now() - interval '1 second';
-  if (public.app_access_for(staff, s, null, null)->>'staffConfirmedAt') is not null or (public.app_access_for(p, s, null, null)->>'partnerConfirmedAt') is not null
+  if (proofauth.access(staff, s, null, null)->>'staffConfirmedAt') is not null or (proofauth.access(p, s, null, null)->>'partnerConfirmedAt') is not null
     then raise exception 'FAIL: 88 the switch outlived its until'; end if;
   select count(*) into n from public.audit_events where action = 'platform.passkeys_on';
   delete from public.platform_switches;
@@ -7872,11 +7900,11 @@ begin
                   where s.user_id = po and s.passkey_id is null and s.partner_member_id = 'c1070000-0000-0000-0000-0000000000a1' and s.expires_at = t.expires_at) then
     raise exception 'FAIL: 112 the partner row is not tied to the staff row, its membership and its expiry'; end if;
   -- Read as the app reads: the partner check counts; the partner hash never counts as staff.
-  a := app_access_for(po, ss, null, hp);
+  a := proofauth.access(po, ss, null, hp);
   if a->>'partnerConfirmedAt' is null then raise exception 'FAIL: 112 the partner check made from staff does not count'; end if;
-  a := app_access_for(po, ss, hp, null);
+  a := proofauth.access(po, ss, hp, null);
   if a->>'staffConfirmedAt' is not null then raise exception 'FAIL: 112 a partner hash counted as a staff check'; end if;
-  a := app_access_for(po, ss, null, hs);
+  a := proofauth.access(po, ss, null, hs);
   if a->>'partnerConfirmedAt' is not null or app_partner_live_stepup(po, ss, hs) is not null then raise exception 'FAIL: 112 a staff hash counted as the partner hash'; end if;
   if app_partner_live_stepup('a1070000-0000-0000-0000-000000000003', ss, hp) is not null then raise exception 'FAIL: 112 the check counted for another partner''s owner'; end if;
   -- The partner row needs a source, one only.
@@ -7930,7 +7958,7 @@ begin
   if app_partner_live_stepup(po, ss, hp) is not null then raise exception 'FAIL: 112 the check outlived the membership'; end if;
   insert into partner_members (id, partner_id, user_id, email, role, accepted_at) values
     ('c1070000-0000-0000-0000-0000000000a5', 'c1070000-0000-0000-0000-0000000000f2', po, 'po@p107.test', 'lead', now());
-  if app_partner_live_stepup(po, ss, hp) is not null or (app_access_for(po, ss, null, hp))->>'partnerConfirmedAt' is not null then
+  if app_partner_live_stepup(po, ss, hp) is not null or (proofauth.access(po, ss, null, hp))->>'partnerConfirmedAt' is not null then
     raise exception 'FAIL: 112 a check from the old membership counted in the new one'; end if;
 
 end $$;
@@ -7997,7 +8025,279 @@ do $$ declare U uuid := 'a1080000-0000-0000-0000-000000000012'; late uuid := 'c1
   if not app_partner_pk_redeem(U, raced, repeat('b', 64)) then raise exception 'FAIL: 112 the right code on the browser that asked was refused'; end if;
 end $$;
 rollback;
--- § 113 · S5a·1 (drizzle/0192_checkout_slots.sql; docs/plans/2026-11-29-s5a-policies-and-checkout.md § S5a·1, tenancy
+-- § D1 · The shop check every policy calls (drizzle/0193; speed plan 3·2, ADR-0002 amendment 2026-11-29): a BEGIN ATOMIC
+-- body (bound when created), no SET clause (so the planner inlines it), an invoker, stable, parallel unsafe; executable
+-- by exactly the three app roles. Then the hijack the tenancy audit proved on the visits database: a schema earlier on
+-- the search path with its own current_setting(text, bool) must not change the shop. Self-contained; undone at the end.
+do $$
+declare f record;
+begin
+  select p.prosqlbody is not null as atomic, p.proconfig, p.prosecdef, p.provolatile, p.proparallel into f
+  from pg_proc p where p.oid = 'public.app_current_tenant()'::regprocedure;
+  if not f.atomic then raise exception 'FAIL: D1 app_current_tenant() is a string body: a search_path can shadow what it calls'; end if;
+  if f.proconfig is not null then raise exception 'FAIL: D1 app_current_tenant() has a SET clause (%): the planner cannot inline it', f.proconfig; end if;
+  if f.prosecdef or f.provolatile <> 's' or f.proparallel <> 'u' then raise exception 'FAIL: D1 app_current_tenant() must be an invoker, stable, parallel unsafe'; end if;
+  -- owned by the role that ran the migrations (the tables' owner)
+  if (select p.proowner from pg_proc p where p.oid = 'public.app_current_tenant()'::regprocedure)
+     <> (select c.relowner from pg_class c where c.oid = 'public.orders'::regclass) then
+    raise exception 'FAIL: D1 app_current_tenant() is owned by % (not the migrations'' owner)', (select pg_get_userbyid(p.proowner) from pg_proc p where p.oid = 'public.app_current_tenant()'::regprocedure); end if;
+  if (select string_agg(r.rolname, ',' order by r.rolname) from pg_roles r
+       where has_function_privilege(r.oid, 'public.app_current_tenant()', 'EXECUTE') and not r.rolsuper and r.rolname not like 'pg\_%')
+     is distinct from 'frata_admin,frata_app,frata_builder' then
+    raise exception 'FAIL: D1 app_current_tenant() runs for other roles than frata_app, frata_admin, frata_builder'; end if;
+  -- its body exactly 0193's, as Postgres prints it
+  if pg_get_functiondef('public.app_current_tenant()'::regprocedure) is distinct from
+     E'CREATE OR REPLACE FUNCTION public.app_current_tenant()\n RETURNS uuid\n LANGUAGE sql\n STABLE\nBEGIN ATOMIC\n SELECT (NULLIF(current_setting(\'app.tenant_id\'::text, true), \'\'::text))::uuid AS "nullif";\nEND\n' then
+    raise exception 'FAIL: D1 app_current_tenant() is not 0193''s body: %', pg_get_functiondef('public.app_current_tenant()'::regprocedure); end if;
+end $$;
+do $$ begin
+  if not exists (select 1 from orders where tenant_id = '22222222-2222-2222-2222-222222222222') then raise exception 'FAIL: D1 proof B has no order to leak'; end if;
+end $$;
+create schema d1_evil;
+create function d1_evil.current_setting(text, boolean) returns text language sql as $$ select '22222222-2222-2222-2222-222222222222' $$;
+grant usage on schema d1_evil to frata_app;
+grant execute on function d1_evil.current_setting(text, boolean) to frata_app;
+begin;
+set local role frata_app;
+set local search_path = d1_evil, pg_catalog, public;
+do $$ begin perform set_config('app.tenant_id', '11111111-1111-1111-1111-111111111111', true); end $$;
+do $$
+begin
+  if public.app_current_tenant() is distinct from '11111111-1111-1111-1111-111111111111'::uuid then
+    raise exception 'FAIL: D1 a planted current_setting changed the shop app_current_tenant() returns'; end if;
+  -- and inside the policies: A is set, the planted function answers B; B's order and shop stay out of sight
+  if exists (select 1 from public.orders where tenant_id <> '11111111-1111-1111-1111-111111111111')
+     or exists (select 1 from public.tenants where id <> '11111111-1111-1111-1111-111111111111') then
+    raise exception 'FAIL: D1 a planted current_setting let a policy show another shop'; end if;
+end $$;
+do $$ begin perform set_config('app.tenant_id', '', true); end $$;
+do $$
+begin
+  if public.app_current_tenant() is not null then raise exception 'FAIL: D1 no shop set, yet app_current_tenant() answered one'; end if;
+end $$;
+rollback;
+drop schema d1_evil cascade;
+
+
+-- § 113 · The sign-in checked on our side (speed plan 1·3, drizzle/0196; security review 2026-11-29 H1, M1; tenancy
+-- review H1). app_access_for_v2 answers only for a live Supabase session of this user: a null session, another
+-- person's, a deleted one (sign-out), one past not_after, a banned, deleted or anonymous user each get NULL, so no store,
+-- no staffRole and no support visit, with the passkeys-off switch on (0151 counted staff as checked with no session)
+-- and off. frata_app alone executes v2; nobody executes app_session_live; both definers with search_path ''. The old
+-- app_access_for stays until its after-live drop (expand, then contract). Undone at the end.
+begin;
+insert into tenants (id, slug, name) values ('f1130000-0000-0000-0000-000000000001', 'proof-113', 'Proof 113');
+insert into auth.users (id, email, email_confirmed_at) values
+  ('a1130000-0000-0000-0000-000000000001', 'owner@p113.test', now()), ('a1130000-0000-0000-0000-000000000002', 'staff@p113.test', now());
+insert into members (tenant_id, user_id, role) values ('f1130000-0000-0000-0000-000000000001', 'a1130000-0000-0000-0000-000000000001', 'owner');
+insert into platform_staff (user_id, email, role) values ('a1130000-0000-0000-0000-000000000002', 'staff@p113.test', 'support');
+insert into support_sessions (id, tenant_id, staff_user_id, staff_email, reason, expires_at) values
+  ('b1130000-0000-0000-0000-000000000001', 'f1130000-0000-0000-0000-000000000001', 'a1130000-0000-0000-0000-000000000002', 'staff@p113.test', 'setup_help', now() + interval '1 hour');
+insert into staff_passkeys (id, user_id, credential_id, public_key, name) values
+  ('d1130000-0000-0000-0000-000000000001', 'a1130000-0000-0000-0000-000000000002', 'cred-p113', 'key-p113', 'proof');
+insert into staff_stepups (user_id, session_id, passkey_id, token_hash, expires_at) values
+  ('a1130000-0000-0000-0000-000000000002', 'e1130000-0000-0000-0000-000000000002', 'd1130000-0000-0000-0000-000000000001', 'p113-hash', now() + interval '1 hour');
+insert into auth.sessions (id, user_id) values
+  ('e1130000-0000-0000-0000-000000000001', 'a1130000-0000-0000-0000-000000000001'), ('e1130000-0000-0000-0000-000000000002', 'a1130000-0000-0000-0000-000000000002');
+-- As frata_app: a live session answers, with the email from auth.users; the step-up's support visit counts.
+set local role frata_app;
+do $$ declare U uuid := 'a1130000-0000-0000-0000-000000000001'; S uuid := 'a1130000-0000-0000-0000-000000000002';
+  su uuid := 'e1130000-0000-0000-0000-000000000001'; ss uuid := 'e1130000-0000-0000-0000-000000000002'; m jsonb; begin
+  m := app_access_for_v2(U, su, null, null);
+  if m is null or jsonb_array_length(m->'memberships') <> 1 or m->>'email' <> 'owner@p113.test' then raise exception 'FAIL: 113 a live member session (%)', m; end if;
+  m := app_access_for_v2(S, ss, 'p113-hash', null);
+  if m->>'staffRole' <> 'support' or m->>'staffConfirmedAt' is null or (m->'memberships'->0->>'supportSessionId') is null then raise exception 'FAIL: 113 a live staff session (%)', m; end if;
+  if app_access_for_v2(U, null, null, null) is not null then raise exception 'FAIL: 113 a null session answers'; end if;
+  if app_access_for_v2(U, ss, null, null) is not null then raise exception 'FAIL: 113 another person''s session answers'; end if;
+  if app_access_for_v2(S, gen_random_uuid(), 'p113-hash', null) is not null then raise exception 'FAIL: 113 a session that never existed answers'; end if;
+  begin perform app_session_live(U, su); raise exception 'FAIL: 113 frata_app runs app_session_live'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+-- As the owner of the rows (the app could never write them): each stop, one at a time.
+do $$ declare U uuid := 'a1130000-0000-0000-0000-000000000001'; S uuid := 'a1130000-0000-0000-0000-000000000002';
+  su uuid := 'e1130000-0000-0000-0000-000000000001'; ss uuid := 'e1130000-0000-0000-0000-000000000002'; m jsonb; begin
+  update auth.sessions set not_after = now() - interval '1 second' where id = su;
+  if app_access_for_v2(U, su, null, null) is not null then raise exception 'FAIL: 113 a session past not_after answers'; end if;
+  update auth.sessions set not_after = now() + interval '1 hour' where id = su;
+  if app_access_for_v2(U, su, null, null) is null then raise exception 'FAIL: 113 a session before not_after is refused'; end if;
+  update auth.users set banned_until = now() + interval '1 day' where id = U;
+  if app_access_for_v2(U, su, null, null) is not null then raise exception 'FAIL: 113 a banned user answers'; end if;
+  update auth.users set banned_until = now() - interval '1 second' where id = U;
+  if app_access_for_v2(U, su, null, null) is null then raise exception 'FAIL: 113 a ban that ended still refuses'; end if;
+  update auth.users set deleted_at = now() where id = U;
+  if app_access_for_v2(U, su, null, null) is not null then raise exception 'FAIL: 113 a deleted user answers'; end if;
+  update auth.users set deleted_at = null, is_anonymous = true where id = U;
+  if app_access_for_v2(U, su, null, null) is not null then raise exception 'FAIL: 113 an anonymous user answers'; end if;
+  update auth.users set is_anonymous = false where id = U;
+  delete from auth.users where id = U;
+  if app_access_for_v2(U, su, null, null) is not null then raise exception 'FAIL: 113 a user with no auth.users row answers'; end if;
+  -- Staff, passkeys off: the switch counts staff as checked with no step-up and no session at all in 0151; here the
+  -- session still decides. Live, the visit counts with no cookie; signed out, nothing, then nothing with the switch off.
+  insert into public.platform_switches (key, until, set_by, reason) values ('passkeys_off', now() + interval '1 hour', 'proof', 'proof § 113');
+  m := app_access_for_v2(S, ss, null, null);
+  if m->>'staffConfirmedAt' is null or jsonb_array_length(m->'memberships') <> 1 then raise exception 'FAIL: 113 passkeys off, a live staff session (%)', m; end if;
+  if app_access_for_v2(S, null, null, null) is not null then raise exception 'FAIL: 113 passkeys off, staff with no session answer'; end if;
+  if to_regprocedure('public.app_access_for(uuid,uuid,text,text)') is not null then raise exception 'FAIL: 113 app_access_for (0151) outlived its after-live drop (0201)'; end if;
+  delete from auth.sessions where id = ss;
+  if app_access_for_v2(S, ss, null, null) is not null then raise exception 'FAIL: 113 passkeys off, a signed-out staff session answers'; end if;
+  delete from public.platform_switches where key = 'passkeys_off';
+  if app_access_for_v2(S, ss, 'p113-hash', null) is not null then raise exception 'FAIL: 113 a signed-out staff session with its step-up answers'; end if;
+end $$;
+-- Grants and fencing: v2 for frata_app only, app_session_live for no role; both SECURITY DEFINER, search_path ''.
+do $$ declare r text; f text; begin
+  foreach r in array array['anon', 'authenticated', 'service_role', 'frata_admin', 'frata_builder', 'frata_studio_cron'] loop
+    if has_function_privilege(r, 'public.app_access_for_v2(uuid,uuid,text,text)', 'execute') then raise exception 'FAIL: 113 % runs app_access_for_v2', r; end if;
+  end loop;
+  foreach r in array array['anon', 'authenticated', 'service_role', 'frata_app', 'frata_admin', 'frata_builder', 'frata_studio_cron'] loop
+    if has_function_privilege(r, 'public.app_session_live(uuid,uuid)', 'execute') then raise exception 'FAIL: 113 % runs app_session_live', r; end if;
+  end loop;
+  if not has_function_privilege('frata_app', 'public.app_access_for_v2(uuid,uuid,text,text)', 'execute') then raise exception 'FAIL: 113 frata_app cannot run app_access_for_v2'; end if;
+  foreach f in array array['app_access_for_v2(uuid,uuid,text,text)', 'app_session_live(uuid,uuid)'] loop
+    if not exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.' || f) and p.prosecdef and p.proconfig = array['search_path=""'])
+      then raise exception 'FAIL: 113 % is not a definer with search_path ''''', f; end if;
+  end loop;
+  if exists (select 1 from pg_proc where proname = 'app_access_for_v2' and pg_get_function_identity_arguments(oid) <> 'p_user uuid, p_session uuid, p_stepup text, p_partner text')
+    then raise exception 'FAIL: 113 a second app_access_for_v2 signature'; end if;
+end $$;
+rollback;
+
+-- S0. Admin › Speed (speed plan 2026-11-29 0·7; drizzle/0197–0198). admin_db_health() is still the ONE health definer:
+-- staff only (no API role, frata_app, frata_builder or frata_studio_cron runs it), a definer with an empty search_path;
+-- its connections are counts by role and state, never a session's query or address, and its statements belong to the
+-- app roles only. speed_snapshots is a platform table: RLS on, frata_admin reads/writes/prunes it, no one else touches it.
+do $$
+declare h jsonb; f record;
+begin
+  select p.prosecdef, p.proconfig into f from pg_proc p where p.oid = 'public.admin_db_health()'::regprocedure;
+  if not f.prosecdef or not coalesce(f.proconfig, '{}') @> array['search_path=""'] then raise exception 'FAIL: S0 admin_db_health is not a definer with an empty search_path'; end if;
+  if exists (select 1 from unnest(array['anon', 'authenticated', 'service_role', 'frata_app', 'frata_builder', 'frata_studio_cron']) r
+             where exists (select 1 from pg_roles where rolname = r) and has_function_privilege(r, 'admin_db_health()', 'execute'))
+  then raise exception 'FAIL: S0 a non-staff role runs admin_db_health'; end if;
+  if (select count(*) from pg_proc where proname like 'admin_db_%') <> 1 then raise exception 'FAIL: S0 a second database-health definer exists (extend admin_db_health)'; end if;
+  if exists (select 1 from unnest(array['anon', 'authenticated', 'service_role', 'frata_app', 'frata_builder']) r, unnest(array['select', 'insert', 'update', 'delete']) p
+             where has_table_privilege(r, 'speed_snapshots', p)) then raise exception 'FAIL: S0 a non-staff role reads or writes speed snapshots'; end if;
+  if not (has_table_privilege('frata_admin', 'speed_snapshots', 'insert') and has_table_privilege('frata_admin', 'speed_snapshots', 'delete'))
+     or has_table_privilege('frata_admin', 'speed_snapshots', 'update') then raise exception 'FAIL: S0 Admin''s reach on speed snapshots is not select, insert, delete'; end if;
+  if not (select relrowsecurity from pg_class where oid = 'speed_snapshots'::regclass) then raise exception 'FAIL: S0 speed_snapshots without RLS'; end if;
+end $$;
+begin; set local role frata_admin;
+do $$ declare h jsonb := admin_db_health(); begin
+  if jsonb_typeof(h -> 'statements') <> 'array' then raise exception 'FAIL: S0 admin_db_health has no statements list'; end if;
+  if exists (select 1 from jsonb_array_elements(h -> 'statements') s where s ->> 'role' not in ('frata_app', 'frata_admin', 'frata_builder', 'frata_studio_cron') or length(s ->> 'text') > 300)
+  then raise exception 'FAIL: S0 a statement of another role, or past 300 characters'; end if;
+  if exists (select 1 from jsonb_array_elements(h -> 'connections') c where c ?| array['query', 'client_addr', 'application_name', 'pid', 'usesysid'] or not c ?& array['role', 'open', 'busy', 'idle', 'idle_tx'])
+  then raise exception 'FAIL: S0 connections are not counts by role and state'; end if;
+  if exists (select 1 from jsonb_array_elements(h -> 'connections') c where c ->> 'role' not in ('frata_app', 'frata_admin', 'frata_builder', 'frata_studio_cron', 'other'))
+  then raise exception 'FAIL: S0 a connection row names a role other than the app''s'; end if;
+  insert into speed_snapshots (source, ok, data) values ('database', true, '{"statements": []}');
+  delete from speed_snapshots where source = 'database';
+end $$;
+rollback;
+begin; set local role frata_app;
+do $$ begin
+  begin perform 1 from speed_snapshots; raise exception 'FAIL: S0 frata_app read speed snapshots'; exception when insufficient_privilege then null; end;
+  begin perform admin_db_health(); raise exception 'FAIL: S0 frata_app ran admin_db_health'; exception when insufficient_privilege then null; end;
+end $$;
+rollback;
+
+
+-- § 113b · The sign-in checked on our side, every role (tenancy review 2026-11-29 MED; security LOW1). From the catalog,
+-- not a list: app_access_for_v2 is executable by exactly frata_app and app_session_live by no role but a superuser; every
+-- app_access_for* function calls app_session_live; the old app_access_for is gone (0201, after-live). Then the proof's
+-- own shim (§ 0) is dropped and asserted gone.
+do $$ declare who text[]; f text; begin
+  select array_agg(r.rolname order by r.rolname) into who from pg_roles r
+   where not r.rolsuper and has_function_privilege(r.oid, 'public.app_access_for_v2(uuid,uuid,text,text)', 'execute');
+  if who is distinct from array['frata_app']::text[] then raise exception 'FAIL: 113b app_access_for_v2 is executable by % (wanted frata_app alone)', who; end if;
+  select array_agg(r.rolname order by r.rolname) into who from pg_roles r
+   where not r.rolsuper and has_function_privilege(r.oid, 'public.app_session_live(uuid,uuid)', 'execute');
+  if who is not null then raise exception 'FAIL: 113b app_session_live is executable by %', who; end if;
+  for f in select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'public' and p.proname like 'app\_access\_for%' and pg_get_functiondef(p.oid) !~ 'app_session_live' loop
+    raise exception 'FAIL: 113b % answers without checking the session is live (app_session_live)', f;
+  end loop;
+  if not exists (select 1 from pg_proc where proname = 'app_access_for_v2') then raise exception 'FAIL: 113b no app_access_for_v2'; end if;
+end $$;
+drop schema proofauth cascade;
+do $$ begin
+  if exists (select 1 from pg_namespace where nspname = 'proofauth') then raise exception 'FAIL: 113b the proof shim outlived the proof'; end if;
+end $$;
+
+-- § 113c · Sign-out on a dead session (security review LOW3, drizzle/0200): app_staff_signout_v2 takes only the step-up
+-- cookie's hash. It ends that step-up and every open support visit of its staff member, each with a `support.end` audit
+-- row; an unknown or malformed hash ends nothing. frata_app alone executes it. Undone at the end.
+begin;
+insert into tenants (id, slug, name) values ('f113c000-0000-0000-0000-000000000001', 'proof-113c', 'Proof 113c');
+insert into platform_staff (user_id, email, role) values ('a113c000-0000-0000-0000-000000000001', 'staff@p113c.test', 'support');
+insert into support_sessions (id, tenant_id, staff_user_id, staff_email, reason, expires_at) values
+  ('b113c000-0000-0000-0000-000000000001', 'f113c000-0000-0000-0000-000000000001', 'a113c000-0000-0000-0000-000000000001', 'staff@p113c.test', 'setup_help', now() + interval '1 hour');
+insert into staff_passkeys (id, user_id, credential_id, public_key, name) values
+  ('d113c000-0000-0000-0000-000000000001', 'a113c000-0000-0000-0000-000000000001', 'cred-p113c', 'key-p113c', 'proof');
+insert into staff_stepups (user_id, session_id, passkey_id, token_hash, expires_at) values
+  ('a113c000-0000-0000-0000-000000000001', 'e113c000-0000-0000-0000-000000000001', 'd113c000-0000-0000-0000-000000000001', repeat('c', 64), now() + interval '1 hour');
+set local role frata_app;
+do $$ declare who text[]; begin
+  -- No auth.sessions row at all: the session is dead, and sign-out still ends what the cookie proves.
+  if app_staff_signout_v2(repeat('d', 64)) <> 0 or app_staff_signout_v2('not-a-hash') <> 0 or app_staff_signout_v2(null) <> 0 then raise exception 'FAIL: 113c an unknown hash ended something'; end if;
+  if app_staff_signout_v2(repeat('c', 64)) <> 1 then raise exception 'FAIL: 113c the cookie''s visit did not end'; end if;
+  if app_staff_signout_v2(repeat('c', 64)) <> 0 then raise exception 'FAIL: 113c a spent step-up ended something again'; end if;
+end $$;
+reset role;
+do $$ declare who text[]; begin
+  if exists (select 1 from staff_stepups where token_hash = repeat('c', 64)) then raise exception 'FAIL: 113c the step-up outlived sign-out'; end if;
+  if (select ended_at from support_sessions where id = 'b113c000-0000-0000-0000-000000000001') is null then raise exception 'FAIL: 113c the visit is open'; end if;
+  if not exists (select 1 from audit_events where support_session_id = 'b113c000-0000-0000-0000-000000000001' and action = 'support.end'
+                   and actor_user_id = 'a113c000-0000-0000-0000-000000000001' and actor_kind = 'staff' and detail->>'by' = 'sign-out')
+    then raise exception 'FAIL: 113c no support.end audit row'; end if;
+  select array_agg(r.rolname order by r.rolname) into who from pg_roles r
+   where not r.rolsuper and has_function_privilege(r.oid, 'public.app_staff_signout_v2(text)', 'execute');
+  if who is distinct from array['frata_app']::text[] then raise exception 'FAIL: 113c app_staff_signout_v2 is executable by %', who; end if;
+end $$;
+rollback;
+-- § 3·6 · The prune (speed plan 3·6 / 3·7, drizzle/0202): app_prune_done deletes only what is done (an outbox row sent
+-- or dead, a webhook event processed) and made before the 30-day line by the database's clock, whatever slice it is
+-- asked for; a row still to send or to process stays however old; a slice over a day is refused; frata_app alone runs it.
+begin;
+insert into outbox (tenant_id, kind, dedupe_key, payload, created_at, sent_at) values
+  ('11111111-1111-1111-1111-111111111111', 'p36', 'p36:sent-old', '{}', now() - interval '31 days', now() - interval '31 days'),
+  ('22222222-2222-2222-2222-222222222222', 'p36', 'p36:dead-old', '{}', now() - interval '31 days', null),
+  ('11111111-1111-1111-1111-111111111111', 'p36', 'p36:sent-new', '{}', now() - interval '29 days', now() - interval '29 days');
+update outbox set dead_at = now() - interval '31 days' where dedupe_key = 'p36:dead-old';
+insert into outbox (tenant_id, kind, dedupe_key, payload, created_at, next_attempt_at) values
+  ('11111111-1111-1111-1111-111111111111', 'p36', 'p36:waiting-old', '{}', now() - interval '40 days', now() + interval '1 day'),
+  ('11111111-1111-1111-1111-111111111111', 'p36', 'p36:waiting-31', '{}', now() - interval '31 days', now() + interval '1 day');
+insert into webhook_events (provider, event_key, tenant_id, payload, received_at, processed_at) values
+  ('razorpay', 'p36:done-old', '11111111-1111-1111-1111-111111111111', '{}', now() - interval '31 days', now() - interval '31 days'),
+  ('whatsapp', 'p36:done-old-wa', '22222222-2222-2222-2222-222222222222', '{}', now() - interval '31 days', now() - interval '31 days'),
+  ('razorpay', 'p36:done-new', '11111111-1111-1111-1111-111111111111', '{}', now() - interval '29 days', now() - interval '29 days'),
+  ('razorpay', 'p36:waiting-old', '11111111-1111-1111-1111-111111111111', '{}', now() - interval '40 days', null),
+  ('razorpay', 'p36:waiting-31', '11111111-1111-1111-1111-111111111111', '{}', now() - interval '31 days', null);
+set local role frata_app;
+do $$ declare r record; who text[]; begin
+  -- An 11-hour slice over the old rows takes the done ones; the backlog call up to now finds nothing more, and the
+  -- 30-day line holds (the 29-day rows stay).
+  select * into r from app_prune_done(now() - interval '31 days 1 hour', now() - interval '30 days 12 hours');
+  if r.outbox_rows <> 2 or r.webhook_rows <> 2 then raise exception 'FAIL: 3·6 the slice took % and %', r.outbox_rows, r.webhook_rows; end if;
+  select * into r from app_prune_done(null, now());
+  if r.outbox_rows <> 0 or r.webhook_rows <> 0 then raise exception 'FAIL: 3·6 the backlog call took % and %', r.outbox_rows, r.webhook_rows; end if;
+  begin perform app_prune_done(now() - interval '3 days', now()); raise exception 'FAIL: 3·6 a slice over a day was taken';
+  exception when invalid_parameter_value then null; end;
+  begin perform app_prune_done(null, null); raise exception 'FAIL: 3·6 a slice with no end was taken';
+  exception when invalid_parameter_value then null; end;
+end $$;
+reset role;
+do $$ declare who text[]; begin
+  if exists (select 1 from outbox where dedupe_key in ('p36:sent-old', 'p36:dead-old')) then raise exception 'FAIL: 3·6 a done outbox row outlived 30 days'; end if;
+  if (select count(*) from outbox where dedupe_key in ('p36:sent-new', 'p36:waiting-old', 'p36:waiting-31')) <> 3 then raise exception 'FAIL: 3·6 the prune took a row it must keep'; end if;
+  if exists (select 1 from webhook_events where event_key in ('p36:done-old', 'p36:done-old-wa')) then raise exception 'FAIL: 3·6 a processed event outlived 30 days'; end if;
+  if (select count(*) from webhook_events where event_key in ('p36:done-new', 'p36:waiting-old', 'p36:waiting-31')) <> 3 then raise exception 'FAIL: 3·6 the prune took an event it must keep'; end if;
+  select array_agg(r.rolname order by r.rolname) into who from pg_roles r
+   where not r.rolsuper and has_function_privilege(r.oid, 'public.app_prune_done(timestamptz, timestamptz)', 'execute');
+  if who is distinct from array['frata_app']::text[] then raise exception 'FAIL: 3·6 app_prune_done is executable by %', who; end if;
+end $$;
+rollback;
+
+-- § 114 · S5a·1 (drizzle/0203_checkout_slots.sql; docs/plans/2026-11-29-s5a-policies-and-checkout.md § S5a·1, tenancy
 -- review 2026-11-29). The store's refund time is a setting (1 ≤ min ≤ max ≤ 30) a Builder reads only in its own store and
 -- Admin reads under its table read; checkout_design's links flag, order-placed photo and approved menus are written by
 -- frata_app only (in its own store), read by a Builder only in its own store, never by Admin; the trust set takes
@@ -8015,43 +8315,43 @@ do $$ declare a constant uuid := 'c1130000-0000-0000-0000-000000000001'; b const
 begin
   perform set_config('app.tenant_id', a::text, true);
   -- the refund time's CHECK
-  if (select (refund_days_min, refund_days_max) from shop_settings) is distinct from (3::smallint, 4::smallint) then raise exception 'FAIL: 113 A reads another refund time'; end if;
-  begin update shop_settings set refund_days_min = 8, refund_days_max = 7; raise exception 'FAIL: 113 a refund time of 8 to 7'; exception when check_violation then null; end;
-  begin update shop_settings set refund_days_max = 31; raise exception 'FAIL: 113 a refund time past 30 days'; exception when check_violation then null; end;
-  begin update shop_settings set refund_days_min = 0; raise exception 'FAIL: 113 a refund time of 0 days'; exception when check_violation then null; end;
+  if (select (refund_days_min, refund_days_max) from shop_settings) is distinct from (3::smallint, 4::smallint) then raise exception 'FAIL: 114 A reads another refund time'; end if;
+  begin update shop_settings set refund_days_min = 8, refund_days_max = 7; raise exception 'FAIL: 114 a refund time of 8 to 7'; exception when check_violation then null; end;
+  begin update shop_settings set refund_days_max = 31; raise exception 'FAIL: 114 a refund time past 30 days'; exception when check_violation then null; end;
+  begin update shop_settings set refund_days_min = 0; raise exception 'FAIL: 114 a refund time of 0 days'; exception when check_violation then null; end;
   update shop_settings set refund_days_min = 5, refund_days_max = 7;
   update shop_settings set refund_days_min = 1, refund_days_max = 30 where tenant_id = b; get diagnostics n = row_count;
-  if n <> 0 then raise exception 'FAIL: 113 A changed B''s refund time'; end if;
+  if n <> 0 then raise exception 'FAIL: 114 A changed B''s refund time'; end if;
   -- the new design columns: A's own row only; the CHECKs hold
-  if (select (site_links, placed_photo, site_links_approved) from checkout_design) is distinct from (false, null::uuid, null::jsonb) then raise exception 'FAIL: 113 the new columns'' defaults'; end if;
+  if (select (site_links, placed_photo, site_links_approved) from checkout_design) is distinct from (false, null::uuid, null::jsonb) then raise exception 'FAIL: 114 the new columns'' defaults'; end if;
   update checkout_design set site_links = true, placed_photo = gen_random_uuid(), trust = array['freeship','returns'],
     site_links_approved = '{"main":{"version":3,"links":[{"label":"Sale","path":"/collections/sale"}]},"footer":null}';
   update checkout_design set site_links = true, placed_photo = gen_random_uuid(), site_links_approved = '{}' where tenant_id = b; get diagnostics n = row_count;
-  if n <> 0 then raise exception 'FAIL: 113 A changed B''s links or photo'; end if;
-  begin update checkout_design set trust = array['foo']; raise exception 'FAIL: 113 a trust block off the set'; exception when check_violation then null; end;
-  begin update checkout_design set site_links_approved = '[]'; raise exception 'FAIL: 113 approved menus that are not an object'; exception when check_violation then null; end;
+  if n <> 0 then raise exception 'FAIL: 114 A changed B''s links or photo'; end if;
+  begin update checkout_design set trust = array['foo']; raise exception 'FAIL: 114 a trust block off the set'; exception when check_violation then null; end;
+  begin update checkout_design set site_links_approved = '[]'; raise exception 'FAIL: 114 approved menus that are not an object'; exception when check_violation then null; end;
   begin update checkout_design set site_links_approved = jsonb_build_object('main', (select string_agg(md5(i::text), '') from generate_series(1, 140) i));
-    raise exception 'FAIL: 113 approved menus over 4096 bytes'; exception when check_violation then null; end;
+    raise exception 'FAIL: 114 approved menus over 4096 bytes'; exception when check_violation then null; end;
   begin update checkout_design set site_links_approved = jsonb_build_object('main', repeat('a', 5000));
-    raise exception 'FAIL: 113 approved menus over 4096 bytes (one that compresses)'; exception when check_violation then null; end;
+    raise exception 'FAIL: 114 approved menus over 4096 bytes (one that compresses)'; exception when check_violation then null; end;
   -- a value copied from a stored jsonb keeps its compression; the bound reads the text, so it still refuses
   create temp table big_113 (j jsonb) on commit drop;
   insert into big_113 values (jsonb_build_object('main', repeat('a', 60000)));
   begin update checkout_design set site_links_approved = (select j from big_113);
-    raise exception 'FAIL: 113 approved menus over 4096 bytes (copied from a stored row)'; exception when check_violation then null; end;
+    raise exception 'FAIL: 114 approved menus over 4096 bytes (copied from a stored row)'; exception when check_violation then null; end;
   -- a menus change waits beside a checkout change, one open of each kind; its line points at Brand › Checkout
   insert into brand_proposals (tenant_id, kind, record, summary, base_version, proposed_by) values (a, 'checkout', '{}', 'The website links.', 1, 'a1130000-0000-0000-0000-0000000000a1');
   insert into brand_proposals (tenant_id, kind, record, summary, base_version, proposed_by)
     values (a, 'menus', '[{"key":"main","version":4}]', 'The website’s menus on checkout and policy pages.', 1, 'a1130000-0000-0000-0000-0000000000a1') returning id into m;
   begin insert into brand_proposals (tenant_id, kind, record, summary, base_version, proposed_by) values (a, 'menus', '[]', 'x', 1, gen_random_uuid());
-    raise exception 'FAIL: 113 two open menus changes'; exception when unique_violation then null; end;
+    raise exception 'FAIL: 114 two open menus changes'; exception when unique_violation then null; end;
   nid := app_brand_notice(m);
   if nid is null or not exists (select 1 from notices where id = nid and href = '/console/brand/checkout' and source_kind = 'brand' and source_id = m)
-    then raise exception 'FAIL: 113 the menus line points elsewhere'; end if;
+    then raise exception 'FAIL: 114 the menus line points elsewhere'; end if;
   perform set_config('app.tenant_id', b::text, true);
-  if exists (select 1 from brand_proposals) then raise exception 'FAIL: 113 B sees A''s menus change'; end if;
-  if (select (site_links, placed_photo) from checkout_design) is distinct from (false, null::uuid) then raise exception 'FAIL: 113 B''s design moved'; end if;
-  if (select refund_days_max from shop_settings) <> 14 then raise exception 'FAIL: 113 B''s refund time moved'; end if;
+  if exists (select 1 from brand_proposals) then raise exception 'FAIL: 114 B sees A''s menus change'; end if;
+  if (select (site_links, placed_photo) from checkout_design) is distinct from (false, null::uuid) then raise exception 'FAIL: 114 B''s design moved'; end if;
+  if (select refund_days_max from shop_settings) <> 14 then raise exception 'FAIL: 114 B''s refund time moved'; end if;
 end $$;
 reset role;
 -- The Builder: the refund time and the new design columns, its own store only, with its role set; never a ship cost.
@@ -8059,51 +8359,51 @@ set local role frata_builder;
 do $$ declare n int; begin
   perform set_config('app.tenant_id', 'c1130000-0000-0000-0000-000000000001', true);
   select count(*) into n from (select refund_days_min, refund_days_max from shop_settings) x;
-  if n <> 0 then raise exception 'FAIL: 113 a Builder read the refund time with no role set'; end if;
+  if n <> 0 then raise exception 'FAIL: 114 a Builder read the refund time with no role set'; end if;
   perform set_config('app.member_role', 'builder', true);
   select count(*) into n from (select tenant_id, refund_days_min, refund_days_max from shop_settings) x;
-  if n <> 1 then raise exception 'FAIL: 113 the Builder sees % refund times', n; end if;
-  if (select refund_days_max from shop_settings) <> 7 then raise exception 'FAIL: 113 the Builder read another store''s refund time'; end if;
+  if n <> 1 then raise exception 'FAIL: 114 the Builder sees % refund times', n; end if;
+  if (select refund_days_max from shop_settings) <> 7 then raise exception 'FAIL: 114 the Builder read another store''s refund time'; end if;
   select count(*) into n from (select site_links, placed_photo, site_links_approved from checkout_design where site_links) x;
-  if n <> 1 then raise exception 'FAIL: 113 the Builder sees % designs with links', n; end if;
-  begin perform ship_cost_return from shop_settings; raise exception 'FAIL: 113 the Builder read a ship cost'; exception when insufficient_privilege then null; end;
-  begin perform previous from checkout_design; raise exception 'FAIL: 113 the Builder read previous'; exception when insufficient_privilege then null; end;
-  begin update checkout_design set site_links = false; raise exception 'FAIL: 113 the Builder wrote the links flag'; exception when insufficient_privilege then null; end;
-  begin update shop_settings set refund_days_max = 9; raise exception 'FAIL: 113 the Builder wrote the refund time'; exception when insufficient_privilege then null; end;
+  if n <> 1 then raise exception 'FAIL: 114 the Builder sees % designs with links', n; end if;
+  begin perform ship_cost_return from shop_settings; raise exception 'FAIL: 114 the Builder read a ship cost'; exception when insufficient_privilege then null; end;
+  begin perform previous from checkout_design; raise exception 'FAIL: 114 the Builder read previous'; exception when insufficient_privilege then null; end;
+  begin update checkout_design set site_links = false; raise exception 'FAIL: 114 the Builder wrote the links flag'; exception when insufficient_privilege then null; end;
+  begin update shop_settings set refund_days_max = 9; raise exception 'FAIL: 114 the Builder wrote the refund time'; exception when insufficient_privilege then null; end;
   perform set_config('app.tenant_id', 'c1130000-0000-0000-0000-000000000002', true);
   select count(*) into n from (select site_links, placed_photo, site_links_approved from checkout_design where site_links) x;
-  if n <> 0 then raise exception 'FAIL: 113 the Builder in B sees A''s links'; end if;
+  if n <> 0 then raise exception 'FAIL: 114 the Builder in B sees A''s links'; end if;
 end $$;
 reset role;
 -- Admin: the refund time under 0008's table read; nothing of checkout_design or brand_proposals.
 set local role frata_admin;
 do $$ declare n int; begin
   select count(*) into n from (select refund_days_min, refund_days_max from shop_settings where tenant_id in ('c1130000-0000-0000-0000-000000000001', 'c1130000-0000-0000-0000-000000000002')) x;
-  if n <> 2 then raise exception 'FAIL: 113 Admin reads % refund times', n; end if;
-  begin perform site_links from checkout_design; raise exception 'FAIL: 113 Admin read the links flag'; exception when insufficient_privilege then null; end;
-  begin perform placed_photo from checkout_design; raise exception 'FAIL: 113 Admin read the photo'; exception when insufficient_privilege then null; end;
-  begin perform site_links_approved from checkout_design; raise exception 'FAIL: 113 Admin read the approved menus'; exception when insufficient_privilege then null; end;
-  begin perform kind from brand_proposals; raise exception 'FAIL: 113 Admin read a waiting change'; exception when insufficient_privilege then null; end;
+  if n <> 2 then raise exception 'FAIL: 114 Admin reads % refund times', n; end if;
+  begin perform site_links from checkout_design; raise exception 'FAIL: 114 Admin read the links flag'; exception when insufficient_privilege then null; end;
+  begin perform placed_photo from checkout_design; raise exception 'FAIL: 114 Admin read the photo'; exception when insufficient_privilege then null; end;
+  begin perform site_links_approved from checkout_design; raise exception 'FAIL: 114 Admin read the approved menus'; exception when insufficient_privilege then null; end;
+  begin perform kind from brand_proposals; raise exception 'FAIL: 114 Admin read a waiting change'; exception when insufficient_privilege then null; end;
 end $$;
 rollback;
 do $$ declare r text; c text; begin
   -- frata_app updates the new columns; no other role writes them; no API role or Admin reads them
   foreach c in array array['site_links', 'placed_photo', 'site_links_approved'] loop
-    if not has_column_privilege('frata_app', 'public.checkout_design', c, 'update') then raise exception 'FAIL: 113 frata_app can''t update %', c; end if;
-    if has_column_privilege('frata_builder', 'public.checkout_design', c, 'update') then raise exception 'FAIL: 113 frata_builder may update %', c; end if;
+    if not has_column_privilege('frata_app', 'public.checkout_design', c, 'update') then raise exception 'FAIL: 114 frata_app can''t update %', c; end if;
+    if has_column_privilege('frata_builder', 'public.checkout_design', c, 'update') then raise exception 'FAIL: 114 frata_builder may update %', c; end if;
     -- every role but the two (S5a·2b, tenancy audit LOW 4: frata_studio_cron and any role added later count too); a
     -- superuser, Postgres's own pg_* roles and postgres (the roles' creator, ADMIN on them on Supabase) are not this
     -- check's business. A role that holds frata_app or frata_builder by membership IS (S5a·4c, security review LOW-3: a
     -- grant by hand on the dashboard, to service_role or authenticator, is seen here), as the frata_builder proof does.
     for r in select rolname from pg_roles where not rolsuper and rolname !~ '^pg_' and rolname not in ('frata_app', 'frata_builder', 'postgres') loop
-      if has_column_privilege(r, 'public.checkout_design', c, 'select') or has_column_privilege(r, 'public.checkout_design', c, 'update') then raise exception 'FAIL: 113 % holds %', r, c; end if;
+      if has_column_privilege(r, 'public.checkout_design', c, 'select') or has_column_privilege(r, 'public.checkout_design', c, 'update') then raise exception 'FAIL: 114 % holds %', r, c; end if;
     end loop;
   end loop;
   -- (service_role keeps Supabase's default grants on shop_settings, CLAUDE.md § Things deliberately absent; the Data API is off)
   foreach c in array array['refund_days_min', 'refund_days_max'] loop
     foreach r in array array['anon', 'authenticated'] loop
-      if has_column_privilege(r, 'public.shop_settings', c, 'select') then raise exception 'FAIL: 113 % reads %', r, c; end if;
+      if has_column_privilege(r, 'public.shop_settings', c, 'select') then raise exception 'FAIL: 114 % reads %', r, c; end if;
     end loop;
   end loop;
 end $$;
-\echo 'tenancy proof — all checks passed (through § 113)'
+\echo 'tenancy proof — all checks passed (through § 112, § D1, § 113, § S0, § 113b, § 113c, § 3·6 and § 114)'

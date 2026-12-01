@@ -9,9 +9,7 @@
 
 import { sql } from 'drizzle-orm'
 import { brandFileCheck } from './brand-file-check'
-import {
-  bigint, boolean, check, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex, uuid,
-} from 'drizzle-orm/pg-core'
+import { bigint, boolean, check, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 
 export const id = () => uuid('id').primaryKey().defaultRandom()
 export const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
@@ -66,7 +64,8 @@ export const webhookEvents = pgTable('webhook_events', {
   receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
   processedAt: timestamp('processed_at', { withTimezone: true }),
   lastError: text('last_error'),
-}, (t) => [index('webhook_events_unprocessed').on(t.receivedAt).where(sql`${t.processedAt} is null`), index('webhook_events_tenant').on(t.tenantId)])
+}, (t) => [index('webhook_events_unprocessed').on(t.receivedAt).where(sql`${t.processedAt} is null`), index('webhook_events_tenant').on(t.tenantId),
+  index('webhook_events_received_brin').using('brin', t.receivedAt)]) // the daily 30-day prune (app_prune_done, speed plan 3·7) reads old pages only
 
 /** A call to the outside world is a row before it is a request (Ekatan's outbox). */
 export const outbox = pgTable('outbox', {
@@ -85,8 +84,10 @@ export const outbox = pgTable('outbox', {
   createdAt: createdAt(),
 }, (t) => [
   index('outbox_due').on(t.nextAttemptAt).where(sql`${t.sentAt} is null and ${t.deadAt} is null`),
-  // Admin › Infrastructure counts what gave up today (admin_db_health): the outbox is never pruned (speed review 2026-11-11).
+  // Admin › Infrastructure counts what gave up today (admin_db_health). Sent and dead rows go after 30 days
+  // (app_prune_done, speed plan 3·6), batch by batch through the BRIN on created_at.
   index('outbox_dead').on(t.deadAt).where(sql`${t.deadAt} is not null`),
+  index('outbox_created_brin').using('brin', t.createdAt),
   uniqueIndex('outbox_tenant_dedupe').on(t.tenantId, t.dedupeKey),
 ])
 
@@ -97,7 +98,7 @@ export const at = (name: string) => timestamp(name, { withTimezone: true })
 export const STAFF_ROLES = ['admin', 'support'] as const
 export type StaffRole = (typeof STAFF_ROLES)[number]
 
-/** Frrata staff. Platform scope: frata_app reads it only through app_access_for. */
+/** Frrata staff. Platform scope: frata_app reads it only through app_access_for_v2. */
 export const platformStaff = pgTable('platform_staff', {
   userId: uuid('user_id').primaryKey(),
   email: text('email').notNull(),
@@ -259,8 +260,7 @@ export const shopSettings = pgTable('shop_settings', {
   returnDays: integer('return_days').notNull().default(7),
   returnKind: text('return_kind').notNull().default('exchange_or_refund'),
   /** Working days from getting a return back to SENDING its refund (S5a·1; owner 2026-11-29). Never Razorpay's bank time. */
-  refundDaysMin: smallint('refund_days_min').notNull().default(5),
-  refundDaysMax: smallint('refund_days_max').notNull().default(7),
+  refundDaysMin: smallint('refund_days_min').notNull().default(5), refundDaysMax: smallint('refund_days_max').notNull().default(7),
   codOn: boolean('cod_on').notNull().default(true),
   codMin: money('cod_min').notNull().default(0),
   codMax: money('cod_max').notNull().default(300000),

@@ -1,3 +1,4 @@
+import { after } from 'next/server'
 import { z } from 'zod'
 import { OrderRef, orderRefHash } from '@/lib/http/order-ref'
 import { LIMITS } from '@/lib/db/rate-limit'
@@ -28,9 +29,15 @@ export async function POST(request: Request) {
     if (out === 'paid') drainSoon() // a capture found while asking: "Order confirmed" (email E·2)
     return reply({ ok: true, paid: out === 'paid' })
   }
+  // The signed reply is stored (the payment is safe from here); the shopper is answered at once and the payment applied
+  // after the reply (speed 2·5, M3). Busy, or the instance stopped: the stored event marks the order paid on a later
+  // pass (the order page's view, the 5-minute drain), and the page says "Payment received · confirming" meanwhile.
   const out = await confirmPayment(r.tenantId, hash, { paymentId: r.body.paymentId, signature: r.body.signature })
-  await processEvents(r.tenantId).catch(() => 0)
-  if (out.ok) drainSoon() // "Order confirmed" (email E·2)
-  // Busy (a drop): the payment is safe; the stored webhook event marks the order paid on a later pass.
-  return out.ok ? reply({ ok: true }) : reply({ error: out.error }, out.status, out.status === 503 ? { 'Retry-After': '2' } : {})
+  if (!out.ok) return reply({ error: out.error }, out.status)
+  const tenantId = r.tenantId
+  after(async () => {
+    await processEvents(tenantId).catch((e: unknown) => console.error('[shop/pay] apply', tenantId, e instanceof Error ? e.name : 'error'))
+    drainSoon() // "Order confirmed" (email E·2)
+  })
+  return reply({ ok: true })
 }

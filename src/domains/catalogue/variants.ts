@@ -77,7 +77,7 @@ export function groupOption(options: readonly Option[]): number {
  * product never gets one (freeHandles skips them, cleanProduct refuses one typed). A test reads the route folders and
  * fails when a new one is missing here.
  */
-export const RESERVED_HANDLES: readonly string[] = ['new', 'tax', 'import', 'photos', 'page']
+export const RESERVED_HANDLES: readonly string[] = ['new', 'tax', 'import', 'photos', 'page', 'rows']
 
 /**
  * A product's address in the shop: "Linen Kurta Set" → "linen-kurta-set", "लिनन कुर्ता" → "linan-kurta" (Indian

@@ -35,6 +35,13 @@ export const ADMIN_DATABASE_URL = secret(process.env.ADMIN_DATABASE_URL)
 /** The analytics database (A·2, its own Supabase project), as frata_app: the visit beacon's inserts and the console's
  *  Traffic reads (both from A2·2). Production only. */
 export const ANALYTICS_DATABASE_URL = secret(process.env.ANALYTICS_DATABASE_URL)
+/** The analytics database as frata_admin (speed plan 2026-11-29 0·5; tenancy review H3): Admin › Speed's one read,
+ *  admin_perf() (drizzle-analytics/0007), run only from src/lib/admin/speed.ts. Production only, Sensitive. Unset: the
+ *  page says real-user numbers aren't connected. */
+export const ANALYTICS_ADMIN_DATABASE_URL = secret(process.env.ANALYTICS_ADMIN_DATABASE_URL)
+/** The deployment every speed row carries (Vercel's system variable): before and after a deploy. Read like a secret only
+ *  so a preview, which writes no speed rows, carries none. */
+export const DEPLOYMENT_SHA = secret(process.env.VERCEL_GIT_COMMIT_SHA)
 /** frata_builder (T1c, ADR-0015; owner 2026-11-15, question 7): a partner's Builder reads the catalogue through its own
  *  login, which holds column grants on eight catalogue tables and nothing else. Production only; without it a Builder's
  *  pages say so ("Builder access isn’t set up yet") and read nothing (fail closed). */
@@ -43,6 +50,16 @@ export const DATABASE_URL_BUILDER = secret(process.env.DATABASE_URL_BUILDER)
  *  404 before reading a byte (security review 2026-11-11 HIGH-1). Production only, set by the owner after the Firewall
  *  rate rule on /api/shop/e and the privacy sentence. */
 export const ANALYTICS_INGEST_ON = secret(process.env.ANALYTICS_INGEST_ON) === '1'
+/** The sign-in checked on our side (speed plan 1·3, owner call 2): ON unless set to `off`, `false` or `0` (any case). On, the session token is
+ *  verified locally (getClaims, against the project's published ES256 key; the owner confirmed it is the current one,
+ *  2026-11-29) and Supabase Auth is not asked. `off` is the rollback, kept one release: Supabase's getUser() is asked as
+ *  well, the path before 1·3. Whether the session is live is the database's answer either way (app_access_for_v2).
+ *  Production only (elsewhere on Vercel it reads as unset: on). */
+export const AUTH_LOCAL_CLAIMS = !['off', 'false', '0'].includes(secret(process.env.AUTH_LOCAL_CLAIMS).trim().toLowerCase())
+/** withTenant sends the shop's setting without waiting for its answer (speed plan 1·7b, src/lib/db/tenant.ts): `on`
+ *  saves two round trips a tenant transaction. OFF unless set to `on`: proved on Postgres, not yet through Supavisor's
+ *  transaction mode (frata-gotchas row 29); the owner sets it after a watched check in Production (docs/setup.md). Production only. */
+export const DB_PIPELINE_TENANT = secret(process.env.DB_PIPELINE_TENANT) === 'on'
 /** Encrypts each shop's Razorpay secrets and signs order links (src/lib/crypto/secret-box.ts). Production only.
  *  Changing it makes saved Razorpay secrets unreadable: those shops must reconnect. */
 export const PAYMENT_KEYS_SECRET = secret(process.env.PAYMENT_KEYS_SECRET)
@@ -100,6 +117,7 @@ export const RAZORPAY_BILLING_WEBHOOK_SECRET_PREVIOUS = secret(process.env.RAZOR
 export const isDatabaseConfigured = () => DATABASE_URL !== ''
 export const isAdminDatabaseConfigured = () => ADMIN_DATABASE_URL !== ''
 export const isAnalyticsConfigured = () => ANALYTICS_DATABASE_URL !== ''
+export const isAnalyticsAdminConfigured = () => ANALYTICS_ADMIN_DATABASE_URL !== ''
 export const isBuilderDatabaseConfigured = () => DATABASE_URL_BUILDER !== ''
 export const isCountingVisits = () => ANALYTICS_INGEST_ON && isAnalyticsConfigured()
 /** frata-blob's id (store_…): pins which Blob host a photo may come from. Set by connecting the store. */
@@ -130,6 +148,11 @@ export const VERCEL_API_BASE = process.env.VERCEL_API_BASE ?? ''
  *  project's env (security review HIGH-1). Never the domains token above. Unset: the Vercel tab says what connects it. */
 export const VERCEL_BILLING_TOKEN = secret(process.env.VERCEL_BILLING_TOKEN)
 export const isVercelBillingConfigured = () => VERCEL_BILLING_TOKEN !== '' && VERCEL_TEAM_ID !== '' && VERCEL_PROJECT_ID !== ''
+/** Admin › Speed (speed plan 2026-11-29 0·8; security review M9): a TEAM token with observability read only, Production
+ *  only, Sensitive, its own name (never the billing or the domains token). The hourly pull refuses it if it can read the
+ *  project's env, as the billing pull does. Unset: Admin › Speed says Vercel isn't connected. */
+export const VERCEL_OBSERVABILITY_TOKEN = secret(process.env.VERCEL_OBSERVABILITY_TOKEN)
+export const isVercelObservabilityConfigured = () => VERCEL_OBSERVABILITY_TOKEN !== '' && VERCEL_TEAM_ID !== '' && VERCEL_PROJECT_ID !== ''
 /** DNS-over-HTTPS fakes for e2e (both resolvers, same rule): honoured off Vercel and only on 127.0.0.1. */
 export const DOH_BASE = process.env.DOH_BASE ?? ''
 /** How many hosts the Vercel project may hold (Hobby 50, Pro 100,000 soft): claims stop 4 below it. */

@@ -60,7 +60,11 @@ const ANALYTICS_DB = /(?:from\s+|import\(\s*)['"]@\/lib\/db\/analytics['"]/
 /** Files outside src/lib/queries that may use the analytics connection, with why. */
 const ANALYTICS_IN_APP = {
   'src/lib/analytics/ingest.ts': 'the visit beacon\'s ingest (A·2): one ingestBatch per beacon, the shop from requireShop (the host), never the body',
+  'src/lib/perf/ingest.ts': 'the signed-in speed reporter\'s ingest (speed plan 0·2): ingestPerf only, the shop from the route\'s own requireMember (or none for Admin and partners), never the body',
+  'src/lib/admin/speed.ts': 'Admin › Speed (speed plan 0·5): adminPerf only, frata_admin\'s one definer there (admin_perf)',
 }
+/** Staff's one read of the analytics database, and the one file that may call it (speed plan 0·5, tenancy review H3). */
+const ADMIN_PERF_IN = 'src/lib/admin/speed.ts'
 /** Storefront API routes with no key, and why (rule 9): each version's published schema, generated from the closed
  *  output schemas, no shop data. The versions come from versions.ts (S5a·5); a parse that finds none fails the gate. */
 const API_ENTRY_POINTS = new Set(openApiRoutes())
@@ -114,6 +118,8 @@ for (const file of walk('src')) {
     if (!/import\s+['"]server-only['"]/.test(text)) failures.push(`${file}  admin module without import 'server-only'`)
     if (/^\s*['"]use server['"]/m.test(text)) failures.push(`${file}  'use server' in src/lib/admin turns it into a public endpoint — put actions under src/app/(admin)`)
   }
+  if (/\badminPerf\(/.test(text) && file !== ADMIN_PERF_IN && file !== 'src/lib/db/analytics.ts') failures.push(`${file}  calls adminPerf — staff's read of the analytics database is made only in ${ADMIN_PERF_IN}`)
+  if (/\badmin_perf\(/.test(text) && file !== 'src/lib/db/analytics.ts') failures.push(`${file}  names admin_perf — only src/lib/db/analytics.ts calls it (adminPerf)`)
   if (ANALYTICS_DB.test(text) && !file.startsWith('src/lib/db/') && !file.startsWith('src/lib/queries/') && !(file in ANALYTICS_IN_APP)) {
     // Type-only passes only when every import of the module is `import type { … }` (a namespace import or import()
     // matches no brace form, so it counts as a value import: impact review 2026-11-11).
@@ -283,7 +289,8 @@ failures.push(...adminBrandGrantProblems(sql))
 // Each family is a few platform tables only frata_admin touches, named once here with the grants it may have and the only two files
 // that may name them. A grant on one to any other role or beyond its list, a policy that is not exactly "for all to frata_admin
 // using …", an `alter policy`, an owner change or RLS turned off, a view, function, RULE, TRIGGER or PUBLICATION that reads, copies or
-// publishes one, a `begin atomic` body (its dependencies hide from this text), a role membership or a blanket grant, fails. The
+// publishes one, a `begin atomic` body (its dependencies hide from this text; one exception, app_current_tenant() below), a role
+// membership or a blanket grant, fails. The
 // database cannot tell a master admin from support staff (one connection), so the file fence is the second lock: every export of
 // the lib file re-checks ADMIN_ONLY, and another module reads these tables only through those exports. tenancy.sql proves the same
 // on a real Postgres, including the catalog (pg_rewrite, pg_trigger, pg_depend, pg_publication_tables).
@@ -314,7 +321,25 @@ for (const m of sql.matchAll(/create\s+(?:or\s+replace\s+)?function\b[\s\S]*?\$(
 for (const m of sql.matchAll(/create\s+(?:or\s+replace\s+)?rule\b[^;]*;/g)) if (PROTECTED.test(m[0])) failures.push('a RULE on an Admin-only table  — it could copy a row out of it (check:tenant § 10)')
 for (const m of sql.matchAll(/create\s+(?:or\s+replace\s+)?(?:constraint\s+)?trigger\b[^;]*;/g)) if (PROTECTED.test(m[0])) failures.push('a TRIGGER on an Admin-only table  — its function could copy a row out of it (check:tenant § 10)')
 for (const m of sql.matchAll(/(?:alter|create)\s+publication\b[^;]*;/g)) if (PROTECTED.test(m[0])) failures.push('a publication holds an Admin-only table  — replication would carry its rows (check:tenant § 10)')
-if (/\bbegin\s+atomic\b/.test(sql)) failures.push('a `begin atomic` function body  — this gate cannot read what it depends on; write the body as a string (check:tenant § 10)')
+// One exception, by its whole text: the shop check every policy calls (drizzle/0193, ADR-0002 amendment 2026-11-29). Its body
+// reads no table and binds everything it uses when created; tenancy.sql § D1 proves its shape on a real Postgres. The gate
+// also holds that shape (tenancy audit 2026-11-29): the LAST definition of app_current_tenant() in migration order is exactly
+// this text, and after it the only `alter` allowed is `reset all` (no definer, no search_path, no owner change). Block
+// comments are blanked first, so `begin/**/atomic` is still a `begin atomic`.
+const TENANT_FN_ATOMIC = /create\s+or\s+replace\s+function\s+public\.app_current_tenant\(\)\s+returns\s+uuid\s+language\s+sql\s+stable\s+parallel\s+unsafe\s+begin\s+atomic\s+select\s+nullif\(pg_catalog\.current_setting\('app\.tenant_id',\s*true\),\s*''\)::uuid;\s*end;/g
+const sqlNoBlock = sql.replace(/\/\*[\s\S]*?\*\//g, ' ')
+if (/\bbegin\s+atomic\b/.test(sqlNoBlock.replace(TENANT_FN_ATOMIC, ''))) failures.push('a `begin atomic` function body  — this gate cannot read what it depends on; write the body as a string (check:tenant § 10)')
+{
+  const fnRe = /\bcreate\s+(?:or\s+replace\s+)?function\s+(?:"?public"?\.)?"?app_current_tenant"?\s*\(/g
+  const defs = [...sqlNoBlock.matchAll(fnRe)]
+  const last = defs.at(-1)
+  const exact = new RegExp(`^${TENANT_FN_ATOMIC.source}`)
+  if (!last || !exact.test(sqlNoBlock.slice(last.index))) failures.push('app_current_tenant()  — its last definition must be exactly drizzle/0193\'s (begin atomic, pg_catalog.current_setting, stable, parallel unsafe, no SET): every policy calls it (check:tenant § 10)')
+  const after = last ? sqlNoBlock.slice(last.index) : sqlNoBlock
+  for (const m of after.matchAll(/\balter\s+(?:function|routine|procedure)\s+(?:"?public"?\.)?"?app_current_tenant"?\b[^;]*;/g)) {
+    if (!/^alter\s+function\s+public\.app_current_tenant\(\)\s+reset\s+all\s*;$/.test(m[0].replace(/\s+/g, ' ').trim().replace(/ \(/, '(').replace(/\( \)/, '()'))) failures.push(`${m[0].replace(/\s+/g, ' ').trim()}  — after its last definition app_current_tenant() may only be reset (no definer, search_path or owner change; check:tenant § 10)`)
+  }
+}
 // A role handed another role's powers, or a blanket grant, reaches the tables without naming them.
 for (const m of sql.matchAll(/\bgrant\s+(frata_\w+)\s+to\s+([^;]*);/g)) failures.push(`grant ${m[1]} to ${m[2].trim()}  — a role membership hands over every grant of ${m[1]} (the proofs in § 82 and § 102 name none)`)
 for (const m of sql.matchAll(/\bgrant\s+[^;]*\bon\s+all\s+(?:tables|functions)\s+in\s+schema\b[^;]*;/g)) failures.push('a blanket grant on all tables or functions in a schema  — grant each object by name (check:tenant § 10)')
@@ -350,12 +375,12 @@ const BUILDER_COLUMNS = {
   // Checkout design (one-address P2·1, drizzle/*_checkout_design.sql): the live design a Builder previews beside the
   // record. Never `previous` or `updated_by`.
   checkout_design: 'tenant_id header back_link policy_rows trust heading thanks'
-    // + S5a·1 (2026-11-29, drizzle/0192_checkout_slots.sql): the links flag, the order-placed photo's media id and the
+    // + S5a·1 (2026-11-29, drizzle/0203_checkout_slots.sql): the links flag, the order-placed photo's media id and the
     // menus the owner approved (labels and store paths the live pages already show).
     + ' site_links placed_photo site_links_approved',
   // + one-address P2·6: the public delivery, returns and Pay on delivery facts a checkout preview's trust blocks name.
   shop_settings: 'tenant_id logo_url dispatch_days metro_days rest_days return_kind return_days cod_on cod_max'
-    // + S5a·1 (2026-11-29, drizzle/0192_checkout_slots.sql): the store's refund time, which the policy, the returns block
+    // + S5a·1 (2026-11-29, drizzle/0203_checkout_slots.sql): the store's refund time, which the policy, the returns block
     // and the trust line state. Never a ship_cost_* column (ADR-0003, ADR-0015).
     + ' refund_days_min refund_days_max',
   // + V3b K7 (owner 2026-11-29, "builders yes"; drizzle/*_studio_builders.sql): what became of a Studio card's waiting
@@ -387,7 +412,7 @@ for (const f of readdirSync('drizzle').filter(f => f.endsWith('.sql'))) {
     const what = m[1].trim()
     const ok = (f === '0187_studio_builders.sql' && (BUILDER_STUDIO.some((r) => r.test(what)) || builderSelectOk(what)))
       // S5a·1 (2026-11-29): its own file by its exact name, never a looser pattern (tenancy review HIGH).
-      || (f === '0192_checkout_slots.sql' && builderSelectOk(what))
+      || (f === '0203_checkout_slots.sql' && builderSelectOk(what))
       || /_builders_access\.sql$|_brand_record\.sql$|_checkout_design\.sql$/.test(f) && (
       /^usage on schema public$/.test(what)
       || /^execute on function (app_member_role\(\)|app_current_tenant\(\))$/.test(what)

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { deleteImportDrafts } from '../actions'
+import { settle } from '@/lib/settle'
 
 /** "Delete this import's drafts" on its history row: a confirm, since it can't be undone. */
 export function DeleteDrafts({ jobId, fileName }: { jobId: string; fileName: string }) {
@@ -16,7 +17,7 @@ export function DeleteDrafts({ jobId, fileName }: { jobId: string; fileName: str
     const r = await deleteImportDrafts(jobId)
     setOpen(false)
     setSaid(r.ok ? (r.kept ? `${r.deleted} deleted · ${r.kept} kept, live or ordered` : `${r.deleted} deleted`) : r.error)
-    router.refresh()
+    settle(router)
   })
   return (
     <>

@@ -1,7 +1,7 @@
 'use server'
 
 import { and, eq, getTableColumns, sql } from 'drizzle-orm'
-import { revalidatePath } from 'next/cache'
+import { rerender } from '@/lib/rerender'
 import { z } from 'zod'
 import { editorsOf, sectionFor, type Patch, type SectionKey, type Values } from '@/domains/settings/sections'
 import { parseFields, SETUP_FIELDS, type SetupPopup } from '@/domains/settings/fields'
@@ -81,7 +81,7 @@ export async function saveSetupFields(popup: SetupPopup, values: Values, version
     })
     if (!r.ok) return { ok: false, error: r.error }
     refreshShop(r.tenantId, 'shop')
-    revalidatePath('/console', 'layout')
+    rerender()
     return { ok: true, version: r.value.version, ...(r.value.unrated ? { unrated: r.value.unrated } : {}) }
   } catch (err) {
     if (err instanceof FieldErrors || err instanceof NeededWhenOpen) return { ok: false, error: 'Some fields need a look before saving.', errors: err.errors }

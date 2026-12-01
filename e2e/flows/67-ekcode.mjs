@@ -15,7 +15,12 @@ const PHONE = '9811122233', PHONE2 = '9811122244'
 // A visitor id that lands in the shown arm (src/domains/ekcode-core/holdout.ts: FNV-1a % 10 !== 0).
 function fnv(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0 } return h }
 const SHOWN = Array.from({ length: 50 }, (_, i) => `e2e${String(i).padStart(19, '0')}`).find((id) => fnv(`ekcode-holdout-v1:${id}`) % 10 !== 0)
-const codeFor = async (phone) => (await (await fetch(`http://localhost:${PORTS.meta}/_test/code?to=91${phone}`)).json()).code
+const lastCode = async (phone) => (await (await fetch(`http://localhost:${PORTS.meta}/_test/code?to=91${phone}`)).json()).code
+// The code is sent after the reply (speed 2·7): wait for one other than the code the fake held before the tap.
+const codeFor = async (phone, before) => {
+  for (let i = 0; i < 100; i++) { const c = await lastCode(phone); if (c && c !== before) return c; await new Promise((r) => setTimeout(r, 100)) }
+  return null
+}
 
 export default {
   name: 'ekcode',
@@ -46,9 +51,10 @@ export default {
       await p.waitForURL(`${EK}/continue`)
       await p.getByText(shop.name).first().waitFor()
       await p.getByLabel('Your WhatsApp number').fill(phone)
+      const before = await lastCode(phone)
       await p.getByRole('button', { name: 'Send code on WhatsApp' }).click()
       await p.getByRole('heading', { name: 'Enter the code' }).waitFor({ timeout: 45_000 }) // a proof of work may run first
-      const code = await codeFor(phone)
+      const code = await codeFor(phone, before)
       assert.match(String(code), /^\d{6}$/, 'the fake Meta received a six-digit code')
       await p.getByLabel('Enter the code').fill(code)
     }
@@ -119,9 +125,10 @@ export default {
         await p.getByRole('link', { name: /Continue with/ }).click()
         await p.waitForURL(`${EK}/continue`)
         await p.getByLabel('Your WhatsApp number').fill(PHONE2)
+        const before = await lastCode(PHONE2)
         await p.getByRole('button', { name: 'Send code on WhatsApp' }).click()
         await p.getByRole('heading', { name: 'Enter the code' }).waitFor({ timeout: 45_000 })
-        const right = await codeFor(PHONE2)
+        const right = await codeFor(PHONE2, before)
         const wrong = right === '000000' ? '111111' : '000000'
         for (let i = 0; i < 5; i++) { await p.getByLabel('Enter the code').fill(wrong); if (i < 4) await p.getByText(/Code doesn't match/).waitFor() }
         await p.getByRole('heading', { name: 'Too many tries' }).waitFor()

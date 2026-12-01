@@ -2,9 +2,9 @@
 name: frata-storefront-api
 description: Use when adding or changing anything the Storefront API answers (api.frrata.shop, src/app/api/storefront, src/lib/storefront-api, src/domains/storefront-api), a storefront key, a module's API resource, the API host's routing, caching or firewall, or a field a partner's website reads - to keep the one door, the two trees, closed schemas, no merchant cost, additive versions and purges by tag.
 metadata:
-  version: 2.8.2
+  version: 2.9.2
   owner: owner
-  verified: 2026-11-22
+  verified: 2026-11-30
   decisions: [ADR-0002, ADR-0003, ADR-0014, ADR-0018]
 ---
 
@@ -29,14 +29,14 @@ on Frrata's host (ADR-0014). Spec `docs/specs/2026-11-11-storefront-api.md`; pla
    drafts through the preview loaders (the shop through its purged 60 s settings entry), the catalogue from the shared 15 s draft entry (`draftCatalogue`), `private, no-store`, CORS only to the shop's website or `http://localhost:<port>`)
    and `frs_pub_` keys to `k/` (cached copies, `revalidate = 3600`, `generateStaticParams = () => []`). **A cached route
    never reads the request** (a header read is a runtime error, and anything per caller would be served to everyone):
-   CORS there is a static `*`. Search is the one dynamic live route (varies by `q`; `public, s-maxage=60`). `check:api`
+   CORS there is a static `*`. Search is the one dynamic live route (varies by `q`; `public, s-maxage=60, stale-while-revalidate=300`). A live 200 carries an explicit `public, max-age=60, s-maxage=3600, stale-while-revalidate=86400` (`request.ts`; refusals carry none). `check:api`
    holds it; `scripts/verify/api-isr.mjs` proves it under `next start`. **The third tree, `h/`** (G·2; ADR-0018's
    build-key amendment): a `frs_build_` key in the `Frrata-Key` header, never a path. The first versioned rewrite sends
    ANY request carrying the header to `h/` (keyless paths, `/<v>/<resource>`), and every other versioned rewrite has
    `missing: [header]`, so it never reaches a cached route (`host.test.ts`). `tree: 'header'`, dynamic, `private,
    no-store`, `Vary: Frrata-Key`, **no CORS header at all** (read from a server only), the key looked up uncached
    (`storefrontKeyNow`), limited per key (`apiTestKey`), drafts included (`resources.ts`: the one raw draft catalogue per
-   store, `draftCatalogue`, 15 s, catalogue tags; pages and FAQ as they stand, hidden ones too). Minted ONLY by
+   store, `draftCatalogue`, 15 s, catalogue tags plus `shop:<t>:drafts`, which a draft or cost-only product save purges; pages and FAQ as they stand, hidden ones too). Minted ONLY by
    `mintBuildKey` (`src/lib/storefront-api/build-keys.ts`, inside the store's tenant transaction, `api.manage`, audited,
    `apiBuildKeyShop` checked first by `buildKeyLimitOk`, outside the transaction, at most 50 live a store), deleted daily once ended (`app_delete_ended_build_keys`, the daily cron).
    The starter sends the header only with `FRRATA_KEY_MODE=header`.
@@ -66,7 +66,9 @@ on Frrata's host (ADR-0014). Spec `docs/specs/2026-11-11-storefront-api.md`; pla
    A new version's routes are made by `node scripts/api-version.mjs <new> --from <old>` and held equal to its
    predecessor's by `--check` (only the version literal and its dated map, `RESOURCES_<yyyy_mm>` in
    `src/lib/storefront-api/resources.ts`, change; the files it adds are named exactly in `OWN`).
-7. **Freshness is by purge, not the clock.** The key lookup is cached and tagged by the key's sha256 hex
+7. **Freshness is by purge, not the clock.** A live `k/` 200 says `public, max-age=60, s-maxage=3600,
+   stale-while-revalidate=86400` (speed plan 2·6): a purge ends the stale window at once, a failed renewal keeps the last
+   good copy; search keeps `public, s-maxage=60` with no stale window, since it is not purged by tag. The key lookup is cached and tagged by the key's sha256 hex
    (`skey:<hex>`: an `unstable_cache` tag must be known before the call), with the routes' own hour. **A cached route
    takes the shortest period of every cache it reads** (measured under `next start`, 2026-11-15): the live tree reads
    only the `api*` loaders (`apiShop`, `apiCatalogue`, `apiProduct`, `apiAnnouncement` in `src/lib/queries/storefront.ts`:

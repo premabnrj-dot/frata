@@ -7,8 +7,9 @@ import { z } from 'zod'
 import type { Quote } from '@/domains/checkout/quote'
 import type { CodeResult } from '@/domains/checkout/discounts'
 import { requireShop } from '@/lib/auth/require-shop'
-import { clientIp } from '@/lib/http/client-ip'
-import { LIMITS, overLimit, withinLimit, type Limit } from '@/lib/db/rate-limit'
+import { clientIp, netBucket } from '@/lib/http/client-ip'
+import { bagOf } from '@/lib/http/bag-token'
+import { LIMITS, overLimit, withinLimit, withinLimits, type Count, type Limit } from '@/lib/db/rate-limit'
 
 // The shop API's shared edges: the shop from the Host (requireShop), a Zod body,
 // per-shop limits, no caching, and replies that never carry more than the shopper's own.
@@ -17,12 +18,32 @@ export const noStore = { 'cache-control': 'private, no-store' }
 const MAX_BODY = 32 * 1024
 export const reply = (data: unknown, status = 200, headers: Record<string, string> = {}) => NextResponse.json(data, { status, headers: { ...noStore, ...headers } })
 
-export async function shopRequest<T extends z.ZodTypeAny>(request: Request, schema: T, limit: Limit, failClosed = false):
+/** A network's buckets for one shop (speed 2·7): the network (an IPv4 address or IPv6 /64) first, its /48 when it has
+ *  one, and the bag's (a token this server issued) inside them, each counted only once those before it were within. */
+export type NetworkLimits = { network: Limit; site?: Limit; bag?: Limit }
+export function networkCounts(tenantId: string, ip: string, bagId: string | null, l: NetworkLimits): Count[] {
+  const out: Count[] = [{ limit: l.network, subject: `${tenantId}:${ip}` }]
+  const site = netBucket(ip)
+  if (l.site && site !== ip) out.push({ limit: l.site, subject: `${tenantId}:${site}`, when: [0] })
+  if (l.bag && bagId) out.push({ limit: l.bag, subject: `${tenantId}:${bagId}`, when: out.map((_, i) => i) })
+  return out
+}
+
+export const TOO_MANY = 'Too many tries from here. Wait a few minutes and try again.'
+
+/** The shop, the address and the parsed body, nothing counted: for a route that counts all its limits in one statement
+ *  once it has read the body (placing an order: networkCounts with the phone's and the inbox's). */
+export async function shopBody<T extends z.ZodTypeAny>(request: Request, schema: T):
   Promise<{ ok: true; tenantId: string; host: string; body: z.output<T>; ip: string } | { ok: false; response: NextResponse }> {
   const shop = await requireShop(request)
   if (!shop.ok) return { ok: false, response: reply({ error: shop.error }, shop.status) }
-  const ip = await clientIp()
-  if (!(await withinLimit(limit, `${shop.tenantId}:${ip}`, new Date(), failClosed))) return { ok: false, response: reply({ error: 'Too many tries from here. Wait a few minutes and try again.' }, 429) }
+  const body = await parseBody(request, schema)
+  if (!body.ok) return body
+  // `host`: the shop's own address the request came through (requireShop checked it), for D1·8's per-host Razorpay gate.
+  return { ok: true, tenantId: shop.tenantId, host: shop.host, body: body.data, ip: await clientIp() }
+}
+
+async function parseBody<T extends z.ZodTypeAny>(request: Request, schema: T): Promise<{ ok: true; data: z.output<T> } | { ok: false; response: NextResponse }> {
   // A shop request is small (a bag, an address, a few tags): over 32 kB is refused before it is parsed (security review).
   let json: unknown
   try {
@@ -34,8 +55,24 @@ export async function shopRequest<T extends z.ZodTypeAny>(request: Request, sche
   } catch { return { ok: false, response: reply({ error: 'Bad request' }, 400) } }
   const parsed = schema.safeParse(json)
   if (!parsed.success) return { ok: false, response: reply({ error: 'Bad request', fields: Object.fromEntries(parsed.error.issues.map((i) => [String(i.path.join('.')), i.message])) }, 400) }
+  return { ok: true, data: parsed.data }
+}
+
+/** `limit` per shop and network, counted before the body is read; with `more`, the /48's and the bag's buckets too, in
+ *  the same one statement (speed 2·7: the quote). */
+export async function shopRequest<T extends z.ZodTypeAny>(request: Request, schema: T, limit: Limit, failClosed = false, more: Omit<NetworkLimits, 'network'> = {}):
+  Promise<{ ok: true; tenantId: string; host: string; body: z.output<T>; ip: string } | { ok: false; response: NextResponse }> {
+  const shop = await requireShop(request)
+  if (!shop.ok) return { ok: false, response: reply({ error: shop.error }, shop.status) }
+  const ip = await clientIp()
+  const within = more.bag || more.site
+    ? !(await withinLimits(networkCounts(shop.tenantId, ip, more.bag ? await bagOf(shop.tenantId) : null, { network: limit, ...more }), new Date(), failClosed)).includes(false)
+    : await withinLimit(limit, `${shop.tenantId}:${ip}`, new Date(), failClosed)
+  if (!within) return { ok: false, response: reply({ error: TOO_MANY }, 429) }
+  const body = await parseBody(request, schema)
+  if (!body.ok) return body
   // `host`: the shop's own address the request came through (requireShop checked it), for D1·8's per-host Razorpay gate.
-  return { ok: true, tenantId: shop.tenantId, host: shop.host, body: parsed.data, ip }
+  return { ok: true, tenantId: shop.tenantId, host: shop.host, body: body.data, ip }
 }
 
 export const Bag = z.array(z.object({ variantId: z.string().uuid(), qty: z.number().int().min(1).max(10) })).min(1).max(20)

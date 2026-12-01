@@ -46,6 +46,7 @@ describe('apiRequest (ADR-0018 § 5)', () => {
     expect(r.headers.get('access-control-allow-credentials')).toBeNull()
     expect(r.headers.get('set-cookie')).toBeNull()
     expect(r.headers.get('frrata-api-version')).toBe('2026-12')
+    expect(r.headers.get('cache-control')).toBe('public, max-age=60, s-maxage=3600, stale-while-revalidate=86400')
     expect(seenBy.at(-1)).toBe(A)
   })
   it('gives one 404 body for a bad shape, an unknown key and the wrong tree', async () => {

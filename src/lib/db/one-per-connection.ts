@@ -1,4 +1,11 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import type postgres from 'postgres'
+
+/** What a caller inside `slotWatch.run` learns about its own queries (speed plan X1, 2026-11-29): whether one had to
+ *  wait for a free slot, and when the first was granted one. `withFreshPool` (./index.ts) starts its deadline at the
+ *  grant: a busy pool is not a lost connection. */
+export type SlotWatch = { queued: boolean; grantedAt: number | null; onGrant?: () => void }
+export const slotWatch = new AsyncLocalStorage<SlotWatch>()
 
 // =============================================================================
 // FILE: src/lib/db/one-per-connection.ts — OUTSIDE A TRANSACTION, NO QUERY SENT BEHIND ANOTHER ON A CONNECTION (2026-11-23).
@@ -22,14 +29,46 @@ import type postgres from 'postgres'
 
 type Sql = ReturnType<typeof postgres>
 
-export function onePerConnection<T extends Sql>(sql: T, max: number): T {
+/**
+ * WHEN A POOL WAS LAST USED (2026-12-01). A pool kept across requests (the app's, the visits database's) must not be
+ * trusted after its instance slept: Vercel pauses an idle instance with its sockets open, and on waking a query lands
+ * on a connection the pooler closed long ago. Production, the night after the speed release: one shop home met 15
+ * errors at once (write CONNECTION_CLOSED, a null socket, "terminating connection due to idle-in-transaction timeout").
+ * A healthy idle pool has closed every connection by its idle timeout, so a longer silence means a paused instance and
+ * the caller drops the pool for a fresh one (src/lib/db/index.ts).
+ *
+ * Silence is counted from the last query sent or slot taken or given back (`touch`, also every drizzle query inside a
+ * transaction). While a slot is held the bar is higher, `busyMs`: a healthy transaction or query is never silent that
+ * long (the roles' statement_timeout is 20 s and their idle_in_transaction_session_timeout 30 s, so the database ends
+ * one before), and one that is has died with the instance (impact review 2026-12-01: never drop a pool under live work).
+ */
+export type IdleWatch = { touch: () => void; take: () => void; give: () => void; stale: (now?: number) => number | null }
+export function idleWatch(idleMs: number, busyMs: number): IdleWatch {
+  let last: number | null = null, held = 0
+  return {
+    touch: () => { last = Date.now() },
+    take: () => { held++; last = Date.now() },
+    give: () => { held = Math.max(0, held - 1); last = Date.now() },
+    /** The silence in ms when it is past the bar (the pool slept), else null. */
+    stale: (now = Date.now()) => {
+      if (last === null) return null
+      const gap = now - last
+      return gap > (held > 0 ? busyMs : idleMs) ? gap : null
+    },
+  }
+}
+
+export function onePerConnection<T extends Sql>(sql: T, max: number, watch?: IdleWatch): T {
   let running = 0
   const waiting: (() => void)[] = []
   const slot = async <R>(work: () => Promise<R>): Promise<R> => {
     // A freed slot passes straight to the longest waiter (security review): a newcomer never jumps the queue.
+    const w = slotWatch.getStore()
     if (running < max) running++
-    else await new Promise<void>((r) => waiting.push(r))
-    try { return await work() } finally { const next = waiting.shift(); if (next) next(); else running-- }
+    else { if (w) w.queued = true; await new Promise<void>((r) => waiting.push(r)) }
+    if (w && w.grantedAt === null) { w.grantedAt = Date.now(); w.onGrant?.() }
+    watch?.take()
+    try { return await work() } finally { watch?.give(); const next = waiting.shift(); if (next) next(); else running-- }
   }
   const unsafe = sql.unsafe.bind(sql)
   const held = ((query: string, params?: unknown[], options?: object) => {

@@ -9,7 +9,9 @@
 // Who may call it: anyone signed in (requireUser). It ends a live Frrata support
 // visit first, so a staffer who signs out never leaves one open (ADR-0007; the
 // visit's audit row records the end), then clears the shop choice cookie and
-// the Supabase session. A sign-out that cannot reach Supabase still clears the
+// the Supabase session. On a session that is already dead (signed out elsewhere,
+// revoked, banned: speed plan 1·3, security review LOW3) it still does the same
+// by the step-up cookies alone: app_staff_signout_v2 ends the visit. A sign-out that cannot reach Supabase still clears the
 // cookies here; the browser's session cookie is removed by signOut's own
 // cookie handling.
 // =============================================================================
@@ -29,9 +31,8 @@ import { endPartnerStepup } from '@/lib/db/partner-passkeys'
 export async function signOutAction(form?: FormData) {
   const landing = form?.get('to') === 'partner' ? '/partner/sign-in' : '/login'
   const user = await requireUser()
-  if (!user.ok) redirect(landing)
   // Nothing below may stop the sign-out: a database error is logged (its name only) and the sign-out goes on.
-  const staff = await requireStaff(ANY_STAFF).catch(() => null)
+  const staff = user.ok ? await requireStaff(ANY_STAFF).catch(() => null) : null
   const jar = await cookies()
   // Ending the visit is tried twice: a visit left open would show in the merchant's activity as longer than it was.
   // Also without a passkey check on this session (an expired step-up): ending access never needs it (security L3).

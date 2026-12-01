@@ -12,6 +12,7 @@ import { useToast } from '@/components/ui/toast'
 import { RequestCard } from '@/components/passkeys/request-card'
 import { addPasskey, allowRequest, removeOne, stopRequest } from '@/components/passkeys/passkey-client'
 import { confirmWhenAsked } from '../_components/form-dialog'
+import { settle } from '@/lib/settle'
 
 // =============================================================================
 // FILE: src/app/(admin)/admin/staff/staff-passkeys.tsx — Admin › Staff's passkey controls (staff passkeys spec;
@@ -46,7 +47,7 @@ export function RemovePasskey({ id, name, owner, left }: { id: string; name: str
           setBusy(true); toast.dismiss()
           const r = await removeOne(id)
           setBusy(false)
-          if (r.ok) { setAsk(false); router.refresh() } else toast.error(r.error)
+          if (r.ok) { setAsk(false); settle(router) } else toast.error(r.error)
         }}>{busy ? 'Waiting for your device…' : 'Confirm with passkey and remove'}</Button>
       </div>
     </div>
@@ -73,7 +74,7 @@ export function AddOwnPasskey() {
           setBusy(true); toast.dismiss()
           const r = await addPasskey(name.trim(), true)
           setBusy(false)
-          if (r.ok) { setOpen(false); setName(''); router.refresh() } else toast.error(r.error)
+          if (r.ok) { setOpen(false); setName(''); settle(router) } else toast.error(r.error)
         }}>{busy ? 'Waiting for your device…' : 'Confirm with passkey and add'}</Button>
       </div>
     </div>

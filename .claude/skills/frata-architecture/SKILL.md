@@ -2,9 +2,9 @@
 name: frata-architecture
 description: Use when adding a page, route, server action, query, database table, migration, webhook, cron or connector to Frata, or when deciding where code belongs, how tenant isolation and auth are enforced, how money is stored, or how data reaches a component.
 metadata:
-  version: 3.25.0
+  version: 3.30.1
   owner: owner
-  verified: 2026-11-23
+  verified: 2026-12-01
   decisions: [ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0006, ADR-0007, ADR-0008, ADR-0012, ADR-0013, ADR-0015, ADR-0018, ADR-0020]
   covers: ["src/middleware.ts", "src/lib/db/tenant.ts"]
 ---
@@ -32,7 +32,7 @@ src/components/  rendering primitives: data/, layout/, ui/, nav/
   `/s/*` on the console host is a 404.
 - Console: `requireMember(roles)` (`src/lib/auth/require-member.ts`) gives the
   tenant id — a membership or an active support session, both from
-  `app_access_for`. Storefront: `tenantForHost(host)` (`src/lib/db/platform.ts`).
+  `app_access_for_v2` (a live session only; `check:layers` refuses the old name). Storefront: `tenantForHost(host)` (`src/lib/db/platform.ts`).
   **The Storefront API's host** (ADR-0018, V1 SA0): `storefrontKeyFor(key)` (`src/lib/queries/storefront-keys.ts`), called
   only inside `apiRequest()` (`src/lib/storefront-api/request.ts`), from the key in the path through the definer
   `app_storefront_key`. **These are the only three sources of a tenant id.**
@@ -51,7 +51,7 @@ src/components/  rendering primitives: data/, layout/, ui/, nav/
   Frrata) is derived in the definer. `check:tenant` § 9 and `check:api` hold the shape; proof block 81 the database.
 - Console writes go through `asMember(roles, (tx, ctx) => …)`
   (`src/lib/auth/as-member.ts`): it opens the tenant transaction and, in support
-  mode, writes the audit row in the same transaction (`check:actions`).
+  mode, writes the audit row in the same transaction (`check:actions`). Bulk, `store` and `rerender()`: reference/speed.md § Writes.
 - **Admin** (ADR-0007): `requireStaff(roles)` first; reads and writes through
   `src/lib/admin/*` functions that take `StaffOk` and use `adminDb()` as
   `frata_admin`. Never `withTenant` in Admin. A new table states its
@@ -117,29 +117,29 @@ src/components/  rendering primitives: data/, layout/, ui/, nav/
 - Supabase auth only (an email code, and a link that opens `/auth/confirm`, which signs in only when the person presses
   Sign in: an email scanner that follows it uses nothing; `src/app/login/`, `/partner/sign-in`). Data never goes through
   supabase-js or PostgREST; `anon`/`authenticated` hold no table grants.
-- `getUser()` (or, in the middleware's redirect only, `getClaims()`, which verifies the JWT), never
-  `getSession()` (`check:layers`). The member and staff checks always ask `getUser()`.
-- **One sign-in lookup per request** (2026-11-11): `getUser()` and `app_access_for` go through `src/lib/auth/session.ts`
-  (`signedInUser`, `accessOf`, React `cache`), shared by `requireMember`, `requireStaff` and `requireUser`; Admin's
-  layout used to ask each twice. `cache` does not memoize inside a server action or route handler: there each call is
-  its own lookup (and each `adminDb()` its own connection), so pass the transaction down instead of reading again.
-  A door that asks several checks in one call wraps them in `oncePerCall` (`session.ts`, an AsyncLocalStorage memo of
-  `signedInUser`, `sessionIdOf` and `accessOf` for that call only): `requireStudio` does, so a poll asks once, not three
-  times (2026-11-23).
+- **The sign-in is checked on our side** (speed plan 1·3, 2026-11-29): `signedInUser()` (`src/lib/auth/session.ts`) =
+  `getClaims()` + ONE read, `app_access_for_v2(user, session, staff hash, partner hash)` (drizzle/0196), the claims'
+  `session_id` (`sub` matched) on every call. NULL unless that `auth.sessions` row lives (`app_session_live`: not past
+  `not_after`; not banned, deleted or anonymous), so a dead session is signed out at every door (`requireUser`'s paths,
+  members, staff, support visits, passkeys off). Email: `auth.users`', never the token's. Supabase is asked nothing;
+  `AUTH_LOCAL_CLAIMS=off` (the rollback, one release) adds `getUser()`. Never `getSession()` (`check:layers`).
+- **One sign-in lookup per request** (2026-11-11): that read is shared by every door through React `cache`. `cache` does
+  not memoize inside a server action or route handler (each `adminDb()` there is its own connection too, so pass the
+  transaction down); a door asking several checks in one call wraps them in `oncePerCall` (`requireStudio`, 2026-11-23).
 - **Staff passkeys** (ADR-0007 amended 2026-11-12; `docs/specs/2026-11-12-staff-passkeys.md`): staff access and every
-  support visit need a live passkey step-up on this browser session. `app_access_for(user, session, stepup hash)`
+  support visit need a live passkey step-up on this browser session. `app_access_for_v2(user, session, stepup hash, …)`
   answers `staffConfirmedAt` and drops support visits without one, in the query every signed-in request already runs.
   `requireStaff` returns `StaffOk` (with `sessionId`, `confirmedAt`) or `needs_passkey` with a `StaffIdentity` — a
   different type that only `src/lib/admin/passkeys.ts` accepts; Admin's layout renders the check in place of any
   page. Adding or removing staff, approving a request and removing a passkey need `confirmedRecently` (5 minutes).
   The `staff_*` tables have no grant to any role (definers only, `check:tenant`); the session id comes from
-  `getClaims()` with `sub` matched; the cookie is `__Host-frrata_staff` (plain `frrata_staff` on the local e2e stack).
+  the verified claims with `sub` matched (`sessionIdOf`); the cookie is `__Host-frrata_staff` (plain `frrata_staff` on the local e2e stack).
 - **Passkeys off** (owner 2026-11-23, drizzle/0171): a master admin turns passkeys off for everyone on Admin › Staff
   (`app_admin_passkeys_set`, their own passkey in the last 5 minutes; on needs none). While `app_passkeys_off()`, every
   definer that follows `app_partner_need` or a staff step-up counts this sign-in as checked; passkey lists, adds and
   removals keep the real check, so their screens say "Passkeys are off". Read the state through `passkeys()` (`session.ts`).
 - **Partner passkeys** (T1b, 2026-11-15; `docs/specs/2026-11-15-partner-login.md`, drizzle/0128–0129): the same design
-  for partner people. `app_access_for(user, session, staff hash, partner hash)` counts a `members` row with a
+  for partner people. `app_access_for_v2(user, session, staff hash, partner hash)` counts a `members` row with a
   `partner_member_id` only with a live partner step-up (answers `partnerConfirmedAt` and `partnerHeld`). `requirePartner`
   returns `PartnerOk` (`sessionId`, `stepup`, `confirmedAt`) or `needs_passkey` with a `PartnerIdentity` (only
   `src/lib/db/partner-passkeys.ts` takes it). **Every workspace definer takes `(session, stepup)` and re-checks it**
@@ -259,7 +259,7 @@ src/components/  rendering primitives: data/, layout/, ui/, nav/
   works on). Both tables are definers-only for `frata_app` (check:tenant fails any grant but Admin's select). A partner
   person's shop access is still a `members` row with role `partner`, now pointing at its person
   (`members.partner_member_id`, CHECK `(role = 'partner') = (partner_member_id is not null)`); only definers write those rows
-  (`app_partner_*`, `app_remove_partner`, the handover ones, `admin_end_partner` / `admin_reinstate_partner`), and `app_access_for` counts one only while the member, the partner (approved, not
+  (`app_partner_*`, `app_remove_partner`, the handover ones, `admin_end_partner` / `admin_reinstate_partner`), and `app_access_for_v2` counts one only while the member, the partner (approved, not
   suspended) and the link are live (`app_pm_live`). Who may do what: `PARTNER_CAN` in `src/domains/partners/team.ts` decides what
   a page offers (Team, Your details, Hand over in Clients: owner only), the definers are the lock (owner-only team and handover, with a passkey check in the last 5 minutes; a colleague never accepts a
   handover). Invites are claimed by the invited, confirmed email on `/join` (no token); 7 days; ≤ 50 people;
@@ -362,7 +362,7 @@ the action returns `ActionResult` — `{ ok?: string, error?: string, fields?: R
 the form shows it (toast.ok / toast.error, `<FieldMessage name>` under each field, `go` followed after the toast). Never
 `redirect('?error=…')`: any link could put words there (check:feedback refuses it). Client code that calls an action
 itself uses `useToast()` (`toast.error` for a refusal, `toast.ok` or `toast({ text, undo })` for a success), plain
-pending state and `settle(router)` after it, never a `useTransition` around the action (frata-gotchas: Next 15.5).
+pending state and `settle(router)` after it (never `router.refresh()`), never a `useTransition` around the action (frata-gotchas).
 
 ## Record actions (1D Orders, 2026-11-07)
 
@@ -424,7 +424,7 @@ pending state and `settle(router)` after it, never a `useTransition` around the 
 
 - Outbound: `enqueue(tx, { kind, dedupeKey, payload })`; register a sender for
   the kind in the `SENDERS` map, `src/lib/outbox/drain.ts` (move to `src/lib/connectors/<name>/`
-  when the first one lands). Every HTTP call: `fetchWithTimeout` (`check:fetch`).
+  when the first one lands) and its outside service in `src/lib/outbox/lanes.ts` (a test fails on "other"). Every HTTP call: `fetchWithTimeout` (`check:fetch`).
 - Inbound: `src/app/api/webhooks/<provider>/route.ts` — read `request.text()`,
   verify the signature on that text, compute OUR key, insert with
   `onConflictDoNothing`, answer 200. Processing reads `webhook_events where
@@ -451,7 +451,7 @@ pending state and `settle(router)` after it, never a `useTransition` around the 
   `app_outbox_settle`, drizzle/0096): no outbox row is readable without its shop set.
   A sender throws `GiveUp` (dead at once), `Later(code, minutes)` (wait, no attempt
   spent: a 429, a tenant not ready) or a plain `Error` (counted; dead at 8). Payloads are
-  ids only; errors are our codes, never a provider's words (they can quote an address).
+  ids only; errors are our codes, never a provider's words (they can quote an address). Sends, caps, prune: `reference/speed.md` § The outbox at festive scale.
 
 ## Config
 

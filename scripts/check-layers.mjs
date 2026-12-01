@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Fails: a `src/domains/**` file importing React, Next, Drizzle, postgres or the db; a page, layout or browser file importing the db; a bare `getSession(`; CATALOGUE read outside its allowed files.
+// Fails: a `src/domains/**` file importing React, Next, Drizzle, postgres or the db; a page, layout or browser file importing the db; a bare `getSession(`; a call of the old `app_access_for(` (no session check); CATALOGUE read outside its allowed files.
 //
 // Two rules that were paragraphs in a skill until they became checks here.
 //
@@ -19,9 +19,11 @@
 //     run time (type-only imports are erased) may import zod, or zod's 26 kB rides into the page again. The build's own
 //     check (check:storefront-build) sees it only after a full build; this one sees it at commit.
 //
-//  2. getUser(), NEVER getSession(). getSession() reads the auth cookie
-//     WITHOUT verifying it against the auth server, so a forged cookie
-//     passes. That is a security difference, not a style one.
+//  2. getClaims() or getUser(), NEVER getSession(). getSession() reads the
+//     auth cookie WITHOUT verifying it, so a forged cookie passes. That is a
+//     security difference, not a style one. getClaims() verifies the token's
+//     signature; src/lib/auth/session.ts then checks the session is live in
+//     the database (app_access_for_v2, speed plan 1·3).
 //
 // Same two lessons as check-hex.mjs, because this script is the fifth in this
 // repo that would otherwise have flagged its own documentation:
@@ -50,6 +52,9 @@ const FORBIDDEN_IN_DOMAINS = [
 const DOMAIN_EXEMPT = []
 
 const SESSION = /\.?\bgetSession\s*\(/
+// 3b. THE ACCESS READ CHECKS THE SESSION (speed plan 1·3, security review LOW1): the old definer answered for a user id
+//     with no live-session check and is dropped after live (drizzle/0201). Only app_access_for_v2, through accessFor.
+const OLD_ACCESS = /\bapp_access_for\s*\(/
 // 4. THEME MANIFESTS COME THROUGH A SOURCE (Theme Studio TS0a, ADR-0011). Reading CATALOGUE directly would ignore every
 //    theme that isn't code (studio themes, TS2). Allowed: the source itself, the catalogue, Admin (code versions only),
 //    tests.
@@ -94,7 +99,8 @@ for (const file of walk('src')) {
         if (re.test(line)) fail(rel, i, `domain imports ${what} — engines are pure`)
       }
     }
-    if (SESSION.test(line)) fail(rel, i, 'getSession() — use getUser(), it verifies')
+    if (SESSION.test(line)) fail(rel, i, 'getSession() — use signedInUser() (src/lib/auth/session.ts: getClaims, then the session live in the database)')
+    if (OLD_ACCESS.test(line)) fail(rel, i, 'app_access_for( — the old definer skips the live-session check and is dropped (drizzle/0201); accessFor calls app_access_for_v2')
     if (CATALOGUE_READ.test(line) && !CATALOGUE_OK.some((p) => rel.includes(p))) fail(rel, i, 'reads CATALOGUE — read manifests through a ManifestSource (manifestsFor)')
   }
 }
@@ -131,7 +137,7 @@ if (failures) {
     `\n${failures} layer violation(s).\n` +
     `  src/domains/** is pure: no React, three.js, Next, Drizzle or db. If a\n` +
     `  domain module needs I/O, the design is wrong — move the I/O to a caller.\n` +
-    `  getSession() trusts an unverified cookie; requireAuth uses getUser().\n` +
+    `  getSession() trusts an unverified cookie; the doors use signedInUser() (getClaims + the live session).\n` +
     `  Pages, layouts and browser files read through src/lib/queries/.`,
   )
   process.exit(1)

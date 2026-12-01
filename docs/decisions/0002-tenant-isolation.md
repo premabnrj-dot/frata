@@ -36,3 +36,5 @@ Postgres; CI runs it on every push).
 
 **Amended by ADR-0018 (2026-11-15):** a third source of a tenant id, the storefront key on the API host, resolved only
 by `storefrontKeyFor()` inside `apiRequest()`. The two locks are unchanged.
+
+**Amended 2026-11-29 (speed plan 3·2, drizzle/0193):** `app_current_tenant()`, which every policy calls, is a `BEGIN ATOMIC` body calling `pg_catalog.current_setting`, with no `SET` clause (so the planner inlines it) and parallel unsafe; that replaces 0003's pinned search_path, and `tenancy.sql` § D1 proves the shape and the search_path hijack. The two locks are unchanged. Supabase lint 0011: accepted-findings P4 (owner to accept).

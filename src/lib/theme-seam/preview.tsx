@@ -17,11 +17,16 @@ import { shellNeedsCatalogue, shellPictures, themeOf } from '@/lib/themes/page-l
 // S7b replaces this file's body (a shop's website is code then); its two callers do not change.
 // =============================================================================
 
+/** The frame's own reads (the look, the manifests, the content): a caller may start them beside its shop read (speed
+ *  review F20: the shop was a stage of its own) and hand them in as `reads`. */
+export const previewReads = (tenantId: string) => Promise.all([previewLook(tenantId), manifestsFor(tenantId), previewContent(tenantId)])
+export type PreviewReads = Awaited<ReturnType<typeof previewReads>>
+
 /** The page at `path` in the shop's shell, and a note on what shoppers see instead (null when they see the same).
  *  `banner` draws the strip above the header from that note; without one the shell shows the shop's own bar. */
-export async function previewFrame(o: { tenantId: string; shop: StoreShop; path: string[]; href: Href; now: Date; banner?: (note: string | null) => React.ReactNode }): Promise<{ frame: React.ReactNode; note: string | null }> {
+export async function previewFrame(o: { tenantId: string; shop: StoreShop; path: string[]; href: Href; now: Date; banner?: (note: string | null) => React.ReactNode; reads?: PreviewReads }): Promise<{ frame: React.ReactNode; note: string | null }> {
   const { tenantId, shop, path, href, now, banner } = o
-  const [look, src, content] = await Promise.all([previewLook(tenantId), manifestsFor(tenantId), previewContent(tenantId)])
+  const [look, src, content] = o.reads ?? await previewReads(tenantId)
   const theme = themeOf(shop, look, src)
   const { circles, strip } = shellPictures(theme, shellNeedsCatalogue(theme) ? await previewCatalogue(tenantId) : null, now)
   const { body, note } = await previewPage({ tenantId, shop, path, href, now, theme, contact: content.contact ?? undefined })

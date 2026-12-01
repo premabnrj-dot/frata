@@ -1,0 +1,439 @@
+{
+ "ran": "2026-11-30T10:03:22.275Z",
+ "pages": {
+  "console:/console": {
+   "parts": {
+    "auth": 15,
+    "access": 0,
+    "connect": 0,
+    "database": 76,
+    "render": 21
+   },
+   "statements": 26,
+   "repeated": 1,
+   "transactions": 4,
+   "firstLoadKb": 136.5,
+   "budgetKb": 138.3
+  },
+  "console:/console/orders": {
+   "parts": {
+    "auth": 16,
+    "access": 24,
+    "connect": 0,
+    "database": 69,
+    "render": 6
+   },
+   "statements": 21,
+   "repeated": 0,
+   "transactions": 6,
+   "firstLoadKb": 147.7,
+   "budgetKb": 148.5
+  },
+  "console:/console/orders/[number]": {
+   "parts": {
+    "auth": 13,
+    "access": 0,
+    "connect": 0,
+    "database": 34,
+    "render": 25
+   },
+   "statements": 36,
+   "repeated": 0,
+   "transactions": 4,
+   "firstLoadKb": 143.7,
+   "budgetKb": 150
+  },
+  "console:/console/products": {
+   "parts": {
+    "auth": 13,
+    "access": 19,
+    "connect": 0,
+    "database": 31,
+    "render": 17
+   },
+   "statements": 20,
+   "repeated": 0,
+   "transactions": 5,
+   "firstLoadKb": 137.9,
+   "budgetKb": 150
+  },
+  "console:/console/products/[handle]": {
+   "parts": {
+    "auth": 15,
+    "access": 44,
+    "connect": 0,
+    "database": 37,
+    "render": 19
+   },
+   "statements": 32,
+   "repeated": 1,
+   "transactions": 4,
+   "firstLoadKb": 148.6,
+   "budgetKb": 150
+  },
+  "console:/console/customers": {
+   "parts": {
+    "auth": 14,
+    "access": 0,
+    "connect": 0,
+    "database": 30,
+    "render": 7
+   },
+   "statements": 15,
+   "repeated": 0,
+   "transactions": 4,
+   "firstLoadKb": 128.7,
+   "budgetKb": 150
+  },
+  "console:/console/notices": {
+   "parts": {
+    "auth": 13,
+    "access": 0,
+    "connect": 0,
+    "database": 20,
+    "render": 7
+   },
+   "statements": 15,
+   "repeated": 0,
+   "transactions": 4,
+   "firstLoadKb": 128.3,
+   "budgetKb": 150
+  },
+  "console:/console/apps/communication": {
+   "parts": {
+    "auth": 13,
+    "access": 24,
+    "connect": 0,
+    "database": 26,
+    "render": 4
+   },
+   "statements": 21,
+   "repeated": 4,
+   "transactions": 5,
+   "firstLoadKb": 138,
+   "budgetKb": 150
+  },
+  "console:/console/analytics": {
+   "parts": {
+    "auth": 12,
+    "access": 39,
+    "connect": 0,
+    "database": 57,
+    "render": 19
+   },
+   "statements": 29,
+   "repeated": 1,
+   "transactions": 5,
+   "firstLoadKb": 137.1,
+   "budgetKb": 150
+  },
+  "console:/console/offers": {
+   "parts": {
+    "auth": 12,
+    "access": 17,
+    "connect": 0,
+    "database": 26,
+    "render": 8
+   },
+   "statements": 22,
+   "repeated": 0,
+   "transactions": 5,
+   "firstLoadKb": 127.2,
+   "budgetKb": 150
+  },
+  "console:/console/settings": {
+   "parts": {
+    "auth": 12,
+    "access": 3,
+    "connect": 0,
+    "database": 23,
+    "render": 5
+   },
+   "statements": 19,
+   "repeated": 1,
+   "transactions": 8,
+   "firstLoadKb": 127.2,
+   "budgetKb": 150
+  },
+  "console:/console/apps": {
+   "parts": {
+    "auth": 13,
+    "access": 0,
+    "connect": 0,
+    "database": 18,
+    "render": 14
+   },
+   "statements": 23,
+   "repeated": 4,
+   "transactions": 4,
+   "firstLoadKb": 130.2,
+   "budgetKb": 150
+  },
+  "console:/console/content": {
+   "parts": {
+    "auth": 16,
+    "access": 13,
+    "connect": 0,
+    "database": 22,
+    "render": 17
+   },
+   "statements": 35,
+   "repeated": 8,
+   "transactions": 6,
+   "firstLoadKb": 128.3,
+   "budgetKb": 150
+  },
+  "console:/console/brand": {
+   "parts": {
+    "auth": 14,
+    "access": 0,
+    "connect": 0,
+    "database": 17,
+    "render": 12
+   },
+   "statements": 22,
+   "repeated": 0,
+   "transactions": 4,
+   "firstLoadKb": 145.2,
+   "budgetKb": 150
+  },
+  "console:/console/look": {
+   "parts": {
+    "auth": 12,
+    "access": 0,
+    "connect": 0,
+    "database": 18,
+    "render": 17
+   },
+   "statements": 33,
+   "repeated": 7,
+   "transactions": 5,
+   "firstLoadKb": 133.8,
+   "budgetKb": 150
+  },
+  "console:/console/collections": {
+   "parts": {
+    "auth": 11,
+    "access": 0,
+    "connect": 0,
+    "database": 33,
+    "render": 13
+   },
+   "statements": 20,
+   "repeated": 0,
+   "transactions": 4,
+   "firstLoadKb": 127.2,
+   "budgetKb": 150
+  },
+  "console:/console/activity": {
+   "parts": {
+    "auth": 12,
+    "access": 0,
+    "connect": 0,
+    "database": 23,
+    "render": 7
+   },
+   "statements": 16,
+   "repeated": 0,
+   "transactions": 4,
+   "firstLoadKb": 127.2,
+   "budgetKb": 150
+  },
+  "admin:/admin": {
+   "parts": {
+    "auth": 12,
+    "access": 0,
+    "connect": 0,
+    "database": 11,
+    "render": 29
+   },
+   "statements": 18,
+   "repeated": 1,
+   "transactions": 0,
+   "firstLoadKb": 134.2,
+   "budgetKb": 150
+  },
+  "admin:/admin/merchants": {
+   "parts": {
+    "auth": 15,
+    "access": 0,
+    "connect": 0,
+    "database": 19,
+    "render": 48
+   },
+   "statements": 27,
+   "repeated": 1,
+   "transactions": 0,
+   "firstLoadKb": 136.7,
+   "budgetKb": 150
+  },
+  "admin:/admin/merchants/[id]": {
+   "parts": {
+    "auth": 14,
+    "access": 0,
+    "connect": 0,
+    "database": 23,
+    "render": 25
+   },
+   "statements": 30,
+   "repeated": 1,
+   "transactions": 0,
+   "firstLoadKb": 139.9,
+   "budgetKb": 150
+  },
+  "admin:/admin/plans": {
+   "parts": {
+    "auth": 12,
+    "access": 0,
+    "connect": 0,
+    "database": 16,
+    "render": 24
+   },
+   "statements": 22,
+   "repeated": 1,
+   "transactions": 0,
+   "firstLoadKb": 139.9,
+   "budgetKb": 150
+  },
+  "admin:/admin/billing": {
+   "parts": {
+    "auth": 12,
+    "access": 0,
+    "connect": 0,
+    "database": 17,
+    "render": 26
+   },
+   "statements": 19,
+   "repeated": 1,
+   "transactions": 0,
+   "firstLoadKb": 139.9,
+   "budgetKb": 150
+  },
+  "admin:/admin/activity": {
+   "parts": {
+    "auth": 14,
+    "access": 0,
+    "connect": 0,
+    "database": 14,
+    "render": 25
+   },
+   "statements": 20,
+   "repeated": 1,
+   "transactions": 0,
+   "firstLoadKb": 134.2,
+   "budgetKb": 150
+  },
+  "admin:/admin/trials": {
+   "parts": {
+    "auth": 10,
+    "access": 0,
+    "connect": 0,
+    "database": 13,
+    "render": 22
+   },
+   "statements": 19,
+   "repeated": 1,
+   "transactions": 0,
+   "firstLoadKb": 134.2,
+   "budgetKb": 150
+  },
+  "admin:/admin/partners": {
+   "parts": {
+    "auth": 12,
+    "access": 0,
+    "connect": 0,
+    "database": 17,
+    "render": 19
+   },
+   "statements": 24,
+   "repeated": 2,
+   "transactions": 0,
+   "firstLoadKb": 143.9,
+   "budgetKb": 150
+  },
+  "partner:/partner": {
+   "parts": {
+    "auth": 13,
+    "access": 0,
+    "connect": 0,
+    "database": 0,
+    "render": 21
+   },
+   "statements": 5,
+   "repeated": 0,
+   "transactions": 0,
+   "firstLoadKb": 141.1,
+   "budgetKb": 150
+  },
+  "partner:/partner/clients/[link]": {
+   "parts": {
+    "auth": 17,
+    "access": 0,
+    "connect": 0,
+    "database": 0,
+    "render": 24
+   },
+   "statements": 5,
+   "repeated": 0,
+   "transactions": 0,
+   "firstLoadKb": 144.7,
+   "budgetKb": 150
+  },
+  "partner:/partner/details": {
+   "parts": {
+    "auth": 12,
+    "access": 0,
+    "connect": 0,
+    "database": 0,
+    "render": 16
+   },
+   "statements": 2,
+   "repeated": 0,
+   "transactions": 0,
+   "firstLoadKb": 136.9,
+   "budgetKb": 150
+  },
+  "partner:/partner/team": {
+   "parts": {
+    "auth": 14,
+    "access": 0,
+    "connect": 0,
+    "database": 0,
+    "render": 29
+   },
+   "statements": 4,
+   "repeated": 0,
+   "transactions": 0,
+   "firstLoadKb": 144.1,
+   "budgetKb": 150
+  },
+  "partner:/partner/credits": {
+   "parts": {
+    "auth": 14,
+    "access": 0,
+    "connect": 0,
+    "database": 0,
+    "render": 25
+   },
+   "statements": 3,
+   "repeated": 0,
+   "transactions": 0,
+   "firstLoadKb": 144.4,
+   "budgetKb": 150
+  },
+  "partner:/partner/developer": {
+   "parts": {
+    "auth": 14,
+    "access": 0,
+    "connect": 0,
+    "database": 0,
+    "render": 16
+   },
+   "statements": 3,
+   "repeated": 0,
+   "transactions": 0,
+   "firstLoadKb": 140.3,
+   "budgetKb": 150
+  }
+ }
+}

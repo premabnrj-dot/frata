@@ -187,6 +187,37 @@ that still calls `app_create_shop`, `app_create_shop_v2` or the 10-argument `app
   `drizzle/0129_partner_passkeys_access.sql:486-529` with its grants `:741-753`. **Re-run the revoke/grant** with them: a
   function re-created without its revoke is executable by anon, authenticated and service_role.
 
+### The sign-in checked on our side: 0196 and 0200 before the push, 0199 after it is live (speed plan 1·3)
+
+1. **Before the push:** apply `drizzle/0196_session_live_access.sql` and `drizzle/0200_staff_signout_ends_visits.sql`, each
+   with its row (`node scripts/prod-migrate.mjs`). They only add `app_session_live`, `app_access_for_v2` and
+   `app_staff_signout_v2`; an older build keeps calling `app_access_for` and `app_staff_signout` (left in place). Without
+   0196 every signed-in request fails.
+2. **On by default:** the owner confirmed the current JWT key is ECC P-256 (Supabase → JWT Keys, 2026-11-29), so the
+   token is verified locally and Supabase Auth is not asked. **Rollback:** Vercel `AUTH_LOCAL_CLAIMS` = `off`
+   (Production) and redeploy: every request then asks Supabase as well (`getUser`), the path before 1·3, kept one
+   release (`false` and `0`, any case, also mean off; each function logs its mode once at start). A key rotation back to
+   the legacy secret needs nothing: getClaims then asks Supabase itself.
+   **Supabase session time-box or inactivity limits** (Authentication → Sessions) end a session only when its token next
+   refreshes: with the check on, a token already issued keeps working until its `exp` (≤ 1 h) unless the same limit is
+   enforced in `app_session_live` (`auth.sessions.created_at`, `refreshed_at`). Ending a session at once: delete its row.
+3. **A signing key compromised:** revoke it AND delete the sessions (`auth.sessions`): the key list is cached up to 10
+   minutes in each function and 10 at Supabase's edge, but a deleted session is refused on the next request.
+4. **After the build is live** and the old deployment's functions have run out: `node scripts/prod-migrate.mjs --after-live
+   drizzle/0201_drop_access_for_v1.sql` drops `app_access_for(uuid, uuid, text, text)` (tenancy.sql § 113 asserts it gone;
+   `check:layers` refuses the name in `src/`). A rollback past it re-creates 0151's function WITH 0129's revoke/grant
+   (`drizzle/0129_partner_passkeys_access.sql:735-753`): without the revoke, anon and authenticated could run it.
+
+### The shop's setting sent ahead of the first read: `DB_PIPELINE_TENANT` (speed plan 1·7b, off until checked)
+
+Every tenant transaction saves two round trips when `withTenant` sends `set_config` without waiting for its answer. It
+ships OFF: on Postgres it is proved on the wire (`src/lib/db/__tests__/tenant-pipeline.int.test.ts`), but Supavisor's
+transaction mode once lost pipelined answers outside a transaction (frata-gotchas row 29). To turn it on:
+1. Previews read no secrets (no database), so the check is Production itself, at a quiet hour: set
+   `DB_PIPELINE_TENANT` = `on` (Production), redeploy, click through Home, Orders, an order, Settings and a product, and
+   watch Vercel's logs for 30 minutes: no `[db] a pooled connection did not answer`, no request near 60 s.
+2. **Rollback:** unset it (or anything but `on`) and redeploy: the setting is awaited again, as before.
+
 ### 7. Messages: Frrata's Meta app (C1, 2026-11-07)
 
 Until these are set, Console › Apps › Messages says "WhatsApp isn't switched on for Frrata yet" and nothing is called.
@@ -237,6 +268,25 @@ Don't give `frata_admin` a password until A2·5 needs it.
 4. Set `ANALYTICS_INGEST_ON` = `1` in Vercel, Production only, and redeploy.
 5. On a phone, open a shop in Chrome, in Safari and from Instagram, leave each tab, then ask an agent to check the
    events arrived.
+
+**E. Admin › Speed (speed plan 2026-11-29 SP·0).** Step 1 goes BEFORE the code that sends the new numbers reaches
+`main`: until 0006 is in, a phone's beacon carrying TTFB, FCP or the bag and pay times breaks the events table's metric
+check, and that visit's whole beacon is lost (security review of lane M, L5). 0006 accepts the old beacons too.
+1. Paste migrations 0006–0008: `FROM=0006 node scripts/ops/analytics-paste.mjs` into the SQL editor. The cron jobs
+   `perf-fold` and `perf-maintain` should then be listed beside the two above.
+2. Give `frata_admin` its password in this database (it may run one function here, `admin_perf`):
+   `alter role frata_admin with password '<openssl rand -hex 24>';`
+3. In Vercel, `ANALYTICS_ADMIN_DATABASE_URL`: the same Transaction pooler string as C, user
+   `frata_admin.frbyvvxxqheigcutlamj`, the password from step 2. **Sensitive**, **Production only**.
+4. In Vercel, `VERCEL_OBSERVABILITY_TOKEN`: a new team token (Account Settings → Tokens, scope the team, 90-day
+   expiry) that can read observability and nothing else; **Sensitive**, **Production only**. Never the billing or the
+   domains token. The hourly pull refuses it if it can read the project's env. Unset, Admin › Speed says Vercel isn't
+   connected.
+5. The main database's migrations (`speed_snapshots`, the extended `admin_db_health()`) go out with the release, as usual.
+6. On the main database, check that no app role can read pg_stat_statements' own views (the extension grants them to
+   PUBLIC where it is installed by hand): `select has_table_privilege('frata_builder', 'extensions.pg_stat_statements',
+   'select')` should be false; if not, `revoke all on extensions.pg_stat_statements, extensions.pg_stat_statements_info
+   from public` (staff read them only through `admin_db_health()`).
 
 ## Later
 

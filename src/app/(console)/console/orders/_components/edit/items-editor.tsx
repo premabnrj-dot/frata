@@ -15,6 +15,7 @@ import { loadItemsEditor, saveItemsEdit, undoItemsEdit } from '../../edit-action
 import { AddItem } from './add-item'
 import { EditLine, type RowView } from './edit-line'
 import { WhatChanges } from './what-changes'
+import { settle as settleWrite } from '@/lib/settle'
 
 // =============================================================================
 // FILE: src/app/(console)/console/orders/_components/edit/items-editor.tsx
@@ -87,11 +88,11 @@ export default function ItemsEditor({ orderId, number, onClose }: { orderId: str
       }
       const eventId = r.eventId
       // A change asking the shopper to pay changed nothing yet: no Undo (its way out is "Ship without the change").
-      if (r.asked) { toast({ text: `${number} is waiting for ${formatInr(paise(r.asked))} from the shopper` }); onClose(); router.refresh(); return }
+      if (r.asked) { toast({ text: `${number} is waiting for ${formatInr(paise(r.asked))} from the shopper` }); onClose(); settleWrite(router); return }
       const said = r.refund ? `refund ${formatInr(paise(r.refund))} in 10 minutes` : data!.facts.order.way === 'prepaid' ? `new total ${formatInr(paise(r.total))}` : `collect ${formatInr(paise(r.total))}`
-      toast({ text: `${number} saved · ${said}`, undo: async () => { const u = await undoItemsEdit(eventId); router.refresh(); return u.ok ? { ok: true } : { ok: false, error: u.error } } })
+      toast({ text: `${number} saved · ${said}`, undo: async () => { const u = await undoItemsEdit(eventId); settleWrite(router); return u.ok ? { ok: true } : { ok: false, error: u.error } } })
       onClose()
-      router.refresh()
+      settleWrite(router)
     } catch {
       toast.error('We couldn’t save that. Check your connection. Nothing was changed.')
     } finally { setBusy(false) }

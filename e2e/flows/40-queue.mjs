@@ -58,6 +58,58 @@ export default {
         await row(D).waitFor()
       })
 
+      await t.step('a confirm is one render: the row moves before the reply, the nav pill and Home\'s count after it', async () => {
+        // Speed 1·5/1·6: the action's own reply redraws the page from the root layout (the nav pill with it); no
+        // router.refresh() after it, and the row says Confirmed before the server has answered.
+        const pill = () => p.evaluate(() => { const a = [...document.querySelectorAll('nav a[href="/console/orders"]')].find((x) => x.querySelector('[data-nav-count]')); return a ? Number(a.querySelector('[data-nav-count]').textContent.replace(/\D/g, '')) : 0 })
+        await p.goto(CONSOLE + '/console'); await p.locator('[data-page-ready]').first().waitFor()
+        const home = async () => Number((await p.locator('[data-tile="to_confirm"] b').textContent())?.replace(/\D/g, '') || 0)
+        const homeBefore = await home()
+        await p.goto(CONSOLE + '/console/orders'); await row(D).waitFor()
+        await p.locator('nav a[href="/console/orders"] [data-nav-count]').first().waitFor() // the pill streams in after the page
+        const before = await pill()
+        const seen = { actions: 0, renders: 0 }
+        const count = (q) => { const h = q.headers(); if (q.method() === 'POST' && h['next-action']) seen.actions++; else if (/[?&]_rsc=/.test(q.url()) && !h['next-router-prefetch']) seen.renders++ }
+        p.on('request', count)
+        // Hold the action's answer for a moment: the row must already say Confirmed meanwhile.
+        let release; const held = new Promise((r) => { release = r })
+        await p.route('**/console/orders', async (route) => { if (route.request().method() === 'POST') await held; await route.continue() })
+        await row(D).getByRole('cell').nth(2).click(); await p.keyboard.press('c')
+        await row(D).getByText('Confirmed').waitFor({ timeout: 1000 })
+        assert.equal((await state(D)).confirmed, false, 'the server has not answered yet')
+        release()
+        await p.locator('[data-toast]', { hasText: `${label(D)} confirmed.` }).waitFor()
+        await row(D).waitFor({ state: 'detached' })
+        await p.waitForFunction((n) => { const a = [...document.querySelectorAll('nav a[href="/console/orders"]')].find((x) => x.querySelector('[data-nav-count]')); return (a ? Number(a.querySelector('[data-nav-count]').textContent.replace(/\D/g, '')) : 0) === n }, before - 1)
+        await new Promise((r) => setTimeout(r, 2000)) // settle()'s window: no refresh may follow
+        p.off('request', count); await p.unroute('**/console/orders')
+        assert.deepEqual(seen, { actions: 1, renders: 0 }, 'one action, its own reply the only render')
+        await p.goto(CONSOLE + '/console'); await p.locator('[data-page-ready]').first().waitFor()
+        assert.equal(await home(), homeBefore - 1, 'Home\'s To confirm count moved')
+        await db`update orders set confirmed_at = null where tenant_id = ${T} and number = ${D}` // back to To confirm for the next step
+      })
+
+      await t.step('the next confirm queues behind the last; a refusal rolls its row back with the toast', async () => {
+        await p.goto(CONSOLE + '/console/orders'); await row(D).waitFor(); await row(B).waitFor()
+        // B is cancelled behind the page's back: its confirm is refused, its row goes back (no mark), the toast says why.
+        await db`update orders set cancelled_at = now(), cancel_reason = 'customer_cancelled' where tenant_id = ${T} and number = ${B}`
+        // The answers are held until both rows show their marks (a fast refusal would otherwise take B's off unseen).
+        let release; const held = new Promise((r) => { release = r })
+        await p.route('**/console/orders', async (route) => { if (route.request().method() === 'POST') await held; await route.continue() })
+        await row(D).getByRole('cell').nth(2).click(); await p.keyboard.press('c')
+        await row(B).getByRole('cell').nth(2).click(); await p.keyboard.press('c') // at once: never "Still saving"
+        await row(D).getByText('Confirmed').waitFor({ timeout: 1000 }); await row(B).getByText('Confirmed').waitFor({ timeout: 1000 })
+        release()
+        await p.locator('[data-toast]', { hasText: `${label(B)}: This order is cancelled.` }).waitFor()
+        await p.unroute('**/console/orders')
+        assert.equal(await p.locator('[data-toast]', { hasText: 'Still saving' }).count(), 0)
+        await until(async () => (await state(D)).confirmed)
+        await row(B).getByText('Confirmed').waitFor({ state: 'detached' })
+        await db`update orders set cancelled_at = null, cancel_reason = null where tenant_id = ${T} and number = ${B}`
+        await db`update orders set confirmed_at = null where tenant_id = ${T} and number = ${D}`
+        await p.goto(CONSOLE + '/console/orders'); await row(D).waitFor()
+      })
+
       await t.step('h holds; the On hold tab counts it', async () => {
         const held = await count('On hold')
         await row(D).getByRole('cell').nth(2).click() // focus the row without opening it
@@ -123,7 +175,11 @@ export default {
       })
 
       await t.step('? lists only the keys this screen has', async () => {
-        await p.goto(CONSOLE + '/console/orders'); await p.locator('main').click({ position: { x: 5, y: 5 } })
+        await p.goto(CONSOLE + '/console/orders')
+        // The keys listen once the page has hydrated: under Orders' loading.tsx (speed 1·2) its chunks load after the
+        // document, about 250 ms after `load` here (was 40), so a key pressed at `load` went nowhere.
+        await p.waitForLoadState('networkidle')
+        await p.locator('main').click({ position: { x: 5, y: 5 } })
         await p.keyboard.press('?'); const sheet = p.getByRole('dialog', { name: 'Keyboard shortcuts' }); await sheet.waitFor()
         assert.equal(await sheet.getByText('Print the packing slip').count(), 0) // not wired until 1D·5
         await p.keyboard.press('Escape')

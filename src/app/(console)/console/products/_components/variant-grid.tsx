@@ -1,8 +1,6 @@
 'use client'
 
 import { useEffect, useId, useState } from 'react'
-import type { VariantInput } from '@/domains/catalogue/product-form'
-import { availability } from '@/domains/catalogue/availability'
 import { targetsOf, unpriced } from '@/domains/catalogue/common-price'
 import { parseRupees } from '@/domains/money/rupees'
 import { formatInr } from '@/lib/format'
@@ -16,14 +14,8 @@ import { cn } from '@/lib/utils'
 import { BulkBar } from './bulk-bar'
 import { ShopperChip } from './shopper-chip'
 
-export type Cell = Omit<VariantInput, 'values'>
-export const EMPTY_CELL: Cell = { price: '', compareAt: '', cost: '', stock: '0', sku: '', gtin: '', whenOut: 'stop', shipsBy: '', leadMin: '', leadMax: '', cap: '' }
-
-/** What shoppers see for one cell right now: derived, never typed (availability.ts). */
-export function shopperSees(c: Cell, now: Date) {
-  const lead = Number(c.leadMin) || null
-  return availability({ stock: Number(c.stock) || 0, whenOut: c.whenOut ?? 'stop', shipsBy: c.shipsBy || null, leadMinDays: lead, leadMaxDays: Number(c.leadMax) || lead, preorderCap: c.cap ? Number(c.cap) : null }, now)
-}
+export { EMPTY_CELL, shopperSees, type Cell } from './cells'
+import { EMPTY_CELL, shopperSees, type Cell } from './cells'
 
 type TabId = 'price' | 'sku'
 const TABS = [{ id: 'price', label: 'Price and stock' }, { id: 'sku', label: 'SKU and barcode' }] as const

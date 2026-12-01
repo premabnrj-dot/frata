@@ -24,6 +24,8 @@ import { cn } from '@/lib/utils'
 import { announce } from '@/components/shell/announce'
 import { saveCheckoutAction, undoCheckoutAction } from '../actions'
 import { previewed, VersionSwitch, type Version } from './version-switch'
+import { drawnStore } from '@/lib/drawn-store'
+import { settle } from '@/lib/settle'
 // Only while a partner's change waits: its script loads when it is drawn (O2a·9 kept these pages under 150 kB).
 const ReviewCard = dynamic(() => import('./review-card').then((m) => m.ReviewCard))
 
@@ -96,7 +98,7 @@ export function CheckoutEditor({ mode, live, version: startVersion, waiting, dec
   async function save() {
     if (Object.keys(live$).length) { setAttempt((a) => a + 1); return }
     setPending(true)
-    const r = await saveCheckoutAction({ version, design: draft })
+    const r = await saveCheckoutAction(drawnStore(), { version, design: draft })
     setPending(false)
     if (!r.ok) {
       if (r.fields && Object.keys(r.fields).length) { setServerErrors(r.fields as Record<string, string>); setAttempt((a) => a + 1); return }
@@ -107,8 +109,8 @@ export function CheckoutEditor({ mode, live, version: startVersion, waiting, dec
     if (r.outcome === 'waits') { setSent(true); toast.ok('Sent to the owner.'); router.refresh(); return }
     setVersion(r.version)
     const v = r.version
-    toast.ok('Saved.', v ? { undo: async () => { const u = await undoCheckoutAction({ version: v }); if (u.ok) { setVersion(u.version); router.refresh() } return u.ok ? { ok: true } : { ok: false, error: u.error } } } : undefined)
-    router.refresh()
+    toast.ok('Saved.', v ? { undo: async () => { const u = await undoCheckoutAction({ version: v }); if (u.ok) { setVersion(u.version); settle(router) } return u.ok ? { ok: true } : { ok: false, error: u.error } } } : undefined)
+    settle(router)
   }
 
   const chip = mode === 'preview' ? <Badge tone="neutral">Preview only</Badge> : sent && mode === 'waits' ? <Badge tone="warn">Waiting for the owner</Badge> : null

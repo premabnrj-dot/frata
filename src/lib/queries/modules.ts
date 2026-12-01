@@ -1,15 +1,13 @@
 import 'server-only'
-import { cache } from 'react'
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import type { Tx } from '@/lib/db'
 import type { Membership } from '@/lib/db/platform'
 import { featuredBillWith } from '@/lib/queries/billing'
-import { currentPlan } from '@/domains/plans/entitlements'
-import { addonPrices, appInterest, modulePauses, tenantAddons, tenantModules } from '@/lib/db/schema-modules'
-import { plans as planRows, planVersions, tenantPlans } from '@/lib/db/schema'
+import { addonPrices, appInterest } from '@/lib/db/schema-modules'
 import { withTenant } from '@/lib/db/tenant'
-import { moduleAccess, switchFacts, type ModuleAccess, type ModuleFacts } from '@/domains/modules/access'
+import { moduleAccess } from '@/domains/modules/access'
 import { ADD_ONS, isModuleKey, type ModuleKey } from '@/domains/modules/registry'
+import { heldModules, holdModules, readFactsIn, type ShopModules } from '@/lib/modules/facts'
 
 // =============================================================================
 // FILE: src/lib/queries/modules.ts — a shop's module facts, read once per request.
@@ -18,33 +16,8 @@ import { ADD_ONS, isModuleKey, type ModuleKey } from '@/domains/modules/registry
 // switches; pauses are platform rows every shop may read (catalogue_read).
 // =============================================================================
 
-export type ShopModules = { facts: ModuleFacts; access: Record<ModuleKey, ModuleAccess> }
-
-/** The facts, read in a transaction already set to this shop (an action's own, or withTenant's). */
-export async function readFactsIn(tx: Tx, tenantId: string, now: Date): Promise<ModuleFacts> {
-  {
-    // Four reads sent together (speed review DZ7 M2: this now runs on the checkout path).
-    const [plans, addons, switches, pauses] = await Promise.all([
-      tx.select({ features: planVersions.features, code: planRows.code, startsAt: tenantPlans.startsAt }).from(tenantPlans)
-        .innerJoin(planVersions, eq(planVersions.id, tenantPlans.planVersionId)).innerJoin(planRows, eq(planRows.id, planVersions.planId))
-        .where(eq(tenantPlans.tenantId, tenantId)),
-      tx.select({ module: tenantAddons.module, startsAt: tenantAddons.startsAt, endsAt: tenantAddons.endsAt, trialEndsAt: tenantAddons.trialEndsAt, byShop: tenantAddons.byShop })
-        .from(tenantAddons).where(eq(tenantAddons.tenantId, tenantId)),
-      // One row per module the store ever switched: open, or touched and closed (spec 2026-11-16, review M2).
-      tx.select({ module: tenantModules.module, open: sql<boolean>`bool_or(${tenantModules.disabledAt} is null)` }).from(tenantModules)
-        .where(eq(tenantModules.tenantId, tenantId)).groupBy(tenantModules.module),
-      tx.select({ module: modulePauses.module }).from(modulePauses).where(isNull(modulePauses.resumedAt)),
-    ])
-    const plan = currentPlan(plans, now)
-    return {
-      planCode: plan?.code ?? null,
-      planFeatures: plan?.features ?? [],
-      addons: addons.filter((a) => isModuleKey(a.module)).map((a) => ({ ...a, module: a.module as ModuleKey })),
-      ...switchFacts(switches),
-      paused: pauses.map((p) => p.module).filter(isModuleKey),
-    }
-  }
-}
+export type { ShopModules } from '@/lib/modules/facts'
+export { readFactsIn } from '@/lib/modules/facts'
 
 const readFacts = (tenantId: string, now: Date) => withTenant(tenantId, (tx) => readFactsIn(tx, tenantId, now))
 
@@ -53,12 +26,18 @@ export async function moduleAccessIn(tx: Tx, tenantId: string, now: Date) {
   return moduleAccess(await readFactsIn(tx, tenantId, now), now)
 }
 
-/** Facts and access for one shop. Cached per request for the same (tenant, at): pass one `at` down a render to share the read. */
-export const shopModules = cache(async (tenantId: string, at: string): Promise<ShopModules> => {
-  const now = new Date(at)
-  const facts = await readFacts(tenantId, now)
-  return { facts, access: moduleAccess(facts, now) }
-})
+/**
+ * Facts and access for one shop, read once a request whoever asks (speed review F10: keyed by the shop alone, not by
+ * the caller's clock; src/lib/modules/facts.ts). `at`: the clock the first reader of the request decides with (a storefront
+ * render's, the outbox's); later readers in the same request share that read. The console's shell read
+ * (consoleShell, ./shell.ts) fills the same entry from its own transaction.
+ */
+export function shopModules(tenantId: string, at?: string): Promise<ShopModules> {
+  const held = heldModules(tenantId)
+  if (held) return held
+  const now = at ? new Date(at) : new Date()
+  return holdModules(tenantId, readFacts(tenantId, now).then((facts) => ({ facts, access: moduleAccess(facts, now) })))
+}
 
 type PriceList = Partial<Record<ModuleKey, { id: string; monthlyPrice: number; version: number }>>
 

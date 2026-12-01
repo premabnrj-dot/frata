@@ -76,18 +76,18 @@ describe.skipIf(!host)('Settings › Policies (S5a·4)', () => {
     const policy = async () => (await su`select kind, body from shop_policies where tenant_id = ${T} order by kind`)
     const counted = async () => Number((await su`select coalesce(sum(n), 0)::int n from rate_limits where key = encode(sha256(convert_to(${'policy_save:shop:' + T}, 'UTF8')), 'hex')`)[0]!.n)
     who = { userId: PARTNER, role: 'partner' }
-    expect(await A.savePolicyText('privacy', 'Pia’s privacy.')).toEqual({ ok: true })
-    expect(await A.savePolicyPages([{ kind: 'privacy', body: null }, { kind: 'shipping', body: 'Pia’s shipping.' }])).toEqual({ ok: true })
+    expect(await A.savePolicyText(T, 'privacy', 'Pia’s privacy.')).toEqual({ ok: true })
+    expect(await A.savePolicyPages(T, [{ kind: 'privacy', body: null }, { kind: 'shipping', body: 'Pia’s shipping.' }])).toEqual({ ok: true })
     expect(await policy()).toEqual([{ kind: 'shipping', body: 'Pia’s shipping.' }, { kind: 'terms', body: 'T\'s terms.' }])
     const before = await counted()
     expect(before).toBe(2)
     await su`insert into members (tenant_id, user_id, role) values (${T}, ${OWNER}, 'owner')`
-    for (let i = 0; i < 12; i++) expect(await A.savePolicyText('terms', 'A partner’s terms.')).toEqual({ ok: false, locked: true, error: 'Only the owner or a Manager can change this now.' })
-    expect(await A.savePolicyPages([{ kind: 'terms', body: null }, { kind: 'shipping', body: null }])).toMatchObject({ ok: false, locked: true })
+    for (let i = 0; i < 12; i++) expect(await A.savePolicyText(T, 'terms', 'A partner’s terms.')).toEqual({ ok: false, locked: true, error: 'Only the owner or a Manager can change this now.' })
+    expect(await A.savePolicyPages(T, [{ kind: 'terms', body: null }, { kind: 'shipping', body: null }])).toMatchObject({ ok: false, locked: true })
     expect(await policy()).toEqual([{ kind: 'shipping', body: 'Pia’s shipping.' }, { kind: 'terms', body: 'T\'s terms.' }])
     expect(await counted()).toBe(before) // the lock first: a refused partner never spends the owner's ten
     who = { userId: OWNER, role: 'owner' }
-    expect(await A.savePolicyText('terms', null)).toEqual({ ok: true })
+    expect(await A.savePolicyText(T, 'terms', null)).toEqual({ ok: true })
     expect(await policy()).toEqual([{ kind: 'shipping', body: 'Pia’s shipping.' }])
   })
 })

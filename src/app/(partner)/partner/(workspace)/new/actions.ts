@@ -12,7 +12,7 @@ import { LIMITS, withinLimit } from '@/lib/db/rate-limit'
 import { clientIp } from '@/lib/http/client-ip'
 import { hostFor, refreshHosts } from '@/lib/queries/storefront'
 
-// A partner makes a client store (approved mockup screen 6). The uid is getUser()'s; app_partner_create_shop_v2
+// A partner makes a client store (approved mockup screen 6). The uid is the live session's (signedInUser); app_partner_create_shop_v2
 // re-checks the approval, the cap of stores not handed over and the address, and records the link with PARTNER_TERMS.
 
 const Store = z.object({ name: z.string().trim().min(1).max(60), slug: z.string().max(30) }) // slugProblem's own limit, first
@@ -40,7 +40,7 @@ export async function createClientStoreAction(input: unknown): Promise<{ ok: tru
     return { ok: false, field, error: SENTENCES[r.error] ?? 'We couldn’t make the store. Nothing was changed.' }
   }
   refreshHosts(hostFor(slug))
-  // Open the new store: it is one of this person's memberships now (app_access_for), so requireMember accepts it.
+  // Open the new store: it is one of this person's memberships now (app_access_for_v2), so requireMember accepts it.
   ;(await cookies()).set(TENANT_COOKIE, r.tenantId, { httpOnly: true, sameSite: 'lax', path: '/', secure: process.env.NODE_ENV === 'production' })
   return { ok: true }
 }

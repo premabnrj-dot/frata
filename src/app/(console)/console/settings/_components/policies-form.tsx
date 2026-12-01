@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useId, useMemo, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
+import { settle } from '@/lib/settle'
 import { Badge } from '@/components/ui/badge'
 import { Banner } from '@/components/ui/banner'
 import { Button, button } from '@/components/ui/button'
@@ -85,7 +86,7 @@ function factRows(page: PolicyPage, f: ShopFacts): [React.ReactNode, React.React
   }
 }
 
-export function PoliciesForm({ head, initial, version: startVersion, facts, overrides, lock, policyLook }: {
+export function PoliciesForm({ head, initial, version: startVersion, facts, overrides, lock, policyLook, tenantId }: {
   head: React.ReactNode
   initial: Values
   version: number
@@ -93,6 +94,8 @@ export function PoliciesForm({ head, initial, version: startVersion, facts, over
   overrides: Record<string, string>
   lock: { whole: true } | { whole: false; fields: readonly string[] } | null
   policyLook: PolicyLook | null
+  /** The store this page was drawn for: every save names it, and a mismatch is refused (security review 2026-11-29 M3). */
+  tenantId: string
 }) {
   const section = sectionFor('policies')!
   const router = useRouter()
@@ -165,17 +168,17 @@ export function PoliciesForm({ head, initial, version: startVersion, facts, over
     if (before === undefined) { setDrafts((d) => { const { [page]: _, ...rest } = d; return rest }); switchRef.current?.focus(); return }
     const p = page
     start(async () => {
-      const r = await savePolicyText(p, null)
+      const r = await savePolicyText(tenantId, p, null)
       if (!r.ok) { if (r.locked) lockedRefusal(r.error); else toast.error(r.error); return }
       setOwn((o) => { const { [p]: _, ...rest } = o; return rest })
       setDrafts((d) => { const { [p]: _, ...rest } = d; return rest })
       switchRef.current?.focus()
       toast.ok('Following your settings again.', { undo: async () => {
-        const u = await savePolicyText(p, before)
-        if (u.ok) { setOwn((o) => ({ ...o, [p]: before })); setDrafts((d) => ({ ...d, [p]: before })); router.refresh() }
+        const u = await savePolicyText(tenantId, p, before)
+        if (u.ok) { setOwn((o) => ({ ...o, [p]: before })); setDrafts((d) => ({ ...d, [p]: before })); settle(router) }
         return u.ok ? { ok: true } : { ok: false, error: u.error }
       } })
-      router.refresh()
+      settle(router)
     })
   }
 
@@ -186,7 +189,7 @@ export function PoliciesForm({ head, initial, version: startVersion, facts, over
     start(async () => {
       let fieldsSaved = false
       if (fieldChanges) {
-        const r = await saveSection(section.key, values, version)
+        const r = await saveSection(tenantId, section.key, values, version) // the page's store: a mismatch is refused
         if (!r.ok) {
           const fields = r.errors ?? {}
           setErrors(fields)
@@ -199,14 +202,14 @@ export function PoliciesForm({ head, initial, version: startVersion, facts, over
       // Every changed page in one save (security review LOW 2): the words are all written or none are.
       if (wordChanges.length) {
         const sent = wordChanges.map((k) => ({ kind: k, body: drafts[k]! }))
-        const r = await savePolicyPages(sent)
+        const r = await savePolicyPages(tenantId, sent)
         if (!r.ok) {
           if (r.field) { if (r.page) setPage(r.page); setErrors({ [TEXT_ID]: r.error }); setAttempt((a) => a + 1); if (fieldsSaved) toast.ok('Returns saved. Your words need a fix.') }
           else if (r.locked) lockedRefusal(r.error)
           // The Returns fields went in a save of their own just before: say so, never "Nothing was changed".
           else if (fieldsSaved) toast.error('Your words weren’t saved. Your Returns settings were.', { sub: r.error.replace(/ ?Nothing was changed\.$/, '') })
           else toast.error(r.error)
-          if (fieldsSaved) router.refresh()
+          if (fieldsSaved) settle(router)
           return
         }
         setOwn((o) => ({ ...o, ...Object.fromEntries(sent.map((x) => [x.kind, x.body.trim()])) }))
@@ -214,7 +217,7 @@ export function PoliciesForm({ head, initial, version: startVersion, facts, over
       }
       setErrors({})
       toast.ok('Saved.')
-      router.refresh()
+      settle(router)
     })
   }
 

@@ -262,7 +262,7 @@ export default {
         await s.screenshot({ path: t.out('paused-shop'), fullPage: false })
         // node:http, not fetch: undici drops a Host header (frata-gotchas).
         const quote = await new Promise((done) => {
-          const r = http.request({ host: '127.0.0.1', port: 3077, path: '/api/shop/quote', method: 'POST', headers: { host: `${SLUG}.frata.test`, origin: `http://${SLUG}.frata.test`, 'content-type': 'application/json' } },
+          const r = http.request({ host: '127.0.0.1', port: PORTS.app, path: '/api/shop/quote', method: 'POST', headers: { host: `${SLUG}.frata.test`, origin: `http://${SLUG}.frata.test`, 'content-type': 'application/json' } },
             (res) => { let b = ''; res.on('data', (c) => (b += c)); res.on('end', () => done({ status: res.statusCode, body: b })) })
           r.end(JSON.stringify({ bag: [{ variantId: '00000000-0000-4000-8000-000000000001', qty: 1 }] }))
         })

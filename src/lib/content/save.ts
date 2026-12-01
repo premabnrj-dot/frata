@@ -1,6 +1,6 @@
 import 'server-only'
 import { and, eq, isNull, sql } from 'drizzle-orm'
-import { revalidatePath } from 'next/cache'
+import { rerender } from '@/lib/rerender'
 import { z } from 'zod'
 import type { Tx } from '@/lib/db'
 import { asMember } from '@/lib/auth/as-member'
@@ -105,7 +105,7 @@ async function putLive(tx: Tx, t: string, userId: string, live: BrandRecord, nex
 
 /** The one door for every brand write: who, the limit, the transaction, then the cache. */
 /** `pre`: the save was counted already, before its files were read (saveBrand); the transaction's own store must be it. */
-async function write(what: { action: string; roles: typeof CAN_BUILD | typeof CAN_MANAGE; limit: Limit; pre?: { t: string; at: Date } }, work: (tx: Tx, auth: Auth) => Promise<Out>): Promise<BrandResult> {
+async function write(what: { action: string; roles: typeof CAN_BUILD | typeof CAN_MANAGE; limit: Limit; pre?: { t: string; at: Date }; store?: string }, work: (tx: Tx, auth: Auth) => Promise<Out>): Promise<BrandResult> {
   const who = await requireMember(what.roles)
   if (!who.ok) return { ok: false, error: who.message }
   // Counted before the transaction opens (speed review H1: withinLimit takes its own connection, never one inside a
@@ -120,7 +120,7 @@ async function write(what: { action: string; roles: typeof CAN_BUILD | typeof CA
   const giveBack = async () => { if (counted) await uncount(what.limit, counted.t, counted.at).catch(() => {}) }
   let r: Awaited<ReturnType<typeof asMember<Out>>>
   try {
-    r = await asMember(what.roles, { action: what.action }, async (tx, auth) => {
+    r = await asMember(what.roles, { action: what.action, store: what.store }, async (tx, auth) => {
       if (pre.t !== auth.membership.tenantId) return { error: NOTHING }
       return work(tx, auth)
     })
@@ -134,7 +134,7 @@ async function write(what: { action: string; roles: typeof CAN_BUILD | typeof CA
   const { outcome, version, proposalId } = r.value
   if (outcome === 'live') {
     refreshShop(r.tenantId, 'settings')
-    revalidatePath('/console', 'layout')
+    rerender()
     if (r.value.main) afterMainLogo(r.tenantId, r.value.main)
   }
   return { ok: true, outcome, version, ...(proposalId ? { proposalId } : {}) }
@@ -144,7 +144,8 @@ async function write(what: { action: string; roles: typeof CAN_BUILD | typeof CA
  * Save a change to the brand record (or, on a theme shop, its logo). `input`: `{ version?, patch }` from the editor.
  * `action` names the audit row: `brand.save` from Console › Brand, `settings.brand.logo` from Settings (as before).
  */
-export async function saveBrand(input: unknown, action: 'brand.save' | 'settings.brand.logo' = 'brand.save'): Promise<BrandResult> {
+/** `store`: the store the saving page was drawn for (a whole form: brand-editor, the Settings logo); a mismatch is refused. */
+export async function saveBrand(input: unknown, action: 'brand.save' | 'settings.brand.logo' = 'brand.save', store?: string): Promise<BrandResult> {
   const parsed = SaveInput.safeParse(input)
   if (!parsed.success) return { ok: false, error: NOTHING }
   const { version, patch } = parsed.data
@@ -160,7 +161,7 @@ export async function saveBrand(input: unknown, action: 'brand.save' | 'settings
   const changed: BrandPatch = { logos: Object.fromEntries(Object.entries(patch.logos ?? {}).filter(([s, v]) => v !== cached?.record.logos[s as LogoSlot])) }
   const files = await logoProblems(changed, t0)
   if (Object.keys(files).length) { await uncount(LIMITS.brandSave, t0, at).catch(() => {}); return { ok: false, error: Object.values(files)[0]!, fields: files } }
-  return write({ action, roles: CAN_BUILD, limit: LIMITS.brandSave, pre: { t: t0, at } }, async (tx, auth) => {
+  return write({ action, roles: CAN_BUILD, limit: LIMITS.brandSave, pre: { t: t0, at }, store }, async (tx, auth) => {
     const t = auth.membership.tenantId, me = auth.userId, now = new Date()
     const brand = await shopBrandWith(tx, t, now)
     if (!brand) {
@@ -324,14 +325,14 @@ async function putDesign(tx: Tx, t: string, userId: string, live: CheckoutDesign
 }
 
 /** Save the checkout design from Console › Brand › Checkout. `input`: `{ version, design }`. */
-export async function saveCheckout(input: unknown): Promise<BrandResult> {
+export async function saveCheckout(input: unknown, store?: string): Promise<BrandResult> {
   const parsed = DesignInput.safeParse(input)
   const version = parsed.success ? parsed.data.version : null
   const next: CheckoutDesign | null = parsed.success ? { ...parsed.data.design, heading: cleanLine(parsed.data.design.heading), thanks: cleanLine(parsed.data.design.thanks) } : null
   // A support visit is refused before any transaction opens (as saveBrand: asMember would audit the visit first).
   const me = await requireMember(CAN_BUILD)
   if (me.ok && me.membership.supportSessionId) return { ok: false, error: BRAND_REFUSAL.support }
-  return write({ action: 'brand.checkout.save', roles: CAN_BUILD, limit: LIMITS.brandSave }, async (tx, auth) => {
+  return write({ action: 'brand.checkout.save', roles: CAN_BUILD, limit: LIMITS.brandSave, store }, async (tx, auth) => {
     if (!next) return { error: NOTHING }
     const t = auth.membership.tenantId, me = auth.userId, now = new Date()
     if (auth.membership.supportSessionId) return { error: BRAND_REFUSAL.support }

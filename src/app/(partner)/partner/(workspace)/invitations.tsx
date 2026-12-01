@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/toast'
 import { answerInvitationAction } from './invitation-actions'
+import { settle } from '@/lib/settle'
 
 export type InvitationRow = { id: string; store: string; expires: string }
 
@@ -33,7 +34,7 @@ function Invitation({ row }: { row: InvitationRow }) {
     if (!r.ok) return setError(r.error)
     setOpen(null)
     toast.ok(yes ? `You are ${row.store}’s partner now.` : 'Invitation declined.')
-    router.refresh()
+    settle(router)
   })
   const show = (k: 'accept' | 'decline') => { setError(null); setOpen(k) }
   return (

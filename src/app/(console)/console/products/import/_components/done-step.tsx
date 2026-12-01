@@ -9,6 +9,7 @@ import { Button, button } from '@/components/ui/button'
 import type { Outcome } from '@/lib/catalogue/import-drafts'
 import { publishImportReady } from '../actions'
 import { Bar, Count, Counts } from './parts'
+import { settle } from '@/lib/settle'
 
 /** Step 3 (mockup view 3 · Done): what was added, and what each draft still needs, each with its button. */
 export function DoneStep({ jobId, added, leftOut, inShop, outcome, onFix }: {
@@ -20,7 +21,7 @@ export function DoneStep({ jobId, added, leftOut, inShop, outcome, onFix }: {
   const publish = () => start(async () => {
     const r = await publishImportReady(jobId)
     if (r.ok) toast({ text: r.published === 1 ? '1 product is live' : `${r.published} products are live` }); else toast.error(r.error)
-    router.refresh()
+    settle(router)
   })
   const ready = outcome?.ready.length ?? 0
   return (

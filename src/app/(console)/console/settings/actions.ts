@@ -3,6 +3,7 @@
 import { saveBrand } from '@/lib/content/save'
 import { and, eq, getTableColumns, sql } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
+import { rerender } from '@/lib/rerender'
 import { parseSection, sectionFor, editorsOf, type Patch, type Values } from '@/domains/settings/sections'
 import { parseFields } from '@/domains/settings/fields'
 import { packChange } from '@/domains/catalogue/packs'
@@ -59,8 +60,10 @@ class StaleRest extends Error {}
  * `only`: a part the page saves on its own button ("Save what you sell"): only its keys are read from `values`, merged
  * over the stored row (parseFields), so the rest of the page is never parsed from the request or written (security review
  * 2026-11-29 MED-2).
+ * `store`: the store the page was drawn for (a whole form): refused when it is not the one this request acts in
+ * (security review 2026-11-29 M3: a page kept by the browser can be another store's).
  */
-export async function saveSection(sectionKey: string, values: Values, version: number, took?: string, only?: SavedAlone): Promise<SaveResult> {
+export async function saveSection(store: string, sectionKey: string, values: Values, version: number, took?: string, only?: SavedAlone): Promise<SaveResult> {
   const section = sectionFor(sectionKey)
   if (!section || !Number.isInteger(version)) return { ok: false, error: 'This page is out of date. Reload it.' }
   const part = only === undefined ? null : Object.hasOwn(SAVED_ALONE, only) && SAVED_ALONE[only].section === section.key ? SAVED_ALONE[only].keys : undefined
@@ -73,7 +76,7 @@ export async function saveSection(sectionKey: string, values: Values, version: n
   // The fields a support visit's audit row names: what is written (locked fields dropped below leave it).
   const detail = { fields: parsed ? Object.keys(parsed.patch) : [] as string[] }
   try {
-    const r = await asMember(section.editors, { action: `settings.${section.key}`, detail }, async (tx, auth) => {
+    const r = await asMember(section.editors, { action: `settings.${section.key}`, detail, store }, async (tx, auth) => {
       const tenantId = auth.membership.tenantId
       let patch: Patch
       if (part) {
@@ -123,7 +126,7 @@ export async function saveSection(sectionKey: string, values: Values, version: n
     // S5a·4 (speed review M1): every entry a settings page feeds carries shop:<t>:settings (the store's facts, the
     // checkout look, the API's shop); 'shop' purged the whole catalogue with it.
     refreshShop(r.tenantId, 'settings')
-    revalidatePath('/console', 'layout')
+    rerender()
     return { ok: true, version: r.value.version, ...(r.value.unrated ? { unrated: r.value.unrated } : {}) }
   } catch (err) {
     if (err instanceof FieldErrors) return { ok: false, error: 'Fix the marked fields, then save.', errors: err.errors }
@@ -144,8 +147,8 @@ const NO_PAGE = 'That page isn’t there. Reload and try again.'
 class TooMany extends Error {}
 
 /** One policy page in the owner's own words, or `null` to follow the settings again: savePolicyPages with one page. */
-export async function savePolicyText(kind: string, body: string | null): Promise<PolicyTextResult> {
-  return savePolicyPages([{ kind, body }])
+export async function savePolicyText(store: string, kind: string, body: string | null): Promise<PolicyTextResult> {
+  return savePolicyPages(store, [{ kind, body }])
 }
 
 /**
@@ -155,9 +158,9 @@ export async function savePolicyText(kind: string, body: string | null): Promise
  * reads it (NFC, hidden characters gone but ZWNJ and ZWJ, "<" kept as a character) and refused at the field over its
  * caps; then, inside the transaction, PP1's lock BEFORE the count (security review LOW 1: a caller the lock refuses
  * never spends the store's ten a minute), counted once a save per store, failing closed. Purges the store's settings
- * entry only (the catalogue stays warm).
+ * entry only (the catalogue stays warm). `store`: the store the page was drawn for (asMember refuses a mismatch).
  */
-export async function savePolicyPages(input: unknown): Promise<PolicyTextResult> {
+export async function savePolicyPages(store: string, input: unknown): Promise<PolicyTextResult> {
   try {
     const p = PolicyTexts.safeParse(input)
     if (!p.success) {
@@ -176,7 +179,7 @@ export async function savePolicyPages(input: unknown): Promise<PolicyTextResult>
     const action = `policy.${pages.every((x) => x.text === null) ? 'reset' : 'edit'}`
     const who = await requireMember(CAN_BUILD)
     if (!who.ok) return { ok: false, error: who.message }
-    const r = await asMember(CAN_BUILD, { action, target: pages.map((x) => x.kind).join(',') }, async (tx, auth) => {
+    const r = await asMember(CAN_BUILD, { action, target: pages.map((x) => x.kind).join(','), store }, async (tx, auth) => {
       const tenantId = auth.membership.tenantId
       // PP1: a policy page's own words are the Policies page's, owner-only once the store has an owner (edit and reset).
       if (lockedFor(auth.membership.role, await hasOwnerHeldIn(tx, tenantId), !!auth.membership.supportSessionId).pages.includes('policies')) throw new OwnerOnly('policies')
@@ -270,7 +273,7 @@ export async function changeAddress(slug: string): Promise<{ ok: true } | { ok: 
   refreshHosts(...all.map((n) => hostFor(n)))
   refreshShop(auth.membership.tenantId, 'shop')
   if (before) revalidatePath(`/s/${hostFor(before.slug)}`, 'layout')
-  revalidatePath('/console', 'layout')
+  rerender()
   return { ok: true }
 }
 
@@ -280,13 +283,13 @@ export async function changeAddress(slug: string): Promise<{ ok: true } | { ok: 
  * Confirm the three shipping costs: saving them IS confirming them (profit then reads "estimated", not "before
  * shipping costs"). A merchant's cost: owners and admins, and a partner before handover (seesCosts; owner 2026-11-08).
  */
-export async function saveShipCosts(input: ShipCostsInput): Promise<{ ok: true; confirmedOn: string } | { ok: false; error: string; errors?: Record<string, string> }> {
+export async function saveShipCosts(store: string, input: ShipCostsInput): Promise<{ ok: true; confirmedOn: string } | { ok: false; error: string; errors?: Record<string, string> }> {
   const p = parseShipCosts(input)
   if (!p.ok) return { ok: false, error: 'Fix the marked fields, then save.', errors: p.errors as Record<string, string> }
   const v = p.paise
   try {
     // Owners, admins, and a partner before handover (CAN_SET_COSTS, then seesCosts in the same transaction).
-    const r = await asMember(CAN_SET_COSTS, { action: 'settings.ship_costs', detail: { fields: ['shipCostDelivery', 'shipCostReturn', 'shipCostCod'] } }, async (tx, auth) => {
+    const r = await asMember(CAN_SET_COSTS, { action: 'settings.ship_costs', detail: { fields: ['shipCostDelivery', 'shipCostReturn', 'shipCostCod'] }, store }, async (tx, auth) => {
       if (!(await costsVisibleIn(tx, auth.membership.tenantId, auth.membership.role))) return 'handed_over' as const
       const now = new Date()
       const saved = await tx.update(shopSettings).set({ shipCostDelivery: v.delivery, shipCostReturn: v.ret, shipCostCod: v.cod, shipCostsConfirmedAt: now, updatedAt: now })
@@ -296,7 +299,7 @@ export async function saveShipCosts(input: ShipCostsInput): Promise<{ ok: true; 
     if (!r.ok) return { ok: false, error: r.error }
     if (r.value === 'handed_over') return { ok: false, error: 'The store’s owner sets its shipping costs now.' }
     if (!r.value) return { ok: false, error: 'We couldn’t save. Nothing was changed. Try again in a minute.' }
-    revalidatePath('/console', 'layout')
+    rerender()
     // The date as the page says it, so the form shows it at once (not only after the refresh).
     return { ok: true, confirmedOn: dayIN(new Date()) }
   } catch (err) {
@@ -310,7 +313,7 @@ export async function saveShipCosts(input: ShipCostsInput): Promise<{ ok: true; 
  * to go back to the shop's initial. Accepted only as this shop's exact path, and only once its bytes are a PNG within
  * the size limits (docImage reads it the way a document will). Never by a Frrata support visit.
  */
-export async function setDocLogo(url: string | null): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function setDocLogo(store: string, url: string | null): Promise<{ ok: true } | { ok: false; error: string }> {
   const editors = editorsOf('invoices')
   const me = await requireMember(editors)
   if (!me.ok) return { ok: false, error: me.message }
@@ -321,7 +324,7 @@ export async function setDocLogo(url: string | null): Promise<{ ok: true } | { o
     return { ok: false, error: 'We couldn’t use that logo. Choose a PNG, JPEG or WebP image.' }
   }
   try {
-    const r = await asMember(editors, { action: 'settings.documents.logo', detail: { set: url !== null } }, async (tx, auth) => {
+    const r = await asMember(editors, { action: 'settings.documents.logo', detail: { set: url !== null }, store }, async (tx, auth) => {
       await tx.update(shopSettings).set({ docLogo: url, updatedAt: new Date() }).where(eq(shopSettings.tenantId, auth.membership.tenantId))
       await tx.insert(auditEvents).values({ tenantId: auth.membership.tenantId, actorUserId: auth.userId, actorEmail: auth.email, actorKind: 'member', action: 'settings.documents.logo', detail: { set: url !== null } })
     })
@@ -339,7 +342,7 @@ export async function setDocLogo(url: string | null): Promise<{ ok: true } | { o
  * shop's own brand photo (`acceptedBase`, the exact stored shape) whose bytes are WebP or JPEG; null goes back to the name.
  * Never by a Frrata support visit.
  */
-export async function setShopLogo(base: string | null): Promise<{ ok: true; waits: boolean } | { ok: false; error: string }> {
+export async function setShopLogo(store: string, base: string | null): Promise<{ ok: true; waits: boolean } | { ok: false; error: string }> {
   // One-address P1·3: the brand record's one writer (src/lib/content/save.ts) saves the logo too, the store's own folder
   // and its bytes checked there; a code-site store's partner on an open store waits for the owner as on Brand.
   const me = await requireMember(editorsOf('store'))
@@ -353,7 +356,7 @@ export async function setShopLogo(base: string | null): Promise<{ ok: true; wait
     url = urlFor(accepted, 400)
   }
   // saveBrand counts the save, checks the file and purges; a partner's change on an open code-site store waits.
-  const r = await saveBrand({ patch: { logos: { main: url } } }, 'settings.brand.logo')
+  const r = await saveBrand({ patch: { logos: { main: url } } }, 'settings.brand.logo', store)
   if (!r.ok) return { ok: false, error: r.fields?.main ? 'That logo could not be used. Choose a PNG, JPEG or WebP image.' : r.error }
   revalidatePath('/console/settings', 'layout')
   return { ok: true, waits: r.outcome === 'waits' }

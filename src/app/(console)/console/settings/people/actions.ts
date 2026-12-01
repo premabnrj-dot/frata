@@ -8,7 +8,7 @@ import { removePartner } from '@/lib/db/partners'
 import { refreshKeys } from '@/lib/queries/storefront-api'
 
 // Settings › People. Only the shop's OWNER removes its partner (a members row with role owner: a Frrata support
-// visit has none, and the definer function refuses it too). The tenant is requireMember's, the uid getUser()'s.
+// visit has none, and the definer function refuses it too). The tenant is requireMember's, the uid the live session's (signedInUser).
 
 const SENTENCES: Record<string, string> = {
   not_owner: 'Only the store’s owner can remove its partner.',

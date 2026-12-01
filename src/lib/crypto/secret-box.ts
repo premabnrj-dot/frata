@@ -54,5 +54,8 @@ export const reviewToken = (tenantId: string, orderId: string, nonceHex: string)
   createHmac('sha256', key('review-links v1')).update(`${tenantId}|${orderId}|${nonceHex}`).digest().subarray(0, 16).toString('base64url')
 /** A phone as the shop's opt-out list keeps it: a keyed hash, per shop (security review H3). Never the number. */
 export const phoneHmac = (tenantId: string, phone: string) => createHmac('sha256', key('wa-opt-outs v1')).update(`${tenantId}|${phone}`).digest('hex')
+/** A bag token's signature (speed 2·7): HMAC over the shop and the token's random id, so only a token this server issued
+ *  for this shop counts as one (src/lib/http/bag-token.ts). 22 characters, URL-safe. */
+export const bagMac = (tenantId: string, id: string) => createHmac('sha256', key('bag-tokens v1')).update(`${tenantId}|${id}`).digest().subarray(0, 16).toString('base64url')
 export const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex')
 export const sha256 = (s: string) => createHash('sha256').update(s).digest('hex')

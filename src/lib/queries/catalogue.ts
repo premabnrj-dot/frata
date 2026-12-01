@@ -15,6 +15,9 @@ import type { Tx } from '@/lib/db'
 import { shopSettings, tenants } from '@/lib/db/schema'
 import { productPairs } from '@/lib/db/schema-catalogue'
 import { extrasSourceFor, productExtrasOffered } from '@/lib/theme-seam/look'
+import { mainDomainIn } from './addresses'
+import { productVideoFor } from './videos'
+import { errName } from '@/lib/log'
 
 // The console's catalogue reads (1A). Every one inside withTenant with an
 // explicit tenant where. These include the merchant's own unit cost: they are
@@ -131,16 +134,31 @@ export async function productCount(tenantId: string): Promise<number> {
   return row?.n ?? 0
 }
 
-/** A product's id from its handle (or an old handle, which the console then redirects). */
-/** Cached for one request: the page and its tab title both ask (impact review U·2a). */
-export const productIdByHandle = cache(async (tenantId: string, handle: string): Promise<{ id: string; handle: string; title: string } | null> => {
+/** A product's id from its handle (or an old handle, which the console then redirects), inside the caller's transaction. */
+async function productByHandleIn(tx: Tx, tenantId: string, handle: string): Promise<{ id: string; handle: string; title: string } | null> {
+  const [p] = await tx.select({ id: products.id, handle: products.handle, title: products.title }).from(products).where(and(eq(products.tenantId, tenantId), eq(products.handle, handle))).limit(1)
+  if (p) return p
+  const [old] = await tx.select({ id: products.id, handle: products.handle, title: products.title }).from(productHandleHistory)
+    .innerJoin(products, and(eq(products.id, productHandleHistory.productId), eq(products.tenantId, tenantId)))
+    .where(and(eq(productHandleHistory.tenantId, tenantId), eq(productHandleHistory.handle, handle))).limit(1)
+  return old ?? null
+}
+
+/**
+ * The product editor's page in ONE transaction (speed plan 1·7, F11: 3 stages and 5 of its own transactions): the
+ * product found by its handle (or an old one: `data` is then null and the page redirects), everything the editor reads
+ * (productForEditIn), the main own domain, and its video last in a savepoint (a failed video read is its own state,
+ * undefined, never the page's). Per request, keyed by plain values: the tab title (generateMetadata) shares it.
+ */
+export const productEditorFor = cache(async (tenantId: string, handle: string, role: MemberRole) => {
+  // The manifest source is read before the transaction (P4), for the stories/pairs offer check.
+  const src = await extrasSourceFor(tenantId)
   return withTenant(tenantId, async (tx) => {
-    const [p] = await tx.select({ id: products.id, handle: products.handle, title: products.title }).from(products).where(and(eq(products.tenantId, tenantId), eq(products.handle, handle))).limit(1)
-    if (p) return p
-    const [old] = await tx.select({ id: products.id, handle: products.handle, title: products.title }).from(productHandleHistory)
-      .innerJoin(products, and(eq(products.id, productHandleHistory.productId), eq(products.tenantId, tenantId)))
-      .where(and(eq(productHandleHistory.tenantId, tenantId), eq(productHandleHistory.handle, handle))).limit(1)
-    return old ?? null
+    const found = await productByHandleIn(tx, tenantId, handle)
+    if (!found || found.handle !== handle) return { found, data: null, mainDomain: null, video: undefined }
+    const [data, mainDomain] = await Promise.all([productForEditIn(tx, tenantId, found.id, role, src), mainDomainIn(tx, tenantId)])
+    const video = data ? await tx.transaction((sp) => productVideoFor(sp, tenantId, found.id)).catch((err) => { console.error('[product] video', errName(err)); return undefined }) : undefined
+    return { found, data, mainDomain, video }
   })
 })
 
@@ -149,17 +167,15 @@ export async function productHandleById(tenantId: string, id: string): Promise<s
   return p?.handle ?? null
 }
 
-/** Everything the editor needs for one product, in one transaction; null if it is not this shop's. */
-/** The product editor's reads. `role`: the viewer's, for its cost of goods (`seesCosts`: owner 2026-11-08, hidden from
- * staff and from a partner after handover; not sent at all then). */
-export async function productForEdit(tenantId: string, productId: string, role: MemberRole) {
-  // The manifest source is read before the transaction (P4), for the stories/pairs offer check.
-  const src = await extrasSourceFor(tenantId)
-  return withTenant(tenantId, async (tx) => {
+/** Everything the editor needs for one product, inside the caller's transaction (productEditorFor's); null if it is not
+ *  this shop's. `role`: the viewer's, for its cost of goods (`seesCosts`: owner 2026-11-08, hidden from staff and from a
+ *  partner after handover; not sent at all then). `src`: the manifests, read before the transaction (P4). */
+async function productForEditIn(tx: Tx, tenantId: string, productId: string, role: MemberRole, src: Awaited<ReturnType<typeof extrasSourceFor>>) {
+  {
     const [product] = await tx.select().from(products).where(and(eq(products.tenantId, tenantId), eq(products.id, productId))).limit(1)
     if (!product) return null
     const mine = <T extends { tenantId: unknown; productId: unknown }>(t: T) => and(eq(t.tenantId as never, tenantId), eq(t.productId as never, productId))
-    const [vs0, imgs, types, colours, attrs, cols, member, costs, pairRows, offers] = await Promise.all([
+    const [vs0, imgs, types, colours, attrs, cols, member, costs, pairRows, offers, shopRows] = await Promise.all([
       tx.select().from(variants).where(and(mine(variants), isNull(variants.archivedAt))).orderBy(asc(variants.position)),
       tx.select().from(productImages).where(mine(productImages)).orderBy(asc(productImages.position)),
       tx.select({
@@ -178,14 +194,15 @@ export async function productForEdit(tenantId: string, productId: string, role: 
         .leftJoin(productImages, and(eq(productImages.tenantId, products.tenantId), eq(productImages.productId, products.id), eq(productImages.position, 0)))
         .where(mine(productPairs)).orderBy(asc(productPairs.position)),
       productExtrasOffered(tx, tenantId, src),
+      tx.select({ name: tenants.name, slug: tenants.slug, orderPrefix: shopSettings.orderPrefix, codOn: shopSettings.codOn, returnDays: shopSettings.returnDays, returnKind: shopSettings.returnKind, pickup: shopSettings.pickupPincode,
+        gstin: shopSettings.gstin, gstScheme: shopSettings.gstScheme, turnoverBand: shopSettings.turnoverBand, pricesIncludeGst: shopSettings.pricesIncludeGst, sells: shopSettings.sells, legalName: shopSettings.legalName, legalAddress: shopSettings.address })
+        .from(tenants).innerJoin(shopSettings, eq(shopSettings.tenantId, tenants.id)).where(eq(tenants.id, tenantId)),
     ])
     const vs = costs ? vs0 : vs0.map((v) => ({ ...v, unitCost: null }))
-    const [shop] = await tx.select({ name: tenants.name, slug: tenants.slug, orderPrefix: shopSettings.orderPrefix, codOn: shopSettings.codOn, returnDays: shopSettings.returnDays, returnKind: shopSettings.returnKind, pickup: shopSettings.pickupPincode,
-      gstin: shopSettings.gstin, gstScheme: shopSettings.gstScheme, turnoverBand: shopSettings.turnoverBand, pricesIncludeGst: shopSettings.pricesIncludeGst, sells: shopSettings.sells, legalName: shopSettings.legalName, legalAddress: shopSettings.address })
-      .from(tenants).innerJoin(shopSettings, eq(shopSettings.tenantId, tenants.id)).where(eq(tenants.id, tenantId))
+    const shop = shopRows[0]
     return { product, variants: vs, images: imgs, types, colours, attributes: attrs, collections: cols, memberOf: member.map((m) => m.collectionId), shop: shop ?? null, costs,
       pairs: pairRows.map(toPiece), offers: { stories: offers.stories || product.stories.length > 0, pairs: offers.pairs || pairRows.length > 0 } }
-  })
+  }
 }
 
 export async function typesFor(tenantId: string) {

@@ -5,7 +5,8 @@ import { attachDatabasePool } from '@vercel/functions'
 import { DATABASE_URL } from '@/lib/env'
 import * as schema from './schema'
 import { parseDatabaseUrl } from './url'
-import { onePerConnection } from './one-per-connection'
+import { idleWatch, onePerConnection, slotWatch, type SlotWatch } from './one-per-connection'
+import { withArrayTypes } from './pg-arrays'
 
 // =============================================================================
 // FILE: src/lib/db/index.ts
@@ -54,39 +55,103 @@ export function attachPool() {
   attached = true
   attachDatabasePool({ options: { idleTimeoutMillis: POOL.idle_timeout * 1000 }, on: (_event: 'release', listener: () => void) => { released.push(listener) } })
 }
-export const releaseOnQuery = { logQuery: () => poolReleased() }
 
 let raw: ReturnType<typeof postgres> | null = null
 
+/**
+ * The app's pool asks the server nothing on connect (speed plan 1·9): postgres.js's `fetch_types` costs one round trip
+ * on every new connection, before its first query; the built-in array types are registered instead (./pg-arrays.ts,
+ * proved by pg-arrays.int.test.ts over every array column).
+ */
+export const APP_POOL = { ...POOL, fetch_types: false } as const
+
+/**
+ * A POOL SILENT LONGER THAN THIS SLEPT WITH ITS INSTANCE (2026-12-01, ./one-per-connection.ts idleWatch): every healthy
+ * connection closes after POOL.idle_timeout, so past it plus a margin none should be open, and any still held is a
+ * socket frozen with the instance. db() then drains the old pool and opens a fresh one: free when the pool was healthy
+ * (nothing open to reuse), and it spares the first request after a quiet spell the dead connections. While a slot is
+ * held the bar is STALE_BUSY_MS, past anything the database lets a statement or a transaction sit. At most one drop per
+ * silence, so pools cannot pile up. Proof: __tests__/idle-pool.int.test.ts (a proxy freezes the sockets), idle-watch.test.ts.
+ */
+export const STALE_AFTER_MS = (POOL.idle_timeout + 5) * 1000
+export const STALE_BUSY_MS = 90_000
+const appIdle = idleWatch(STALE_AFTER_MS, STALE_BUSY_MS)
+
 export function db() {
+  const gap = raw ? appIdle.stale() : null
+  if (gap !== null) {
+    dropPool()
+    console.info(`[db] pool silent ${Math.round(gap / 1000)} s: opened a fresh one`)
+  }
   if (!client) {
     attachPool()
-    raw = onePerConnection(postgres(parseDatabaseUrl(DATABASE_URL, 'frata_app'), POOL), POOL.max)
-    client = drizzle(raw, { schema, logger: releaseOnQuery })
+    raw = onePerConnection(withArrayTypes(postgres(parseDatabaseUrl(DATABASE_URL, 'frata_app'), APP_POOL)), POOL.max, appIdle)
+    client = drizzle(raw, { schema, logger: { logQuery: () => { appIdle.touch(); poolReleased() } } })
   }
   return client
 }
 
-/**
- * Drops this instance's pool (ending its connections in the background): the next db() opens a fresh one. For a
- * query that never answered — a pooled connection lost to a paused instance or to its own idle close racing a new
- * query (Supabase KB: "hanging queries in Serverless Functions"; 2026-11-11: Admin requests waited to Vercel's 60 s).
- */
-export function recyclePool() {
+/** The old pool drains (its queries have RECYCLE.drainSeconds to finish, never killed); the next db() opens a fresh one. */
+function dropPool() {
   const old = raw
   client = null; raw = null
-  if (old) void old.end({ timeout: 1 }).catch(() => undefined)
+  if (old) drainPool(old)
+}
+/** Ends a pool kindly: its queries have RECYCLE.drainSeconds to finish before it is closed. */
+export const drainPool = (old: { end: (o: { timeout: number }) => Promise<unknown> }) => void old.end({ timeout: RECYCLE.drainSeconds }).catch(() => undefined)
+
+/**
+ * Drops this instance's pool: the next db() opens a fresh one. For a query that never answered — a pooled connection lost
+ * to a paused instance or to its own idle close racing a new query (Supabase KB: "hanging queries in Serverless
+ * Functions"; 2026-11-11: Admin requests waited to Vercel's 60 s).
+ *
+ * ⚠️ THE OLD POOL DRAINS, IT IS NEVER KILLED (speed plan X1, 2026-11-29). It used to end in 1 s, which destroyed every
+ * healthy transaction still running on it: 10 transactions holding the slots for 6 s all failed CONNECTION_DESTROYED at
+ * 4.2 s on the 10× seed, an order being placed among them. Now its queries have 30 s to finish, and an instance recycles
+ * at most once every 30 s, so draining pools never pile up past Supavisor's client slots.
+ */
+export const RECYCLE = { drainSeconds: 30, cooldownMs: 30_000 } as const
+let recycledAt = -Infinity
+export function recyclePool(now = Date.now()): boolean {
+  if (now - recycledAt < RECYCLE.cooldownMs) return false
+  recycledAt = now
+  dropPool()
+  return true
 }
 
-/** `work` with a deadline; past it, the pool is recycled and `work` runs once more on fresh connections. For the
- * first, cheap query of a request (who is signing in), so a lost connection costs seconds, not the request. */
+/** How long `withFreshPool` waits for a slot when every one is busy before it calls the pool lost. */
+export const BUSY_CAP_MS = 15_000
+
+/**
+ * `work` with a deadline; past it, the pool is recycled and `work` runs once more on fresh connections. For the first,
+ * cheap query of a request (who is signing in), so a lost connection costs seconds, not the request.
+ *
+ * The deadline starts when `work`'s query is granted a slot (`slotWatch`, ./one-per-connection.ts), not when it is asked
+ * for (speed plan X1): a query queued behind busy, healthy transactions is waiting its turn, not lost. A query still
+ * queued after BUSY_CAP_MS is treated as lost (every slot hung). A `work` that never meets a slot is timed from the start.
+ */
 export async function withFreshPool<T>(work: () => Promise<T>, ms = 3000): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const late = new Promise<'late'>((r) => { timer = setTimeout(() => r('late'), ms) })
-  try {
-    const first = await Promise.race([work(), late])
-    if (first !== 'late') return first
-  } finally { clearTimeout(timer) }
+  const w: SlotWatch = { queued: false, grantedAt: null }
+  const t0 = Date.now()
+  // `await` inside the run: postgres.js and drizzle start a query when it is awaited, so it must be awaited in here.
+  const first = slotWatch.run(w, async () => await work())
+  const verdict = await new Promise<'ok' | 'late'>((resolve) => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const arm = (from: number, wait: number) => { clearTimeout(timer); timer = setTimeout(check, Math.max(0, from + wait - Date.now())) }
+    function check() {
+      const now = Date.now()
+      if (w.grantedAt !== null) return now - w.grantedAt >= ms ? resolve('late') : arm(w.grantedAt, ms)
+      if (w.queued) {
+        if (now - t0 >= BUSY_CAP_MS) return resolve('late')
+        w.onGrant = () => arm(w.grantedAt!, ms)
+        return arm(t0, BUSY_CAP_MS)
+      }
+      resolve('late')
+    }
+    arm(t0, ms)
+    first.then(() => { clearTimeout(timer); resolve('ok') }, () => { clearTimeout(timer); resolve('ok') })
+  })
+  if (verdict === 'ok') return first
   console.error('[db] a pooled connection did not answer; opening a fresh pool')
   recyclePool()
   return work()

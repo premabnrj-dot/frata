@@ -1,5 +1,8 @@
 // Addresses, people and test keys shared by the flows (e2e/lib.mjs) and the fakes (e2e/fakes/*): no imports, so a fake starts without Playwright.
-export const PORTS = { app: 3077, appPartners: 3078, razorpay: 4010, auth: 54399, pg: 54340, meta: 4020, mux: 4030, domains: 4040, ses: 4050, blob: 4060, anthropic: 4070 }
+// E2E_PORT_OFFSET (speed plan, 2026-11-29): a second stack (another worktree, `npm run speed` beside `npm run e2e`) runs on
+// every port + the offset, with its own Postgres directory (stack.mjs), so two stacks never meet.
+export const PORT_OFFSET = Number(process.env.E2E_PORT_OFFSET ?? 0)
+export const PORTS = Object.fromEntries(Object.entries({ app: 3077, appPartners: 3078, razorpay: 4010, auth: 54399, pg: 54340, meta: 4020, mux: 4030, domains: 4040, ses: 4050, blob: 4060, anthropic: 4070 }).map(([k, v]) => [k, v + PORT_OFFSET]))
 /** Frrata's Mux in the local test: a stand-in API, upload host, stream and image host (e2e/fakes/mux.mjs). */
 export const MUX = { tokenId: 'e2e-mux-token', tokenSecret: 'e2e-mux-secret', webhook: 'e2e-mux-webhook-secret', env: 'e2eenv', readId: 'e2e-mux-read', readSecret: 'e2e-mux-read-secret' }
 /** Email in the local test (ADR-0011): the fake SES and its SNS topic (e2e/fakes/ses.mjs), test-only keys. */

@@ -7,6 +7,7 @@ import { monthStartIST } from '@/domains/time/month'
 import type { Tx } from '@/lib/db'
 import { cameBackSql, currentMethodSql, placedSql, stateSql } from '@/lib/db/order-predicates'
 import { withTenant } from '@/lib/db/tenant'
+import { arrayParam } from '@/lib/db/sql-array'
 import { shopCached } from './storefront'
 
 // =============================================================================
@@ -25,7 +26,7 @@ export type CustomersPage = { rows: CustomerRow[]; counts: ChipCounts; more: boo
 /** One row per customer of the shop with a counted order, with its figures, as a subquery named `s`. A counted order is a
  *  placed, uncancelled order here, or an uncancelled past order from the store the shop moved from (Bring your store: history
  *  with no totals, so it adds to orders, delivered and came back, never to spent; it carries no name). */
-const statsSql = (tenantId: string): SQL => sql`(
+const statsSql = (tenantId: string, ids?: readonly string[]): SQL => sql`(
   select c.id, c.phone,
     coalesce((array_agg(u.name order by u.placed_at desc) filter (where u.name is not null))[1], c.name) as name,
     count(*)::int as orders,
@@ -37,20 +38,33 @@ const statsSql = (tenantId: string): SQL => sql`(
     select o.customer_id as cid, o.placed_at, case when o.erased_at is null then nullif(btrim(o.customer_name), '') end as name,
       (o.delivered_at is not null and not ${cameBackSql('o')}) as delivered, ${cameBackSql('o')} as came_back, o.net_revenue as net
     from orders o
-    where o.tenant_id = ${tenantId} and o.customer_id is not null and o.cancelled_at is null and ${placedSql('o')}
+    where o.tenant_id = ${tenantId} and o.customer_id is not null and o.cancelled_at is null and ${placedSql('o')}${ids ? sql` and o.customer_id = any(${arrayParam(ids, 'uuid')})` : sql``}
     union all
     select c2.id, p.placed_at, null, p.outcome = 'delivered', p.outcome = 'came_back', 0
     from past_orders p join shop_customers c2 on c2.tenant_id = p.tenant_id and c2.phone = p.phone
-    where p.tenant_id = ${tenantId} and p.outcome <> 'cancelled'
+    where p.tenant_id = ${tenantId} and p.outcome <> 'cancelled'${ids ? sql` and c2.id = any(${arrayParam(ids, 'uuid')})` : sql``}
   ) u join shop_customers c on c.tenant_id = ${tenantId} and c.id = u.cid
   group by c.id, c.phone, c.name
 ) s`
 
+/** The ids of one page of "All" (no chip, no search), newest last order first: the same counted orders as statsSql and
+ *  its order (last_at desc, id), without working out anyone's figures (speed plan 3·4: a page past the first re-aggregated
+ *  every customer's orders, names and money to show 50). No join to shop_customers: orders_customer_fk keeps every
+ *  customer_id a row of this shop's, and the past-orders branch reaches its customer through one. */
+const allIdsSql = (tenantId: string, offset: number): SQL => sql`select u.cid as id from (
+    select o.customer_id as cid, o.placed_at from orders o
+    where o.tenant_id = ${tenantId} and o.customer_id is not null and o.cancelled_at is null and ${placedSql('o')}
+    union all
+    select c2.id, p.placed_at from past_orders p join shop_customers c2 on c2.tenant_id = p.tenant_id and c2.phone = p.phone
+    where p.tenant_id = ${tenantId} and p.outcome <> 'cancelled'
+  ) u
+  group by u.cid order by max(u.placed_at) desc, u.cid limit ${CUSTOMERS_PAGE + 1} offset ${offset}`
+
 /** What credit notes gave back on a customer's delivered orders (taxable value, as creditedSql counts it). */
-const creditsSql = (tenantId: string): SQL => sql`(
+const creditsSql = (tenantId: string, ids?: readonly string[]): SQL => sql`(
   select o.customer_id, sum(cn.taxable)::bigint as credited
   from credit_notes cn join orders o on o.tenant_id = cn.tenant_id and o.id = cn.order_id
-  where cn.tenant_id = ${tenantId} and o.customer_id is not null and o.delivered_at is not null and cn.kind in ('return', 'discount', 'goodwill')
+  where cn.tenant_id = ${tenantId} and o.customer_id is not null and o.delivered_at is not null and cn.kind in ('return', 'discount', 'goodwill')${ids ? sql` and o.customer_id = any(${arrayParam(ids, 'uuid')})` : sql``}
   group by o.customer_id
 ) k`
 
@@ -71,8 +85,18 @@ const toRow = (r: Raw): CustomerRow => ({
   spent: Math.max(0, Number(r.delivered_net) - Number(r.credited ?? 0)), firstAt: iso(r.first_at), lastAt: iso(r.last_at),
 })
 
-async function pageIn(tx: Tx, tenantId: string, chip: Chip, q: string | undefined, page: number, now: Date): Promise<{ rows: CustomerRow[]; more: boolean }> {
+/** One page of the list inside the caller's transaction (exported for its int test). */
+export async function pageIn(tx: Tx, tenantId: string, chip: Chip, q: string | undefined, page: number, now: Date): Promise<{ rows: CustomerRow[]; more: boolean }> {
   const offset = (Math.max(1, Math.min(page, 1000)) - 1) * CUSTOMERS_PAGE
+  if (chip === 'all' && readSearch(q).kind === 'none') {
+    // "All": the page's ids first, then the figures for those 51 only (speed plan 3·4). A chip or a search filters on
+    // the figures themselves, so it still works them out for everyone.
+    const ids = (await tx.execute<{ id: string }>(allIdsSql(tenantId, offset))).map((r) => r.id)
+    if (!ids.length) return { rows: [], more: false }
+    const rows = await tx.execute<Raw>(sql`select s.*, k.credited from ${statsSql(tenantId, ids)} left join ${creditsSql(tenantId, ids)} on k.customer_id = s.id
+      order by s.last_at desc, s.id`)
+    return { rows: rows.slice(0, CUSTOMERS_PAGE).map(toRow), more: ids.length > CUSTOMERS_PAGE }
+  }
   const rows = await tx.execute<Raw>(sql`select s.*, k.credited from ${statsSql(tenantId)} left join ${creditsSql(tenantId)} on k.customer_id = s.id
     where ${chipWhere(chip, now)} and ${searchWhere(q)} order by s.last_at desc, s.id limit ${CUSTOMERS_PAGE + 1} offset ${offset}`)
   return { rows: rows.slice(0, CUSTOMERS_PAGE).map(toRow), more: rows.length > CUSTOMERS_PAGE }

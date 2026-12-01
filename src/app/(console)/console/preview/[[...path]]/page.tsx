@@ -6,7 +6,7 @@ import { Panel } from '@/components/ui/panel'
 import { requireCapability } from '@/lib/auth/require-capability'
 import { previewTenantOf } from '@/lib/db/actor'
 import { previewShop } from '@/lib/queries/storefront'
-import { previewFrame } from '@/lib/theme-seam/preview'
+import { previewFrame, previewReads } from '@/lib/theme-seam/preview'
 
 // The merchant's own shop, as shoppers will see it — drafts and unlisted
 // pieces included, never cached, never indexed (storefront spec § Preview).
@@ -24,7 +24,8 @@ export default async function Preview({ params }: { params: Promise<{ path?: str
   if (!cap.ok) return <Panel title={cap.message} />
   const tenantId = cap.kind === 'builder' ? previewTenantOf(cap.actor) : cap.auth.membership.tenantId
   const path = (await params).path ?? []
-  const shop = await previewShop(tenantId)
+  // The shop, its look, the manifests and its content together (speed review F20: the shop was a stage of its own).
+  const [shop, reads] = await Promise.all([previewShop(tenantId), previewReads(tenantId)])
   if (!shop) notFound()
   const now = new Date()
   const banner = (note: string | null) => (
@@ -35,7 +36,7 @@ export default async function Preview({ params }: { params: Promise<{ path?: str
       <Link href="/console/products" className="ml-auto underline">Back to products</Link>
     </div>
   )
-  const { frame } = await previewFrame({ tenantId, shop, path, href, now, banner })
+  const { frame } = await previewFrame({ tenantId, shop, path, href, now, banner, reads })
   return (
     <div className="-m-4 sm:-m-6">
       {frame}

@@ -17,7 +17,7 @@ import { claimKey } from '@/lib/trials/claims'
 import { cleanMobile } from '@/domains/checkout/mobile'
 import { checkCode, sendCode, signupCodeOn } from '@/lib/trials/signup-code'
 
-// Creating a shop: the signed-in person (requireUser → getUser) becomes its
+// Creating a shop: the signed-in person (requireUser: a live session) becomes its
 // owner through app_create_shop_v3 (drizzle/0180), which re-checks everything in one transaction.
 
 export async function checkAddress(slug: string): Promise<AddressCheck> {
@@ -61,7 +61,7 @@ export async function createMyShop(input: unknown): Promise<{ ok: true; trial: b
   if (signupCodeOn() && !codeId) return { ok: false, error: 'Verify your WhatsApp number first.' }
   if (slugProblem(slug)) return { ok: false, field: 'slug', code: 'bad_slug', error: SENTENCES.bad_slug! }
   if (!(await withinLimit(LIMITS.createShopIp, await clientIp()))) return { ok: false, error: 'Too many stores made from here in the last hour. Try again later.' }
-  // The email key is the VERIFIED email from getUser() (requireUser), never a form value (trials T1).
+  // The email key is the VERIFIED email from auth.users (requireUser, a live session), never a form value (trials T1).
   const r = await createShop({ uid: auth.userId, name, slug, sells, plan, email: claimKey('email', auth.email), codeId: signupCodeOn() ? codeId : null, signupMs })
   // Misses are not cached, but a lookup made in the same minute is: clear it for the new address.
   if (r.ok) {

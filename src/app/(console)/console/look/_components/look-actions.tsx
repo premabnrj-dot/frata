@@ -1,6 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
+import { settle } from '@/lib/settle'
 import { useState, useTransition } from 'react'
 import { Button, button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
@@ -20,7 +21,7 @@ export function LookActions({ canEdit, canPublish, hasDraft, undoFrom, restore =
   const run = (f: () => Promise<{ ok: boolean; error?: string }>, then?: () => void) => start(async () => {
     const r = await f()
     if (!r.ok) { toast.error(r.error ?? 'We couldn’t save that. Nothing was changed.'); return }
-    then ? then() : router.refresh()
+    then ? then() : settle(router) // its actions redraw (revalidatePath)
   })
   const [lost, setLost] = useState<string[]>([])
   // Look v3 § Confirmations: discarding loses work; Undo changes what shoppers see. Each asks first.

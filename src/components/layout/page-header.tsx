@@ -17,7 +17,7 @@ export function BackLink({ href, label }: { href: string; label: string }) {
  * 22/28 (20/26 on a phone) wrapping to two lines then "…" with the full name on hover, its status chip, a meta line of
  * facts (never a sentence of help), then the actions at the right: More, secondaries, the one primary last.
  */
-export function PageHeader({ title, actions, back, trail, badges, meta, wideActions = false }: {
+export function PageHeader({ title, actions, back, trail, badges, meta, wideActions = false, loading = false }: {
   title: string
   actions?: ReactNode
   /** The actions may take more than half the row (Analytics' period picker with its words and Make a link, Neel N1b). */
@@ -28,9 +28,12 @@ export function PageHeader({ title, actions, back, trail, badges, meta, wideActi
   trail?: { href: string; label: string }[]
   badges?: ReactNode
   meta?: ReactNode
+  /** A loading.tsx skeleton's header: the title only, and not the page's own mark (`data-page-ready`). */
+  loading?: boolean
 }) {
   return (
-    <header className="space-y-1.5">
+    // data-page-ready marks the page's real content (speed plan 1·2): a soft move's "content" moment is this, never a skeleton.
+    <header data-page-ready={loading ? undefined : ''} className="space-y-1.5">
       {trail?.length ? <>
         <nav aria-label="Breadcrumb" className="hidden md:block">
           <ol className="flex min-w-0 items-center gap-1 text-label font-medium text-muted-foreground">

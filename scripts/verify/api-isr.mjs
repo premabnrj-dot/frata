@@ -94,6 +94,9 @@ try {
     expect(b.headers['x-nextjs-cache'] === 'HIT', `${v} second live read was ${b.headers['x-nextjs-cache']}, not a HIT`)
     expect(a.headers['access-control-allow-origin'] === '*' && !a.headers['set-cookie'], `${v} live read: CORS * and no cookie`)
     expect(a.headers['frrata-api-version'] === v, `${v} live read named version ${a.headers['frrata-api-version']}`)
+    // Speed plan 2·6: an explicit header, kept by Next and the CDN (a hit carries it too).
+    const LIVE_CC = 'public, max-age=60, s-maxage=3600, stale-while-revalidate=86400'
+    expect(a.headers['cache-control'] === LIVE_CC && b.headers['cache-control'] === LIVE_CC, `${v} live Cache-Control was "${a.headers['cache-control']}" then "${b.headers['cache-control']}", not "${LIVE_CC}"`)
     const tags = tagsOf(`${v}/k/${live}/shop`)
     expect(tags.includes(`skey:${hex(live)}`), `${v}: the cached copy lacks skey:<hex> (tags: ${tags || 'none'})`)
     expect(tags.includes(`shop:${tenant}`), `${v}: the cached copy lacks shop:<tenant> (tags: ${tags || 'none'})`)
@@ -132,7 +135,7 @@ try {
   const ka = await get(`/2027-01/k/${live}/collections`), kb = await get(`/2027-01/k/${live}/collections`)
   expect(ka.status === 200 && kb.headers['x-nextjs-cache'] === 'HIT', `the catalogue copy (collections) answered ${ka.status}, then ${kb.headers['x-nextjs-cache']}`)
   if (AUTH_PORT && CONSOLE) {
-    const saved = await asOwner('app/(console)/console/settings/actions.ts', 'savePolicyPages', [[{ kind: 'privacy', body: '# Ours\n\nPrivacy, saved through Settings.' }]])
+    const saved = await asOwner('app/(console)/console/settings/actions.ts', 'savePolicyPages', [tenant, [{ kind: 'privacy', body: '# Ours\n\nPrivacy, saved through Settings.' }]])
     expect(saved.status === 200 && /"ok":true/.test(saved.body), `savePolicyPages as the owner answered ${saved.status} ${saved.body.slice(0, 200)}`)
     const [row] = await su`select body from shop_policies where tenant_id = ${tenant} and kind = 'privacy'`
     expect(row?.body === '# Ours\n\nPrivacy, saved through Settings.', `the save did not write the words (${row?.body})`)

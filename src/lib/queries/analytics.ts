@@ -15,7 +15,7 @@ import { orders, shipments } from '@/lib/db/schema-orders'
 import { collections, products } from '@/lib/db/schema-catalogue'
 import { attributionInputsSql } from '@/lib/db/attribution-sql'
 import { creatorCodeJoinSql } from '@/lib/db/discount-predicates'
-import { cogsSql, creditedSql, currentMethodSql, feeBaseSql, feeBucketSql, rtoRestockedSql, stageSql, salesOrderSql } from '@/lib/db/order-predicates'
+import { cogsSql, creditsByOrderSql, currentMethodSql, feeBaseSql, feeBucketSql, restockedFlagSql, restockedOrdersSql, stageSql, salesOrderSql } from '@/lib/db/order-predicates'
 import { withTenant } from '@/lib/db/tenant'
 import { shopSettings, tenants } from '@/lib/db/schema'
 import { orderPrefix } from '@/domains/signup/slug'
@@ -63,6 +63,10 @@ const blank = (): Totals & { groups: KeptGroup[] } => ({ orders: 0, sales: 0, co
 const num = (v: string | null) => (v === null ? null : Number(v))
 const STAGE_KEY: Record<Stage, 'delivered' | 'rto' | 'lost' | 'onTheWay' | 'notSent'> = { delivered: 'delivered', rto: 'rto', lost: 'lost', on_the_way: 'onTheWay', not_sent: 'notSent' }
 
+/** Most orders first, then by name (localeCompare): sources and campaigns alike. The grouped read returns rows in no
+ * order (a hash grouping), so ties need the name to come out the same on every load. */
+export const byOrdersThen = <T extends { cur: { orders: number } }>(name: (t: T) => string) => (a: T, b: T) => b.cur.orders - a.cur.orders || name(a).localeCompare(name(b))
+
 /** The grouped read: the period and the one before, standing or holding orders, by raw inputs and what decides ₹ kept. */
 function windowSql(tenantId: string, now: Date, w: Window, feeChanges: readonly Date[], only?: SQL) {
   const i = attributionInputsSql('o')
@@ -70,23 +74,39 @@ function windowSql(tenantId: string, now: Date, w: Window, feeChanges: readonly 
   // An order with an outcome, by its own columns (cheap): only these carry the keys that decide ₹ kept, so the others
   // fold into fewer groups (measured at 10×: the groups' transfer to Node, not the scan, was the cost).
   const outcome = sql`(o.delivered_at is not null or o.rto_initiated_at is not null or o.lost_at is not null)`
+  // The orders this read covers (the window and the one before): the credits set reads only theirs.
+  const placed = { from: w.prevStart, to: w.end }
+  // Each order's keys and money first (fenced, offset 0), then grouped on those plain columns; the credits and the
+  // restocked returns joined as one set each, never a subquery per order. Speed plan 3·3, 30 days at the
+  // enriched 10× seed: the per-order subqueries cost ~450 ms, and costed per row they kept the planner on a sort of 80k
+  // rows by 20 keys (~300 ms) over the hash grouping it now picks (statement 1,372 -> 589 ms).
   return sql`
+    select cur, us, um, uc, rh, gads, srs, fb, ws, cl, cc, stage, cod, provider, bucket, restocked,
+           count(*)::int n, coalesce(sum(total), 0)::bigint sales, coalesce(sum(net), 0)::bigint net, sum(cogs)::bigint cogs,
+           sum(fwd)::bigint fwd, sum(rto)::bigint rto, sum(codfee)::bigint codfee, coalesce(sum(gw), 0)::bigint gw, coalesce(sum(base), 0)::bigint base
+      from (
     select ${cur} cur,
            ${i.us} us, ${i.um} um, case when ${cur} then ${i.uc} end uc, ${i.rh} rh, ${i.gads} gads, ${i.srs} srs, ${i.fb} fb, ${i.ws} ws,
            dc.label cl, dc.code cc, ${stageSql('o')} stage, (${currentMethodSql('o')} = 'cod') cod, case when ${outcome} then s.provider end provider,
-           ${feeBucketSql('o', feeChanges)} bucket, ${rtoRestockedSql('o')} restocked,
-           count(*)::int n, coalesce(sum(o.total), 0)::bigint sales, coalesce(sum(o.net_revenue - ${creditedSql('o')}), 0)::bigint net, sum(${cogsSql('o')})::bigint cogs,
-           sum(o.forward_shipping)::bigint fwd, sum(o.rto_shipping)::bigint rto, sum(o.courier_cod_fee)::bigint codfee,
-           coalesce(sum(o.gateway_fee), 0)::bigint gw, coalesce(sum(${feeBaseSql('o', now)}), 0)::bigint base
+           ${feeBucketSql('o', feeChanges)} bucket, ${restockedFlagSql('o', 'rs')} restocked,
+           o.total, o.net_revenue - coalesce(cr.credited, 0) net, ${cogsSql('o', sql`coalesce(cr.restocked, 0)`)} cogs,
+           o.forward_shipping fwd, o.rto_shipping rto, o.courier_cod_fee codfee, o.gateway_fee gw, ${feeBaseSql('o', now, sql`coalesce(cr.returned, 0)`)} base,
+           -- known costs apart from unknown (an order with an outcome only), so a sum is null only when all its orders lack it
+           (${outcome} and o.cogs is null) k1, (${outcome} and o.forward_shipping is null) k2, (${outcome} and o.rto_shipping is null) k3,
+           (${outcome} and o.courier_cod_fee is null) k4
       from ${orders} o
       left join ${shipments} s on s.tenant_id = o.tenant_id and s.order_id = o.id and s.ended_at is null
+      -- what credit notes gave back, per order, read once for the window's orders (speed plan 3·3: not three subqueries per row)
+      left join ${creditsByOrderSql(tenantId, now, placed)} cr on cr.order_id = o.id
+      -- a return whose stock was put back (rtoRestockedSql, as one set: the shop's restocked returns)
+      left join ${restockedOrdersSql(tenantId)} rs on rs.order_id = o.id
       ${creatorCodeJoinSql(now)}
      where o.tenant_id = ${tenantId} and o.placed_at >= ${w.prevStart.toISOString()}::timestamptz and o.placed_at < ${w.end.toISOString()}::timestamptz
        -- the comparison ends at the same moment (prevEnd), not at the window's start: today so far vs yesterday so far
        and (o.placed_at >= ${w.start.toISOString()}::timestamptz or o.placed_at < ${w.prevEnd.toISOString()}::timestamptz)
        and ${salesOrderSql(now, 'o')} ${only ? sql`and ${only}` : sql``}
-     group by 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, (${outcome} and o.cogs is null), (${outcome} and o.forward_shipping is null),
-              (${outcome} and o.rto_shipping is null), (${outcome} and o.courier_cod_fee is null)`
+    offset 0) x
+     group by 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, k1, k2, k3, k4`
 }
 
 
@@ -151,10 +171,10 @@ async function windowIn(tx: Tx, tenantId: string, role: MemberRole, w: Window, n
     }
     const sources: SourceStat[] = [...bySource.values()].map((s) => ({
       slug: s.slug, label: s.label, channel: s.channel, cur: done(s.cur), prev: done(s.prev),
-      campaigns: [...s.campaigns.entries()].map(([name, c]) => ({ name, cur: done(c) })).sort((a, b) => b.cur.orders - a.cur.orders),
+      campaigns: [...s.campaigns.entries()].map(([name, c]) => ({ name, cur: done(c) })).sort(byOrdersThen((c) => c.name)),
     }))
     // Most orders first, as drawn ("Orders ↓", Neel N1b); ₹ kept per order sits in its own column to judge each by.
-    sources.sort((a, b) => b.cur.orders - a.cur.orders || a.label.localeCompare(b.label))
+    sources.sort(byOrdersThen((s) => s.label))
     const analytics: Analytics = {
       window: w, costs, estimate: est !== null, cur: done(cur), prev: done(prev), known, sources, site,
       pincodes: pins.map((p) => ({ pincode: p.pincode, rto: p.rto, outcomes: p.outcomes })),
