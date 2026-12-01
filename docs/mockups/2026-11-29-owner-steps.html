@@ -1,4 +1,4 @@
-<title>Your Studio steps</title>
+<title>Studio test store</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
 <style>
@@ -33,83 +33,64 @@ ul { margin:0; padding-left:20px; display:grid; gap:6px } li { color:var(--text-
 @media (prefers-reduced-motion: reduce) { .prog i { transition:none } }
 </style>
 <div class="doc">
-  <div><h1>Your Studio steps</h1><p class="sub">29 Nov 2026 · What only you can do to unblock the Studio core plan</p></div>
-  <p class="alert">Never send a password, key, token or private key in chat. Send names and ids. A secret goes into the secure form or straight into Vercel (Production, Sensitive).</p>
-  <div class="chips"><span class="chip b">Blocked on you: previews and versions</span><span class="chip n">Starting now without you: 4 pieces</span><span class="chip d">Decided: hosting allowance ₹500 / ₹1,500 / ₹4,500</span></div>
+  <div><h1>Launch the Studio test store</h1><p class="sub">1 Dec 2026 · Only what stops one test store's website being built in Studio</p></div>
+  <p class="alert">Never send a password, key, token or private key in chat. Send names and ids. The private key goes into the secure form.</p>
+  <div class="chips"><span class="chip b">Waiting on you: 1 approval, 4 accounts</span><span class="chip n">Studio runner: working</span><span class="chip d">Everything else: paused</span></div>
+
+  <section aria-labelledby="h-why">
+    <h2 id="h-why">Where it stands</h2>
+    <ul>
+      <li><b>Studio is live for staff.</b> It changes a store's brand: colours, fonts, logo.</li>
+      <li><b>It can't make a website yet.</b> The code a session writes is thrown away when it ends, and nothing builds a preview.</li>
+      <li><b>The fix is planned and reviewed:</b> each site's code kept in its own repository, built on a preview, shown in Studio. It waits for you.</li>
+    </ul>
+  </section>
 
   <section aria-labelledby="h-do">
-    <h2 id="h-do">Do first</h2>
+    <h2 id="h-do">Your steps</h2>
     <div class="prog" aria-hidden="true"><i id="bar"></i></div>
-    <p class="sub" id="count" aria-live="polite">0 of 8 done</p>
-    <label class="step"><input type="checkbox" data-k="1"><b>Put FrrataGit on GitHub Team</b><span class="meta"><span>github.com/FrrataGit › Settings › Billing and plans · 5 min</span><span>About $4 a member a month. Check the price on the page.</span></span><span class="send">Send: "Team, 1 member"</span></label>
-    <label class="step"><input type="checkbox" data-k="2"><b>Make the session App's private key</b><span class="meta"><span>FrrataGit › Settings › Developer settings › GitHub Apps › Frrata session (App ID 5899215) › Generate a private key · 5 min · free</span><span>The .pem file goes only into the secure form.</span></span><span class="send">Send: its Client ID</span></label>
-    <label class="step"><input type="checkbox" data-k="3"><b>Set the fleet App</b><span class="meta"><span>Same screen, Frrata fleet (App ID 5899250) · 10 min · free</span><span>Deployments: read only. Webhook on, deployment_status only. No private key yet.</span></span><span class="send">Send: its Client ID and "done"</span></label>
-    <label class="step"><input type="checkbox" data-k="4"><b>Create the Vercel team frrata-sites</b><span class="meta"><span>vercel.com › team switcher › Create Team › Pro · 10 min</span><span>Then Settings › Deployment Protection › Standard Protection on, and spend management on. Accept the connector's access request. Make no token.</span><span>$20 a month plus usage. Check the price on the page.</span></span><span class="send">Send: the team's slug and id</span></label>
-    <label class="step"><input type="checkbox" data-k="5"><b>Buy frratapreview.online</b><span class="meta"><span>Any registrar · 10 min · check the price</span><span>One year is enough to start.</span></span><span class="send">Send: registrar and expiry date</span></label>
-    <label class="step"><input type="checkbox" data-k="6"><b>Name the pilot</b><span class="meta"><span>Which partner and which store · 2 min</span><span>And yes or no to Frrata paying pilot agent turns, up to $100 a month (about ₹10,340).</span></span><span class="send">Send: two names and yes or no</span></label>
-    <label class="step"><input type="checkbox" data-k="7"><b>Point frrata.online at Vercel</b><span class="meta"><span>At its registrar, set the nameservers to the two Vercel names we send you · 10 min</span><span>Needed for publishing. Start now.</span></span><span class="send">Send: registrar, expiry, "nameservers set"</span></label>
-    <label class="step"><input type="checkbox" data-k="8"><b>Confirm the Studio runner's login</b><span class="meta"><span>Staff Studio stays closed until DATABASE_URL_STUDIO_CRON is in Vercel (see docs/setup.md).</span></span><span class="send">Send: "set" or "not yet"</span></label>
+    <p class="sub" id="count" aria-live="polite">0 of 7 done</p>
+    <label class="step"><input type="checkbox" data-k="a1"><b>Approve the build</b><span class="meta"><span>Builds and previews, phases 0 and 1, for one staff-run test store · 1 min</span><span>Also: turning that one site's live build on by hand, so its website has a public address before Publish exists.</span></span><span class="send">Send: "approved"</span></label>
+    <label class="step"><input type="checkbox" data-k="a2"><b>Name the test store</b><span class="meta"><span>One of the two stores you are a partner of · 1 min</span><span>And yes or no to Frrata paying its agent turns, up to $100 a month.</span></span><span class="send">Send: the store's name and yes/no</span></label>
+    <label class="step"><input type="checkbox" data-k="a3"><b>Put FrrataGit on GitHub Team</b><span class="meta"><span>github.com/FrrataGit › Settings › Billing and plans · 5 min</span><span>About $4 a member a month.</span></span><span class="send">Send: "Team, 1 member"</span></label>
+    <label class="step"><input type="checkbox" data-k="a4"><b>Make the session App's private key</b><span class="meta"><span>FrrataGit › Settings › Developer settings › GitHub Apps › Frrata session (App ID 5899215) › Generate a private key · 5 min</span><span>The .pem file goes only into the secure form I send you.</span></span><span class="send">Send: its Client ID</span></label>
+    <label class="step"><input type="checkbox" data-k="a5"><b>Set the fleet App</b><span class="meta"><span>Same screen, Frrata fleet (App ID 5899250) · 10 min</span><span>Deployments: read only. Webhook on, deployment_status only. No private key.</span></span><span class="send">Send: its Client ID and "done"</span></label>
+    <label class="step"><input type="checkbox" data-k="a6"><b>Create the Vercel team frrata-sites</b><span class="meta"><span>vercel.com › team switcher › Create Team › Pro · 10 min</span><span>Settings › Deployment Protection › Standard Protection on; spend management on. Accept the connector's access request. Make no token. About $20 a month plus use.</span></span><span class="send">Send: its slug and team id</span></label>
+    <label class="step"><input type="checkbox" data-k="a7"><b>Type the dollar rate</b><span class="meta"><span>Admin › Rate · by 4 Dec, then at least every 4 days</span><span>Without a recent rate, Studio stops.</span></span><span class="send">Nothing to send</span></label>
   </section>
 
-  <section aria-labelledby="h-dec">
-    <h2 id="h-dec">Decide: moving to the new addresses</h2>
-    <div class="q"><b>1. How long old addresses keep working</b><p class="rec">Recommended: 12 months for store links; the old API address until 30 days with no traffic.</p><p class="sub">Shorter breaks old emails and Google links sooner.</p></div>
-    <div class="q"><b>2. The day of the move</b><p class="rec">Recommended: a quiet week with no sale or festival.</p><p class="sub">Every cache starts empty and shoppers' bags reset.</p></div>
-    <div class="q"><b>3. Does the console move off frata.vercel.app?</b><p class="rec">Recommended: not now.</p><p class="sub">Moving it re-registers every passkey and webhook.</p></div>
-    <div class="q"><b>4. Spare names</b><p class="rec">Recommended: tell us which you own and keep them.</p><p class="sub">frrata.com, frratamail.com, ekcode.com, frata.in, frata.store. A dropped name can be bought to pose as you.</p></div>
-    <div class="q"><b>5. Where frrata.online is registered</b><p class="rec">Recommended: nameservers to Vercel (step 7).</p><p class="sub">Without it there's no wildcard certificate and the move waits.</p></div>
-    <div class="q"><b>6. Addresses brands gave Razorpay, Search Console, Merchant Center</b><p class="rec">Recommended: we check from Admin, then ask each brand.</p><p class="sub">Skipped, a listing may point at an old address.</p></div>
-    <div class="q"><b>7. The routing token</b><p class="rec">Recommended: no new token. Please confirm.</p><p class="sub">Other options put a token that could repoint any store into the main team.</p></div>
-  </section>
-
-  <section aria-labelledby="h-ppl">
-    <h2 id="h-ppl">People to brief</h2>
+  <section aria-labelledby="h-next">
+    <h2 id="h-next">Then</h2>
     <ul>
-      <li><b>A CA, before wave 1.</b> Read and sign the GST table in <code>src/domains/tax/rates.ts</code>. Ask about 3304 and 3307: flat 18% there, but talcum, face powder and shaving cream are reported at 5% (unverified).</li>
-      <li><b>A lawyer, before wave 2.</b> For packaged food, supplements, toys and baby, electronics accessories: confirm each list of declarations is complete. Also whether the 2027 e-commerce returns rules apply to your own store.</li>
-      <li><b>A pen tester, before partners use Studio.</b> Studio's door, agent and tools, partner branches, preview links, the Website page's actions, storefront and build keys.</li>
+      <li><b>I build it:</b> the accounts checked end to end, the site tables, then repository, push, preview and the preview in Studio. Reviewed, then released.</li>
+      <li><b>I put the test store live by hand:</b> it stays unopened; its website gets its own address with a 30-day test key.</li>
+      <li><b>You try it:</b> open Studio on the test store, ask for a home page, see the preview, then the live address.</li>
     </ul>
   </section>
 
   <section aria-labelledby="h-later">
-    <h2 id="h-later">Later, not now</h2>
+    <h2 id="h-later">Later, not for the test store</h2>
     <ul>
-      <li><b>Before partners use Studio:</b> the studio Anthropic workspace with its own key ($300 spend limit suggested), the pen test, passkeys back on.</li>
-      <li><b>Before partners buy credits:</b> the Razorpay billing webhook in Live mode with its nine events, recurring payments on.</li>
-      <li><b>Second and third site:</b> the fleet's token and key in frrata-sites.</li>
-      <li><b>Before partners' code goes live:</b> split frrata-sites into three Pro teams.</li>
-      <li><b>Before the new Storefront API version ships:</b> in Vercel's Firewall for the frata project, let <code>/2027-01/</code> through as <code>/2026-12/</code> is today. We'll ask you when it's time.</li>
-      <li><b>Every 4 days:</b> type the dollar rate in Admin › Money › Dollar rate, or Studio stops.</li>
+      <li><b>Before outside partners use Studio:</b> the studio Anthropic workspace and key, passkeys back on, the passkey replay test, ranking the pen test's three small risks.</li>
+      <li><b>Publish, versions, domains:</b> frratapreview.online, frrata.online, the seven domain questions.</li>
+      <li><b>Paused work:</b> the rest of policies and checkout, theme retirement's close, the category waves. A CA and a lawyer come with those.</li>
     </ul>
   </section>
 
   <section aria-labelledby="h-done">
-    <h2 id="h-done">Already done</h2>
+    <h2 id="h-done">Done</h2>
     <ul>
-      <li>FrrataGit created; both GitHub Apps made and installed, no keys yet.</li>
-      <li>The studio-eval workspace and its key in Vercel; DATABASE_URL_BUILDER.</li>
-      <li>frrata.shop at Hostinger, nameservers at Vercel.</li>
-      <li><b>Please confirm:</b> frrata-sites exists (we only see your main team); you hold frrata.online; the dollar rate typed this week.</li>
-    </ul>
-  </section>
-
-  <section aria-labelledby="h-next">
-    <h2 id="h-next">What starts when you send each</h2>
-    <ul>
-      <li><b>Steps 1–6</b> → previews and versions for the pilot (S1).</li>
-      <li><b>Step 7 and the 7 answers</b> → the address move, then publish and roll back (S2).</li>
-      <li><b>Step 8</b> → staff Studio works for the pilot.</li>
-      <li><b>CA signs</b> → wave 1. <b>Lawyer confirms</b> → wave 2.</li>
-      <li><b>Workspace, pen test, passkeys</b> → Studio opens to partners, then Frrata by invitation (S3).</li>
+      <li><b>Studio's runner login</b> is set and working.</li>
+      <li><b>Studio's agent and key</b> are in place, and Studio is open to staff.</li>
     </ul>
   </section>
 </div>
 <script>
 (() => {
   const boxes = [...document.querySelectorAll('input[data-k]')]
-  let saved = {}; try { saved = JSON.parse(localStorage.getItem('owner-steps') || '{}') } catch {}
+  let saved = {}; try { saved = JSON.parse(localStorage.getItem('studio-test-store') || '{}') } catch {}
   const paint = () => { const n = boxes.filter((b) => b.checked).length; document.getElementById('count').textContent = `${n} of ${boxes.length} done`; document.getElementById('bar').style.width = `${(n / boxes.length) * 100}%` }
-  boxes.forEach((b) => { b.checked = !!saved[b.dataset.k]; b.addEventListener('change', () => { saved[b.dataset.k] = b.checked; try { localStorage.setItem('owner-steps', JSON.stringify(saved)) } catch {} paint() }) })
+  boxes.forEach((b) => { b.checked = !!saved[b.dataset.k]; b.addEventListener('change', () => { saved[b.dataset.k] = b.checked; try { localStorage.setItem('studio-test-store', JSON.stringify(saved)) } catch {} paint() }) })
   paint()
 })()
 </script>
