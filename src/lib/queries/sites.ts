@@ -1,0 +1,69 @@
+import 'server-only'
+import { and, desc, eq, isNull, sql } from 'drizzle-orm'
+import { withTenant } from '@/lib/db/tenant'
+import type { Tx } from '@/lib/db'
+import { siteDeployments, sites } from '@/lib/db/schema-sites'
+import { deploymentState, type DeploymentCause, type DeploymentState } from '@/domains/sites/state'
+
+// =============================================================================
+// FILE: src/lib/queries/sites.ts — A STORE'S SITE AND ITS LATEST DEPLOYMENTS (V2a 1·2; plan
+// docs/plans/2026-11-24-v2a-builds-and-previews.md § Phase 1, § Pilot re-cut). Studio's preview card and the
+// preview_build tool read these. One short read; it closes before any outward call (the gate, GitHub). The columns are
+// the ones a Builder's grant names (drizzle/0205_sites_access.sql), so `sitePreviewWith` is the one SQL both logins run:
+// a Builder through src/lib/queries/builder.ts (frata_builder), everyone else here (withTenant). Lists never select
+// `checks` (a 64 kB jsonb a row); a deployment's state is derived (src/domains/sites/state.ts), never stored.
+// =============================================================================
+
+/** The deployments a card shows: the newest few (the plan's kept-10). */
+export const SHOWN = 10
+
+export type SiteDeployment = {
+  id: string
+  sessionId: string | null
+  cause: DeploymentCause
+  branch: string
+  createdAt: Date
+  commitSha: string | null
+  pushedAt: Date | null
+  url: string | null
+  buildingAt: Date | null
+  readyAt: Date | null
+  failedAt: Date | null
+  failedCode: string | null
+  canceledAt: Date | null
+  checksPassed: boolean | null
+  checkedAt: Date | null
+  state: DeploymentState
+}
+export type SitePreview<S> = { site: S | null; deployments: SiteDeployment[] }
+
+/** The store's open site and its newest deployments, newest first, inside the caller's transaction (either login). */
+export async function sitePreviewWith(tx: Tx, tenantId: string, now: Date): Promise<SitePreview<{ id: string; createdAt: Date }>> {
+  const [site] = await tx.select({ id: sites.id, createdAt: sites.createdAt }).from(sites)
+    .where(and(eq(sites.tenantId, tenantId), isNull(sites.closedAt))).limit(1)
+  if (!site) return { site: null, deployments: [] }
+  const rows = await tx.select({
+    id: siteDeployments.id, sessionId: siteDeployments.sessionId, cause: siteDeployments.cause, branch: siteDeployments.branch,
+    createdAt: siteDeployments.createdAt, commitSha: siteDeployments.commitSha, pushedAt: siteDeployments.pushedAt, url: siteDeployments.url,
+    buildingAt: siteDeployments.buildingAt, readyAt: siteDeployments.readyAt, failedAt: siteDeployments.failedAt, failedCode: siteDeployments.failedCode,
+    canceledAt: siteDeployments.canceledAt, checksPassed: siteDeployments.checksPassed, checkedAt: siteDeployments.checkedAt,
+  }).from(siteDeployments)
+    .where(and(eq(siteDeployments.tenantId, tenantId), eq(siteDeployments.siteId, site.id)))
+    // site_deployments_latest (tenant_id, site_id, created_at desc, id desc): proof § 90 asserts the Index Scan.
+    .orderBy(desc(siteDeployments.createdAt), desc(siteDeployments.id)).limit(SHOWN)
+  // Newest first, so every row but the first has a later row of the site.
+  const deployments = rows.map((r, i) => ({ ...r, cause: r.cause as DeploymentCause, state: deploymentState(r, i > 0, now) }))
+  return { site, deployments }
+}
+
+/** Studio's card for the store's own people (the app's login): the site, whether its repository is registered yet (a
+ *  request answers `not_registered` until then), and the newest deployments. */
+export function sitePreview(tenantId: string, now: Date): Promise<SitePreview<{ id: string; createdAt: Date; registered: boolean }>> {
+  return withTenant(tenantId, async (tx) => {
+    const p = await sitePreviewWith(tx, tenantId, now)
+    if (!p.site) return { site: null, deployments: [] }
+    const [r] = await tx.select({ registered: sql<boolean>`${sites.repositoryId} is not null` }).from(sites)
+      .where(and(eq(sites.tenantId, tenantId), eq(sites.id, p.site.id)))
+    return { site: { ...p.site, registered: r?.registered ?? false }, deployments: p.deployments }
+  })
+}

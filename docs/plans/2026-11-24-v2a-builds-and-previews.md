@@ -1,7 +1,7 @@
 # V2a: one partner's agent builds a site into its own repository and sees it on a preview link
-Status: draft · Date: 2026-11-24 · Lane L (`claude/lane-l-sites`) · For the owner, through the orchestrator
+Status: active (phases 0–1, pilot cut) · Date: 2026-11-24 · Re-cut 2026-12-01 · Lane L (`claude/lane-l-sites`) · For the owner, through the orchestrator
 **Mockup:** none — phases 0–2 add no screen of their own (Studio's preview pane, Checks and Code tabs are drawn and approved in `docs/mockups/2026-11-22-studio-workbench.html`); phase 3 (publish) needs V2a·8's mockup first
-**Approved:** not yet; it stands on the owner's decisions of 2026-11-24 ("vercel for now. start step1"); sign-off asked through the orchestrator
+**Approved:** owner, 2026-12-01 ("go with your recommendations"): phases 0–1, pilot cut (§ Pilot re-cut), for one staff-run test store, with the hand go-live deviation; phases 1b–3 not approved
 **Review:** architecture-reviewer CHANGES NEEDED (2 blockers, 5 majors, 5 minors; phase 0 shape not certain as drawn), all folded in, 2026-11-24
 **Review:** security-reviewer FIX BEFORE MERGE (2 high, 4 medium, 3 low; phase 0 safe with 6 constraints), all folded in, 2026-11-24
 **Review:** tenancy-auditor FIX BEFORE MERGE (1 high, 5 medium, 2 low; no reachable cross-store path), all folded in, 2026-11-24
@@ -148,6 +148,114 @@ Protection; the webhook's HMAC, pins, cap and stored-first path; the console-tea
 only in that store's project.
 
 **Size:** medium, one lane (about two weeks of a worker) after the owner's phase-1 steps.
+
+## Pilot re-cut (2026-12-01)
+The owner approved phases 0 and 1 on 2026-12-01 ("go with your recommendations") for **one staff-run test store**:
+House of Ayuda, slug `testing` (tenant `7e13d8c4-3c04-4ab2-b2d1-4bc3573a8ade`, unopened), the staff partner as its
+partner. Frrata pays its agent turns up to $100 a month (the `studio-eval` workspace limit is the hard cap; top-ups
+through `app_admin_credit_lot`). Cut from phase 1: the fleet, the preview domain (Vercel's protected URL until 1b), the
+preview key kind, share links and the Safari frame spike, Admin › Sites. Read from main at bb6628a4 and this branch.
+
+### What changed on main since 2026-11-24
+- **Migrations:** main ends at `0202_outbox_prune`; `0203_checkout_slots` rides along (already applied). V2a takes
+  **`0204_sites`** (generated; the name holds `_sites` for `check:tenant` § 7b) and **`0205_sites_access`** (custom:
+  grants, RLS, policies, definers). Proof **§ 90** is still free.
+- **K7, a Builder in Studio** (drizzle/0187, `withStudioActor`): a Builder's Studio reads as `frata_builder`, so the
+  `frata_builder` column grants on `sites` and `site_deployments` have a live caller. 1·2 adds the Builder read in
+  `src/lib/queries/builder.ts`; proof § 90 covers it although the pilot has no Builder; 1·10's card is read-only for one.
+- **K6, the partners door** (drizzle/0185–0186): the bind is `app_studio_proved` / `app_studio_person`. `app_site_create`
+  and `app_site_request` take the person from `app_studio_bound()`, as `app_studio_new_session` does, never an argument.
+- **K5 / lane N credits** (drizzle/0182–0183): a turn always holds its credits; the turn-end push sits inside them. The
+  "1 credit for a preview outside a turn" waits for 1b (the pilot has no outside-turn builds).
+- **Lane M refusals:** `preview_build`'s `busy` and `not_available` answers and the card's failed and stale states use
+  Studio's refusal pattern (our words and buttons); `words-reviewer` reads them.
+- **Lane P pen test** (`docs/research/2026-11-29-studio-pentest.md`): a `github_repository` mount goes through
+  Anthropic's git proxy, so the agent's `limited` network (`api.frrata.shop` only) and its drift check stay as they are.
+  L-4 (a build key revoked only by the cron) applies to any key a session holds: revoke in `app_studio_end` before more
+  keys are added. L-3 (a session outliving a sign-out) lets a turn-end push follow a sign-out: accepted for the pilot.
+  `e2e/flows/99-studio-pentest.mjs` gains two steps: the agent's `git push` is refused, and a `.github/`, `vercel.json` or
+  `package.json` scripts change is refused by the path policy.
+- **Speed D8** (`src/lib/outbox/lanes.ts`): `site.build` gets a `github` lane, cap 1, ordered per shop like Mux and Vercel.
+- **Build keys:** `BUILD_PURPOSES` already has `preview` (30 days, drizzle/0157); nothing mints one, and the pilot does
+  not (Q3 below).
+
+### The 1·7 design fix (the main gap)
+The server reads a session's files only through `/mnt/session/outputs/` and `files.list({ scope_id })` (Managed Agents,
+read 2026-12-01). So:
+1. The agent writes a tarball of its worktree to `/mnt/session/outputs/` before it calls `preview_build`; the tool
+   refuses (in our words) when the file is missing.
+2. The `site.build` sender downloads it (size-capped), applies the path policy and the lockfile allow-list, diffs it
+   against the branch head and commits through the **GitHub Git Data API** (blobs, tree, commit, update the ref
+   `studio/<session>`) with a per-use write token. No git binary runs in a Vercel function.
+3. The mount's read token is **rotated every turn** (`sessions.resources.update`): tokens last ≤ 1 h, sessions up to 23 h.
+   A read token is what makes "the sandbox cannot push" true (the push goes through Anthropic's proxy with the mount's
+   token); spike 2 proves it.
+
+### Tasks (pilot cut)
+"Now" is buildable today on fakes; "accounts" names what the real proof needs.
+| # | Task | When | Model | Reviews |
+|---|---|---|---|---|
+| 1·0 | Spike, cut: items 2, 4, 9, 14; Vercel building a bot-authored commit; one real `deployment_status` from the Fleet App's Recent deliveries; NEW the `/mnt/session/outputs` tarball download (size, time); NEW "Promote to Production" of a protected preview rebuilds with Production env and leaves the alias public. Spikes 8 and 15 move to 1b | accounts: GitHub Team (14), Session App key (2, 4), Fleet App webhook (payload), frrata-sites (build, promote) | Opus | integration-researcher |
+| 1·1 | Phase 0 migrations `0204_sites` + `0205_sites_access`, `src/domains/sites/state.ts` with its SQL mirror and parity test, proof § 90, `check:tenant` § 7b | now (draft); held from production until 1·0 confirms the payload | Opus | architecture, tenancy-auditor, security, speed, impact |
+| 1·2 | `src/lib/queries/sites.ts` (withTenant; lists never select `checks`) and the Builder read in `src/lib/queries/builder.ts` | now, after 1·1 | Sonnet | tenancy-auditor, speed, impact |
+| 1·3 | By hand, once: `FrrataGit/site-<8>` seeded from `kit/starter` at a pinned SHA before the ruleset closes `main` (Q7); the three Apps installed on it only; ruleset; frrata-sites project (bom1, Ignored Build Step allowing `studio/*` only, a Preview-only Sensitive test key); ids registered (Q2); `docs/setup-studio-hosting.md` § 8 | accounts + 1·1 applied | owner + orchestrator (Sonnet writes § 8) | security (checklist) |
+| 1·4 | Preview key: **cut** (Q3); a test key, Preview env only, rotated by day 30 | — | — | — |
+| 1·5 | `src/lib/studio/github.ts`: App JWT, per-use one-repository installation tokens (read for the mount, write for the push), contents only, ≤ 1 h, revoked after use; the key through `secret()`; `fetchWithTimeout`; `e2e/fakes/github.mjs` | now on fakes; real: the Session App key + installation id | Opus | security, impact |
+| 1·6 | The mount in `start()` (read token, checkout `studio/<session>` at the head Frrata read), rotation each turn, the instruction-file check, `.claude/` against the starter's hash | spike 2 and 4 | Opus | security, architecture, impact |
+| 1·7 | The push at a turn's end (the design fix above): `app_site_request` + outbox `site.build` in the bound write; tarball → path policy (pure, `src/domains/sites/`) → Git Data API commit; one in flight; 20 a day; `github` lane; callers pinned in `check:studio` | now on fakes | Opus | security, architecture, speed, impact |
+| 1·8 | `/api/webhooks/github`: cap, HMAC on the raw body, `deployment_status` only, installation and Vercel's bot pinned, key `github:<delivery>`, stored with its shop, `'github'` in `app_pending_event_shops`, `after()` + drain through `app_site_deployment_seen`, stale after 15 min | now with a recorded fixture; pins from 1·0 | Opus | security, tenancy-auditor, speed, impact |
+| 1·9 | The gate, pilot cut: home, a product and a collection from `<project>.vercel.app` only, with the Protection Bypass for Automation header (Q4); output checks; first load ≤ 120 kB; `app_site_checks` once, never inside the drain's window | now on fakes; real: the bypass secret | Opus | security, speed |
+| 1·10 | Studio's preview card (the approved workbench mockup) and "Open preview" in a new tab at the protected URL (the pilot person's frrata-sites seat opens it); read-only for a Builder; e2e `site-preview` | now on fakes | Sonnet | mockup-parity, words, design-system, e2e-runner |
+| Go-live | The hand step (Deviations row 1) | 1·3 + a preview whose checks passed | owner | security (the step as written) |
+| 1·11 | 30 days measured: build minutes, the share of the $20, `studio-eval` spend | after go-live | Sonnet | unit-economics |
+
+Order: 1·1 (draft), 1·2, 1·5, 1·7, 1·8, 1·9, 1·10 now; then, as accounts arrive, 1·0, 1·1 finalised and applied, 1·3,
+1·6, the real end-to-end run; then the hand go-live. `impact-reviewer` on every diff; `release-agent` at release.
+
+### 1·1 as built (2026-12-01; held from production until spike 1·0)
+`drizzle/0204_sites.sql` (generated) and `drizzle/0205_sites_access.sql` (custom), proof § 90, `check:tenant` § 7b/§ 7c.
+Where it differs from § Phase 0, with why:
+- **`app_site_push_result(deployment, sha, failed_code)`**, a sixth definer: the 1·7 design fix commits on the server, so
+  the SHA is known only after the push; the sender records it (or why it pushed nothing) before the webhook can match
+  the row. `site_deployments` gains `pushed_at` with `commit_sha` (one CHECK: both or neither).
+- **ADR-0017 rule 3 is a trigger on `sites`**, not a branch of `app_site_create`: the create definer only ever picks the
+  one `sites` team, so the console refusals (`console_partner`, `console_taken`) bind every writer instead.
+- **A Builder never builds:** `app_site_create` and `app_site_request` refuse a bound Builder (`not_allowed`; K7's cards
+  are read-only). A Builder reads named columns of `sites` and `site_deployments`, never `site_selections`.
+- **One in flight:** a newer request cancels a queued row not yet pushed, fails a pushed one unheard of for 15 minutes
+  (`stale`), else answers `busy`; 20 a site in any 24 hours.
+- **The site row is made at the first preview** (1·7 calls `app_site_create` when the store has none), then staff make
+  `FrrataGit/site-<8 of its id>` and register it (1·3, Q2); until then a request answers `not_registered`.
+- **CONFIRM AT 1·0:** the payload paths `app_site_deployment_seen` reads (`deployment_status.state`,
+  `deployment.{id, sha, ref}`, `repository.id`, `deployment_status.environment_url`); whether a `dpl_` id is carried
+  (`host_deployment_id` stays unwritten); how a canceled Vercel build reports. The `host_teams` row for frrata-sites
+  (role `sites`) is added to 0205 before it is applied, once its team id is sent; the console's
+  (`team_bqC0of2bJVsfNi2b8fKOPaEx`) is seeded.
+
+### Accounts and ids (ids only; nothing secret)
+- **Frrata session** App: App ID 5899215, Client ID `Iv23liveTAm2Or8gyF2E`, installation 185265239. Its private key is
+  in Vercel project `frata` as **`GITHUB_SESSION_APP_PRIVATE_KEY`** (Production only, Sensitive; added 2026-12-01), read
+  through `secret()`.
+- **Frrata fleet** App: App ID 5899250, Client ID `Iv23li2GahJoDiLdC5F4`, installation 185265402; deployments read, its
+  webhook on `deployment_status` only to `https://frata.vercel.app/api/webhooks/github` (Q8; 404 until 1·8 ships); no
+  private key (by design until 1b). Its webhook secret goes only into the secure form.
+
+### Owner decisions folded in (Q1–Q9, 2026-12-01)
+Q2 the repository and project ids are registered once by hand through `app_site_register` in Supabase's SQL editor with
+the staff id, audited (as `app_admin_credit_lot`), no new Admin screen; Q3 previews use a test key, the `preview` kind
+moves to 1b; Q4 `frata` may hold frrata-sites' Protection Bypass for Automation secret, server only, through
+`secret()` (security rule 7 gains it); Q5 share links and the Safari frame spike move to 1b; Q6 credits topped up
+through `app_admin_credit_lot`; Q7 the starter seeded at a pinned SHA before the ruleset; Q8 the webhook URL above;
+Q9 the test site blocks search engines (`app/robots.ts` disallow all, `noindex`) before it is promoted.
+
+### Deviations (owner seen: yes, 2026-12-01, in the launch note's checklist and Q1–Q9)
+| Drawn in this plan | What the pilot does | Reason |
+|---|---|---|
+| Production builds off until phase 3; live through `site_selections` | **Hand go-live:** the owner puts a Test key (Production only, Sensitive) in the site's frrata-sites project and promotes one checked preview; the public alias is `site-<8>.vercel.app`; `main` untouched; the store stays unopened | the owner's goal: one test store's website live now |
+| A `live` row in `site_selections` for what is live | **No live row** is written; phase 3 owns it. The promoted deployment id, date and key's end date go in `docs/setup-studio-hosting.md` § 9 | one hand-promoted pilot; no code path serves it |
+| 1·4 a `preview` key kind minted by Admin | **Cut:** a test key from Settings › Website, Preview env only, rotated by day 30 | no code; the kind comes with the fleet |
+| `app_site_register` reached through an Admin action | **SQL editor, once**, with the staff id, audited (the `app_admin_credit_lot` precedent) | no new Admin screen for one site; the action comes with V2a·10 |
+| Security rule 7: frata holds the session App key and the Fleet App webhook secret only | frata also holds frrata-sites' **Protection Bypass for Automation** secret (Sensitive, server only, `secret()`) | the gate (1·9) fetches protected previews; it opens that project's deployments only |
 
 ## Phase 1b · The fleet, when a second and third site are near (V2a·3–5, narrowed)
 `frrata-fleet`, a small project in `frrata-sites`, its own repository outside `FrrataGit` (S8): the only holder of a
