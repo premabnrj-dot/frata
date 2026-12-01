@@ -25,11 +25,18 @@ export type StudioEvent = Stamp & (
 
 export type ToolAnswer = { toolUseId: string; text: string; isError: boolean }
 
+/** A site repository mounted read-only at a commit (V2a 1·6, src/lib/studio/mount.ts): the token goes to Anthropic's git
+ *  proxy, never into the sandbox. */
+export type RepoMount = { url: string; token: string; sha: string; path: string }
+
 export type StartInput = {
   title: string
   budgetCents: number
   vaultId: string
+  /** Starter 0's file, for a store without a registered site. */
   fileId: string | null
+  /** The site repository, for a store with one (in place of the file). */
+  repo?: RepoMount | null
 }
 
 export type RuntimeErrorCode = 'unconfigured' | 'refused' | 'not_found' | 'budget' | 'limited' | 'unavailable' | 'timeout'
@@ -50,6 +57,11 @@ export interface StudioRuntime {
   /** A session, always with a budget (a budget can never be added later). Returns the runtime's session id. */
   start(input: StartInput): Promise<string>
   setBudget(runtimeId: string, cents: number): Promise<void>
+  /** A new token on the session's repository mount (V2a 1·6, each turn). False when the session has no mount. */
+  rotateMount(runtimeId: string, token: string): Promise<boolean>
+  /** The newest file of that exact name the session wrote to /mnt/session/outputs/ (V2a 1·7): its bytes, `null` when
+   *  there is none, `too_large` when it is over `maxBytes` (never downloaded then). `peek` lists only: true or null. */
+  outputFile(runtimeId: string, name: string, maxBytes: number, peek?: boolean): Promise<Uint8Array | true | null | 'too_large'>
   send(runtimeId: string, text: string): Promise<void>
   /** Every pending call of a round in ONE send (spike: answering one by one raises an extra idle each). */
   answer(runtimeId: string, answers: ToolAnswer[]): Promise<void>

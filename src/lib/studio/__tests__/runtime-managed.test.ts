@@ -66,6 +66,18 @@ describe('the Managed Agents runtime (against the fake)', () => {
     expect(fake.state.sessions.get(id)!.budget).toBe(38)
   })
 
+  it('mounts a site repository read-only at a commit in place of the starter file, and rotates its token (V2a 1·6)', async () => {
+    const vault = await rt.createVault('frs_build_mount')
+    const sha = 'a'.repeat(40)
+    const id = await rt.start({ title: 't', budgetCents: 50, vaultId: vault, fileId: 'file_unused', repo: { url: 'https://github.com/FrrataGit/site-7e13d8c4', token: 'ghs_readtokenvalue000000000', sha, path: '/workspace/site' } })
+    const s = fake.state.sessions.get(id)!
+    expect(s.resources).toEqual([expect.objectContaining({ type: 'github_repository', url: 'https://github.com/FrrataGit/site-7e13d8c4', authorization_token: 'ghs_readtokenvalue000000000', mount_path: '/workspace/site', checkout: { type: 'commit', sha } })])
+    expect(await rt.rotateMount(id, 'ghs_nexttokenvalue000000000')).toBe(true)
+    expect((s.resources[0] as { authorization_token: string }).authorization_token).toBe('ghs_nexttokenvalue000000000')
+    const plain = await rt.start({ title: 't', budgetCents: 50, vaultId: vault, fileId: null })
+    expect(await rt.rotateMount(plain, 'ghs_nexttokenvalue000000000')).toBe(false)
+  })
+
   it('a turn with one round of calls: events in order, answered in one send, then the end', async () => {
     const vault = await rt.createVault('frs_build_z')
     const id = await rt.start({ title: 'Kesar', budgetCents: 50, vaultId: vault, fileId: null })

@@ -70,7 +70,8 @@ const DEFINERS = {
   // V3b K6: the cron's ends and settles, the runner's login only (drizzle/0186).
   app_studio_end_unbound: ['src/lib/studio/cron.ts'],
   app_studio_settle_ended_unbound: ['src/lib/studio/cron.ts'],
-  app_studio_session_facts: ['src/lib/studio/cron.ts'],
+  // V2a 1·7: the site.build sender reads the requesting session's vendor id (the store from its claimed outbox row).
+  app_studio_session_facts: ['src/lib/studio/cron.ts', 'src/lib/sites/build-sender.ts'],
   app_studio_cleanup_of: ['src/lib/studio/cron.ts'],
   app_studio_delete_of: ['src/lib/studio/cron.ts'],
   app_studio_mark: ['src/lib/studio/cron.ts'],
@@ -110,9 +111,10 @@ const IMPORTERS = {
   'src/lib/studio/as-turn': ['src/lib/studio/advance.ts'],
 }
 /** The session App's client mints repository tokens (V2a 1·5; security rule 4): only the files named here may reach it.
- *  None yet; 1·6 (the mount) and 1·7 (the `site.build` sender) add theirs, each a reviewed change. The App's key is read
- *  in src/lib/env.ts and imported by that client alone. */
-const GITHUB_IMPORTERS = []
+ *  1·6: the mount (a read token, handed to Managed Agents, rotated each turn); 1·7: the `site.build` sender (a write
+ *  token, per use, revoked in `finally`). The App's key is read in src/lib/env.ts
+ *  and imported by that client alone. */
+const GITHUB_IMPORTERS = ['src/lib/studio/mount.ts', 'src/lib/sites/build-sender.ts']
 const GITHUB_KEY = /\bGITHUB_SESSION_APP_PRIVATE_KEY\b/
 /** frrata-sites' Protection Bypass for Automation secret (V2a 1·9, Q4; security rule 7): read in src/lib/env.ts, sent only by
  *  the gate, only to that project's own preview host. No other file names it. */

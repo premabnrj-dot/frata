@@ -16,6 +16,7 @@ import { sendOrderEmail, sendTenantSetup } from '@/lib/email/order-sender'
 import { sendEditPaymentCheck, sendPaymentCheck } from '@/lib/orders/payment-check'
 import { sendRefund, sendRefundCheck } from '@/lib/payments/refunds'
 import { sendEditReminder } from '@/lib/orders/edit-paid'
+import { sendSiteBuild } from '@/lib/sites/build-sender'
 import { E2E_FIXTURES, VERCEL_ENV } from '@/lib/env'
 
 // =============================================================================
@@ -58,6 +59,8 @@ export const SENDERS: Record<string, (row: OutboxRow) => Promise<void>> = {
   'refund.check': sendRefundCheck,
   'edit.remind': sendEditReminder,
   'edit.payment': sendEditPaymentCheck,
+  // V2a 1·7: a Studio turn's site archive committed to its session branch on GitHub (Frrata's server the only pusher).
+  'site.build': (row) => sendSiteBuild(row),
 }
 /** Rows claimed at a time (app_outbox_claim caps a claim at 100). A batch is sent AT_ONCE rows together (./lanes.ts). */
 const BATCH = 50

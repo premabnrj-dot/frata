@@ -256,6 +256,51 @@ Where it differs from § Phase 0, with why:
 - **Stale** is measured from the build's start, else the push, else the request, in `state.ts`, its mirror
   (`app_site_deployment_state` gained `p_pushed`) and the request; `sql-drift.test.ts` pins all three.
 
+### 1·6 as built (2026-12-01; on fakes, waits for spike 2 and 4 on the real accounts)
+`src/lib/studio/mount.ts` (the one new importer of the GitHub client), `src/domains/sites/instructions.ts`, Send in
+`src/lib/studio/sessions.ts`. Where it differs from the task row, with why:
+- **The mount replaces Starter 0's file only for a store whose open site is registered** (`siteRepositoryWith`); a store
+  without one, or a server without the session App's key (`not_configured`: a preview, a local run), keeps the file.
+  Any other refusal (instruction files differ, no head, GitHub unavailable) fails the start.
+  A Builder's session keeps the file too (found by e2e 99-studio-agent K7 at 1·7: its bind reads as frata_builder, which
+  holds no grant on `sites.repository_id`; a Builder never builds, K7).
+- **The checkout is a commit**, the head read with the read token itself: `studio/<session>` when a push made it, else
+  `main`. The instruction check compares every `.claude/**`, `CLAUDE.md`, `CLAUDE.local.md` and `AGENTS.md` path at that
+  commit (any depth, without case) with kit/starter's git blob SHAs (`starterBlobs`); the token is revoked on a refusal.
+- **Rotation each later Send** (`sessions.resources.update` after listing the session's resources); a failed rotation
+  is logged and the turn goes on (the clone is made; the sandbox never pushes), the unused new token revoked.
+- **DECIDED: the mount token's value is not kept**, so the token a rotation replaces and the session's last one are not
+  revoked; each ends within the hour it was minted for. Keeping them needs a live repository credential at rest (sealed
+  under `PAYMENT_KEYS_SECRET`), a migration on the live `studio_sessions` and two definers, for a token that is
+  read-only, for one repository, never in the sandbox and useless once the cron archives the session. The 1·5 lines "a
+  rotated mount token revokes the old one; the last is revoked in `app_studio_end`" stay open for the owner and
+  `security-reviewer` to accept or send back.
+
+### 1·7 as built (2026-12-01; on fakes)
+`src/lib/studio/tools/preview-build.ts`, `src/lib/studio/hosting.ts` (`sitesHosting`), `src/lib/sites/build-sender.ts`,
+`src/domains/sites/{tar,policy}.ts`, the `github` lane, the agent file (a new agent version). Where it differs, with why:
+- **The tool's two writes:** the first makes the store's site at its first preview (`app_site_create` in a savepoint;
+  `site_exists` is fine) and commits even when nothing else happens, so staff can register the repository; then the
+  archive is checked outside any transaction (a listing, one more look after 2 s for the outputs' indexing lag); then ONE
+  write holds `app_site_request` and the outbox row. A store not registered answers "not set up" before any archive check.
+- **The path policy is an allow-list:** `app/`, `components/`, `lib/`, `public/`, `styles/` with listed file kinds;
+  any other path must be byte-for-byte the base's or absent (an absent one is kept, never deleted); a difference refuses
+  the whole push (`path_policy`). So `package.json` and its lock file never change in the pilot: the lock-file allow-list
+  is "no change". Root `next/postcss/tailwind.config.*` in the archive must equal kit/starter's (`build_config`).
+- **Refusals are the deployment's `failed_code`** through `app_site_push_result(outbox, null, code)` and the row ends
+  sent (no dead letter): `no_archive`, `archive_*`, `path_policy`, `build_config`, `no_changes`, `no_head`,
+  `not_configured`, `github_refused`. GitHub or Anthropic unavailable retries (the same commit each time).
+- **`already` also moves the ref** to the recorded SHA (the security list says only on `pushed`): `already` means the same
+  SHA, recorded by an attempt that died before the ref moved; without it that row's commit never reaches its branch. A
+  retry of a row with `pushed_at` set skips the download and moves the branch to the recorded commit only.
+- **The commit's fixed date** is the deployment's `created_at` (whole seconds); its message `Studio preview <8 of id>`.
+- **Agent file:** `preview_build` described; the prompt says where the site is (`/workspace/site`, read-only for git;
+  else Starter 0 under `/mnt/session/uploads/` or `/workspace`), the allowed folders, and the exact `tar -czf` to
+  `/mnt/session/outputs/site.tar.gz` before `preview_build`. **A new agent version:** the owner (or the orchestrator with
+  the owner's word) runs `ant apply` from `studio/agents/frrata-agent/` in `frata-studio-eval` and sets
+  `STUDIO_AGENT_VERSION` in Vercel (Production) to the version it prints; until then `agentMatches` still passes (it
+  compares the policy, not the prompt) and sessions run the old prompt, which says previews aren't available.
+
 ### Constraints the later tasks carry (security and tenancy reviews, 2026-12-01)
 Each task's reviewers tick its list before the task closes.
 

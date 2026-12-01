@@ -67,3 +67,32 @@ export function sitePreview(tenantId: string, now: Date): Promise<SitePreview<{ 
     return { site: { ...p.site, registered: r?.registered ?? false }, deployments: p.deployments }
   })
 }
+
+/** The store's open site's GitHub repository id, once staff registered it (1·3), inside the caller's transaction (the app's
+ *  login; Studio's Send reads it in the person's own bind, V2a 1·6). Null without a registered open site. */
+export async function siteRepositoryWith(tx: Tx, tenantId: string): Promise<number | null> {
+  const [r] = await tx.select({ repositoryId: sites.repositoryId }).from(sites)
+    .where(and(eq(sites.tenantId, tenantId), isNull(sites.closedAt))).limit(1)
+  return r?.repositoryId ?? null
+}
+
+export type BuildFacts = {
+  siteId: string; sessionId: string | null; branch: string; createdAt: Date; pushedAt: Date | null; commitSha: string | null
+  finished: boolean; repositoryId: number | null; siteClosed: boolean
+}
+/** What the `site.build` sender needs of one deployment (V2a 1·7), the store's own (its id from the claimed outbox row):
+ *  the branch, the request's time (the commit's fixed date), what was pushed, and the repository from the site row
+ *  (never from the outbox payload). One short read, closed before any download or GitHub call. */
+export function deploymentForBuild(tenantId: string, deploymentId: string): Promise<BuildFacts | null> {
+  return withTenant(tenantId, async (tx) => {
+    const [r] = await tx.select({
+      siteId: siteDeployments.siteId, sessionId: siteDeployments.sessionId, branch: siteDeployments.branch, createdAt: siteDeployments.createdAt,
+      pushedAt: siteDeployments.pushedAt, commitSha: siteDeployments.commitSha,
+      finished: sql<boolean>`(${siteDeployments.readyAt} is not null or ${siteDeployments.failedAt} is not null or ${siteDeployments.canceledAt} is not null)`,
+      repositoryId: sites.repositoryId, siteClosed: sql<boolean>`${sites.closedAt} is not null`,
+    }).from(siteDeployments)
+      .innerJoin(sites, and(eq(sites.tenantId, siteDeployments.tenantId), eq(sites.id, siteDeployments.siteId)))
+      .where(and(eq(siteDeployments.tenantId, tenantId), eq(siteDeployments.id, deploymentId)))
+    return r ?? null
+  })
+}

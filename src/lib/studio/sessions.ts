@@ -15,8 +15,10 @@ import type { MicroUsd } from '@/domains/money/usd'
 import { reserveCredits, returnCredits, type ReserveRefusal } from './credits'
 import { advance } from './advance'
 import { listCostOf, measuredOf, spendOf } from './measure'
+import { openMount, rotateMount } from './mount'
+import { siteRepositoryWith } from '@/lib/queries/sites'
 import { managedRuntime } from './runtime-managed'
-import { RuntimeError, type StudioRuntime } from './runtime'
+import { RuntimeError, type RepoMount, type StudioRuntime } from './runtime'
 import { starterArchive } from './starter'
 import { StudioUnbound, withStudio, type StudioOk } from './with-studio'
 
@@ -108,7 +110,9 @@ async function agentOk(rt: StudioRuntime): Promise<boolean> {
 const START_MS = 35_000
 const FOLLOW_MS = 55_000
 
-type Opened = { sessionId: string; turnId: string; runtimeId: string | null; budgetCents: number; pausedBefore: boolean; fresh: boolean }
+/** `repositoryId`: the store's registered site repository (V2a 1·6), mounted on a new session and its token rotated on
+ *  every later turn; null mounts Starter 0's file as before. */
+type Opened = { sessionId: string; turnId: string; runtimeId: string | null; budgetCents: number; pausedBefore: boolean; fresh: boolean; repositoryId: number | null }
 
 /** Send: the person's line and a turn on their own session (a new one when none is open or its margin is gone). */
 export async function send(auth: StudioOk, raw: string, deps: Deps = DEFAULT): Promise<SendResult> {
@@ -154,7 +158,10 @@ export async function send(auth: StudioOk, raw: string, deps: Deps = DEFAULT): P
       await tx.execute(sql`select app_studio_say(${sessionId}::uuid, ${text})`)
       const s = await spendOf(tx, sessionId)
       const b = budgetFor({ ...s, ceiling, floor: caps.floor })
-      return { sessionId, turnId, runtimeId, budgetCents: b.ok ? b.cents : 0, pausedBefore, fresh }
+      // A Builder's bind reads as frata_builder, which holds no grant on the repository id (0205), and never builds (K7):
+      // its sessions keep Starter 0's file.
+      const repositoryId = auth.builder ? null : await siteRepositoryWith(tx, auth.tenantId)
+      return { sessionId, turnId, runtimeId, budgetCents: b.ok ? b.cents : 0, pausedBefore, fresh, repositoryId }
     })
   } catch (err) {
     // Nothing opened (the transaction rolled back): every credit back. A refusal at the person's own limit (a turn still
@@ -182,6 +189,9 @@ export async function send(auth: StudioOk, raw: string, deps: Deps = DEFAULT): P
       await failSession(auth, opened, 'budget', runtimeId)
       return { ok: false, why: 'budget' }
     }
+    // A fresh read token on the repository mount each turn (V2a 1·6: a token lasts an hour, a session up to 23). A
+    // failure is not the turn's: the clone is made, and the sandbox never pushes (src/lib/studio/mount.ts).
+    if (opened.repositoryId !== null) await rotateMount(rt, runtimeId, opened.repositoryId)
   }
   try {
     await rt.send(runtimeId, text)
@@ -237,18 +247,30 @@ async function start(auth: StudioOk, o: Opened, deps: Deps, deadline: number): P
   let vaultId: string
   try { vaultId = await rt.createVault(minted) } catch { return { ok: false, runtimeId: null } }
   if (!(await set('vault', vaultId))) { await rt.deleteVault(vaultId).catch(() => {}); return { ok: false, runtimeId: null } }
-  // 3. Starter 0's file, then its id.
+  // 3. The store's site repository, read-only at the head Frrata reads now, its instruction files checked (V2a 1·6);
+  //    else (no registered site, or no GitHub key here) Starter 0's file, then its id.
   if (late()) return { ok: false, runtimeId: null }
   let fileId: string | null = null
-  try {
-    const s = deps.starter()
-    fileId = await rt.uploadStarter(s.bytes, s.sha256)
-    if (!(await set('file', fileId))) { await rt.deleteFile(fileId).catch(() => {}); return { ok: false, runtimeId: null } }
-  } catch (err) { console.error('[studio] starter', err instanceof RuntimeError ? err.code : errName(err)); return { ok: false, runtimeId: null } }
+  let repo: RepoMount | null = null
+  if (o.repositoryId !== null) {
+    const m = await openMount(o.repositoryId, o.sessionId)
+    if (m.ok) repo = m.mount
+    else if (m.why !== 'not_configured') { console.error('[studio] start: no mount', m.why); return { ok: false, runtimeId: null } }
+  }
+  if (!repo) {
+    if (late()) return { ok: false, runtimeId: null }
+    try {
+      const s = deps.starter()
+      fileId = await rt.uploadStarter(s.bytes, s.sha256)
+      if (!(await set('file', fileId))) { await rt.deleteFile(fileId).catch(() => {}); return { ok: false, runtimeId: null } }
+    } catch (err) { console.error('[studio] starter', err instanceof RuntimeError ? err.code : errName(err)); return { ok: false, runtimeId: null } }
+  }
   // 4. The session, always with its budget, then its id.
   if (late()) return { ok: false, runtimeId: null }
   let runtimeId: string
-  try { runtimeId = await rt.start({ title: 'Frrata agent', budgetCents: o.budgetCents, vaultId, fileId }) } catch { return { ok: false, runtimeId: null } }
+  // A mount's token is not revoked on a failed start: a session that was made holds it (and is removed below), and a
+  // token never handed on ends within its hour (src/lib/studio/mount.ts).
+  try { runtimeId = await rt.start({ title: 'Frrata agent', budgetCents: o.budgetCents, vaultId, fileId, repo }) } catch { return { ok: false, runtimeId: null } }
   if (!(await set('runtime', runtimeId))) { await rt.remove(runtimeId).catch(() => {}); return { ok: false, runtimeId: null } }
   return { ok: true, runtimeId }
 }

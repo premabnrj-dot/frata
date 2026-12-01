@@ -97,13 +97,25 @@ export function startFakeAnthropic({ port = 0, key = 'sk-ant-fake' } = {}) {
     const route = `${req.method} ${url.pathname}`
     // The e2e flow's own control (loopback only, no key): fail the next N calls of a path, as tests set state.failNext.
     if (route === 'POST /_test/fail') { state.failNext[String(body.path)] = Number(body.n) || 1; return send(res, 200, { ok: true }) }
+    // What the agent would write to /mnt/session/outputs/ (V2a 1·7): { session, name, base64 } for the newest session (or the one named).
+    if (route === 'POST /_test/output') {
+      const s = body.session ? state.sessions.get(String(body.session)) : [...state.sessions.values()].at(-1)
+      if (!s) return send(res, 404, { ok: false })
+      const f = { id: id('file'), filename: String(body.name), bytes: Buffer.from(String(body.base64 ?? ''), 'base64'), scope: s.id, created_at: at() }
+      state.files.set(f.id, f)
+      return send(res, 200, { ok: true, id: f.id })
+    }
+    // The repository mounts the sessions were given (V2a 1·6), token values included: the pen test pushes with them.
+    if (route === 'GET /_test/mounts') {
+      return send(res, 200, [...state.sessions.values()].flatMap((x) => x.resources.filter((r) => r.type === 'github_repository').map((r) => ({ session: x.id, ...r }))))
+    }
     const keyOk = req.headers['x-api-key'] === key || req.headers.authorization === `Bearer ${key}`
     state.requests.push({ route, query: Object.fromEntries(url.searchParams), body, headers: { beta: req.headers['anthropic-beta'] ?? '', key: keyOk } })
     if (!keyOk) return bad(res, 401, 'authentication_error', 'key')
     const betas = String(req.headers['anthropic-beta'] ?? '')
     const isFiles = url.pathname.startsWith('/v1/files')
     if (!isFiles && !betas.includes(BETA)) return bad(res, 400, 'invalid_request_error', 'beta')
-    const failKey = `${req.method} ${url.pathname.replace(/\/(sesn|vlt|file|agent|env)_[0-9a-f]+/g, '/$1_*')}`
+    const failKey = `${req.method} ${url.pathname.replace(/\/(sesn|vlt|file|agent|env|sesrsc)_[0-9a-f]+/g, '/$1_*')}`
     if (state.failNext[failKey] > 0) { state.failNext[failKey] -= 1; return bad(res, 500, 'api_error', 'planned failure') }
 
     let m
@@ -117,17 +129,42 @@ export function startFakeAnthropic({ port = 0, key = 'sk-ant-fake' } = {}) {
     if (req.method === 'DELETE' && (m = url.pathname.match(/^\/v1\/vaults\/(vlt_\w+)$/))) {
       if (!state.vaults.delete(m[1])) return bad(res, 404, 'not_found_error', 'vault'); return send(res, 200, { id: m[1], type: 'vault_deleted' })
     }
-    if (route === 'POST /v1/files') { const f = { id: id('file'), bytes: raw.length }; state.files.set(f.id, f); return send(res, 200, { id: f.id, type: 'file', size_bytes: f.bytes }) }
+    if (route === 'POST /v1/files') { const f = { id: id('file'), size: raw.length }; state.files.set(f.id, f); return send(res, 200, { id: f.id, type: 'file', size_bytes: f.size }) }
+    // A session's outputs (/mnt/session/outputs/): listed by scope_id, which needs the managed-agents beta header.
+    if (route === 'GET /v1/files') {
+      const scope = url.searchParams.get('scope_id')
+      if (scope && !betas.includes(BETA)) return bad(res, 400, 'invalid_request_error', 'scope_id needs the managed-agents beta')
+      const data = [...state.files.values()].filter((f) => !scope || f.scope === scope).reverse()
+        .map((f) => ({ id: f.id, type: 'file', filename: f.filename ?? f.id, size_bytes: f.bytes?.length ?? f.size ?? 0, created_at: f.created_at ?? at(), downloadable: !!f.bytes, mime_type: 'application/gzip' }))
+      return send(res, 200, { data, has_more: false, first_id: data[0]?.id ?? null, last_id: data.at(-1)?.id ?? null })
+    }
+    if (req.method === 'GET' && (m = url.pathname.match(/^\/v1\/files\/(file_\w+)\/content$/))) {
+      const f = state.files.get(m[1]); if (!f?.bytes) return bad(res, 404, 'not_found_error', 'file')
+      res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': String(f.bytes.length) }); return res.end(f.bytes)
+    }
     if (req.method === 'DELETE' && (m = url.pathname.match(/^\/v1\/files\/(file_\w+)$/))) {
       if (!state.files.delete(m[1])) return bad(res, 404, 'not_found_error', 'file'); return send(res, 200, { id: m[1], type: 'file_deleted' })
     }
     if (route === 'POST /v1/sessions') {
       const amount = Number(body?.budget?.max_list_cost?.amount)
       if (!(amount > 0)) return bad(res, 400, 'invalid_request_error', 'budget required')
-      const s = { id: id('sesn'), budget: amount, listCost: 0, events: [], pending: [], round: 0, extraIdles: 0, paused: false, work: null, archived: false, vault_ids: body.vault_ids ?? [], resources: body.resources ?? [], agent: body.agent, expensive: false, messages: 0 }
+      const resources = (body.resources ?? []).map((r) => ({ id: id('sesrsc'), ...r }))
+      if (resources.some((r) => r.type === 'github_repository' && (!r.url || !r.authorization_token))) return bad(res, 400, 'invalid_request_error', 'repository')
+      const s = { id: id('sesn'), budget: amount, listCost: 0, events: [], pending: [], round: 0, extraIdles: 0, paused: false, work: null, archived: false, vault_ids: body.vault_ids ?? [], resources, agent: body.agent, expensive: false, messages: 0 }
       state.sessions.set(s.id, s)
       push(s, { type: 'session.status_idle', stop_reason: { type: 'end_turn' } })
       return send(res, 200, { id: s.id, type: 'session', status: 'idle' })
+    }
+    if ((m = url.pathname.match(/^\/v1\/sessions\/(sesn_\w+)\/resources(?:\/(sesrsc_\w+))?$/))) {
+      const s = state.sessions.get(m[1]); if (!s) return bad(res, 404, 'not_found_error', 'session')
+      const view = (r) => { const { authorization_token: _t, ...rest } = r; return { ...rest, created_at: at(), updated_at: at() } } // a token is never echoed
+      if (req.method === 'GET' && !m[2]) return send(res, 200, { data: s.resources.map(view), next_page: null })
+      const r = m[2] && s.resources.find((x) => x.id === m[2]); if (!r) return bad(res, 404, 'not_found_error', 'resource')
+      if (req.method === 'POST') {
+        if (r.type !== 'github_repository' || typeof body.authorization_token !== 'string') return bad(res, 400, 'invalid_request_error', 'only a repository token rotates')
+        r.authorization_token = body.authorization_token; r.rotations = (r.rotations ?? 0) + 1
+        return send(res, 200, view(r))
+      }
     }
     if ((m = url.pathname.match(/^\/v1\/sessions\/(sesn_\w+)(\/events|\/archive)?$/))) {
       const s = state.sessions.get(m[1]); if (!s) return bad(res, 404, 'not_found_error', 'session')

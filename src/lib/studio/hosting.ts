@@ -1,34 +1,67 @@
 import 'server-only'
-
-// =============================================================================
-// FILE: src/lib/studio/hosting.ts — WHAT STUDIO NEEDS FROM HOSTING, BEHIND ONE INTERFACE (plan
-// docs/plans/2026-11-22-v3a-runtime.md § The hosting stand-in). V2a (sites, site_deployments, the fleet, the gate) is not
-// built, so `preview_build` answers "not available yet" through StandInHosting. What V2a must provide behind this port:
-// `sites` and `site_deployments` keyed by tenant (read in src/lib/queries/sites.ts); an outbox `site.build`, enqueued in the
-// tool's own bound write (requestPreview), for the branch head Frrata reads (never a SHA from the model or a caller), one in flight per site, at a turn's end only; the
-// fleet's answer through webhook_events with the shop from the site_deployments row; the gate's verdict and
-// frrata/fields.json, capped at 64 kB; a preview URL on the preview domain behind protection, frame-ancestors the
-// console only. The repository token and the instruction-file check are V3a·7's, not hosting's.
-// =============================================================================
-
+import { ARCHIVE_CAPS, ARCHIVE_NAME } from '@/domains/sites/tar'
 import type { Tx } from '@/lib/db'
+import { enqueue } from '@/lib/outbox'
+import { drainSoon } from '@/lib/outbox/drain'
+import { errName } from '@/lib/log'
 import type { TurnRef } from './as-turn'
+import { managedRuntime } from './runtime-managed'
+import { RuntimeError, type StudioRuntime } from './runtime'
+
+// =============================================================================
+// FILE: src/lib/studio/hosting.ts — WHAT STUDIO'S preview_build NEEDS FROM HOSTING, BEHIND ONE INTERFACE (plan
+// docs/plans/2026-11-22-v3a-runtime.md § The hosting stand-in; V2a plan docs/plans/2026-11-24-v2a-builds-and-previews.md
+// 1·7). The tool (src/lib/studio/tools/preview-build.ts) asks the database itself (`app_site_create`,
+// `app_site_request`: check:studio pins them to that file); hosting gives it the rest:
+//   - `archiveReady`: whether the session has written ARCHIVE_NAME to /mnt/session/outputs/ (a listing, never a
+//     download; outside any transaction). Session outputs appear a second or two after the sandbox writes them, so one
+//     more look follows a short wait.
+//   - `queueBuild`: the outbox `site.build` row (`{"deployment": id}`, ids only; dedupe `site.build:<id>`) in the tool's
+//     own bound write (ADR-0006): the request and its row commit together or not at all.
+//   - `kick`: after that write commits, the drain runs now (in `after()` where there is a request; the 5-minute cron
+//     sends it otherwise). The sender is src/lib/sites/build-sender.ts.
+//   - `latest`: the session's latest preview as hosting recorded it (V2a 1·10 reads the card from src/lib/queries/sites.ts).
+// =============================================================================
+
 export type GateVerdict = { passed: boolean; checks: { name: string; ok: boolean }[] }
 export type EditableField = { key: string; label: string }
 export type Preview = { state: 'queued' | 'building' | 'ready' | 'failed'; url?: string; gate?: GateVerdict; editable?: EditableField[] }
 
-/** A preview is a row before it is a request (ADR-0006; architecture review of the phase, M5): the tool asks in its own
- *  bound write, and hosting's outbox worker builds it; the agent then reads the latest preview hosting recorded. */
 export interface HostingPort {
-  /** Asks for a preview of the session branch's head, which hosting reads itself (never a SHA from the model or a
-   *  caller): an outbox `site.build` enqueued in `tx`, one in flight per site. */
-  requestPreview(tx: Tx, turn: TurnRef): Promise<{ ok: true } | { ok: false; why: 'not_available' | 'busy' }>
+  /** Whether the session's archive is in its outputs, and within the size cap (a listing only). */
+  archiveReady(runtimeId: string): Promise<'ready' | 'missing' | 'too_large'>
+  /** The `site.build` outbox row for a requested deployment, in the caller's bound write. */
+  queueBuild(tx: Tx, tenantId: string, deploymentId: string): Promise<void>
+  /** After the write commits: send now if this function can. */
+  kick(): void
   /** The session's latest preview as hosting last recorded it (a row: never a call out), or null. */
   latest(turn: TurnRef): Promise<Preview | null>
 }
 
-/** Until V2a: no previews. */
-export const standInHosting: HostingPort = {
-  async requestPreview() { return { ok: false, why: 'not_available' } },
-  async latest() { return null },
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+export function sitesHosting(rt: StudioRuntime = managedRuntime, waitMs = 2_000): HostingPort {
+  return {
+    async archiveReady(runtimeId) {
+      for (let i = 0; i < 2; i++) {
+        try {
+          const r = await rt.outputFile(runtimeId, ARCHIVE_NAME, ARCHIVE_CAPS.compressed, true)
+          if (r === 'too_large') return 'too_large'
+          if (r !== null) return 'ready'
+        } catch (e) {
+          console.error('[studio] outputs', e instanceof RuntimeError ? e.code : errName(e))
+          throw e
+        }
+        if (i === 0) await sleep(waitMs)
+      }
+      return 'missing'
+    },
+    async queueBuild(tx, tenantId, deploymentId) {
+      await enqueue(tx, { tenantId, kind: 'site.build', dedupeKey: `site.build:${deploymentId}`, payload: { deployment: deploymentId } })
+    },
+    kick() {
+      try { drainSoon() } catch { /* not in a request (the cron's advance): /api/cron/drain sends it within 5 minutes */ }
+    },
+    async latest() { return null },
+  }
 }

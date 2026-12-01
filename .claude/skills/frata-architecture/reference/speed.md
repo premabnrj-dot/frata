@@ -172,8 +172,8 @@ Rules:
 ## The outbox at festive scale (speed plan 3·6, 2026-11-30)
 
 - A claim of 50 is sent up to `AT_ONCE` (8) rows together, each outside service under its own cap (`CONNECTORS` in
-  `src/lib/outbox/lanes.ts`: SES 6, SES set-up 1, Razorpay 4, Mux 1, Vercel 2, WhatsApp 4, photos 2), and Mux and
-  Vercel rows of one shop go one at a time in claim order. A new sender names its service in `KIND` there (a test fails
+  `src/lib/outbox/lanes.ts`: SES 6, SES set-up 1, Razorpay 4, Mux 1, Vercel 2, GitHub 1 (V2a `site.build`), WhatsApp 4,
+  photos 2), and Mux, Vercel and GitHub rows of one shop go one at a time in claim order. A new sender names its service in `KIND` there (a test fails
   on one left as "other"). The provider's 429 is still the real guard: the sender's `Later`. Measured on a real
   Postgres with a 200 ms stub send: 4.9 → 26 rows/s a drain (17/s is the 10× festive need).
 - A row whose turn comes after the drain's deadline goes back as a one-minute `Later` (no attempt spent); the 5-minute

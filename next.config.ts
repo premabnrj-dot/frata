@@ -24,6 +24,11 @@ const config: NextConfig = {
     '/**': ['./src/lib/documents/fonts/**', './node_modules/pdfkit/js/standard-fonts/**/*.cjs', './node_modules/pdfkit/package.json'],
     // Studio's Starter 0 (src/lib/studio/starter.ts): read only by the Send action, on the Studio page's function.
     '/partner/studio': ['./kit/starter/**/*', '!./kit/starter/node_modules/**'],
+    // V2a 1·6: the mount compares a site repository's instruction files with the kit's (its git blob SHAs), on Send.
+    '/partner/studio/**': ['./kit/starter/**/*', '!./kit/starter/node_modules/**'],
+    // V2a 1·7: the site.build sender compares a push's build config with the kit's, in the drain's functions.
+    '/api/cron/drain': ['./kit/starter/**/*', '!./kit/starter/node_modules/**'],
+    '/api/cron/studio': ['./kit/starter/**/*', '!./kit/starter/node_modules/**'],
   },
   // The Storefront API's host first (ADR-0018), then every other host is a shop, served from /s/<host>/…
   // (src/domains/tenancy/host.ts).

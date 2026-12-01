@@ -47,3 +47,16 @@ export const TOOL_ERRORS = {
   // Studio's own database setting is wrong (DATABASE_URL_BUILDER; production 2026-11-23): no retry helps until Frrata fixes it.
   setup: 'Nothing was changed. Tell the person, word for word. Studio can’t read your store yet. Frrata is fixing it.',
 } as const
+
+/** preview_build's answers (V2a 1·7; Studio's refusal pattern, lane M: what was not done first, then the person's words
+ *  to repeat, or the agent's one next step). The agent is told the archive's path and command in its own file
+ *  (studio/agents/frrata-agent/agent.md); the policy's refusals reach the person on the preview card, not here. */
+export const PREVIEW_ANSWERS = {
+  queued: 'Frrata is building a preview from site.tar.gz. Tell the person it shows in Studio when it’s ready, in a few minutes.',
+  noArchive: 'Nothing was built. Write the site to /mnt/session/outputs/site.tar.gz first, as your instructions say. Then call preview_build again.',
+  tooLarge: 'Nothing was built. site.tar.gz is over 8 MB. Leave out installs, builds and large files, then write it again.',
+  notReady: 'Nothing was built. Tell the person, word for word. Previews aren’t set up for this store yet. Frrata will tell you when they are.',
+  busy: 'Nothing was built. Tell the person, word for word. A preview is already building. Ask again when it’s ready.',
+  dailyCap: 'Nothing was built. Tell the person, word for word. This store has had 20 previews in the last 24 hours. Ask again tomorrow.',
+  builder: 'Nothing was built. Tell the person, word for word. Only your partner’s owner or a Lead can build a preview.',
+} as const

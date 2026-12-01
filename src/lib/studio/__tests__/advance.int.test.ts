@@ -4,6 +4,7 @@
 // sessions.ts, R6); then everything runs as frata_app and frata_builder through advance → asTurn → the tools.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { startFakeAnthropic } from '../../../../e2e/fakes/anthropic.mjs'
+import { PREVIEW_ANSWERS } from '@/domains/studio/tools'
 
 const host = process.env.INT_DB_HOST
 const dbName = process.env.INT_DB_NAME ?? 'frata_proof'
@@ -90,7 +91,8 @@ describe.skipIf(!host)('advance: a turn through asTurn and the tools', () => {
     const facts = JSON.stringify(calls[1]!.result)
     expect(facts).toContain('Indigo kurta')
     expect(facts).not.toMatch(/stock|cost|cogs|order|email|phone/i)
-    expect(calls[0]).toMatchObject({ is_error: true, result: { error: 'This is not available yet. Tell the person so.' } })
+    // V2a 1·7: the store's first preview makes its site; until staff register the repository it isn't set up.
+    expect(calls[0]).toMatchObject({ is_error: true, result: { error: PREVIEW_ANSWERS.notReady } })
     expect(await mod.advance(ref(turn))).toBe('ended')
     const tr = await turnRow(turn)
     expect(tr.ended_at).not.toBeNull()

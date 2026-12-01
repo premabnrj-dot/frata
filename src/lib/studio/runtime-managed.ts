@@ -133,7 +133,9 @@ export const managedRuntime: StudioRuntime = {
       title: input.title.slice(0, 120),
       budget: { type: 'limit', max_list_cost: { amount: String(input.budgetCents), currency: 'USD' } },
       vault_ids: [input.vaultId],
-      ...(input.fileId ? { resources: [{ type: 'file', file_id: input.fileId, mount_path: '/workspace/starter-0.tar' }] } : {}),
+      // The site repository at the commit Frrata read (V2a 1·6), else Starter 0's file.
+      ...(input.repo ? { resources: [{ type: 'github_repository', url: input.repo.url, authorization_token: input.repo.token, mount_path: input.repo.path, checkout: { type: 'commit', sha: input.repo.sha } }] }
+        : input.fileId ? { resources: [{ type: 'file', file_id: input.fileId, mount_path: '/workspace/starter-0.tar' }] } : {}),
       ...BETA,
     } as never, { timeout: CALL_MS.control }))
     return s.id
@@ -143,6 +145,31 @@ export const managedRuntime: StudioRuntime = {
     if (!(cents > 0)) throw new RuntimeError('budget')
     const c = client()
     await call('budget', () => c.beta.sessions.update(runtimeId, { budget: { type: 'limit', max_list_cost: { amount: String(cents), currency: 'USD' } }, ...BETA } as never, { timeout: CALL_MS.control }))
+  },
+
+  async rotateMount(runtimeId, token) {
+    const c = client()
+    const page = await call('resources', () => c.beta.sessions.resources.list(runtimeId, { ...BETA } as never, { timeout: CALL_MS.control }))
+    const repo = (page.data as { id: string; type: string }[]).find((r) => r.type === 'github_repository')
+    if (!repo) return false
+    await call('resources.update', () => c.beta.sessions.resources.update(repo.id, { session_id: runtimeId, authorization_token: token, ...BETA } as never, { timeout: CALL_MS.control }))
+    return true
+  },
+
+  async outputFile(runtimeId, name, maxBytes, peek = false) {
+    const c = client()
+    // Session outputs are listed by scope_id, which needs the Managed Agents beta on the files call (claude-api skill,
+    // managed-agents-environments § Session outputs); newest first, the first page is enough for one fixed name.
+    const page = await call('outputs', () => c.beta.files.list({ scope_id: runtimeId, limit: 100, betas: ['managed-agents-2026-04-01'] } as never, { timeout: CALL_MS.control }))
+    const files = (page.data as { id: string; filename: string; size_bytes: number; created_at: string; downloadable?: boolean }[])
+      .filter((f) => f.filename === name).sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
+    const f = files[0]
+    if (!f) return null
+    if (!(f.size_bytes <= maxBytes)) return 'too_large'
+    if (peek) return true
+    const r = await call('outputs.download', () => c.beta.files.download(f.id, { betas: ['managed-agents-2026-04-01'] } as never, { timeout: CALL_MS.control }))
+    const bytes = new Uint8Array(await call('outputs.read', () => r.arrayBuffer()))
+    return bytes.byteLength > maxBytes ? 'too_large' : bytes
   },
 
   async send(runtimeId, text) {
