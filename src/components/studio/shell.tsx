@@ -57,6 +57,8 @@ export type ShellSlots = {
   inspector: Record<InspectorTab, (api: ShellApi) => React.ReactNode> & { toFix?: number }
   /** Said once the layout is known (the agent's progress, WB·7). */
   firstWords?: string
+  /** Said each time it changes (a preview build moving: V2a 1·10, design review finding 1). Empty says nothing. */
+  notice?: string
 }
 
 export function WorkbenchShell({ slots }: { slots: ShellSlots }) {
@@ -84,6 +86,7 @@ export function WorkbenchShell({ slots }: { slots: ShellSlots }) {
   useEffect(() => { if (ready.current) try { localStorage.setItem(STORE, serializeLayout(layout)) } catch { /* this visit only */ } }, [layout])
 
   const say = useCallback((words: string) => setSaid((s) => (s === words ? `${words} ` : words)), [])
+  useEffect(() => { if (slots.notice) say(slots.notice) }, [slots.notice, say])
   const fold = useCallback((side: Side) => setLayout((l) => { const n = toggle(l, side); say(`${NAMES[side]} ${n[side].folded ? 'hidden' : 'shown'}`); return n }), [say])
   const show = useCallback((t: InspectorTab) => { setTab(t); setSeen((s) => new Set(s).add(t)); setLayout((l) => open(l, 'inspector')) }, [])
   const only = useCallback(() => setLayout((l) => { const n = previewOnly(l); say(previewOnlyOn(n) ? 'Preview only' : 'Chat and inspector shown'); return n }), [say])

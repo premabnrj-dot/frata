@@ -3,12 +3,25 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { SENTINELS } from '../../../../scripts/cost-sentinels.mjs'
 import {
-  COST_FIELDS, GATE_LIMITS, SITES_TEAM_SLUG, anyUnreachable, costFieldsIn, firstLink, hasKeyShape, hasNoindexMeta, judge, onOrigin,
-  hostRefused, previewOrigin, robotsBlocksAll, scriptSources, type GateInput, type Got,
+  COST_FIELDS, GATE_LIMITS, anyUnreachable, costFieldsIn, firstLink, hasKeyShape, hasNoindexMeta, judge, onOrigin,
+  hostRefused, parseBypassSecrets, robotsBlocksAll, scriptSources, type GateInput, type Got,
 } from '../gate'
+import { SITES_TEAM_SLUG, previewOrigin } from '../team'
 
 const SITE = 'abc12345-0000-4000-8000-000000000001'
 const ORIGIN = `https://site-abc12345-k3j9x2m1q-${SITES_TEAM_SLUG}.vercel.app`
+
+describe('the bypass secrets: one per project, never one shared value (security MED-1)', () => {
+  const A = 'a'.repeat(32), B = 'b'.repeat(32)
+  it('reads a map of project ids to secrets', () => {
+    expect([...parseBypassSecrets(JSON.stringify({ prj_one: A, prj_two: B }))]).toEqual([['prj_one', A], ['prj_two', B]])
+  })
+  it.each([
+    ['unset', ''], ['one bare value (the old shape)', A], ['not an object', JSON.stringify([A])], ['a shared value', JSON.stringify({ prj_one: A, prj_two: A })],
+    ['a key that is not a project id', JSON.stringify({ 'site-abc': A })], ['a short secret', JSON.stringify({ prj_one: 'short' })],
+    ['a value that is not text', JSON.stringify({ prj_one: 42 })], ['a space in a secret', JSON.stringify({ prj_one: 'a '.repeat(10) })],
+  ])('%s: no secrets at all', (_, raw) => expect(parseBypassSecrets(raw).size).toBe(0))
+})
 
 describe('the preview host the gate may read', () => {
   it('only this site\'s project on this team\'s vercel.app, https, host only', () => {

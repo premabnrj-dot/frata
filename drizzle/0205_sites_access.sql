@@ -380,13 +380,14 @@ begin
 end $$;--> statement-breakpoint
 
 -- ── app_site_to_check: the gate's work list (1·9). A ready deployment with no verdict is the row the gate's outside call
---    stands on (ADR-0006: the row is there before the request; app_site_checks closes it once). Ids and the kept URL only,
+--    stands on (ADR-0006: the row is there before the request; app_site_checks closes it once). Ids, the site's Vercel
+--    project id (the gate sends that project's own bypass secret only, security MED-1) and the kept URL only,
 --    oldest ready first, of OPEN sites in the `sites` team, ready within the last day (an older one is left unchecked:
 --    the card reads it as not checked). With a store set (withCronTenant: the webhook's after()), that store's only; with
 --    none (the drain), every store's. At most 20. ──
-create function app_site_to_check(p_limit integer) returns table (tenant_id uuid, site_id uuid, deployment_id uuid, url text, ready_at timestamptz)
+create function app_site_to_check(p_limit integer) returns table (tenant_id uuid, site_id uuid, project_id text, deployment_id uuid, url text, ready_at timestamptz)
   language sql stable security definer set search_path = '' as $$
-  select d.tenant_id, d.site_id, d.id, d.url, d.ready_at
+  select d.tenant_id, d.site_id, s.host_project_id, d.id, d.url, d.ready_at
     from public.site_deployments d
     join public.sites s on s.tenant_id = d.tenant_id and s.id = d.site_id and s.closed_at is null
     join public.host_teams h on h.id = s.host_team_id and h.role = 'sites'

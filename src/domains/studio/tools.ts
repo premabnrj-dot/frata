@@ -52,11 +52,11 @@ export const TOOL_ERRORS = {
  *  to repeat, or the agent's one next step). The agent is told the archive's path and command in its own file
  *  (studio/agents/frrata-agent/agent.md); the policy's refusals reach the person on the preview card, not here. */
 export const PREVIEW_ANSWERS = {
-  queued: 'Frrata is building a preview from site.tar.gz. Tell the person it shows in Studio when it’s ready, in a few minutes.',
+  queued: 'Frrata is building a preview from site.tar.gz. Tell the person it shows in Studio when it’s ready, in about 2 minutes.',
   noArchive: 'Nothing was built. Write the site to /mnt/session/outputs/site.tar.gz first, as your instructions say. Then call preview_build again.',
   tooLarge: 'Nothing was built. site.tar.gz is over 8 MB. Leave out installs, builds and large files, then write it again.',
-  notReady: 'Nothing was built. Tell the person, word for word. Previews aren’t set up for this store yet. Frrata will tell you when they are.',
-  busy: 'Nothing was built. Tell the person, word for word. A preview is already building. Ask again when it’s ready.',
-  dailyCap: 'Nothing was built. Tell the person, word for word. This store has had 20 previews in the last 24 hours. Ask again tomorrow.',
-  builder: 'Nothing was built. Tell the person, word for word. Only your partner’s owner or a Lead can build a preview.',
+  notReady: 'Nothing was built. Don’t call preview_build again until Frrata tells you previews are ready. Say this to the person, word for word. “Previews aren’t set up for this store yet.”',
+  busy: 'Nothing was built. Say this to the person, word for word. “A preview is already building. Ask again when it’s ready.”',
+  dailyCap: 'Nothing was built. Say this to the person, word for word. “This store has had 20 previews in the last 24 hours. Ask again tomorrow.”',
+  builder: 'Nothing was built. Say this to the person, word for word. “Only the partner owner or a Lead can build a preview.”',
 } as const

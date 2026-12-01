@@ -2,7 +2,8 @@
 // (the real definers run in gate.int.test.ts).
 import { randomBytes } from 'node:crypto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { SITES_TEAM_SLUG, judge } from '@/domains/sites/gate'
+import { judge } from '@/domains/sites/gate'
+import { SITES_TEAM_SLUG } from '@/domains/sites/team'
 import { FAKE_SECRET, fakePreview, starterPages } from './preview-fake'
 
 const executed: { tenant: string | null; text: string; params: unknown[] }[] = []
@@ -27,7 +28,9 @@ const TENANT = 'c0000000-0000-4000-8000-0000000000a1'
 const DEP = 'd0000000-0000-4000-8000-0000000000d1'
 const ORIGIN = `https://site-abc12345-k3j9x2m1q-${SITES_TEAM_SLUG}.vercel.app`
 const NOW = Date.parse('2026-12-01T10:00:00Z')
-const row = (o: Record<string, unknown> = {}) => ({ tenant_id: TENANT, site_id: SITE, deployment_id: DEP, url: ORIGIN, ready_at: new Date(NOW - 60_000), ...o })
+const PRJ = 'prj_gate1'
+const SECRETS = new Map([[PRJ, FAKE_SECRET], ['prj_gate2', 'another-project-secret-2']])
+const row = (o: Record<string, unknown> = {}) => ({ tenant_id: TENANT, site_id: SITE, project_id: PRJ, deployment_id: DEP, url: ORIGIN, ready_at: new Date(NOW - 60_000), ...o })
 const writes = () => executed.filter((e) => e.text.includes('app_site_checks'))
 
 let gate: typeof import('../gate')
@@ -89,13 +92,13 @@ describe('reading a preview', () => {
 describe('checking the ready rows', () => {
   it('no secret: nothing listed, fetched or written', async () => {
     const f = fakePreview(ORIGIN, starterPages())
-    expect(await gate.checkReadyPreviews({ limit: 2, deadline: NOW + 60_000 }, { fetcher: f.fetcher, secret: '', now: () => NOW })).toBe(0)
+    expect(await gate.checkReadyPreviews({ limit: 2, deadline: NOW + 60_000 }, { fetcher: f.fetcher, secrets: new Map(), now: () => NOW })).toBe(0)
     expect(executed).toEqual([])
     expect(f.calls).toEqual([])
   })
   it('a passing preview: listed as the runner, fetched outside it, the verdict written once with our codes', async () => {
     const f = fakePreview(ORIGIN, starterPages())
-    expect(await gate.checkReadyPreviews({ tenantId: TENANT, limit: 2, deadline: NOW + 60_000 }, { fetcher: f.fetcher, secret: FAKE_SECRET, now: () => NOW })).toBe(1)
+    expect(await gate.checkReadyPreviews({ tenantId: TENANT, limit: 2, deadline: NOW + 60_000 }, { fetcher: f.fetcher, secrets: SECRETS, now: () => NOW })).toBe(1)
     expect(executed[0]).toMatchObject({ tenant: TENANT, params: [2] })
     const [w] = writes()
     expect(w).toMatchObject({ tenant: TENANT })
@@ -110,27 +113,40 @@ describe('checking the ready rows', () => {
     for (const url of [null, `https://site-ffff0000-k3j9x2m1q-${SITES_TEAM_SLUG}.vercel.app`, 'https://evil.example']) {
       executed.length = 0; listRows = [row({ url })]
       const f = fakePreview(ORIGIN, starterPages())
-      expect(await gate.checkReadyPreviews({ limit: 1, deadline: NOW + 60_000 }, { fetcher: f.fetcher, secret: FAKE_SECRET, now: () => NOW })).toBe(1)
+      expect(await gate.checkReadyPreviews({ limit: 1, deadline: NOW + 60_000 }, { fetcher: f.fetcher, secrets: SECRETS, now: () => NOW })).toBe(1)
       expect(f.calls).toEqual([])
       expect(executed[0]!.tenant).toBeNull() // the drain's list: every store's
       expect(writes()[0]!.params.slice(0, 2)).toEqual([DEP, false])
       expect(JSON.parse(String(writes()[0]!.params[2])).items).toEqual([{ id: 'host', page: 'home', ok: false }])
     }
   })
+  it('each row gets its own project\'s secret only: another project\'s is never sent, none at all leaves it unchecked', async () => {
+    const f = fakePreview(ORIGIN, starterPages())
+    listRows = [row({ project_id: 'prj_gate2' })]
+    expect(await gate.checkReadyPreviews({ limit: 1, deadline: NOW + 60_000 }, { fetcher: f.fetcher, secrets: SECRETS, now: () => NOW })).toBe(1)
+    expect(writes()[0]!.params[1]).toBe(false) // the fake preview wants prj_gate1's secret: prj_gate2's reads as 401
+    executed.length = 0; f.calls.length = 0
+    for (const project_id of ['prj_none', null]) {
+      listRows = [row({ project_id })]
+      expect(await gate.checkReadyPreviews({ limit: 1, deadline: NOW + 60_000 }, { fetcher: f.fetcher, secrets: SECRETS, now: () => NOW })).toBe(0)
+    }
+    expect(f.calls).toEqual([])
+    expect(writes()).toEqual([])
+  })
   it('a preview that does not answer waits 30 minutes, then is judged', async () => {
     const f = fakePreview(ORIGIN, starterPages({ '/': 'refuse' }))
-    expect(await gate.checkReadyPreviews({ limit: 1, deadline: NOW + 60_000 }, { fetcher: f.fetcher, secret: FAKE_SECRET, now: () => NOW })).toBe(0)
+    expect(await gate.checkReadyPreviews({ limit: 1, deadline: NOW + 60_000 }, { fetcher: f.fetcher, secrets: SECRETS, now: () => NOW })).toBe(0)
     expect(writes()).toEqual([])
     listRows = [row({ ready_at: new Date(NOW - 31 * 60_000).toISOString() })]
-    expect(await gate.checkReadyPreviews({ limit: 1, deadline: NOW + 60_000 }, { fetcher: f.fetcher, secret: FAKE_SECRET, now: () => NOW })).toBe(1)
+    expect(await gate.checkReadyPreviews({ limit: 1, deadline: NOW + 60_000 }, { fetcher: f.fetcher, secrets: SECRETS, now: () => NOW })).toBe(1)
     expect(writes()[0]!.params[1]).toBe(false)
   })
   it('the verdict already written by another runner counts as none; no row starts past the deadline', async () => {
     wrote = false
     const f = fakePreview(ORIGIN, starterPages())
-    expect(await gate.checkReadyPreviews({ limit: 1, deadline: NOW + 60_000 }, { fetcher: f.fetcher, secret: FAKE_SECRET, now: () => NOW })).toBe(0)
+    expect(await gate.checkReadyPreviews({ limit: 1, deadline: NOW + 60_000 }, { fetcher: f.fetcher, secrets: SECRETS, now: () => NOW })).toBe(0)
     executed.length = 0; f.calls.length = 0
-    expect(await gate.checkReadyPreviews({ limit: 1, deadline: NOW + 19_000 }, { fetcher: f.fetcher, secret: FAKE_SECRET, now: () => NOW })).toBe(0)
+    expect(await gate.checkReadyPreviews({ limit: 1, deadline: NOW + 19_000 }, { fetcher: f.fetcher, secrets: SECRETS, now: () => NOW })).toBe(0)
     expect(f.calls).toEqual([])
     expect(writes()).toEqual([])
   })

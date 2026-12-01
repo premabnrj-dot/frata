@@ -7,9 +7,10 @@ import { readCapped } from '@/lib/http/capped'
 import { fetchWithTimeout } from '@/lib/http/timeout'
 import { errName } from '@/lib/log'
 import {
-  BYPASS_HEADER, CHECKS_VERSION, GATE_LIMITS, UNREACHABLE_RETRY_MINUTES, anyUnreachable, firstLink, hostRefused, judge, onOrigin,
-  previewOrigin, scriptSources, type GateInput, type Got, type Scripts, type Verdict,
+  BYPASS_HEADER, CHECKS_VERSION, GATE_LIMITS, UNREACHABLE_RETRY_MINUTES, anyUnreachable, firstLink, hostRefused, judge, onOrigin, parseBypassSecrets,
+  scriptSources, type GateInput, type Got, type Scripts, type Verdict,
 } from '@/domains/sites/gate'
+import { previewOrigin } from '@/domains/sites/team'
 
 // =============================================================================
 // FILE: src/lib/sites/gate.ts — THE GATE ON A READY PREVIEW (V2a 1·9, the pilot's cut of V2a·6; plan
@@ -23,17 +24,21 @@ import {
 //     request is re-checked against it before the bypass header is attached; `redirect: 'manual'` (a redirect is a
 //     failed answer, never followed); 5 s a request, 20 s a preview, 1 MB a body, 30 scripts at most.
 //   - The bypass secret: FRRATA_SITES_BYPASS_SECRET through secret() (src/lib/env.ts), named only here (check:studio);
-//     never logged, never in a verdict. Unset: nothing is fetched and no verdict is written.
+//     a map of one secret per Vercel project (parseBypassSecrets, security MED-1), so a row gets only its own project's
+//     (the site row's host_project_id, from app_site_to_check). Never logged, never in a verdict. Unset, or no secret for
+//     the row's project: nothing is fetched and no verdict is written.
 //   - A preview that did not answer at all (timeout, refused) is asked again by the next drain for 30 minutes after it
 //     was ready, then judged as it is. Any answer (a 404, a 401 because the bypass was refused) is judged at once.
 // Logs carry our codes and error names only, never a page, a URL's secret or a header.
 // =============================================================================
 
+const BYPASS_SECRETS = parseBypassSecrets(FRRATA_SITES_BYPASS_SECRET)
+
 /** The fetch the gate uses (tests hand a fake preview host here; production is fetchWithTimeout). */
 export type Fetcher = (url: string, init: RequestInit, ms: number) => Promise<Response>
-export type GateDeps = { fetcher?: Fetcher; secret?: string; now?: () => number }
-export type GateCode = 'passed' | 'failed' | 'waiting' | 'already' | 'error'
-type Row = { tenant_id: string; site_id: string; deployment_id: string; url: string | null; ready_at: Date | string }
+export type GateDeps = { fetcher?: Fetcher; secrets?: ReadonlyMap<string, string>; now?: () => number }
+export type GateCode = 'passed' | 'failed' | 'waiting' | 'already' | 'no_secret' | 'error'
+type Row = { tenant_id: string; site_id: string; project_id: string | null; deployment_id: string; url: string | null; ready_at: Date | string }
 
 /** Reads one preview: home, its first product and collection, robots.txt, and the measured page's own scripts. */
 export async function readPreview(origin: string, secret: string, fetcher: Fetcher = fetchWithTimeout): Promise<GateInput> {
@@ -91,11 +96,14 @@ export async function readPreview(origin: string, secret: string, fetcher: Fetch
 }
 
 /** One ready row: read (outside any transaction), judge, and write the verdict once as the runner's login. */
-async function checkOne(r: Row, secret: string, fetcher: Fetcher, now: () => number): Promise<GateCode> {
+async function checkOne(r: Row, secrets: ReadonlyMap<string, string>, fetcher: Fetcher, now: () => number): Promise<GateCode> {
   const origin = previewOrigin(r.url, r.site_id)
   let verdict: Verdict
   if (!origin) verdict = hostRefused()
   else {
+    // The row's own project's secret, never another's; none for it: left unchecked (the card reads it as not checked).
+    const secret = r.project_id ? secrets.get(r.project_id) : undefined
+    if (!secret) return 'no_secret'
     const input = await readPreview(origin, secret, fetcher)
     if (anyUnreachable(input) && now() - new Date(r.ready_at).getTime() < UNREACHABLE_RETRY_MINUTES * 60_000) return 'waiting'
     verdict = judge(input)
@@ -108,11 +116,11 @@ async function checkOne(r: Row, secret: string, fetcher: Fetcher, now: () => num
 /** The ready previews with no verdict yet: one store's (the webhook's after()) or every store's (the drain), at most
  *  `limit`, each started only while a whole 20 s still fits before `deadline`. Answers how many verdicts it wrote. */
 export async function checkReadyPreviews(o: { tenantId?: string; limit: number; deadline: number }, deps: GateDeps = {}): Promise<number> {
-  const secret = deps.secret ?? FRRATA_SITES_BYPASS_SECRET
+  const secrets = deps.secrets ?? BYPASS_SECRETS
   const fetcher = deps.fetcher ?? fetchWithTimeout
   const now = deps.now ?? Date.now
-  if (!secret) return 0
-  const list = sql`select tenant_id, site_id, deployment_id, url, ready_at from app_site_to_check(${o.limit})`
+  if (!secrets.size) return 0
+  const list = sql`select tenant_id, site_id, project_id, deployment_id, url, ready_at from app_site_to_check(${o.limit})`
   let rows: Row[]
   try {
     rows = o.tenantId ? [...await withCronTenant(o.tenantId, (tx) => tx.execute<Row>(list))] : [...await cronDb().execute<Row>(list)]
@@ -123,7 +131,7 @@ export async function checkReadyPreviews(o: { tenantId?: string; limit: number; 
   let written = 0
   for (const r of rows) {
     if (now() + GATE_LIMITS.totalMs > o.deadline) break
-    const code = await checkOne(r, secret, fetcher, now).catch((e) => { console.error('[sites] gate', errName(e)); return 'error' as const })
+    const code = await checkOne(r, secrets, fetcher, now).catch((e) => { console.error('[sites] gate', errName(e)); return 'error' as const })
     if (code === 'passed' || code === 'failed') written++
   }
   return written

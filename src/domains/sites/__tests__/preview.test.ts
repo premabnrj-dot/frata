@@ -1,50 +1,119 @@
 import { describe, expect, it } from 'vitest'
-import { PREVIEW_HOST_PATTERN, previewCardOf, previewLink, type PreviewRow } from '../preview'
+import { judge, type GateInput } from '../gate'
+import { checkRows, previewCardOf, previewLink, rowChip, saidFor, type PreviewRow } from '../preview'
+import { SITES_TEAM_SLUG, previewOrigin } from '../team'
 
+const SITE = '1a2b3c4d-0000-4000-8000-000000000001'
 const row = (o: Partial<PreviewRow> & { state: PreviewRow['state'] }): PreviewRow => ({
-  id: 'r', createdAt: '2026-12-01T10:00:00.000Z', when: 'Today, 3:30 pm', readyAt: null, readyWhen: null, url: null, checksPassed: null, ...o,
+  id: 'r', version: 1, when: 'Today, 3:30 pm', url: null, checksPassed: null, ...o,
 })
-const URL_OK = 'https://site-1a2b3c4d-git-studio-x-frrata-sites.vercel.app'
+const URL_OK = `https://site-1a2b3c4d-git-studio-x-${SITES_TEAM_SLUG}.vercel.app`
 
-describe('previewLink: only this project’s host opens', () => {
-  it('opens the sites team’s host', () => expect(previewLink(URL_OK)).toBe(URL_OK))
+describe('previewLink: the site’s own preview origin only (the gate’s rule, one slug)', () => {
+  it('opens this site’s host', () => expect(previewLink(URL_OK, SITE)).toBe(URL_OK))
   it.each([
-    null, '', 'http://site-a-frrata-sites.vercel.app', 'https://evil.vercel.app', 'https://x-frrata-sites.vercel.app.evil.com',
-    'https://evil.com/-frrata-sites.vercel.app', 'https://a@site-a-frrata-sites.vercel.app', 'https://site-a-frrata-sites.vercel.app:8443',
-    'https://frrata-sites.vercel.app', 'javascript:alert(1)',
-  ])('refuses %s', (u) => expect(previewLink(u as string | null)).toBeNull())
-  it('keeps a path off the link', () => expect(previewLink(URL_OK + '/x?y=1')).toBe(URL_OK))
-  it('has a pattern constant', () => expect(PREVIEW_HOST_PATTERN.test('a-frrata-sites.vercel.app')).toBe(true))
+    null, '', `http://site-1a2b3c4d-x-${SITES_TEAM_SLUG}.vercel.app`, 'https://evil.vercel.app', `https://site-1a2b3c4d-x-${SITES_TEAM_SLUG}.vercel.app.evil.com`,
+    `https://site-ffff0000-x-${SITES_TEAM_SLUG}.vercel.app`, // another site's project on the same team (security LOW-3)
+    `https://other-store-${SITES_TEAM_SLUG}.vercel.app`, `https://a@site-1a2b3c4d-x-${SITES_TEAM_SLUG}.vercel.app`,
+    `https://site-1a2b3c4d-x-${SITES_TEAM_SLUG}.vercel.app:8443`, `${URL_OK}/x`, `https://${SITES_TEAM_SLUG}.vercel.app`, 'javascript:alert(1)',
+  ])('refuses %s', (u) => expect(previewLink(u as string | null, SITE)).toBeNull())
+  it('is previewOrigin', () => expect(previewLink(URL_OK, SITE)).toBe(previewOrigin(URL_OK, SITE)))
 })
 
 describe('previewCardOf: every state', () => {
-  it('registered with nothing built: nothing', () => expect(previewCardOf({ registered: true, rows: [] }).state).toBe('none'))
-  it('not registered', () => expect(previewCardOf({ registered: false, rows: [] }).state).toBe('not_set_up'))
-  it('a Builder’s read (registered unknown) with nothing: nothing', () => expect(previewCardOf({ registered: null, rows: [] }).state).toBe('none'))
-  it('requested is queued', () => expect(previewCardOf({ registered: true, rows: [row({ state: 'requested' })] }).state).toBe('queued'))
-  it('building', () => expect(previewCardOf({ registered: true, rows: [row({ state: 'building' })] }).state).toBe('building'))
-  it('ready carries its link and time', () => {
-    const c = previewCardOf({ registered: true, rows: [row({ state: 'ready', readyAt: '2026-12-01T10:05:00.000Z', readyWhen: 'Today, 3:35 pm', url: URL_OK, checksPassed: true })] })
-    expect(c).toMatchObject({ state: 'ready', shown: { link: URL_OK, at: '2026-12-01T10:05:00.000Z', label: 'Today, 3:35 pm', checksPassed: true } })
+  const card = (rows: PreviewRow[], checks?: unknown, registered: boolean | null = true) => previewCardOf({ siteId: SITE, registered, rows, checks })
+  it('registered with nothing built: nothing', () => expect(card([]).state).toBe('none'))
+  it('not registered', () => expect(card([], undefined, false).state).toBe('not_set_up'))
+  it('a Builder’s read (registered unknown) with nothing: nothing', () => expect(card([], undefined, null).state).toBe('none'))
+  it('requested is queued, then building; both said as building', () => {
+    expect(card([row({ state: 'requested' })])).toMatchObject({ state: 'queued', said: 'Building the preview' })
+    expect(card([row({ state: 'building' })])).toMatchObject({ state: 'building', said: 'Building the preview' })
   })
-  it('ready with a foreign url has no link', () => {
-    const c = previewCardOf({ registered: true, rows: [row({ state: 'ready', readyAt: '2026-12-01T10:05:00.000Z', url: 'https://evil.vercel.app' })] })
-    expect(c.shown?.link).toBeNull()
+  it('ready carries its number and link, and says so', () => {
+    expect(card([row({ id: 'a', state: 'ready', version: 7, url: URL_OK, checksPassed: true })]))
+      .toMatchObject({ state: 'ready', said: 'Preview ready', shown: { id: 'a', version: 7, link: URL_OK, checksPassed: true } })
   })
-  it('a failed build keeps the last ready preview', () => {
-    const c = previewCardOf({ registered: true, rows: [row({ id: 'n', state: 'failed' }), row({ id: 'o', state: 'ready', readyAt: '2026-12-01T09:00:00.000Z', url: URL_OK })] })
-    expect(c.state).toBe('failed')
-    expect(c.shown?.link).toBe(URL_OK)
+  it('ready on another site’s host has no link', () => {
+    expect(card([row({ state: 'ready', url: `https://site-ffff0000-x-${SITES_TEAM_SLUG}.vercel.app` })]).shown?.link).toBeNull()
+  })
+  it('a failed build keeps the last ready preview, its number the older one', () => {
+    const c = card([row({ id: 'n', version: 8, state: 'failed' }), row({ id: 'o', version: 7, state: 'ready', url: URL_OK })])
+    expect(c).toMatchObject({ state: 'failed', said: 'We couldn’t build the preview.', shown: { id: 'o', version: 7, link: URL_OK } })
   })
   it('failed, stale and canceled with nothing ready show no preview', () => {
-    for (const s of ['failed', 'stale', 'canceled'] as const) expect(previewCardOf({ registered: true, rows: [row({ state: s })] })).toMatchObject({ state: s, shown: null })
+    for (const s of ['failed', 'stale', 'canceled'] as const) expect(card([row({ state: s })])).toMatchObject({ state: s, shown: null })
   })
   it('newest building shows the older ready one', () => {
-    const c = previewCardOf({ registered: true, rows: [row({ state: 'building' }), row({ state: 'ready', readyAt: '2026-12-01T09:00:00.000Z', url: URL_OK })] })
-    expect(c).toMatchObject({ state: 'building', shown: { link: URL_OK } })
+    expect(card([row({ state: 'building', version: 2 }), row({ state: 'ready', version: 1, url: URL_OK })])).toMatchObject({ state: 'building', shown: { version: 1, link: URL_OK } })
   })
-  it('carries only whether the checks passed, never their verdict', () => {
-    const c = previewCardOf({ registered: true, rows: [row({ state: 'ready', readyAt: '2026-12-01T10:00:00.000Z', url: URL_OK, checksPassed: false })] })
-    expect(Object.keys(c.shown!).sort()).toEqual(['at', 'checksPassed', 'label', 'link'])
+  it('the verdict becomes rows and a count; unchecked or unread, none', () => {
+    const v = judge(failingInput()).checks
+    const c = card([row({ state: 'ready', url: URL_OK, checksPassed: false })], v)
+    expect(c.toFix).toBe(c.checks!.filter((x) => !x.ok).length)
+    expect(c.toFix).toBeGreaterThan(0)
+    expect(card([row({ state: 'ready', url: URL_OK, checksPassed: null })], v)).toMatchObject({ checks: null, toFix: 0 })
+    expect(card([row({ state: 'ready', url: URL_OK, checksPassed: false })], undefined)).toMatchObject({ checks: null, toFix: 0 })
   })
+})
+
+/** Home without noindex, a product over budget and a foreign script, a cost field and robots allowing all. */
+function failingInput(): GateInput {
+  const page = (body: string) => ({ kind: 'answer' as const, status: 200, html: true, body })
+  return {
+    home: page('<a href="/products/kurta">k</a> cogs'),
+    product: { path: '/products/kurta', got: page('<meta name="robots" content="noindex">') },
+    collection: null,
+    robots: { kind: 'answer', status: 200, html: false, body: 'User-agent: *\nAllow: /\n' },
+    foreignScripts: 2,
+    scripts: { page: 'product', found: 1, read: [{ gzBytes: 130 * 1024, body: 'x' }], unread: 0 },
+  }
+}
+
+describe('checkRows: the gate’s verdict in our words, never the site’s', () => {
+  it('one row a check, failures first, numbers kept, no code or path', () => {
+    const rows = checkRows(judge(failingInput()).checks)!
+    expect(rows.map((r) => [r.name, r.ok])).toEqual([
+      ['Phone speed', false], ['Scripts from this site only', false], ['No cost fields', false], ['Hidden from search', false],
+      ['Pages open', true], ['Links to a product and a collection', true], ['No store keys', true],
+    ])
+    expect(rows[0]!.line).toBe('130 kB first load · over 120 kB')
+    expect(rows[1]!.line).toBe('2 from elsewhere')
+    expect(rows[2]!.line).toBe('Found on Home')
+    expect(rows[3]!.line).toBe('Shown on Home, robots.txt')
+    expect(rows.find((r) => r.name === 'Pages open')!.line).toBe('passes')
+    const text = JSON.stringify(rows)
+    expect(text).not.toMatch(/kurta|\/products|no_cost|first_load|robots_blocks/)
+  })
+  it('a page that did not open names the page and its answer', () => {
+    const v = judge({ ...failingInput(), home: { kind: 'answer', status: 404, html: true, body: null }, product: null })
+    expect(checkRows(v.checks)!.find((r) => r.name === 'Pages open')).toEqual({ ok: false, name: 'Pages open', line: 'Home · 404' })
+  })
+  it('the starter’s passing verdict: every row passes', () => {
+    const ok = { kind: 'answer' as const, status: 200, html: true, body: '<meta name="robots" content="noindex">' }
+    const v = judge({ home: { ...ok, body: ok.body + '<a href="/products/a">a</a>' }, product: { path: '/products/a', got: ok }, collection: null,
+      robots: { kind: 'answer', status: 200, html: false, body: 'User-agent: *\nDisallow: /\n' }, foreignScripts: 0,
+      scripts: { page: 'product', found: 1, read: [{ gzBytes: 40 * 1024, body: 'x' }], unread: 0 } })
+    expect(v.passed).toBe(true)
+    expect(checkRows(v.checks)!.every((r) => r.ok)).toBe(true)
+  })
+  it.each([
+    null, {}, { v: 2, items: [] }, { v: 1, items: [{ id: 'other', page: 'home', ok: true }] }, { v: 1, items: [{ id: 'host', page: 'home', ok: true, note: '<b>x</b>' }] },
+    { v: 1, items: [{ id: 'answers', page: 'home', ok: false, status: 'x' }] }, { v: 1, items: [] }, { home: 'SECRETVERDICT' },
+  ])('refuses a verdict it can’t read: %j', (v) => expect(checkRows(v)).toBeNull())
+  it('the host refusal reads as the address', () => {
+    expect(checkRows({ v: 1, items: [{ id: 'host', page: 'home', ok: false }] })).toEqual([{ ok: false, name: 'Preview address', line: 'Not this site’s address' }])
+  })
+})
+
+describe('Versions rows and what is said', () => {
+  it('the shown build wears Preview; unfinished builds say how they ended; a building one is grey', () => {
+    expect(rowChip({ id: 'a', state: 'ready' }, 'a')).toEqual({ tone: 'ok', words: 'Preview' })
+    expect(rowChip({ id: 'b', state: 'ready' }, 'a')).toBeNull()
+    expect(rowChip({ id: 'b', state: 'building' }, 'a')).toEqual({ tone: 'neutral', words: 'Building' })
+    expect(rowChip({ id: 'b', state: 'requested' }, null)).toEqual({ tone: 'neutral', words: 'Building' })
+    expect(rowChip({ id: 'b', state: 'stale' }, null)).toEqual({ tone: 'warn', words: 'Taking too long' })
+    expect(rowChip({ id: 'b', state: 'failed' }, null)).toEqual({ tone: 'danger', words: 'Build failed' })
+    expect(rowChip({ id: 'b', state: 'superseded' }, null)).toBeNull()
+  })
+  it('none and not set up say nothing', () => { expect(saidFor('none')).toBeNull(); expect(saidFor('not_set_up')).toBeNull() })
 })

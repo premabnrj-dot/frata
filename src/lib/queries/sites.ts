@@ -11,7 +11,9 @@ import { deploymentState, type DeploymentCause, type DeploymentState } from '@/d
 // preview_build tool read these. One short read; it closes before any outward call (the gate, GitHub). The columns are
 // the ones a Builder's grant names (drizzle/0205_sites_access.sql), so `sitePreviewWith` is the one SQL both logins run:
 // a Builder through src/lib/queries/builder.ts (frata_builder), everyone else here (withTenant). Lists never select
-// `checks` (a 64 kB jsonb a row); a deployment's state is derived (src/domains/sites/state.ts), never stored.
+// `checks` (a 64 kB jsonb a row): the card reads the shown row's verdict alone, the app's login only (`sitePreview`; a
+// Builder's grant has no `checks`, proof § 90). A deployment's state is derived (src/domains/sites/state.ts), never stored;
+// so is its number (`version`: its place among the site's builds by created_at, row_number, never stored).
 // =============================================================================
 
 /** The deployments a card shows: the newest few (the plan's kept-10). */
@@ -33,6 +35,8 @@ export type SiteDeployment = {
   canceledAt: Date | null
   checksPassed: boolean | null
   checkedAt: Date | null
+  /** The build's number among the site's builds, oldest first (v1, v2, …). */
+  version: number
   state: DeploymentState
 }
 export type SitePreview<S> = { site: S | null; deployments: SiteDeployment[] }
@@ -47,6 +51,8 @@ export async function sitePreviewWith(tx: Tx, tenantId: string, now: Date): Prom
     createdAt: siteDeployments.createdAt, commitSha: siteDeployments.commitSha, pushedAt: siteDeployments.pushedAt, url: siteDeployments.url,
     buildingAt: siteDeployments.buildingAt, readyAt: siteDeployments.readyAt, failedAt: siteDeployments.failedAt, failedCode: siteDeployments.failedCode,
     canceledAt: siteDeployments.canceledAt, checksPassed: siteDeployments.checksPassed, checkedAt: siteDeployments.checkedAt,
+    // Over every row of the site (the window runs before the limit): the numbers stay put as newer builds arrive.
+    version: sql<number>`(row_number() over (order by ${siteDeployments.createdAt}, ${siteDeployments.id}))::int`,
   }).from(siteDeployments)
     .where(and(eq(siteDeployments.tenantId, tenantId), eq(siteDeployments.siteId, site.id)))
     // site_deployments_latest (tenant_id, site_id, created_at desc, id desc): proof § 90 asserts the Index Scan.
@@ -58,13 +64,17 @@ export async function sitePreviewWith(tx: Tx, tenantId: string, now: Date): Prom
 
 /** Studio's card for the store's own people (the app's login): the site, whether its repository is registered yet (a
  *  request answers `not_registered` until then), and the newest deployments. */
-export function sitePreview(tenantId: string, now: Date): Promise<SitePreview<{ id: string; createdAt: Date; registered: boolean }>> {
+export function sitePreview(tenantId: string, now: Date): Promise<SitePreview<{ id: string; createdAt: Date; registered: boolean }> & { checks: unknown }> {
   return withTenant(tenantId, async (tx) => {
     const p = await sitePreviewWith(tx, tenantId, now)
-    if (!p.site) return { site: null, deployments: [] }
+    if (!p.site) return { site: null, deployments: [], checks: null }
     const [r] = await tx.select({ registered: sql<boolean>`${sites.repositoryId} is not null` }).from(sites)
       .where(and(eq(sites.tenantId, tenantId), eq(sites.id, p.site.id)))
-    return { site: { ...p.site, registered: r?.registered ?? false }, deployments: p.deployments }
+    // The shown preview's verdict (the newest ready row), one row by its key; parsed and worded by the card (preview.ts).
+    const shown = p.deployments.find((d) => d.state === 'ready')
+    const [c] = shown && shown.checksPassed !== null ? await tx.select({ checks: siteDeployments.checks }).from(siteDeployments)
+      .where(and(eq(siteDeployments.tenantId, tenantId), eq(siteDeployments.id, shown.id))) : []
+    return { site: { ...p.site, registered: r?.registered ?? false }, deployments: p.deployments, checks: c?.checks ?? null }
   })
 }
 

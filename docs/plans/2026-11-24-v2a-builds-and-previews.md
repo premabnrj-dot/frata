@@ -195,7 +195,7 @@ read 2026-12-01). So:
 "Now" is buildable today on fakes; "accounts" names what the real proof needs.
 | # | Task | When | Model | Reviews |
 |---|---|---|---|---|
-| 1·0 | Spike, cut: items 2, 4, 9, 14; Vercel building a bot-authored commit; one real `deployment_status` from the Fleet App's Recent deliveries; NEW the `/mnt/session/outputs` tarball download (size, time); NEW "Promote to Production" of a protected preview rebuilds with Production env and leaves the alias public. Spikes 8 and 15 move to 1b | accounts: GitHub Team (14), Session App key (2, 4), Fleet App webhook (payload), frrata-sites (build, promote) | Opus | integration-researcher |
+| 1·0 | Spike, cut: items 2, 4, 9, 14; Vercel building a bot-authored commit; one real `deployment_status` from the Fleet App's Recent deliveries; NEW the `/mnt/session/outputs` tarball download (size, time); NEW "Promote to Production" of a protected preview rebuilds with Production env and leaves the alias public; NEW (security MED-1) the bypass echo test, below § 1·9. Spikes 8 and 15 move to 1b | accounts: GitHub Team (14), Session App key (2, 4), Fleet App webhook (payload), frrata-sites (build, promote) | Opus | integration-researcher |
 | 1·1 | Phase 0 migrations `0204_sites` + `0205_sites_access`, `src/domains/sites/state.ts` with its SQL mirror and parity test, proof § 90, `check:tenant` § 7b | now (draft); held from production until 1·0 confirms the payload | Opus | architecture, tenancy-auditor, security, speed, impact |
 | 1·2 | `src/lib/queries/sites.ts` (withTenant; lists never select `checks`) and the Builder read in `src/lib/queries/builder.ts` | now, after 1·1 | Sonnet | tenancy-auditor, speed, impact |
 | 1·3 | By hand, once: `FrrataGit/site-<8>` seeded from `kit/starter` at a pinned SHA before the ruleset closes `main` (Q7); the three Apps installed on it only; ruleset; frrata-sites project (bom1, Ignored Build Step allowing `studio/*` only, a Preview-only Sensitive test key); ids registered (Q2); `docs/setup-studio-hosting.md` § 8 | accounts + 1·1 applied | owner + orchestrator (Sonnet writes § 8) | security (checklist) |
@@ -340,6 +340,17 @@ Each task's reviewers tick its list before the task closes.
 - [x] The bypass header goes only to an exact `<project>-<hash>-<slug>.vercel.app` host of the row (`app_site_url_ok`'s rule), with `redirect: 'manual'`.
 - [x] `app_site_checks` runs as `frata_studio_cron`, after `ready` is committed, never inside the drain's events window.
 - [x] `checks` are rendered as text only; no HTML parser that runs scripts. (The verdict holds our codes, numbers and validated paths only; 1·10 renders it.)
+- [ ] **At 1·0, the echo test (security MED-1, 2026-12-01):** deploy to a frrata-sites preview a page and a route handler that
+  echo every request header and `process.env` (names and values) as text; call each with `x-vercel-protection-bypass`
+  set, and once with `?x-vercel-protection-bypass=`. Pass: neither the header's value nor the secret appears in what the
+  function saw. **The rule:** if the header (or the secret) reaches the function, `FRRATA_SITES_BYPASS_SECRET` is not set
+  and previews are checked another way (per-deployment share links, 1b) unless the owner accepts in writing on these
+  terms: one Vercel project per site, one unique secret per project (the variable is a map, never one shared value), and
+  every secret rotated at go-live. Record the answer here and in `frata-integrations` platform.md.
+- [x] `FRRATA_SITES_BYPASS_SECRET` is a per-project map from the start (2026-12-01, V2a·10b): JSON `{"prj_…": "<secret>"}`
+  read through `secret()` and `parseBypassSecrets` (`src/domains/sites/gate.ts`), which refuses the whole map when a value is
+  shared, short or a key isn't a project id; `app_site_to_check` answers the site's `host_project_id` and the gate sends that
+  project's own secret only (none for it: the row is left unchecked). Rotated at go-live.
 - [ ] **At 1·0:** whether Vercel exposes `VERCEL_AUTOMATION_BYPASS_SECRET` to the deployment's own code (unconfirmed). "Automatically expose System Environment Variables" is **off** on frrata-sites; one project per site. Vercel's docs (read 2026-12-01, `frata-integrations` platform.md) call it a system variable "available at both build and runtime", and the bypass API takes an `isEnvVar` flag: the spike reads a deployment's env with both settings off.
 - As built (2026-12-01; held from production with 0204/0205): `src/domains/sites/gate.ts` (pure: the host rule, the page reads by regular
   expression, the verdict) and `src/lib/sites/gate.ts` (the fetches, the list, the write). **The row is the request's row** (ADR-0006): a
@@ -355,27 +366,56 @@ Each task's reviewers tick its list before the task closes.
   page and `Disallow: /` for every agent. No collection linked from home is noted (`skipped`), not failed. A preview that did not answer
   at all is asked again for 30 minutes after `ready`, then judged; any answer (a 401 from a refused bypass, a redirect) is judged at
   once. The secret is **`FRRATA_SITES_BYPASS_SECRET`** (secret(), Production only, Sensitive; `check:studio` names it in env.ts and
-  gate.ts only); unset, nothing is fetched or written. Tests run on an in-memory fake protected host (`src/lib/sites/__tests__/preview-fake.ts`);
+  gate.ts only), a map of one secret per Vercel project (V2a·10b, above); unset, nothing is fetched or written. Tests run on an in-memory fake protected host (`src/lib/sites/__tests__/preview-fake.ts`);
   no e2e fake server, since the host rule admits only `*.vercel.app` over https.
 
 **1·10 — the card**
-- [ ] "Open preview" opens only a URL `app_site_url_ok` accepts (this project's host); never the automation secret in a browser.
+- [x] "Open preview" opens only the site's own preview origin (`previewLink(url, siteId)` is the gate's `previewOrigin`:
+  `site-<8>-…-<slug>.vercel.app`, one slug, `src/domains/sites/team.ts`); never the automation secret in a browser.
 
 **Go-live (the hand step)**
 - [ ] The promote rebuilds with the **Production** environment: the checks ran on a different build, so the promoted build is fetched and checked again before the alias is shared.
 - [ ] The bypass secret stays Production-only and Sensitive in `frata` (S1).
 - [ ] 0204 and 0205 are applied in one release step, after both placeholders are replaced.
-### 1·10 as built (2026-12-01)
-- **The card** is the workbench mockup's preview bar (status chip, "Preview · <time>" tag, "Open preview in a new tab"), a
-  stop card for a build that failed, went quiet or was cancelled (with Try again, never for a Builder), the Versions rows
-  and one Checks row ("Passed" or "To fix"; the verdict's lines are never read). The newest ready preview stays shown while
-  a newer build runs or fails. Derived on the server (`src/domains/sites/preview.ts`, `studioSite` in `with-studio.ts`),
-  read through `sitePreview` or, for a Builder, `builderSitePreview`; the browser gets state, words, a time label and one
-  link. The card rides the chat's own poll (`/partner/studio/rows` also answers `site`), while a turn runs or a build is
-  queued or building; no new route or channel.
-- **The link** opens only `https://<host>-frrata-sites.vercel.app` (`PREVIEW_TEAM_SLUG`, **CONFIRM AT 1·0**), no port, no
-  sign-in, no path; anything else draws no link. `target="_blank" rel="noopener noreferrer"`.
+### 1·10 as built (2026-12-01; V2a·10b, the same day, after the parity, design, words and security reviews)
+- **The bar draws what the mockup's `.cbar` draws:** the "Preview · v7" tag, the open icon, and a grey "Building" chip (no
+  time) while a build is queued or running. Nothing else: a build that failed, went quiet or was cancelled is the chat's
+  stop card above the frame ("We couldn’t build the preview." / "The build hasn’t finished." / "The build stopped before it
+  finished.", "Your last preview is still up." only when one is, and "Build again", never for a Builder). At 390 the bar is
+  one row that scrolls sideways, as drawn. The newest ready preview stays shown while a newer build runs or fails.
+- **Version numbers are derived, never stored:** a build's number is its place among the site's builds by `created_at`
+  (`row_number()` in `sitePreviewWith`, over every row before the limit); the tag and its Versions row read the same
+  number. Versions rows read "v7 · <time>" with "Preview" on the shown one, "Building", "Build failed", "Taking too long"
+  or "Build cancelled" on the others.
+- **Checks render the gate's verdict as one row per check** ("Checks on v7", "N to fix"; the Checks tab's count and the
+  rail's note through `inspector.toFix`): pages open, links, phone speed (the first-load kB), scripts from this site only,
+  no cost fields, no store keys, hidden from search. Failures first.
+- **What of the verdict reaches the browser (recorded per the security review's 1·10 line):** the server reads the shown
+  row's `checks` (the app's login only), parses it against a closed schema (`checkRows`, `src/domains/sites/preview.ts`:
+  `v: 1`, our check ids and pages, booleans, an HTTP status, kB and counts in range; anything else and no rows are drawn),
+  and sends rows of OUR words and those numbers. Never a code, the verdict's `path` (a product handle is the site's text)
+  or any byte of the site. A Builder's grant has no `checks` (proof § 90): a Builder's Checks says only "Passed" or "To fix".
+  e2e `site-preview` asserts the poll's answer and the page carry no code, path or seeded handle.
+- **Status changes are said:** queued or building ("Building the preview"), ready ("Preview ready"), failed, stale or
+  cancelled (the stop card's title) through the shell's one polite region (`notice`), never on the first paint.
+- Derived on the server (`src/domains/sites/preview.ts`, `studioSite` in `with-studio.ts`), read through `sitePreview`
+  or, for a Builder, `builderSitePreview`. The card rides the chat's own poll (`/partner/studio/rows` also answers `site`),
+  while a turn runs or a build is queued or building; no new route or channel. The client imports `preview.ts`'s types
+  only (the check lists must never reach a browser chunk).
+- **The link** is the site's own preview origin (`previewLink(url, siteId)` = the gate's `previewOrigin`; the slug is
+  `SITES_TEAM_SLUG` in `src/domains/sites/team.ts`, the one constant, pinned to `app_sites_team_slug()`, read by the e2e
+  flows; **CONFIRM AT 1·0**), no port, no sign-in, no path; anything else draws no link. `target="_blank" rel="noopener noreferrer"`.
 - Words are in `src/domains/studio/preview-words.ts` (its own file: a page's first load takes a module's unused object).
+
+### Deviations from the workbench mockup in 1·10 (owner seen: no)
+| Drawn in the mockup (2026-11-22, screen 1) | What 1·10 does | Reason |
+|---|---|---|
+| Versions: "Restore v6" on older versions; the Compare segment (v7 / v8 / Side by side) | **Not built** | Phase 2: `app_site_preview_set` (choosing the shown version) is not approved yet; nothing to restore to or compare with |
+| Code tab: files, "Changes in v8", the command, "Hand branch to the agent" | **Empty** (the approved state 8) | No phase builds it yet: reading the repository for a person is not scheduled; it needs its own phase |
+| The preview framed in the canvas, with Page, State and Width selectors | **"Open preview in a new tab"** beside the Store preview frame; no selectors | v3a-runtime's owner-approved row (`docs/plans/2026-11-22-v3a-runtime.md`), Q5 (framing and share links move to 1b) and the bypass rule (the secret never reaches a browser, so a protected preview can't be framed) |
+| No state for a build that failed, went quiet or was cancelled | **The chat's stop card** above the frame: what happened, "Your last preview is still up." when one is, "Build again" (never a Builder) | the mockup draws no such state; the stop card is the approved pattern for a request that did not finish |
+| Versions rows "v7 · Warmer hero"; check rows with a file and line ("components/hero.tsx:14") and "Fix with the agent" | **"v7 · <time>"**; check rows with our words and numbers, no file:line, no Fix button | no source yet: a build carries no description, and the gate's verdict holds no file or line |
+| — | A grey "Not set up yet" chip in the bar while the store's site has no repository; **a Builder never sees it** (their read can't know it) | a state the mockup doesn't draw; for a Builder intended (the card stays blank) |
 
 ### Accounts and ids (ids only; nothing secret)
 - **Frrata session** App: App ID 5899215, Client ID `Iv23liveTAm2Or8gyF2E`, installation 185265239. Its private key is
@@ -400,7 +440,7 @@ Q9 the test site blocks search engines (`app/robots.ts` disallow all, `noindex`)
 | A `live` row in `site_selections` for what is live | **No live row** is written; phase 3 owns it. The promoted deployment id, date and key's end date go in `docs/setup-studio-hosting.md` § 9 | one hand-promoted pilot; no code path serves it |
 | 1·4 a `preview` key kind minted by Admin | **Cut:** a test key from Settings › Website, Preview env only, rotated by day 30 | no code; the kind comes with the fleet |
 | `app_site_register` reached through an Admin action | **SQL editor, once**, with the staff id, audited (the `app_admin_credit_lot` precedent) | no new Admin screen for one site; the action comes with V2a·10 |
-| Security rule 7: frata holds the session App key and the Fleet App webhook secret only | frata also holds frrata-sites' **Protection Bypass for Automation** secret (Sensitive, server only, `secret()`) | the gate (1·9) fetches protected previews; it opens that project's deployments only |
+| Security rule 7: frata holds the session App key and the Fleet App webhook secret only | frata also holds frrata-sites' **Protection Bypass for Automation** secrets, one per site's project (a JSON map, never one shared value; Sensitive, server only, `secret()`), set only if spike 1·0's echo test passes, rotated at go-live | the gate (1·9) fetches protected previews; each project's secret opens that project's deployments only |
 
 ## Phase 1b · The fleet, when a second and third site are near (V2a·3–5, narrowed)
 `frrata-fleet`, a small project in `frrata-sites`, its own repository outside `FrrataGit` (S8): the only holder of a

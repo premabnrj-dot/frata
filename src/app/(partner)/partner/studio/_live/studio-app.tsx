@@ -50,6 +50,8 @@ export function StudioApp({ site: firstSite, store, storeId, chat: first, credit
   const toast = useToast()
   const [chat, setChat] = useState<Chat>(first)
   const [site, setSite] = useState<SiteView>(firstSite)
+  // What the shell says when the build moves (queued, building, ready, failed): never on the first paint.
+  const [notice, setNotice] = useState('')
   const [cards, setCards] = useState<Map<string, ChatCard>>(() => new Map(first.cards.map((c) => [c.id, c])))
   const [text, setText] = useState('')
   const [refused, setRefused] = useState<string | null>(null)
@@ -75,6 +77,7 @@ export function StudioApp({ site: firstSite, store, storeId, chat: first, credit
     const { site: built, ...next } = (await r.json()) as Chat & { site?: SiteView }
     if (built) setSite(built)
     const moved = built?.card.state !== undefined && built.card.state !== site.card.state
+    if (moved && built.card.said) setNotice(built.card.said)
     if (next.sessionId !== chat.sessionId) { setChat(next); setCards(new Map(next.cards.map((c) => [c.id, c]))); return true }
     setChat((c) => ({ ...next, lines: merge(c.lines, next.lines) }))
     setCards((m) => { const n = new Map(m); for (const c of next.cards) n.set(c.id, c); return n })
@@ -187,8 +190,9 @@ export function StudioApp({ site: firstSite, store, storeId, chat: first, credit
       preview: () => (
         <>
           <div>
-            <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-border bg-card px-2 py-1.5">
-              <Tag>{W.previewTitle}</Tag><Badge tone="neutral">{W.previewTag}</Badge>
+            {/* One row that scrolls sideways when it can't fit (the mockup's `.cbar`, at 390 too). */}
+            <div className="flex min-w-0 items-center gap-2 overflow-x-auto border-b border-border bg-card px-2 py-1.5">
+              <Tag className="shrink-0">{W.previewTitle}</Tag><Badge tone="neutral" className="shrink-0 whitespace-nowrap">{W.previewTag}</Badge>
               <SitePart part="bar" card={card} />
             </div>
             <SitePart part="stop" card={card} busy={pending} canTry={!readOnly && !working} onTry={() => send(PREVIEW_AGAIN)} />
@@ -205,9 +209,11 @@ export function StudioApp({ site: firstSite, store, storeId, chat: first, credit
       inspector: {
         design: () => design,
         code: () => empty.code,
-        checks: () => (card.shown && card.shown.checksPassed !== null ? <SitePart part="checks" passed={card.shown.checksPassed} /> : empty.checks),
+        checks: () => (card.shown && card.shown.checksPassed !== null ? <SitePart part="checks" card={card} /> : empty.checks),
         versions: () => (site.rows.length ? <SitePart part="versions" rows={site.rows} /> : empty.versions),
+        toFix: card.toFix,
       },
+      notice,
     }} />
   )
 }

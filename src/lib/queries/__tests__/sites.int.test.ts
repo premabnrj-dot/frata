@@ -61,19 +61,25 @@ describe.skipIf(!host || !admin)('the store’s site on a real database', () => 
     expect(p.deployments.map((d) => d.state)).toEqual(['requested', 'superseded', 'ready'])
     expect(p.deployments[2]).toMatchObject({ url: 'https://site-one-confirm-at-1-0.vercel.app', checksPassed: true, commitSha: 'a'.repeat(40) })
     for (const d of p.deployments) expect(d).not.toHaveProperty('checks')
+    // Numbers are derived (oldest first), and only the shown (newest ready) row's verdict is read, apart from the list.
+    expect(p.deployments.map((d) => d.version)).toEqual([3, 2, 1])
+    expect(p.checks).toEqual({ home: 'ok' })
   })
 
   it('another store sees only its own; a store with no site sees none', async () => {
     const b = await sites.sitePreview(B, now)
     expect(b.site).toEqual({ id: SB, createdAt: expect.any(Date), registered: false })
     expect(b.deployments.map((d) => d.branch)).toEqual(['studio/two'])
-    expect(await sites.sitePreview(C, now)).toEqual({ site: null, deployments: [] })
+    expect(b.checks).toBeNull()
+    expect(await sites.sitePreview(C, now)).toEqual({ site: null, deployments: [], checks: null })
   })
 
   it('a Builder reads the same through its own grant, its store only', async () => {
     const p = await builder.builderSitePreview(actorLib.builderActor(A), now)
     expect(p.site).toEqual({ id: SA, createdAt: expect.any(Date) })
     expect(p.deployments.map((d) => d.state)).toEqual(['requested', 'superseded', 'ready'])
+    expect(p.deployments.map((d) => d.version)).toEqual([3, 2, 1]) // the window reads only granted columns
+    expect(p).not.toHaveProperty('checks')
     const c = await builder.builderSitePreview(actorLib.builderActor(C), now)
     expect(c).toEqual({ site: null, deployments: [] })
   })

@@ -35,12 +35,12 @@ export function WorkLines({ lines }: { lines: readonly { words: string; done: bo
 }
 
 /** A limit reached (warn, state 4) or a request that could not finish (bad, state 5). */
-export function StopCard({ tone, title, line, action }: { tone: 'warn' | 'bad'; title: string; line: string; action?: React.ReactNode }) {
+export function StopCard({ tone, title, line, action }: { tone: 'warn' | 'bad'; title: string; line?: string; action?: React.ReactNode }) {
   return (
-    // Said through the feed's polite region with the rest of the chat (never an alert: § Feedback).
+    // In the chat, said through the feed's polite region; on the preview card, through the shell's (never an alert: § Feedback).
     <div className={cn('grid gap-2 rounded-lg border bg-card px-3 py-2.5', tone === 'warn' ? 'border-warn-mark' : 'border-danger-mark')}>
       <b className="font-semibold">{title}</b>
-      <span className="text-muted-foreground">{line}</span>
+      {line ? <span className="text-muted-foreground">{line}</span> : null}
       {action ? <div className="flex gap-1.5">{action}</div> : null}
     </div>
   )

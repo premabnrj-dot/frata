@@ -11,16 +11,33 @@
 //   - The verdict is codes, numbers and our own validated paths only: never a byte of the site's text, so a card renders
 //     it as text with nothing of the site's to run (the 1·9 constraint).
 // Pages are read with regular expressions over text, never an HTML parser that could run a script.
+// The team slug and the preview-host rule are ./team.ts's (one constant, LOW-3).
 // =============================================================================
 
 /** The version written beside each verdict (`site_deployments.checks_version`): a new check is a new version. */
 export const CHECKS_VERSION = 1
-/** frrata-sites' team slug: the same constant as app_sites_team_slug() in drizzle/0205 (pinned by gate.test.ts).
- *  CONFIRM AT 1·0: the owner sends the slug; both change together. */
-export const SITES_TEAM_SLUG = 'confirm-at-1-0'
 /** Vercel's Protection Bypass for Automation header (read in Vercel's docs, 2026-12-01:
  *  vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection/protection-bypass-automation). */
 export const BYPASS_HEADER = 'x-vercel-protection-bypass'
+/** FRRATA_SITES_BYPASS_SECRET is a map, never one shared value (security MED-1, 2026-12-01): JSON `{"prj_…": "<secret>"}`,
+ *  one Vercel project per site and one unique secret per project, so one site's code that read its own secret opens no
+ *  other site's previews. Anything else (not JSON, a key that isn't a project id, a value under 16 characters or one used
+ *  by two projects) reads as no secrets at all: nothing is checked, nothing is sent. Rotated at go-live (plan § 1·0). */
+export function parseBypassSecrets(raw: string | null | undefined): ReadonlyMap<string, string> {
+  const none = new Map<string, string>()
+  if (!raw) return none
+  let o: unknown
+  try { o = JSON.parse(raw) } catch { return none }
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return none
+  const out = new Map<string, string>()
+  const seen = new Set<string>()
+  for (const [k, v] of Object.entries(o)) {
+    if (!/^prj_[A-Za-z0-9]{1,64}$/.test(k) || typeof v !== 'string' || !/^[\x21-\x7e]{16,256}$/.test(v) || seen.has(v)) return none
+    seen.add(v)
+    out.set(k, v)
+  }
+  return out
+}
 /** The plan's limits: 5 s a request, 20 s a preview, 1 MB a body; at most 30 scripts read; 120 kB gzipped first load. */
 export const GATE_LIMITS = { fetchMs: 5_000, totalMs: 20_000, bodyBytes: 1_048_576, scripts: 30, firstLoadKb: 120 } as const
 /** A preview that did not answer at all is asked again for this long after it was ready, then judged as it is. */
@@ -30,22 +47,6 @@ export const PILOT_NOINDEX = true
 /** The merchant-cost field names (ADR-0003): the same list as scripts/cost-sentinels.mjs (pinned by gate.test.ts). */
 export const COST_FIELDS = ['cogs', 'forwardShipping', 'rtoShipping', 'courierCodFee', 'shipCostDelivery', 'shipCostReturn', 'shipCostCod',
   'gatewayBps', 'platformFee', 'adCost', 'codFee', 'unitCost', 'unit_cost', 'budgetLeft', 'useCount'] as const
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
-
-/** The origin the gate may read (and send the bypass to): the row's URL when it is exactly this site's project on this
- *  team's `*.vercel.app`, https, host only; else null. */
-export function previewOrigin(url: string | null, siteId: string, slug: string = SITES_TEAM_SLUG): string | null {
-  if (!url || !UUID.test(siteId) || !/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(slug)) return null
-  const m = /^https:\/\/([a-z0-9-]+)\.vercel\.app$/.exec(url)
-  if (!m) return null
-  const label = m[1]!
-  const project = `site-${siteId.slice(0, 8)}-`
-  // One DNS label (≤ 63), the project first, the team's slug last, something between (the deployment's hash or branch).
-  if (label.length > 63 || !label.startsWith(project) || !label.endsWith(`-${slug}`)) return null
-  if (label.length <= project.length + slug.length + 1) return null
-  return `https://${label}.vercel.app`
-}
 
 /** True when `url` is exactly on `origin` (the only place the bypass header may go). */
 export function onOrigin(url: string, origin: string): boolean {

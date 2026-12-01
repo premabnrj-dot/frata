@@ -1,20 +1,54 @@
 // =============================================================================
-// FILE: src/domains/studio/preview-words.ts — THE PREVIEW CARD'S WORDS (V2a 1·10). Its own file so no page's first load takes
-// them with words.ts (a module's unused object still ships in the chunk that holds it). Pure.
+// FILE: src/domains/studio/preview-words.ts — THE PREVIEW CARD'S WORDS (V2a 1·10; words and design review 2026-12-01). Its own
+// file so no page's first load takes them with words.ts (a module's unused object still ships in the chunk that holds it).
+// The check rows' words (CHECK_WORDS) are used on the server only (src/domains/sites/preview.ts): the browser gets the
+// sentences, never a code. Pure.
 // =============================================================================
 
-/** The preview card's words (V2a 1·10; workbench mockup screen 1 `.cbar` and Versions): a chip is a status, never a
- *  sentence. A build that did not finish says so with its action, as a limit does (the chat's StopCard). */
+/** The preview card's words (workbench mockup screen 1 `.cbar`, Checks and Versions): a chip is a status, never a
+ *  sentence. A build that did not finish says what happened and the next step on the chat's StopCard. */
 export const PREVIEW_WORDS = {
   tag: 'Preview',
   open: 'Open preview in a new tab',
-  chip: { queued: 'Queued', building: 'Building · about 1–2 min', failed: 'Build failed', stale: 'No answer', canceled: 'Build cancelled', not_set_up: 'Not set up yet' },
-  checks: { passed: 'Passed', fix: 'To fix' },
-  checksRow: 'Checks on the preview',
+  /** The bar's one chip while a build is queued or running (grey, no time: the mockup's). */
+  building: 'Building',
+  notSetUp: 'Not set up yet',
+  /** Versions rows for builds that did not finish (the bar draws none: the stop card says it). */
+  row: { failed: 'Build failed', stale: 'Taking too long', canceled: 'Build cancelled' },
+  checksOn: 'Checks on',
+  passed: 'Passed',
+  toFix: 'to fix',
+  fix: 'To fix',
   stop: {
-    failed: { title: 'The preview didn’t build', action: 'Try again' },
-    stale: { title: 'The preview is taking too long', action: 'Try again' },
-    canceled: { title: 'The build was cancelled', action: 'Try again' },
-    kept: 'The last preview is kept.',
+    failed: 'We couldn’t build the preview.',
+    stale: 'The build hasn’t finished.',
+    canceled: 'The build stopped before it finished.',
+    action: 'Build again',
+    kept: 'Your last preview is still up.',
   },
+  /** Said through the shell's polite region when the build moves (design review finding 1). */
+  said: { building: 'Building the preview', ready: 'Preview ready' },
+} as const
+
+/** One check row's name and its line (the gate's codes, src/domains/sites/gate.ts, in words). */
+export const CHECK_WORDS = {
+  host: 'Preview address',
+  answers: 'Pages open',
+  linked: 'Links to a product and a collection',
+  own_scripts: 'Scripts from this site only',
+  first_load: 'Phone speed',
+  no_cost: 'No cost fields',
+  no_key: 'No store keys',
+  hidden: 'Hidden from search',
+  passes: 'passes',
+  page: { home: 'Home', product: 'Product', collection: 'Collection', robots: 'robots.txt', scripts: 'Scripts' },
+  notOurs: 'Not this site’s address',
+  noAnswer: 'no answer',
+  noLink: 'No product link on Home',
+  elsewhere: 'from elsewhere',
+  firstLoad: 'kB first load',
+  over: 'over',
+  unread: 'scripts didn’t load',
+  foundOn: 'Found on',
+  notHidden: 'Shown on',
 } as const

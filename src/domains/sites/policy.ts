@@ -18,8 +18,14 @@
 //     with `..`, a leading `/`, a backslash, NUL or a control character, an empty segment or `.git` anywhere is
 //     `archive_path`. Directories the agent's tools make (node_modules, .next, .git, .vercel, .turbo) are dropped unread.
 //   - Every pushed entry is a plain file, mode 100644 (the GitHub client writes no other mode).
+//   - An instruction file (./instructions.ts: CLAUDE.md, AGENTS.md, anything under `.claude/`, at any depth) is never
+//     allowed, even under an allowed folder: changing or adding one is `path_policy` (security LOW-2, 2026-12-01), so a
+//     steered agent cannot plant instructions for later sessions. The allowed folders match case-sensitively (`App/` is
+//     not `app/`); the kinds of file without case.
 // Pure: SHAs are git blob SHAs computed by the caller; no I/O, no clock.
 // =============================================================================
+
+import { isInstructionPath } from './instructions'
 
 /** The site's own code and assets: the only places a push may change. */
 export const ALLOWED_DIRS = ['app/', 'components/', 'lib/', 'public/', 'styles/'] as const
@@ -52,10 +58,10 @@ export function cleanPath(raw: string): string | null {
   return p
 }
 
-/** A path a push may change (compared without case). */
+/** A path a push may change: under an allowed folder (exact case), an allowed kind (without case), never an instruction file. */
 export function allowedPath(path: string): boolean {
-  const p = path.toLowerCase()
-  return ALLOWED_DIRS.some((d) => p.startsWith(d)) && ALLOWED_EXT.some((e) => p.endsWith(e)) && cleanPath(path) !== null
+  const lower = path.toLowerCase()
+  return ALLOWED_DIRS.some((d) => path.startsWith(d)) && ALLOWED_EXT.some((e) => lower.endsWith(e)) && !isInstructionPath(path) && cleanPath(path) !== null
 }
 
 const dropped = (raw: string) => {

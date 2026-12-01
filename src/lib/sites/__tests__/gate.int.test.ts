@@ -3,7 +3,7 @@
 // Migrated by scripts/verify/tenancy.sh; skipped unless INT_DB_HOST is set.
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { SITES_TEAM_SLUG } from '@/domains/sites/gate'
+import { SITES_TEAM_SLUG } from '@/domains/sites/team'
 import { FAKE_SECRET, fakePreview, starterPages } from './preview-fake'
 
 const host = process.env.INT_DB_HOST
@@ -23,7 +23,7 @@ describe.skipIf(!host)('the gate: listed, read, written once', () => {
     return id
   }
   const verdict = async (id: string) => (await su`select checks_passed, checks, checks_version, checked_at is not null as checked from site_deployments where id = ${id}`)[0]
-  const deps = (pages = starterPages()) => ({ ...fakePreview(origin, pages), secret: FAKE_SECRET })
+  const deps = (pages = starterPages()) => ({ ...fakePreview(origin, pages), secrets: new Map([['prj_v2a9a' + repo, FAKE_SECRET], ['prj_v2a9b' + repo, 'bypass-test-secret-other']]) })
 
   beforeAll(async () => {
     Object.assign(process.env, {
@@ -65,8 +65,9 @@ describe.skipIf(!host)('the gate: listed, read, written once', () => {
     expect(await gate.checkReadyPreviews({ tenantId: tenant, limit: 5, deadline: Date.now() + 60_000 }, d)).toBe(1)
     expect(await verdict(mine)).toMatchObject({ checks_passed: false, checked: true })
     expect(await verdict(theirs)).toMatchObject({ checked: false })
-    // the drain's list (no store) reaches it; its host is not the fake's, so it reads as unreachable and waits
-    expect(await gate.checkReadyPreviews({ limit: 5, deadline: Date.now() + 60_000 }, d)).toBe(0)
+    // the drain's list (no store) reaches it; its host is not the fake's, so it reads as unreachable and waits. (The count
+    // is not asserted: the drain lists every store's rows, and other int files running beside this one write their own.)
+    await gate.checkReadyPreviews({ limit: 20, deadline: Date.now() + 60_000 }, d)
     expect(await verdict(theirs)).toMatchObject({ checked: false })
   })
 
@@ -83,7 +84,7 @@ describe.skipIf(!host)('the gate: listed, read, written once', () => {
   it('no secret: nothing read or written', async () => {
     const dep = await ready(site, tenant, origin)
     const d = deps()
-    expect(await gate.checkReadyPreviews({ tenantId: tenant, limit: 1, deadline: Date.now() + 60_000 }, { ...d, secret: '' })).toBe(0)
+    expect(await gate.checkReadyPreviews({ tenantId: tenant, limit: 1, deadline: Date.now() + 60_000 }, { ...d, secrets: new Map() })).toBe(0)
     expect(d.calls).toEqual([])
     expect(await verdict(dep)).toMatchObject({ checked: false })
     await su`update site_deployments set checked_at = now(), checks_passed = false, checks = '{}', checks_version = 1 where id = ${dep}`

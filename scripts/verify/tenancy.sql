@@ -8774,9 +8774,10 @@ do $$ declare a constant uuid := 'c9000000-0000-0000-0000-000000000001'; d const
   if (select x.code from app_site_deployment_seen(current_setting('proof.e90_10')::uuid) x) <> 'no_deployment' then raise exception 'FAIL: 90 a delivery before its push'; end if;
   -- B's event is not A's to read
   if (select x.code from app_site_deployment_seen('c9000000-0000-0000-0000-0000000000c4') x) <> 'not_found' then raise exception 'FAIL: 90 A read B''s delivery'; end if;
-  -- the gate's work list (1·9): the ready row with no verdict, ids and its kept URL; the store's own with a store set,
+  -- the gate's work list (1·9): the ready row with no verdict, ids, its project (the one bypass secret it may get) and its
+  -- kept URL; the store's own with a store set,
   -- every store's with none, another store's never; at most 20
-  if not exists (select 1 from app_site_to_check(5) x where x.deployment_id = d and x.tenant_id = a and x.url = 'https://site-c9000000-git-studio-proof90-team.vercel.app')
+  if not exists (select 1 from app_site_to_check(5) x where x.deployment_id = d and x.tenant_id = a and x.project_id = 'prj_proof90a' and x.url = 'https://site-c9000000-git-studio-proof90-team.vercel.app')
     then raise exception 'FAIL: 90 the gate''s list misses the ready row'; end if;
   if exists (select 1 from app_site_to_check(5) x where x.deployment_id <> d or x.tenant_id <> a) then raise exception 'FAIL: 90 the gate''s list holds a row not ready or another store''s'; end if;
   if exists (select 1 from app_site_to_check(0)) or exists (select 1 from app_site_to_check(null)) then raise exception 'FAIL: 90 the gate''s list ignores its limit'; end if;

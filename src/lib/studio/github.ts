@@ -19,8 +19,10 @@ import { GITHUB_API_BASE, GITHUB_SESSION_APP_PRIVATE_KEY } from '@/lib/env'
 //   FrrataGit, and exactly the permission asked (plus `metadata: read`, which every token carries); otherwise the token
 //   is revoked and refused. The calls then address the repository GitHub named for that id.
 // - GitHub ends a token after one hour; Frrata revokes it as soon as the work is done, in `finally`. A write token never
-//   leaves this file (withRepoWrite). The mount's read token is handed out (to Managed Agents); its holder revokes it at
-//   each rotation and at the session's end (revokeToken, revokeTokenValue: pentest L-4).
+//   leaves this file (withRepoWrite). The mount's read token is handed out (to Managed Agents) and Frrata does NOT keep
+//   its value (src/lib/studio/mount.ts, DECIDED V2a·6): a token that was handed on is never revoked at a rotation or at the
+//   session's end; it ends by itself within its hour. Only a token that was NOT handed on (a refused mount, a failed
+//   update) is revoked at once (revokeToken). Proposed for the owner in docs/decisions/accepted-findings.md.
 // - The Git Data calls a push needs (1·7, in this order): a branch's head, a commit's tree, blobs, a tree on a base tree
 //   (every entry mode 100644), a commit with one parent and a fixed author, committer and date (a retry makes the same
 //   SHA); then, only after `app_site_push_result` answers `pushed`, moveRef: a `studio/*` branch, never forced, never
@@ -164,12 +166,13 @@ async function revokeValue(value: string): Promise<void> {
   await call('DELETE', '/installation/token', value).catch(() => null)
 }
 
-/** The read token for a session's mount (1·6): handed to Managed Agents, rotated each turn (revoke the old one). */
+/** The read token for a session's mount (1·6): handed to Managed Agents, a new one each turn; the one it replaces is not
+ *  kept, so it is not revoked (mount.ts): it ends within its hour. */
 export const mintReadToken = (repositoryId: number) => mint(repositoryId, 'read')
-/** Ends a token now (the mount's rotation). Already gone is fine; never throws. */
+/** Ends a token now: one minted for a mount that was then not handed on (mount.ts). Already gone is fine; never throws. */
 export const revokeToken = (t: RepoToken) => revokeValue(t.reveal())
-/** Ends a token known only by its value (the session's end, pentest L-4, when the holder kept the value). Anything not
- *  shaped like an installation token is never sent. */
+/** Ends a token known only by its value. No caller today: Frrata keeps no mount token's value (mount.ts), so nothing is
+ *  revoked at a session's end. Anything not shaped like an installation token is never sent. */
 export const revokeTokenValue = async (value: string) => { if (TOKEN.test(value)) await revokeValue(value) }
 
 const seg = (s: string) => s.split('/').map(encodeURIComponent).join('/')

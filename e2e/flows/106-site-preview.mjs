@@ -3,17 +3,20 @@
 // re-cut; workbench mockup docs/mockups/2026-11-22-studio-workbench.html screen 1: the preview bar's tag and "Open preview in
 // a new tab", the Versions rows, the Checks row). Seeded rows only: no GitHub, no Vercel, no build runs.
 // Runs on the second `next start` (STUDIO_OPEN=partners, the database's studio_partners switch on) as the partner owner of a
-// test store, and as a partner's Builder (read-only: the same card, no Try again, read as frata_builder).
-// States, each drawn from the site's rows: no site (no card), not set up, queued, building (then ready while the page is
-// open: the card's poll), ready with its link (this project's host only, a new tab, no opener), a foreign host (no link),
-// failed / no answer / cancelled with Try again and the last preview kept, checks passed and to fix (Checks and Versions).
-// Guards: the poll's answer and the page never carry the gate's verdict (`checks`); another store's rows never show; a
-// Builder has no Try again; axe at 1280 and 390; no sideways scroll at 390. Screenshots e2e/.out/site-preview-*.png.
+// test store, and as a partner's Builder (read-only: the same card, no Build again, read as frata_builder).
+// States, each drawn from the site's rows: no site (no card), not set up, queued and building (the grey "Building" chip),
+// then ready while the page is open (the card's poll; "Preview ready" said), ready with its number and link (this site's
+// own preview origin only, a new tab, no opener), another site's host (no link), failed / taking too long / cancelled
+// with Build again and the last preview kept, checks passed and to fix (Checks rows with their count, Versions by number).
+// Guards: the poll's answer and the page carry the verdict only as our words (never a code, a path or the site's text);
+// another store's rows never show; a Builder has no Build again; axe at 1280 and 390; at 390 the bar is one row and the
+// page never scrolls sideways. Uses the seeded `sites` team (0205): a second one would break 99-studio-pentest on one stack.
+// Screenshots e2e/.out/site-preview-*.png.
 // =============================================================================
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
-import { PORTS, USERS, partnerOn, signedIn, until } from '../lib.mjs'
+import { PORTS, SITES_TEAM_SLUG, USERS, partnerOn, signedIn, until } from '../lib.mjs'
 
 const KESAR = 'd7342b03-4f9e-45db-b5e0-3760967cb3c7'
 const APP = `http://localhost:${PORTS.appPartners}`
@@ -24,8 +27,12 @@ const audit = async (p) => {
   return p.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations
     .filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(' | ')}`))
 }
-const LINK = 'https://site-1a2b3c4d-git-studio-x-frrata-sites.vercel.app'
-const VERDICT = 'SECRETVERDICT'
+const linkOf = (site) => `https://site-${site.slice(0, 8)}-git-studio-x-${SITES_TEAM_SLUG}.vercel.app`
+const VERDICT = 'secretverdict' // a product handle (the site's text): read past by the card, never sent
+const verdict = (speedOk) => ({ v: 1, items: [
+  { id: 'answers', page: 'home', ok: true, status: 200 }, { id: 'answers', page: 'product', ok: true, status: 200, path: `/products/${VERDICT}` },
+  { id: 'first_load', page: 'product', ok: speedOk, kb: speedOk ? 42 : 130 }, { id: 'own_scripts', page: 'scripts', ok: true },
+  { id: 'no_cost', page: 'home', ok: true }, { id: 'no_key', page: 'home', ok: true }] })
 const ago = (min) => new Date(Date.now() - min * 60_000)
 
 export default {
@@ -62,7 +69,8 @@ export default {
     await db`insert into platform_switches (key, until, set_by, reason) values ('studio_partners', null, 'e2e@frrata.test', 'e2e site preview') on conflict (key) do nothing`
 
     // The site and its builds, seeded as the database owner (no app role writes them).
-    const [team] = await db`insert into host_teams (slug, external_id, role) values (${'e2e-sites-' + Date.now().toString(36)}, ${'team_e2e' + Date.now().toString(36)}, 'sites') returning id`
+    // The seeded frrata-sites team (0205), never a second `sites` row: 99-studio-pentest reads the one (security review, 2026-12-01).
+    const [team] = await db`select id from host_teams where role = 'sites'`
     const addSite = async (tenant, registered) => (await db`insert into sites (tenant_id, host_team_id, created_by, repository_id, host_project_id)
       values (${tenant}, ${team.id}, gen_random_uuid(), ${registered ? Math.floor(Math.random() * 1e9) + 1 : null}, ${registered ? 'prj_e2e' + Math.random().toString(36).slice(2, 10) : null}) returning id`)[0].id
     let SITE = null
@@ -73,7 +81,7 @@ export default {
           checks_passed, checks, checks_version, checked_at)
         values (${tenant}, ${site}, 'agent', 'studio/e2e', ${ago(min)}, ${sha}, ${sha ? ago(min) : null}, ${o.building || o.ready || o.failed ? ago(min - 1) : null}, ${readyAt},
           ${o.failed ? ago(min - 2) : null}, ${o.failed ? 'build_failed' : null}, ${o.canceled ? ago(min - 2) : null}, ${o.url ?? null},
-          ${o.checks === undefined ? null : o.checks}, ${o.checks === undefined ? null : db.json({ home: VERDICT })}, ${o.checks === undefined ? null : 1}, ${o.checks === undefined ? null : ago(min - 3)})`
+          ${o.checks === undefined ? null : o.checks}, ${o.checks === undefined ? null : db.json(verdict(o.checks))}, ${o.checks === undefined ? null : 1}, ${o.checks === undefined ? null : ago(min - 3)})`
     }
     const rows = async (list) => { await db`delete from site_deployments where site_id = ${SITE}`; for (const [min, o] of list) await dep(SITE, S, min, o) }
 
@@ -99,6 +107,7 @@ export default {
       })
 
       SITE = await addSite(S, false)
+      const LINK = linkOf(SITE)
       await t.step('a site with no repository yet: Not set up yet', async () => {
         await reload(p)
         await card(p).getByText('Not set up yet').waitFor()
@@ -115,83 +124,103 @@ export default {
       await t.step('queued, then building', async () => {
         await rows([[1, { pushed: false }]])
         await reload(p)
-        await card(p).getByText('Queued').waitFor()
+        await card(p).getByText('Building', { exact: true }).waitFor()
+        assert.equal(await card(p).getByText(/min|Queued/).count(), 0, 'a time estimate or a second chip in the bar')
         await p.screenshot({ path: 'e2e/.out/site-preview-2-queued.png' })
         await rows([[3, { building: true }]])
         await reload(p)
-        await card(p).getByText('Building · about 1–2 min').waitFor()
+        await card(p).getByText('Building', { exact: true }).waitFor()
         await p.screenshot({ path: 'e2e/.out/site-preview-3-building.png' })
       })
 
       await t.step('the build finishes while the page is open: the card follows by itself, with its link', async () => {
         await db`update site_deployments set building_at = now() - interval '1 minute', ready_at = now(), url = ${LINK},
-          checks_passed = true, checks = ${db.json({ home: VERDICT })}, checks_version = 1, checked_at = now() where site_id = ${SITE}`
-        await card(p).getByText(/^Preview · Today, \d{1,2}:\d{2} [ap]m$/).waitFor({ timeout: 30_000 })
-        assert.equal(await card(p).getByText('Building · about 1–2 min').count(), 0)
+          checks_passed = true, checks = ${db.json(verdict(true))}, checks_version = 1, checked_at = now() where site_id = ${SITE}`
+        await card(p).getByText('Preview · v1', { exact: true }).waitFor({ timeout: 30_000 })
+        assert.equal(await card(p).getByText('Building', { exact: true }).count(), 0)
+        await p.locator('[role="status"]').filter({ hasText: 'Preview ready' }).waitFor()
         const open = pane(p).getByRole('link', { name: 'Open preview in a new tab' })
         assert.equal(await open.getAttribute('href'), LINK)
         assert.equal(await open.getAttribute('target'), '_blank')
         assert.match((await open.getAttribute('rel')) ?? '', /noopener/)
-        assert.equal(await card(p).getByText('To fix').count(), 0)
+        assert.equal(await card(p).locator(':scope > *').count(), 2, 'the bar draws the tag and the link only')
         await p.screenshot({ path: 'e2e/.out/site-preview-4-ready.png' })
       })
 
       await t.step('Checks and Versions: passed; the build listed', async () => {
+        const insp = p.getByRole('complementary', { name: 'Inspector' })
         await inspector(p, 'Checks')
-        await p.getByText('Checks on the preview').waitFor()
-        await p.getByText('Passed', { exact: true }).waitFor()
+        await insp.getByText('Checks on v1', { exact: true }).waitFor()
+        await insp.getByText('Passed', { exact: true }).waitFor()
+        assert.equal(await insp.locator('[data-check="ok"]').count(), 5, 'one row a check')
+        await insp.locator('[data-check]').filter({ hasText: 'Phone speed' }).getByText('42 kB first load · passes').waitFor()
+        await p.screenshot({ path: 'e2e/.out/site-preview-5a-checks.png' })
         await inspector(p, 'Versions')
-        await p.getByText(/Today, \d{1,2}:\d{2} [ap]m/).last().waitFor()
-        assert.equal(await p.getByRole('complementary', { name: 'Inspector' }).getByText('Preview', { exact: true }).count(), 1)
+        await insp.getByText(/^v1 · Today, \d{1,2}:\d{2} [ap]m$/).waitFor()
+        assert.equal(await insp.getByText('Preview', { exact: true }).count(), 1)
         await p.screenshot({ path: 'e2e/.out/site-preview-5-versions.png' })
       })
 
       await t.step('checks to fix: the card and the Checks tab say so', async () => {
-        await db`update site_deployments set checks_passed = false where site_id = ${SITE}`
+        await db`update site_deployments set checks_passed = false, checks = ${db.json(verdict(false))} where site_id = ${SITE}`
         await reload(p)
-        await card(p).getByText('To fix').waitFor()
-        await inspector(p, 'Checks')
-        await p.getByRole('complementary', { name: 'Inspector' }).getByText('To fix').waitFor()
+        assert.equal(await card(p).getByText(/fix/i).count(), 0, 'the bar draws no To fix chip')
+        await p.getByRole('tab', { name: 'Checks 1 to fix' }).click()
+        const insp = p.getByRole('complementary', { name: 'Inspector' })
+        await insp.getByRole('tabpanel').getByText('1 to fix', { exact: true }).waitFor()
+        const first = insp.locator('[data-check]').first()
+        assert.equal(await first.getAttribute('data-check'), 'fix', 'failures first')
+        await first.getByText('130 kB first load · over 120 kB').waitFor()
+        await p.screenshot({ path: 'e2e/.out/site-preview-P-checks-fix.png' })
       })
 
       await t.step('a link on another host never opens', async () => {
-        await db`update site_deployments set url = 'https://evil-abc.vercel.app' where site_id = ${SITE}`
+        // A host the column accepts (this team) of another site's project: the card's pin refuses it (security LOW-3).
+        await db`update site_deployments set url = ${`https://site-ffff0000-x-${SITES_TEAM_SLUG}.vercel.app`} where site_id = ${SITE}`
         await reload(p)
-        await card(p).getByText(/^Preview · /).waitFor()
+        await card(p).getByText(/^Preview · v\d+$/).waitFor()
         assert.equal(await pane(p).getByRole('link', { name: 'Open preview in a new tab' }).count(), 0)
         await db`update site_deployments set url = ${LINK} where site_id = ${SITE}`
       })
 
-      await t.step('a newer build fails: the last preview is kept, with Try again', async () => {
+      await t.step('a newer build fails: the last preview is kept, with Build again', async () => {
         await rows([[30, { ready: true, url: LINK, checks: true }], [4, { failed: true }]])
         await reload(p)
-        await pane(p).getByText('The preview didn’t build').waitFor()
-        await pane(p).getByText('The last preview is kept.').waitFor()
-        await card(p).getByText('Build failed').waitFor()
+        await pane(p).getByText('We couldn’t build the preview.').waitFor()
+        await pane(p).getByText('Your last preview is still up.').waitFor()
+        await card(p).getByText('Preview · v1', { exact: true }).waitFor()
+        assert.equal(await card(p).getByText('Build failed').count(), 0, 'a status chip beside the stop card')
+        await inspector(p, 'Versions')
+        await p.getByRole('complementary', { name: 'Inspector' }).getByText('Build failed', { exact: true }).waitFor()
         assert.equal(await pane(p).getByRole('link', { name: 'Open preview in a new tab' }).getAttribute('href'), LINK)
         await p.screenshot({ path: 'e2e/.out/site-preview-6-failed.png' })
       })
 
-      await t.step('no answer (stale) and cancelled', async () => {
+      await t.step('taking too long (stale) and cancelled', async () => {
         await rows([[30, { ready: true, url: LINK, checks: true }], [25, { building: true }]])
         await reload(p)
-        await pane(p).getByText('The preview is taking too long').waitFor()
-        await card(p).getByText('No answer').waitFor()
+        await pane(p).getByText('The build hasn’t finished.').waitFor()
+        await inspector(p, 'Versions')
+        await p.getByRole('complementary', { name: 'Inspector' }).getByText('Taking too long', { exact: true }).waitFor()
         await p.screenshot({ path: 'e2e/.out/site-preview-7-stale.png' })
-        await rows([[30, { ready: true, url: LINK, checks: true }], [4, { canceled: true }]])
+        await rows([[4, { canceled: true }]])
         await reload(p)
-        await pane(p).getByText('The build was cancelled').waitFor()
-        await card(p).getByText('Build cancelled').waitFor()
+        await pane(p).getByText('The build stopped before it finished.').waitFor()
+        assert.equal(await pane(p).getByText('Your last preview is still up.').count(), 0, 'nothing kept, so no line')
       })
 
       await t.step('the answer never carries the gate’s verdict, nor another store’s builds', async () => {
         const other = await addSite(B, true)
-        await dep(other, B, 3, { building: true, url: 'https://other-store-frrata-sites.vercel.app' })
+        await dep(other, B, 3, { building: true, url: `https://site-${other.slice(0, 8)}-x-${SITES_TEAM_SLUG}.vercel.app` })
+        await rows([[30, { ready: true, url: LINK, checks: false }], [4, { failed: true }]])
         const r = await owner.c.request.get(`${STUDIO}/rows?store=${S}`)
         assert.equal(r.status(), 200)
         const body = await r.text()
-        assert.doesNotMatch(body, new RegExp(VERDICT + '|"checks"|other-store'), 'a verdict or another store in the answer')
-        assert.doesNotMatch(await p.content(), new RegExp(VERDICT + '|other-store'), 'a verdict or another store in the page')
+        assert.match(body, /Phone speed/, 'the check rows ride the answer as words')
+        const leak = new RegExp(`${VERDICT}|/products/|"items"|first_load|no_cost|own_scripts|${other.slice(0, 8)}`, 'i')
+        assert.doesNotMatch(body, leak, 'a verdict code, the site’s text or another store in the answer')
+        await reload(p)
+        assert.doesNotMatch(await p.content(), leak, 'a verdict code, the site’s text or another store in the page')
         assert.equal((await owner.c.request.get(`${STUDIO}/rows?store=${B}`)).status(), 409, 'another store named')
         assert.equal((await owner.c.request.get(`${STUDIO}/rows?store=${S}`, { headers: { 'sec-fetch-site': 'cross-site' } })).status(), 403)
       })
@@ -202,35 +231,42 @@ export default {
         assert.deepEqual(await audit(p), [])
         await p.setViewportSize({ width: 390, height: 844 })
         await p.getByRole('button', { name: 'Website' }).click()
-        await card(p).getByText('Build failed').waitFor()
-        await pane(p).getByRole('button', { name: 'Try again' }).waitFor()
+        await pane(p).getByText('We couldn’t build the preview.').waitFor()
+        await pane(p).getByRole('button', { name: 'Build again' }).waitFor()
         assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scroll at 390')
+        // The bar is one row (the mockup's `.cbar`): every item on one line; the bar scrolls sideways when it can't fit.
+        const mids = await card(p).evaluate((c) => [...c.parentElement.children, ...c.children].filter((e) => e !== c)
+          .map((e) => { const b = e.getBoundingClientRect(); return Math.round(b.top + b.height / 2) }))
+        assert.ok(Math.max(...mids) - Math.min(...mids) <= 2, `the bar wrapped: ${mids}`)
         assert.deepEqual(await audit(p), [])
         await p.screenshot({ path: 'e2e/.out/site-preview-8-phone-failed.png' })
         await rows([[3, { building: true }], [40, { ready: true, url: LINK, checks: true }]])
         await p.reload(); await p.getByRole('button', { name: 'Website' }).click()
-        await card(p).getByText('Building · about 1–2 min').waitFor()
+        await card(p).getByText('Building', { exact: true }).waitFor()
         assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
         await p.screenshot({ path: 'e2e/.out/site-preview-9-phone-building.png' })
         await p.setViewportSize({ width: 1280, height: 860 })
       })
 
-      await t.step('a Builder reads the same card, read-only: no Try again', async () => {
-        await rows([[30, { ready: true, url: LINK, checks: true }], [4, { failed: true }]])
+      await t.step('a Builder reads the same card, read-only: no Build again, no verdict', async () => {
+        await rows([[30, { ready: true, url: LINK, checks: false }], [4, { failed: true }]])
         const x = await as('builder', S)
         await x.p.goto(STUDIO)
-        await pane(x.p).getByText('The preview didn’t build').waitFor()
-        await card(x.p).getByText('Build failed').waitFor()
+        await pane(x.p).getByText('We couldn’t build the preview.').waitFor()
+        await card(x.p).getByText('Preview · v1', { exact: true }).waitFor()
         assert.equal(await pane(x.p).getByRole('link', { name: 'Open preview in a new tab' }).getAttribute('href'), LINK)
-        assert.equal(await pane(x.p).getByRole('button', { name: 'Try again' }).count(), 0, 'a Builder asked for a build')
+        assert.equal(await pane(x.p).getByRole('button', { name: 'Build again' }).count(), 0, 'a Builder asked for a build')
+        await inspector(x.p, 'Checks')
+        await x.p.getByRole('complementary', { name: 'Inspector' }).getByText('To fix', { exact: true }).waitFor()
+        assert.equal(await x.p.locator('[data-check]').count(), 0, 'a Builder read the verdict')
         assert.doesNotMatch(await x.p.content(), new RegExp(VERDICT))
         await x.p.screenshot({ path: 'e2e/.out/site-preview-10-builder.png' })
         await x.c.close()
       })
 
-      await t.step('Try again asks the agent for the preview again', async () => {
+      await t.step('Build again asks the agent for the preview again', async () => {
         await reload(p)
-        await pane(p).getByRole('button', { name: 'Try again' }).click()
+        await pane(p).getByRole('button', { name: 'Build again' }).click()
         await p.getByRole('complementary', { name: 'Chat' }).getByText('Build the preview again').waitFor()
         await until(async () => (await p.getByRole('complementary', { name: 'Chat' }).getByRole('button', { name: 'Send' }).isEnabled()) || (await cron(), false), 30_000)
       })
