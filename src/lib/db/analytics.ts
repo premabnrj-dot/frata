@@ -6,8 +6,8 @@ import type { IngestBatch } from '@/domains/analytics/event'
 import type { PerfBatch } from '@/domains/speed/report'
 import { ANALYTICS_ADMIN_DATABASE_URL, ANALYTICS_DATABASE_URL } from '@/lib/env'
 import * as schema from './analytics-schema'
-import { attachPool, POOL, poolReleased, releaseOnQuery } from './index'
-import { onePerConnection } from './one-per-connection'
+import { attachPool, drainPool, POOL, poolReleased, STALE_AFTER_MS, STALE_BUSY_MS } from './index'
+import { idleWatch, onePerConnection } from './one-per-connection'
 import { parseDatabaseUrl } from './url'
 
 // =============================================================================
@@ -24,11 +24,20 @@ import { parseDatabaseUrl } from './url'
 const ANALYTICS_POOL = { ...POOL, max: 5, connect_timeout: 2 } as const
 
 let client: ReturnType<typeof drizzle<typeof schema>> | null = null
+let raw: ReturnType<typeof postgres> | null = null
+const idle = idleWatch(STALE_AFTER_MS, STALE_BUSY_MS)
 
 function analyticsDb() {
+  // A pool silent past its idle timeout slept with the instance (src/lib/db/index.ts STALE_AFTER_MS): drained, reopened.
+  if (raw && idle.stale() !== null) {
+    const old = raw
+    client = null; raw = null
+    drainPool(old)
+  }
   if (!client) {
     attachPool()
-    client = drizzle(onePerConnection(postgres(parseDatabaseUrl(ANALYTICS_DATABASE_URL, 'frata_app', 'ANALYTICS_DATABASE_URL'), ANALYTICS_POOL), ANALYTICS_POOL.max), { schema, logger: releaseOnQuery })
+    raw = onePerConnection(postgres(parseDatabaseUrl(ANALYTICS_DATABASE_URL, 'frata_app', 'ANALYTICS_DATABASE_URL'), ANALYTICS_POOL), ANALYTICS_POOL.max, idle)
+    client = drizzle(raw, { schema, logger: { logQuery: () => { idle.touch(); poolReleased() } } })
   }
   return client
 }

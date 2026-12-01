@@ -23,15 +23,16 @@ export type Why = 'not_connected' | 'token_too_wide' | 'refused' | 'unavailable'
 export type SummaryRead = { ok: true; rows: SummaryRow[] } | { ok: false; why: Why }
 
 /** True when the token can read the project's environment variables, which this token must not. */
-export async function tooWide(deadline: number): Promise<boolean | null> {
+export async function tooWide(deadline: number): Promise<boolean | `env_check_${string}`> {
   try {
     const r = await fetchWithTimeout(`${BASE}/v9/projects/${encodeURIComponent(VERCEL_PROJECT_ID)}/env?${team()}`, { headers: auth(), redirect: 'error', cache: 'no-store' }, Math.min(5_000, deadline - Date.now()))
     await r.body?.cancel()
     // Only a clear answer decides (security review of lane M, L2): read = too wide; 401, 403, 404 = it can't read env.
-    // A 429 or 5xx says nothing about the token: stop and report, never go ahead.
+    // Anything else (a 400, 429, 5xx) says nothing about the token: stop, never go ahead, and keep Vercel's status in the
+    // snapshot's reason (2026-12-01: 15 pulls said only "unavailable" and nobody could tell why).
     if (r.ok) return true
-    return r.status === 401 || r.status === 403 || r.status === 404 ? false : null
-  } catch { return null }
+    return r.status === 401 || r.status === 403 || r.status === 404 ? false : `env_check_${r.status}`
+  } catch (e) { return (e as Error)?.name === 'TimeoutError' || /timed out/.test(String((e as Error)?.message)) ? 'env_check_timeout' : 'env_check_error' }
 }
 
 export type Query = { metric: string; aggregation: string; groupBy: string[] }

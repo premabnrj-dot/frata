@@ -5,7 +5,7 @@ import { attachDatabasePool } from '@vercel/functions'
 import { DATABASE_URL } from '@/lib/env'
 import * as schema from './schema'
 import { parseDatabaseUrl } from './url'
-import { onePerConnection, slotWatch, type SlotWatch } from './one-per-connection'
+import { idleWatch, onePerConnection, slotWatch, type SlotWatch } from './one-per-connection'
 import { withArrayTypes } from './pg-arrays'
 
 // =============================================================================
@@ -55,7 +55,6 @@ export function attachPool() {
   attached = true
   attachDatabasePool({ options: { idleTimeoutMillis: POOL.idle_timeout * 1000 }, on: (_event: 'release', listener: () => void) => { released.push(listener) } })
 }
-export const releaseOnQuery = { logQuery: () => poolReleased() }
 
 let raw: ReturnType<typeof postgres> | null = null
 
@@ -66,14 +65,40 @@ let raw: ReturnType<typeof postgres> | null = null
  */
 export const APP_POOL = { ...POOL, fetch_types: false } as const
 
+/**
+ * A POOL SILENT LONGER THAN THIS SLEPT WITH ITS INSTANCE (2026-12-01, ./one-per-connection.ts idleWatch): every healthy
+ * connection closes after POOL.idle_timeout, so past it plus a margin none should be open, and any still held is a
+ * socket frozen with the instance. db() then drains the old pool and opens a fresh one: free when the pool was healthy
+ * (nothing open to reuse), and it spares the first request after a quiet spell the dead connections. While a slot is
+ * held the bar is STALE_BUSY_MS, past anything the database lets a statement or a transaction sit. At most one drop per
+ * silence, so pools cannot pile up. Proof: __tests__/idle-pool.int.test.ts (a proxy freezes the sockets), idle-watch.test.ts.
+ */
+export const STALE_AFTER_MS = (POOL.idle_timeout + 5) * 1000
+export const STALE_BUSY_MS = 90_000
+const appIdle = idleWatch(STALE_AFTER_MS, STALE_BUSY_MS)
+
 export function db() {
+  const gap = raw ? appIdle.stale() : null
+  if (gap !== null) {
+    dropPool()
+    console.info(`[db] pool silent ${Math.round(gap / 1000)} s: opened a fresh one`)
+  }
   if (!client) {
     attachPool()
-    raw = onePerConnection(withArrayTypes(postgres(parseDatabaseUrl(DATABASE_URL, 'frata_app'), APP_POOL)), POOL.max)
-    client = drizzle(raw, { schema, logger: releaseOnQuery })
+    raw = onePerConnection(withArrayTypes(postgres(parseDatabaseUrl(DATABASE_URL, 'frata_app'), APP_POOL)), POOL.max, appIdle)
+    client = drizzle(raw, { schema, logger: { logQuery: () => { appIdle.touch(); poolReleased() } } })
   }
   return client
 }
+
+/** The old pool drains (its queries have RECYCLE.drainSeconds to finish, never killed); the next db() opens a fresh one. */
+function dropPool() {
+  const old = raw
+  client = null; raw = null
+  if (old) drainPool(old)
+}
+/** Ends a pool kindly: its queries have RECYCLE.drainSeconds to finish before it is closed. */
+export const drainPool = (old: { end: (o: { timeout: number }) => Promise<unknown> }) => void old.end({ timeout: RECYCLE.drainSeconds }).catch(() => undefined)
 
 /**
  * Drops this instance's pool: the next db() opens a fresh one. For a query that never answered — a pooled connection lost
@@ -90,9 +115,7 @@ let recycledAt = -Infinity
 export function recyclePool(now = Date.now()): boolean {
   if (now - recycledAt < RECYCLE.cooldownMs) return false
   recycledAt = now
-  const old = raw
-  client = null; raw = null
-  if (old) void old.end({ timeout: RECYCLE.drainSeconds }).catch(() => undefined)
+  dropPool()
   return true
 }
 

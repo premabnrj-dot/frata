@@ -2,9 +2,9 @@
 name: frata-gotchas
 description: Use when something in Frata fails in a way that makes no sense - a PDF download that saves as pdf.txt, MODULE_NOT_FOUND in production only, a page that runs behind a layout that refused, npm "Cannot read properties of null (reading 'edgesOut')", "invariant expected layout router to be mounted", a forged session accepted, rows missing or visible across tenants, a migration that drizzle skips, Meta CAPI rejecting a whole batch, a Razorpay signature that never matches, a Tailwind duration class that does nothing, a test that cannot import server-only.
 metadata:
-  version: 1.29.5
+  version: 1.30.0
   owner: owner
-  verified: 2026-11-30
+  verified: 2026-12-01
 ---
 
 # Frata gotchas
@@ -107,6 +107,20 @@ unloads. Real phones do: web-vitals and GA rely on it.
 **Do.** In a flow, hide the tab before a full navigation (`visibilityState` → hidden, then dispatch
 `visibilitychange`), as `e2e/flows/72-traffic.mjs` does. Check the unload send by hand on a phone, never by turning the
 beacon into per-event requests.
+
+## The first shop page after a quiet spell fails on the database (2026-12-01)
+**Symptom.** A shop home or the marketing home fails once after a quiet spell, often with a dozen errors from one
+request: `write CONNECTION_CLOSED …pooler.supabase.com:6543`, `TypeError: Cannot read properties of null (reading
+'write')`, `terminating connection due to idle-in-transaction timeout` (25P03), mostly under "revalidating cache with
+key". The next request is fine.
+**Why.** Vercel paused the instance with the main pool's sockets still open. Supavisor and Postgres closed them long
+ago (25P03 is the FATAL the server sent while the instance slept, read on waking). postgres-js does not know until it
+writes, so the first queries after waking land on dead connections.
+**Fix.** `db()` (and the visits pool) drains the old pool and opens a fresh one once it has been silent past
+`STALE_AFTER_MS` (idle timeout + 5 s; `STALE_BUSY_MS` 90 s while a slot is held, so live work is never dropped):
+`idleWatch` in `src/lib/db/one-per-connection.ts`, logged `[db] pool silent N s`. Proof: a proxy that freezes the
+sockets (`src/lib/db/__tests__/idle-pool.int.test.ts`) hangs a query without the guard. Do not shorten the busy bar
+under the roles' timeouts (20 s statement, 30 s idle in transaction).
 
 ## Admin pages hang until Vercel's 60 s limit, "sometimes it works" (root cause 2026-11-11)
 **Symptom.** Admin pages (Merchants, Themes, Plans, Partners, Infrastructure) time out with "Task timed out after 60

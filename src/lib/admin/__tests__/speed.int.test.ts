@@ -115,7 +115,7 @@ describe.skipIf(!host)('Admin › Speed on real databases', () => {
       expect(v.data.cacheHitShare).toBe(0.75)
     }
     envStatus = 429 // a Vercel hiccup says nothing about the token: stop, never go ahead (security review L2)
-    expect((await lib.pullVercelSpeed(new Date(), Date.now() + 10_000)).why).toBe('unavailable')
+    expect((await lib.pullVercelSpeed(new Date(), Date.now() + 10_000)).why).toBe('env_check_429')
     envStatus = 200
     expect((await lib.pullVercelSpeed(new Date(), Date.now() + 10_000)).why).toBe('token_too_wide')
     const after = await lib.vercelSpeed(staff)

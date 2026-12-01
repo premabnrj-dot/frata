@@ -137,7 +137,7 @@ export async function pullVercelSpeed(now: Date, deadline: number): Promise<Pull
   if (!isVercelObservabilityConfigured()) return { at: now, ok: false, why: 'not_connected' }
   const fail = async (why: string) => { await saveSnapshot('vercel', false, why, null); return { at: now, ok: false, why } }
   const wide = await tooWide(deadline)
-  if (wide === null) return fail('unavailable')
+  if (typeof wide === 'string') return fail(wide)
   if (wide) return fail('token_too_wide')
   const from = new Date(now.getTime() - DAY)
   const [p75, p95, inv, req] = await Promise.all([QUERIES.p75, QUERIES.p95, QUERIES.invocations, QUERIES.requests].map((q) => summary(q, from, now, deadline)))
