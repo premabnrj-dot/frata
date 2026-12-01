@@ -60,3 +60,8 @@ it. Anything that does not stop that waits. Read from `main` and production on 2
 
 **Done**
 - Studio's runner login (`DATABASE_URL_STUDIO_CRON`), the Studio agent and its key, `STUDIO_OPEN` for staff.
+
+## Held production step (orchestrator, 2026-12-01)
+After `main`'s 0201 is applied by hand, run once, so production's record matches the renumbered 0203_checkout_slots:
+`update drizzle.__drizzle_migrations set created_at = 1796145002918 where hash = '2481effd9ca255ce9f50e04ca26186595c231cd06cf2e67479618a07d4a2f48d' and created_at = 1795959431649;`
+Not before: a later created_at would make `drizzle-kit migrate` treat 0201 as applied.
