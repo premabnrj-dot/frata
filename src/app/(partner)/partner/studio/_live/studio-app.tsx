@@ -14,9 +14,12 @@ import { WorkbenchShell } from '@/components/studio/shell'
 import { STUDIO_WORDS as W, refusedWords } from '@/domains/studio/words'
 import type { Chat, ChatCard, ChatLine, StudioCredits } from '@/lib/queries/studio'
 import { RefusalAction } from './refusal'
+import { PREVIEW_AGAIN } from '@/domains/studio/words'
+import type { SiteView } from '@/lib/studio/with-studio'
 import { applyAction, dismissAction, sendAction, stopAction } from '../actions'
 import dynamic from 'next/dynamic'
 // A card loads when the chat first shows one (the page's script pin).
+const SitePart = dynamic(() => import('./site-more').then((m) => m.SitePart))
 const ProposalCard = dynamic(() => import('./card').then((m) => m.ProposalCard), { loading: () => <span className="block h-24 rounded-lg border border-border bg-card" aria-hidden="true" /> })
 
 // =============================================================================
@@ -30,7 +33,7 @@ const ProposalCard = dynamic(() => import('./card').then((m) => m.ProposalCard),
 /** Drawn on the server and handed in as nodes (the page's script pin): `design`, the brand record as it is now
  *  (./brand-read.tsx); `empty`, the feed's, Code's, Checks' and Versions' empty states (states 2 and 8). */
 export type Empties = { feed: React.ReactNode; code: React.ReactNode; checks: React.ReactNode; versions: React.ReactNode }
-type Props = { chat: Chat; credits: StudioCredits; design: React.ReactNode; empty: Empties; store: string; storeId: string; version: number | null
+type Props = { site: SiteView; chat: Chat; credits: StudioCredits; design: React.ReactNode; empty: Empties; store: string; storeId: string; version: number | null
   /** A partner's Builder (V3b K7): cards show what the agent proposed, without Apply or Not this. */
   readOnly?: boolean }
 const BACKOFF = [3000, 3000, 5000, 5000, 10_000, 20_000]
@@ -42,11 +45,11 @@ function merge(lines: ChatLine[], more: ChatLine[]): ChatLine[] {
 
 /** The person switched stores in another tab: this tab shows the store it now acts on, never sends to the other. */
 const reload = () => window.location.reload()
-
-export function StudioApp({ store, storeId, chat: first, credits, design, empty, version, readOnly = false }: Props) {
+export function StudioApp({ site: firstSite, store, storeId, chat: first, credits, design, empty, version, readOnly = false }: Props) {
   const router = useRouter()
   const toast = useToast()
   const [chat, setChat] = useState<Chat>(first)
+  const [site, setSite] = useState<SiteView>(firstSite)
   const [cards, setCards] = useState<Map<string, ChatCard>>(() => new Map(first.cards.map((c) => [c.id, c])))
   const [text, setText] = useState('')
   const [refused, setRefused] = useState<string | null>(null)
@@ -59,7 +62,8 @@ export function StudioApp({ store, storeId, chat: first, credits, design, empty,
   const box = useRef<HTMLInputElement>(null)
   const working = chat.turn?.state === 'sending' || chat.turn?.state === 'running'
 
-  // The poll: after the last line, while a turn runs; each answer resets the wait when something new came.
+  // The poll: after the last line, while a turn runs or a build is asked for or runs (the preview card rides the same
+  // answer); each answer resets the wait when something new came.
   const poll = useCallback(async () => {
     const after = chat.lines.at(-1)?.seq
     const q = new URLSearchParams({ store: storeId, ...(after !== undefined ? { after: String(after) } : {}) })
@@ -68,21 +72,25 @@ export function StudioApp({ store, storeId, chat: first, credits, design, empty,
     // switch off): the page draws what the door says now (pen test 2026-11-29, security review LOW-1).
     if (r?.status === 409 || r?.status === 403) { reload(); return false }
     if (!r?.ok) return false
-    const next = (await r.json()) as Chat
+    const { site: built, ...next } = (await r.json()) as Chat & { site?: SiteView }
+    if (built) setSite(built)
+    const moved = built?.card.state !== undefined && built.card.state !== site.card.state
     if (next.sessionId !== chat.sessionId) { setChat(next); setCards(new Map(next.cards.map((c) => [c.id, c]))); return true }
     setChat((c) => ({ ...next, lines: merge(c.lines, next.lines) }))
     setCards((m) => { const n = new Map(m); for (const c of next.cards) n.set(c.id, c); return n })
-    return next.lines.length > 0 || next.turn?.state !== chat.turn?.state
-  }, [chat.lines, chat.sessionId, chat.turn?.state, storeId])
+    return moved || next.lines.length > 0 || next.turn?.state !== chat.turn?.state
+  }, [chat.lines, chat.sessionId, chat.turn?.state, storeId, site.card.state])
+  const building = site.card.state === 'queued' || site.card.state === 'building'
   useEffect(() => {
-    if (!working) { tries.current = 0; return }
+    if (!working && !building) { tries.current = 0; return }
     const t = setTimeout(async () => {
       const moved = await poll()
       tries.current = moved ? 0 : Math.min(tries.current + 1, BACKOFF.length - 1)
       setChat((c) => ({ ...c })) // schedule the next read
     }, BACKOFF[tries.current])
     return () => clearTimeout(t)
-  }, [working, poll, chat])
+  }, [working, building, poll, chat])
+  const card = site.card
 
   // The newest line in view whenever the chat grows or the turn changes state.
   const turnState = chat.turn?.state
@@ -178,8 +186,12 @@ export function StudioApp({ store, storeId, chat: first, credits, design, empty,
       chat: { feed, composer, railNote: working ? 'Working' : undefined },
       preview: () => (
         <>
-          <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-border bg-card px-2 py-1.5">
-            <Tag>{W.previewTitle}</Tag><Badge tone="neutral">{W.previewTag}</Badge>
+          <div>
+            <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-border bg-card px-2 py-1.5">
+              <Tag>{W.previewTitle}</Tag><Badge tone="neutral">{W.previewTag}</Badge>
+              <SitePart part="bar" card={card} />
+            </div>
+            <SitePart part="stop" card={card} busy={pending} canTry={!readOnly && !working} onTry={() => send(PREVIEW_AGAIN)} />
           </div>
           {/* The store alone (owner 2026-11-23), never the console. sandbox="allow-same-origin" and nothing else: no
               scripts (so allow-same-origin can't be used to lift the sandbox), no forms (no console action can run), no
@@ -193,8 +205,8 @@ export function StudioApp({ store, storeId, chat: first, credits, design, empty,
       inspector: {
         design: () => design,
         code: () => empty.code,
-        checks: () => empty.checks,
-        versions: () => empty.versions,
+        checks: () => (card.shown && card.shown.checksPassed !== null ? <SitePart part="checks" passed={card.shown.checksPassed} /> : empty.checks),
+        versions: () => (site.rows.length ? <SitePart part="versions" rows={site.rows} /> : empty.versions),
       },
     }} />
   )

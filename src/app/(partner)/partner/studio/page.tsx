@@ -7,7 +7,7 @@ import { Toaster } from '@/components/ui/toast'
 import { STUDIO_WORDS as W } from '@/domains/studio/words'
 import { requirePartner } from '@/lib/auth/require-partner'
 import { EMPTY_CHAT, studioChat, studioCredits } from '@/lib/queries/studio'
-import { studioBrand, studioEntry, StudioUnbound, type StudioStep } from '@/lib/studio/with-studio'
+import { studioBrand, studioEntry, studioSite, StudioUnbound, type StudioStep } from '@/lib/studio/with-studio'
 import { errName } from '@/lib/log'
 import { StudioApp } from './_live/studio-app'
 import { BrandRead } from './_live/brand-read'
@@ -65,17 +65,19 @@ export default async function StudioPage() {
   const auth = await studioEntry()
   if (!auth.ok) return auth.reason === 'step' ? <Step step={auth.step} /> : <Closed />
   if (!partner.ok) return <Closed /> // the door passed, so the partner check is made: narrows the type
-  const [chat, brand, credits] = await Promise.all([
+  const [chat, brand, credits, site] = await Promise.all([
     // The database won't bind this person (V3b K6: Studio open to partners in the code, its own switch still off): Closed.
     studioChat(auth, null).catch((e) => e instanceof StudioUnbound ? null : (console.error('[studio] page', errName(e)), EMPTY_CHAT)),
     studioBrand(auth),
     studioCredits(auth, partner),
+    // A read that fails leaves the card out: the rest of Studio works.
+    studioSite(auth, new Date()).catch((e) => (console.error('[studio] site', errName(e)), { card: { state: 'none' as const, chip: null, shown: null }, rows: [] })),
   ])
   if (!chat) return <Closed />
   return (
     <Toaster>
       <h1 className="sr-only">Studio</h1>
-      <StudioApp store={auth.tenantName} storeId={auth.tenantId} chat={chat} credits={credits} version={brand.version} readOnly={auth.builder} design={<BrandRead brand={brand.record} />} empty={{
+      <StudioApp site={site} store={auth.tenantName} storeId={auth.tenantId} chat={chat} credits={credits} version={brand.version} readOnly={auth.builder} design={<BrandRead brand={brand.record} />} empty={{
         feed: <Empty title={W.empty}><span className="text-muted-foreground">{auth.tenantName} · test store</span></Empty>,
         code: <Empty title={W.noCode.title}><span className="text-muted-foreground">{W.noCode.line}</span></Empty>,
         checks: <Empty title={W.noChecks.title}><span className="text-muted-foreground">{W.noChecks.line}</span></Empty>,

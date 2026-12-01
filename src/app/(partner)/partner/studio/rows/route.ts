@@ -1,5 +1,5 @@
 import { after, NextResponse } from 'next/server'
-import { requireStudio, StudioUnbound } from '@/lib/studio/with-studio'
+import { requireStudio, studioSite, StudioUnbound } from '@/lib/studio/with-studio'
 import { studioChat } from '@/lib/queries/studio'
 import { pollAdvance } from '@/lib/studio/sessions'
 import { errName } from '@/lib/log'
@@ -27,11 +27,12 @@ export async function GET(request: Request) {
   const raw = url.searchParams.get('after')
   const after = raw && /^\d{1,15}$/.test(raw) ? Number(raw) : null
   try {
-    const chat = await studioChat(auth, after)
+    // The preview card's builds ride the same poll (V2a 1·10): a read that fails leaves the card as it was.
+    const [chat, site] = await Promise.all([studioChat(auth, after), studioSite(auth, new Date()).catch((e) => (console.error('[studio] site', errName(e)), null))])
     // One bind a request (K6 row 4): the open turn read under this bind is the one advanced (its own turn bind re-checks).
     const turn = chat.turn
     if (chat.open && turn && (turn.state === 'running' || turn.state === 'sending')) after_(() => pollAdvance(auth, turn.id))
-    return NextResponse.json(chat, { headers: NO_STORE })
+    return NextResponse.json(site ? { ...chat, site } : chat, { headers: NO_STORE })
   } catch (err) {
     // The database won't bind this person (signed out, removed, unassigned, the switch off): closed, as the door's refusal,
     // and not an error (pen test 2026-11-29, L-1: it answered 503 and logged each such poll as a failure).

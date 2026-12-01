@@ -29,6 +29,9 @@ export const STUDIO_WORDS = {
   noChecks: { title: 'No checks yet', line: 'Checks run when a version is built.' },
 } as const
 
+/** What the preview's Try again sends to the agent (a constant of its own: the page's first load takes only this). */
+export const PREVIEW_AGAIN = 'Build the preview again'
+
 /** No dollar rate for today: Studio starts no turn until a master admin types one (the Credits and billing page says the same). */
 export const RATE_PAUSED = 'Studio is paused. Try again later.'
 

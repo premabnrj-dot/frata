@@ -365,6 +365,17 @@ Each task's reviewers tick its list before the task closes.
 - [ ] The promote rebuilds with the **Production** environment: the checks ran on a different build, so the promoted build is fetched and checked again before the alias is shared.
 - [ ] The bypass secret stays Production-only and Sensitive in `frata` (S1).
 - [ ] 0204 and 0205 are applied in one release step, after both placeholders are replaced.
+### 1·10 as built (2026-12-01)
+- **The card** is the workbench mockup's preview bar (status chip, "Preview · <time>" tag, "Open preview in a new tab"), a
+  stop card for a build that failed, went quiet or was cancelled (with Try again, never for a Builder), the Versions rows
+  and one Checks row ("Passed" or "To fix"; the verdict's lines are never read). The newest ready preview stays shown while
+  a newer build runs or fails. Derived on the server (`src/domains/sites/preview.ts`, `studioSite` in `with-studio.ts`),
+  read through `sitePreview` or, for a Builder, `builderSitePreview`; the browser gets state, words, a time label and one
+  link. The card rides the chat's own poll (`/partner/studio/rows` also answers `site`), while a turn runs or a build is
+  queued or building; no new route or channel.
+- **The link** opens only `https://<host>-frrata-sites.vercel.app` (`PREVIEW_TEAM_SLUG`, **CONFIRM AT 1·0**), no port, no
+  sign-in, no path; anything else draws no link. `target="_blank" rel="noopener noreferrer"`.
+- Words are in `src/domains/studio/preview-words.ts` (its own file: a page's first load takes a module's unused object).
 
 ### Accounts and ids (ids only; nothing secret)
 - **Frrata session** App: App ID 5899215, Client ID `Iv23liveTAm2Or8gyF2E`, installation 185265239. Its private key is
