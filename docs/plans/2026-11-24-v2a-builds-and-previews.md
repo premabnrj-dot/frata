@@ -212,6 +212,26 @@ read 2026-12-01). So:
 Order: 1·1 (draft), 1·2, 1·5, 1·7, 1·8, 1·9, 1·10 now; then, as accounts arrive, 1·0, 1·1 finalised and applied, 1·3,
 1·6, the real end-to-end run; then the hand go-live. `impact-reviewer` on every diff; `release-agent` at release.
 
+### 1·1 as built (2026-12-01; held from production until spike 1·0)
+`drizzle/0204_sites.sql` (generated) and `drizzle/0205_sites_access.sql` (custom), proof § 90, `check:tenant` § 7b/§ 7c.
+Where it differs from § Phase 0, with why:
+- **`app_site_push_result(deployment, sha, failed_code)`**, a sixth definer: the 1·7 design fix commits on the server, so
+  the SHA is known only after the push; the sender records it (or why it pushed nothing) before the webhook can match
+  the row. `site_deployments` gains `pushed_at` with `commit_sha` (one CHECK: both or neither).
+- **ADR-0017 rule 3 is a trigger on `sites`**, not a branch of `app_site_create`: the create definer only ever picks the
+  one `sites` team, so the console refusals (`console_partner`, `console_taken`) bind every writer instead.
+- **A Builder never builds:** `app_site_create` and `app_site_request` refuse a bound Builder (`not_allowed`; K7's cards
+  are read-only). A Builder reads named columns of `sites` and `site_deployments`, never `site_selections`.
+- **One in flight:** a newer request cancels a queued row not yet pushed, fails a pushed one unheard of for 15 minutes
+  (`stale`), else answers `busy`; 20 a site in any 24 hours.
+- **The site row is made at the first preview** (1·7 calls `app_site_create` when the store has none), then staff make
+  `FrrataGit/site-<8 of its id>` and register it (1·3, Q2); until then a request answers `not_registered`.
+- **CONFIRM AT 1·0:** the payload paths `app_site_deployment_seen` reads (`deployment_status.state`,
+  `deployment.{id, sha, ref}`, `repository.id`, `deployment_status.environment_url`); whether a `dpl_` id is carried
+  (`host_deployment_id` stays unwritten); how a canceled Vercel build reports. The `host_teams` row for frrata-sites
+  (role `sites`) is added to 0205 before it is applied, once its team id is sent; the console's
+  (`team_bqC0of2bJVsfNi2b8fKOPaEx`) is seeded.
+
 ### Accounts and ids (ids only; nothing secret)
 - **Frrata session** App: App ID 5899215, Client ID `Iv23liveTAm2Or8gyF2E`, installation 185265239. Its private key is
   in Vercel project `frata` as **`GITHUB_SESSION_APP_PRIVATE_KEY`** (Production only, Sensitive; added 2026-12-01), read

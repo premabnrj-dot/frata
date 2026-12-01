@@ -393,6 +393,11 @@ const BUILDER_COLUMNS = {
   studio_messages: 'seq id tenant_id partner_id session_id kind text proposal_id',
   studio_proposals: 'id tenant_id partner_id session_id kind value applied_at refused_at refused_reason dismissed_at brand_proposal_id',
   studio_tool_calls: 'tenant_id partner_id turn_id name executed_at created_at',
+  // + V2a phase 0 (owner 2026-12-01; drizzle/0205_sites_access.sql): a store's site and its deployments, for Studio's
+  // preview card read-only (K7). Never created_by, built_by_partner_id, repository_id, host_project_id, host_team_id,
+  // GitHub's or Vercel's deployment ids, checks_version or `checks`; nothing of site_selections or host_teams.
+  sites: 'id tenant_id created_at closed_at',
+  site_deployments: 'id tenant_id site_id session_id cause branch created_at commit_sha pushed_at url building_at ready_at failed_at failed_code canceled_at checks_passed checked_at',
 }
 /** V3b K7: a Builder in Studio reads their own Studio rows (the partner-and-person policies restrict every role) and runs
  *  a person's Studio definers; named here, in that one migration only. No INSERT, UPDATE or DELETE. */
@@ -413,6 +418,8 @@ for (const f of readdirSync('drizzle').filter(f => f.endsWith('.sql'))) {
     const ok = (f === '0187_studio_builders.sql' && (BUILDER_STUDIO.some((r) => r.test(what)) || builderSelectOk(what)))
       // S5a·1 (2026-11-29): its own file by its exact name, never a looser pattern (tenancy review HIGH).
       || (f === '0203_checkout_slots.sql' && builderSelectOk(what))
+      // V2a phase 0: its own file by its exact name, its two tables' named columns only.
+      || (f === '0205_sites_access.sql' && /^select \([^)]*\) on (sites|site_deployments)$/.test(what) && builderSelectOk(what))
       || /_builders_access\.sql$|_brand_record\.sql$|_checkout_design\.sql$/.test(f) && (
       /^usage on schema public$/.test(what)
       || /^execute on function (app_member_role\(\)|app_current_tenant\(\))$/.test(what)
@@ -423,6 +430,21 @@ for (const f of readdirSync('drizzle').filter(f => f.endsWith('.sql'))) {
     if (!['builder_rows', 'builder_only'].includes(m[1])) failures.push(`${f}  policy ${m[1]} for frata_builder — only builder_rows and builder_only (ADR-0015)`)
   }
 }
+// 7c. Sites (V2a phase 0, drizzle/0205_sites_access.sql; plan docs/plans/2026-11-24-v2a-builds-and-previews.md § Phase 0):
+// every write is a definer. A store's site tables get exactly `grant select on <table> to frata_app` and a Builder's
+// named columns (§ 7b); host_teams gets no grant at all. Any other grant naming one, in any migration, fails.
+const SITE_TABLES = ['sites', 'site_deployments', 'site_selections']
+for (const m of sql.matchAll(/\bgrant\s+([^;]*?)\bon\s+(?:table\s+)?([^;]*?)\bto\s+([^;]*);/g)) {
+  const [, what, on, to] = m.map((x) => x.trim().replace(/\s+/g, ' '))
+  const named = on.split(',').map((x) => x.trim().replace(/^"?public"?\./, '').replaceAll('"', ''))
+  if (named.includes('host_teams')) failures.push(`grant on host_teams  — no role reads the host teams; the app_site_* definers are the only door (V2a, check:tenant § 7c)`)
+  for (const t of SITE_TABLES.filter((x) => named.includes(x))) {
+    const appSelect = what === 'select' && on === t && to === 'frata_app'
+    const builderColumns = to === 'frata_builder' && on === t && /^select \(/.test(what)
+    if (!appSelect && !builderColumns) failures.push(`grant ${what} on ${on} to ${to}  — ${t}: only "grant select on ${t} to frata_app" (writes are definers) and a Builder's named columns (V2a, check:tenant § 7c)`)
+  }
+}
+
 // 8. The analytics database (A·2): its own folder, the same rules, and no open tables at all.
 const aSql = readdirSync('drizzle-analytics').filter(f => f.endsWith('.sql'))
   .map(f => readFileSync(join('drizzle-analytics', f), 'utf8').split(/\r?\n/).filter(l => !l.trim().startsWith('--')).join('\n'))

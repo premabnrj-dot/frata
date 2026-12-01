@@ -268,3 +268,11 @@ Nothing here is built yet; these bind every spec and plan for Sites, Studio and 
 - **Agents never approve** a release, a policy, a takedown or a publish.
 - **Checkout stays home.** Checkout, sign-in and order pages stay on Frrata's own host in Mumbai; a site's router
   carries page requests only.
+- **The tables (V2a phase 0, drizzle/0204–0205, proof § 90, `check:tenant` § 7c).** `sites`, `site_deployments` and
+  `site_selections` are written only by the `app_site_*` definers: frata_app holds SELECT and nothing else; the person
+  comes from Studio's bind (never an argument), the store from the transaction. A deployment's state is derived from its
+  timestamps (`src/domains/sites/state.ts`, SQL mirror `app_site_deployment_state`, parity test); the shown version is
+  the newest `site_selections` row of its kind; the repository name is derived from the site id. The console's Vercel
+  team is a `host_teams` row (no role reads it), and a trigger refuses a site there for a store with a partner or a
+  second one (ADR-0017 rule 3). Frrata's server is the only writer of a site repository. Keyset indexes are
+  `DESC NULLS FIRST`, so drizzle's plain `desc()` order uses them.
