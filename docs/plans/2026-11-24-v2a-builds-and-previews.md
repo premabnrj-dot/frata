@@ -232,6 +232,18 @@ Where it differs from § Phase 0, with why:
   (role `sites`) is added to 0205 before it is applied, once its team id is sent; the console's
   (`team_bqC0of2bJVsfNi2b8fKOPaEx`) is seeded.
 
+### 1·10 as built (2026-12-01)
+- **The card** is the workbench mockup's preview bar (status chip, "Preview · <time>" tag, "Open preview in a new tab"), a
+  stop card for a build that failed, went quiet or was cancelled (with Try again, never for a Builder), the Versions rows
+  and one Checks row ("Passed" or "To fix"; the verdict's lines are never read). The newest ready preview stays shown while
+  a newer build runs or fails. Derived on the server (`src/domains/sites/preview.ts`, `studioSite` in `with-studio.ts`),
+  read through `sitePreview` or, for a Builder, `builderSitePreview`; the browser gets state, words, a time label and one
+  link. The card rides the chat's own poll (`/partner/studio/rows` also answers `site`), while a turn runs or a build is
+  queued or building; no new route or channel.
+- **The link** opens only `https://<host>-frrata-sites.vercel.app` (`PREVIEW_TEAM_SLUG`, **CONFIRM AT 1·0**), no port, no
+  sign-in, no path; anything else draws no link. `target="_blank" rel="noopener noreferrer"`.
+- Words are in `src/domains/studio/preview-words.ts` (its own file: a page's first load takes a module's unused object).
+
 ### Accounts and ids (ids only; nothing secret)
 - **Frrata session** App: App ID 5899215, Client ID `Iv23liveTAm2Or8gyF2E`, installation 185265239. Its private key is
   in Vercel project `frata` as **`GITHUB_SESSION_APP_PRIVATE_KEY`** (Production only, Sensitive; added 2026-12-01), read

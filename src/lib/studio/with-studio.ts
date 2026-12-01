@@ -11,7 +11,10 @@ import { studioTenantOf, withStudioActor, type BuilderActor } from '@/lib/db/act
 import { ANY_STAFF, requireStaff } from '@/lib/auth/require-staff'
 import { accessOf, oncePerCall, partnerProof, passkeys, staffProof } from '@/lib/auth/session'
 import { gateState } from '@/lib/admin/passkeys'
-import { builderBrand } from '@/lib/queries/builder'
+import { builderBrand, builderSitePreview } from '@/lib/queries/builder'
+import { sitePreview } from '@/lib/queries/sites'
+import { momentIN } from '@/lib/format-date'
+import { previewCardOf, type PreviewCard, type PreviewRow } from '@/domains/sites/preview'
 import { brandPage } from '@/lib/queries/brand'
 import type { BrandRecord } from '@/domains/brand/record'
 
@@ -184,6 +187,19 @@ export async function studioBrand(auth: StudioOk): Promise<{ version: number | n
   if (auth.builder || actor) return actor ? { version: null, record: await builderBrand(actor) } : { version: null, record: null }
   const b = await brandPage(auth.tenantId, new Date())
   return { version: b.version, record: b.brand?.record ?? null }
+}
+
+/** What Studio's preview card reads (V2a 1·10): the store's open site and its newest builds, derived states and times only
+ *  (never `checks`), as the person's own login reads them, or a Builder as frata_builder (registered: not known to one). The card is derived here, so the browser carries no link rules. */
+export type SiteView = { card: PreviewCard; rows: Pick<PreviewRow, 'id' | 'when' | 'state'>[] }
+const iso = (d: Date | null) => (d ? d.toISOString() : null)
+export async function studioSite(auth: StudioOk, now: Date): Promise<SiteView> {
+  const actor = builderActors.get(auth)
+  if (auth.builder && !actor) return { card: previewCardOf({ registered: null, rows: [] }), rows: [] }
+  const p = actor ? await builderSitePreview(actor, now) : await sitePreview(auth.tenantId, now)
+  const registered = p.site && 'registered' in p.site ? (p.site as { registered: boolean }).registered : null
+  const rows = p.deployments.map((d) => ({ id: d.id, createdAt: d.createdAt.toISOString(), when: momentIN(d.createdAt, now), readyAt: iso(d.readyAt), readyWhen: d.readyAt ? momentIN(d.readyAt, now) : null, url: d.url, checksPassed: d.checksPassed, state: d.state }))
+  return { card: previewCardOf({ registered, rows }), rows: rows.map((r) => ({ id: r.id, when: r.when, state: r.state })) }
 }
 
 export class StudioUnbound extends Error { override name = 'StudioUnbound' }
