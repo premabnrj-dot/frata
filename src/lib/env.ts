@@ -224,4 +224,11 @@ export const STUDIO_AGENT_ID = process.env.STUDIO_AGENT_ID ?? ''
 export const STUDIO_AGENT_VERSION = Number(process.env.STUDIO_AGENT_VERSION ?? '') || 0
 export const STUDIO_ENVIRONMENT_ID = process.env.STUDIO_ENVIRONMENT_ID ?? ''
 export const STUDIO_ANTHROPIC_BASE = process.env.VERCEL ? '' : process.env.STUDIO_ANTHROPIC_BASE ?? ''
+/** The Frrata session GitHub App's private key (V2a 1·5; plan 2026-11-24 § Accounts and ids): PEM, Production only,
+ *  Sensitive. Read only by src/lib/studio/github.ts (check:studio), which mints one-repository, contents-only tokens.
+ *  Unset: no repository token is minted (isGitHubConfigured() false). */
+export const GITHUB_SESSION_APP_PRIVATE_KEY = secret(process.env.GITHUB_SESSION_APP_PRIVATE_KEY)
+/** Local fake only (e2e/fakes/github.mjs): honoured off Vercel and only on 127.0.0.1 (fakeBase); on Vercel, always
+ *  api.github.com. */
+export const GITHUB_API_BASE = process.env.GITHUB_API_BASE ?? ''
 export const isStudioConfigured = () => STUDIO_ANTHROPIC_KEY !== '' && DATABASE_URL_STUDIO_CRON !== '' && /^agent_\w+$/.test(STUDIO_AGENT_ID) && STUDIO_AGENT_VERSION > 0 && /^env_\w+$/.test(STUDIO_ENVIRONMENT_ID)

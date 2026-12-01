@@ -1,4 +1,4 @@
-# frata-integrations — Domains, video, infrastructure and Vercel
+# frata-integrations — Domains, video, infrastructure, Vercel and GitHub
 
 Part of `frata-integrations` (SKILL.md holds the dating rule and the rules for every connector). Each fact keeps its checked date and tag; older than 90 days or [S]/[U] before you build on it → `integration-researcher`. Moved here unchanged (practices plan G4).
 
@@ -8,6 +8,7 @@ Part of `frata-integrations` (SKILL.md holds the dating rule and the rules for e
 - Mux
 - Infrastructure usage
 - Vercel platform
+- GitHub (Studio's site repositories)
 
 ## Domains (Vercel for Platforms) — checked 2026-11-08 (research `docs/research/2026-11-08-shop-addresses.md`)
 
@@ -232,3 +233,30 @@ Part of `frata-integrations` (SKILL.md holds the dating rule and the rules for e
 - **A USD charge on an Indian card** [U]: no current primary source found for the forex markup, GST on it or its timing; read the issuing bank's
   current MITC before booking the rupee figure from an estimate. The recorded rupees are therefore always the card statement's.
 
+
+## GitHub (Studio's site repositories, the session App) — checked 2026-12-01 (V2a 1·5; docs.github.com did not resolve in the session, so read from GitHub's own sources: `github/rest-api-description` `descriptions/api.github.com/api.github.com.json` (main, info 1.1.4) and `github/docs` content on main, both fetched from raw.githubusercontent.com that day)
+Client: `src/lib/studio/github.ts`; fake: `e2e/fakes/github.mjs`. Nothing here was run against the real API (no key in the build session).
+- **App JWT** [V, github/docs `generating-a-json-web-token-jwt-for-a-github-app.md`]: signed `RS256`; claims `iat` (GitHub advises 60 s in the
+  past for clock drift), `exp` "no more than 10 minutes into the future", `iss` the App's **client ID or App ID, client ID recommended**;
+  sent as `Authorization: Bearer <jwt>`. Frrata: `iat = now − 60`, `exp = now + 540`, `iss` = client ID.
+- **Installation token** [V, REST description `apps/create-installation-access-token`]: `POST /app/installations/{id}/access_tokens` with the
+  JWT; body `repository_ids` (or `repositories` by name, up to 500) and `permissions` (e.g. `contents: read|write`); without them the token
+  gets every repository and permission the installation has; it can never exceed them. Answers 201 with `token`, `expires_at`, `permissions`,
+  `repository_selection`, `repositories`; 401/403/404/422 otherwise. **Tokens expire one hour after creation**; an expired one is a 401.
+  **Since 2026-04-27 GitHub is rolling out a stateless token format `ghs_<APPID>_<JWT>`: never assume 40 characters** (Frrata accepts
+  `ghs_` + up to 2,048 safe characters).
+- **Revoke** [V, `apps/revoke-installation-access-token`]: `DELETE /installation/token` with the token itself; 204.
+- **Whether the answer's `permissions` lists `metadata: read` beside the contents asked** [U]: GitHub Apps hold metadata read always; the client
+  accepts it and nothing else beyond the permission asked. Confirm on the first real mint (spike 1·0, item 2).
+- **Git Data API** [V, REST description `git/*`]: `GET /repos/{o}/{r}/git/ref/heads/<branch>` (404 when missing); `GET …/git/commits/{sha}`
+  (`tree.sha`, `parents`); `POST …/git/blobs` (`content`, `encoding` `utf-8`|`base64`); `POST …/git/trees` (`base_tree` + entries `path`,
+  `mode` one of 100644/100755/040000/160000/120000, `type`, `sha`; a null `sha` deletes; deleting a missing path is an error; without
+  `base_tree` every other file is deleted); `POST …/git/commits` (`message`, `tree`, `parents`, optional `author`/`committer` with `name`,
+  `email`, `date` — the date fixed makes a retry the same SHA); `POST …/git/refs` (`ref: refs/heads/…`; not on an empty repository);
+  `PATCH …/git/refs/heads/<branch>` (`sha`, `force` default false = fast-forward only; 422 otherwise).
+- **Versions** [V, github/docs, its REST config file]: api.github.com serves `2022-11-28` and `2026-03-10`; a request without
+  `X-GitHub-Api-Version` gets the default. Frrata pins `2022-11-28` (the description read above). Moving to `2026-03-10` needs its
+  breaking-changes page read first (not read: the page's data file did not load).
+- **Still to confirm with the real App (spike 1·0)**: that a contents-read token mounted in Managed Agents cannot push (item 2); whether Vercel
+  builds a commit whose author is `COMMIT_IDENTITY` (`Frrata Studio <studio@noreply.frrata.shop>`, not a GitHub or Vercel user) on a
+  private repository in a Pro team.

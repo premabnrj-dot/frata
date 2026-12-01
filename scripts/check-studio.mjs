@@ -23,6 +23,9 @@
 //            advance), sessions.ts (only the Studio actions and rows) or cron.ts (only the cron route), so a turn or session id comes from
 //            the cron's work list or the person's own session, never a request.
 //   inputs   a tool input schema with an id-shaped key (a tool's input never names a store, person or row).
+//   github   the session App's key named outside src/lib/env.ts and src/lib/studio/github.ts, or that client reached
+//            from a file GITHUB_IMPORTERS does not name (V2a 1·5: repository tokens are minted by one module, for two
+//            callers: the mount and the push).
 // Comment lines are skipped everywhere (and in a Markdown file all but its fenced code), so this header and the records
 // that describe the gate cannot fail it: `node scripts/check-studio.mjs <file>` runs the source rules on one file, and
 // this file, docs/decisions/0020-studio-agent.md and docs/plans/2026-11-22-v3a-runtime.md must stay clean.
@@ -103,6 +106,11 @@ const IMPORTERS = {
   // only ever get the turn asTurn hands them (their exemption is this module's only).
   'src/lib/studio/as-turn': ['src/lib/studio/advance.ts'],
 }
+/** The session App's client mints repository tokens (V2a 1·5; security rule 4): only the files named here may reach it.
+ *  None yet; 1·6 (the mount) and 1·7 (the `site.build` sender) add theirs, each a reviewed change. The App's key is read
+ *  in src/lib/env.ts and imported by that client alone. */
+const GITHUB_IMPORTERS = []
+const GITHUB_KEY = /\bGITHUB_SESSION_APP_PRIVATE_KEY\b/
 /** Every module a file reaches at run time (static imports, `export … from`, dynamic imports), as repo paths without an
  *  extension; type-only imports aside (security re-review of R5: a relative or re-exported path passed the first pin). */
 function reached(file, text) {
@@ -133,6 +141,8 @@ function spans(text, opener) {
 }
 
 function sourceRules(file, text) {
+  if (GITHUB_KEY.test(text) && file !== 'src/lib/env.ts' && file !== 'src/lib/studio/github.ts') fail(file, 'github: names the session App\'s key — only src/lib/studio/github.ts uses it')
+  if (file !== 'src/lib/studio/github.ts' && reached(file, text).includes('src/lib/studio/github') && !GITHUB_IMPORTERS.includes(file)) fail(file, `github: reaches src/lib/studio/github — only ${GITHUB_IMPORTERS.join(', ') || 'the files GITHUB_IMPORTERS names (none yet)'}`)
   if (SETTING.test(text)) fail(file, 'bind: writes the partner bind setting — only the database\'s definers bind (drizzle/0167)')
   for (const [fn, allowed] of Object.entries(DEFINERS)) {
     if (new RegExp(`\\b${fn}\\s*\\(`).test(text) && !allowed.includes(file)) fail(file, `definers: calls ${fn}( — only ${allowed.join(', ') || 'the SQL editor (no file)'}`)

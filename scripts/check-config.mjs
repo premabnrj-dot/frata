@@ -60,7 +60,7 @@ const PLAIN = new Set(['VERCEL', 'VERCEL_ENV', 'STUDIO_AGENT_ID', 'STUDIO_AGENT_
   'EKCODE_WA_AUTH_TEMPLATE', 'EKCODE_WA_TEMPLATE_LANG', 'FRRATA_GSTIN', 'FRRATA_LEGAL_NAME', 'FRRATA_ADDRESS', 'FRRATA_SAC', 'E2E_FIXTURES', 'E2E_BLOB_PORT',
   'GSP_PROVIDER', 'VERCEL_PROJECT_ID', 'VERCEL_TEAM_ID', 'VERCEL_API_BASE', 'DOH_BASE', 'DOMAIN_CAPACITY', 'MUX_ENVIRONMENT_ID', 'MUX_API_BASE',
   'MUX_STREAM_BASE', 'MUX_IMAGE_BASE', 'SES_ACCOUNT_ID', 'SES_CONFIG_SHOPS', 'SES_CONFIG_NOTICES', 'SES_SNS_TOPIC_ARN', 'EMAIL_SHOP_DOMAIN',
-  'EMAIL_NOTICES_FROM', 'SES_API_BASE'])
+  'EMAIL_NOTICES_FROM', 'SES_API_BASE', 'GITHUB_API_BASE'])
 {
   const env = readFileSync('src/lib/env.ts', 'utf8').split(/\r?\n/).map(l => l.replace(/\/\/.*$/, '').replace(/^\s*\*.*$/, '').replace(/\/\*.*?\*\//g, '')).join('\n')
   for (const m of env.matchAll(/(secret\()?process\.env\.([A-Z0-9_]+)/g)) {
