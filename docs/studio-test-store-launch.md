@@ -32,6 +32,11 @@ it. Anything that does not stop that waits. Read from `main` and production on 2
   S5a·0–6 and S7a·0–18 are finished and reviewed; they ride along with the first Studio release (one merge of `main`;
   migration 0192_checkout_slots becomes 0203, already applied in production).
 
+## Owner decisions, 2026-12-01
+- Approved: V2a phases 0 and 1 (pilot cut) for one staff-run test store, and turning that one site's production build
+  on by hand.
+- Test store: House of Ayuda, slug `testing` (id 7e13d8c4-…, unopened). Frrata pays its agent turns, up to $100 a month.
+
 ## Your checklist
 **Decide now**
 1. Approve V2a phases 0 and 1 (pilot cut: no fleet, no preview domain), for one staff-run test store, and turning on
