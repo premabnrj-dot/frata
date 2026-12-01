@@ -273,6 +273,12 @@ Nothing here is built yet; these bind every spec and plan for Sites, Studio and 
   comes from Studio's bind (never an argument), the store from the transaction. A deployment's state is derived from its
   timestamps (`src/domains/sites/state.ts`, SQL mirror `app_site_deployment_state`, parity test); the shown version is
   the newest `site_selections` row of its kind; the repository name is derived from the site id. The console's Vercel
-  team is a `host_teams` row (no role reads it), and a trigger refuses a site there for a store with a partner or a
-  second one (ADR-0017 rule 3). Frrata's server is the only writer of a site repository. Keyset indexes are
+  team is a `host_teams` row (no role reads it), and triggers on `sites` and `partner_links` refuse a site there for a
+  store with a live partner link, from either side, or a second one (ADR-0017 rule 3); a site outside the `sites` team
+  never requests or pushes. **Each `app_site_*` definer runs as one login** (V2a·1b, 2026-12-01; `check:tenant` § 7d,
+  `check:studio` pins its file): the bound person's create and request as frata_app from the `preview_build` executor;
+  the push result (by the claimed `site.build` outbox row), the GitHub event store, the seen definer and the gate's
+  verdict as `frata_studio_cron` only. `github` rows in `webhook_events` are written only by those definers (pinned,
+  trimmed, keyed `github:deployment_status:<id>`). A kept preview URL is this team's `*-<slug>.vercel.app` only
+  (`app_site_url_ok`, the slug one constant, `app_sites_team_slug()`). Frrata's server is the only writer of a site repository. Keyset indexes are
   `DESC NULLS FIRST`, so drizzle's plain `desc()` order uses them.

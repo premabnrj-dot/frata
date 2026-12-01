@@ -38,7 +38,6 @@ CREATE TABLE "site_deployments" (
 	CONSTRAINT "site_deployments_pushed" CHECK (("site_deployments"."commit_sha" is null) = ("site_deployments"."pushed_at" is null)),
 	CONSTRAINT "site_deployments_source_positive" CHECK ("site_deployments"."source_deployment_id" is null or "site_deployments"."source_deployment_id" > 0),
 	CONSTRAINT "site_deployments_host_shape" CHECK ("site_deployments"."host_deployment_id" is null or "site_deployments"."host_deployment_id" ~ '^dpl_[A-Za-z0-9]{1,64}$'),
-	CONSTRAINT "site_deployments_url" CHECK ("site_deployments"."url" is null or "site_deployments"."url" ~ '^https://[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?\.(vercel\.app|frratapreview\.online)$'),
 	CONSTRAINT "site_deployments_one_end" CHECK (num_nonnulls("site_deployments"."ready_at", "site_deployments"."failed_at", "site_deployments"."canceled_at") <= 1),
 	CONSTRAINT "site_deployments_failed" CHECK (("site_deployments"."failed_at" is null) = ("site_deployments"."failed_code" is null)),
 	CONSTRAINT "site_deployments_failed_code" CHECK ("site_deployments"."failed_code" is null or "site_deployments"."failed_code" ~ '^[a-z_]{1,40}$'),

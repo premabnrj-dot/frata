@@ -215,7 +215,7 @@ Order: 1·1 (draft), 1·2, 1·5, 1·7, 1·8, 1·9, 1·10 now; then, as accounts 
 ### 1·1 as built (2026-12-01; held from production until spike 1·0)
 `drizzle/0204_sites.sql` (generated) and `drizzle/0205_sites_access.sql` (custom), proof § 90, `check:tenant` § 7b/§ 7c.
 Where it differs from § Phase 0, with why:
-- **`app_site_push_result(deployment, sha, failed_code)`**, a sixth definer: the 1·7 design fix commits on the server, so
+- **`app_site_push_result(outbox, sha, failed_code)`** (the claimed row since 1·1b), a sixth definer: the 1·7 design fix commits on the server, so
   the SHA is known only after the push; the sender records it (or why it pushed nothing) before the webhook can match
   the row. `site_deployments` gains `pushed_at` with `commit_sha` (one CHECK: both or neither).
 - **ADR-0017 rule 3 is a trigger on `sites`**, not a branch of `app_site_create`: the create definer only ever picks the
@@ -231,6 +231,72 @@ Where it differs from § Phase 0, with why:
   (`host_deployment_id` stays unwritten); how a canceled Vercel build reports. The `host_teams` row for frrata-sites
   (role `sites`) is added to 0205 before it is applied, once its team id is sent; the console's
   (`team_bqC0of2bJVsfNi2b8fKOPaEx`) is seeded.
+
+### 1·1b review fixes (2026-12-01; tenancy and security reviews of V2a·1–2, still held from production)
+0204 and 0205 were edited in place (applied nowhere); proof § 90 covers each fix, with a planted fault for each.
+- **ADR-0017 rule 3 from both sides:** a trigger on `partner_links` (insert, and an update putting `removed_at` back to
+  null) refuses a live link while the store's open site is in the console's team (`console_site`); `app_site_request`
+  and `app_site_push_result` refuse a site outside the `sites` team (`wrong_team`). The console triggers lock the
+  console's `host_teams` row first, and a close always goes through (the way out).
+- **One login a definer:** `app_site_create` and `app_site_request` stay frata_app's (the `preview_build` executor);
+  `app_site_push_result`, `app_site_event_store` (new), `app_site_deployment_seen` and `app_site_checks` are
+  `frata_studio_cron`'s only (0186's runner login; `DATABASE_URL_STUDIO_CRON`). `check:tenant` § 7d fails any other grant
+  of an `app_site_*` function; `check:studio` pins each to its file (paths below are the plan's, not built yet).
+- **`app_site_push_result(outbox, sha, code)`** takes the claimed `site.build` outbox row (the store's own, unsent;
+  payload `{"deployment": "<id>"}`) and reads the deployment from it; `already` only for the same SHA, else `conflict`.
+- **GitHub's deliveries** are written only through `app_site_event_store(payload)` (pins, trim, key
+  `github:deployment_status:<deployment_status.id>`, the store of the open site holding the repository); frata_app's
+  `webhook_insert` and `webhook_update` exclude `github` (every other provider as before, proved). The seen definer
+  checks the pins again and marks the event processed itself (our code as `last_error`; `no_deployment` waits 15 min).
+- **Preview URLs:** kept only on `*-<slug>.vercel.app` of frrata-sites' team (`app_site_url_ok`, also the CHECK), the
+  slug the one constant `app_sites_team_slug()`; the `host_teams` `sites` row is seeded from it. **CONFIRM AT 1·0:** the
+  owner sends the team slug and team id; both placeholders (`confirm-at-1-0`, `team_CONFIRMAT10`) are replaced in 0205
+  before it is applied. Also CONFIRM AT 1·0: the pinned paths in `app_site_event_refused` (installation 185265402,
+  `deployment.creator.login` `vercel[bot]`, `deployment.environment` "Preview" or "Preview – <project>").
+- **Stale** is measured from the build's start, else the push, else the request, in `state.ts`, its mirror
+  (`app_site_deployment_state` gained `p_pushed`) and the request; `sql-drift.test.ts` pins all three.
+
+### Constraints the later tasks carry (security and tenancy reviews, 2026-12-01)
+Each task's reviewers tick its list before the task closes.
+
+**1·5 — tokens (`src/lib/studio/github.ts`)**
+- [ ] Every installation-token request carries `repository_ids: [sites.repository_id]` and `permissions: { contents: read | write }`; the answer names exactly that one repository and those permissions, else the token is revoked and the call refused.
+- [ ] Installation 185265239 is a constant in code; the repository is addressed by its id, never by `repoName()` (eight hex characters can collide).
+- [ ] The Session App is private, with contents and metadata only: no `workflows`, `administration` or `actions`.
+- [ ] The base URL is api.github.com in production; the JWT, a token or a GitHub error body is never logged.
+- [ ] Each token is revoked in `finally`; a rotated mount token revokes the old one; the last is revoked in `app_studio_end` (pen test L-4).
+
+**1·7 — the push (`src/lib/studio/tools/preview-build.ts`, `src/lib/sites/build-sender.ts`)**
+- [ ] The executor writes `app_site_request` (and `app_site_create` when the store has no site) and the outbox `site.build` (`{"deployment": id}`, dedupe `site.build:<id>`) in the tool's one bound write; no other file calls them (`check:studio`).
+- [ ] The sender runs `app_site_push_result(outbox id, …)` as `frata_studio_cron` (`withCronTenant`, the store from the claimed row), never as frata_app.
+- [ ] Order: build blobs, tree and commit; then `app_site_push_result(sha)`; move the ref only on `pushed`, `force: false`, only to the row's own `studio/<session>`.
+- [ ] Fixed commit dates, so a retry produces the same SHA (`already`); `conflict` is dropped, never forced.
+- [ ] The repository id comes from `sites` through the deployment row, never from the outbox payload.
+- [ ] The tarball is read by the session's vendor id from the bound store and a fixed file name; compressed size, unpacked size and entry count capped.
+- [ ] Regular files only; no absolute paths, `..`, backslashes or NUL; names compared without case; every tree entry mode 100644 (never 120000 or 160000).
+- [ ] An **allow-list** of paths, not a deny-list (the old list missed `.pnpmfile.cjs`, `.yarnrc.yml`, `pnpm-workspace.yaml`, `.gitmodules`, `now.json`, `.vercelignore`, `vercel.ts`, `.env*`, and `package.json` `overrides`, `resolutions`, `packageManager` and `git+`/`file:`/URL dependencies).
+- [ ] `next.config.*`, postcss and tailwind config match the starter's hash.
+
+**1·8 — the webhook (`src/app/api/webhooks/github/route.ts`, `src/lib/sites/deployment-events.ts`, the drain)**
+- [ ] The raw body is read under a streaming cap (not only `content-length`) before the HMAC; the length is checked, then `sha256=` hex compared with `timingSafeEqual`.
+- [ ] Only `X-GitHub-Event: deployment_status`; the route stores through `app_site_event_store` as `frata_studio_cron` (it pins the installation, creator and environment and keys on `deployment_status.id`; the route also pins the `FrrataGit` owner). It never inserts a `webhook_events` row itself (frata_app cannot for `github`).
+- [ ] Processing runs `app_site_deployment_seen` as `frata_studio_cron` in `after()` and from `/api/cron/drain`; the event ids come from an ids-only list (`app_pending_event_shops('github')` gives the stores; a definer for the ids, or frata_app's own read of its store's rows); `no_deployment` stays retryable for 15 minutes (the definer marks it after).
+- [ ] The body and the signature are never logged.
+- [ ] `src/lib/db/studio-cron` is imported by these files only (`check:studio` IMPORTERS already names them).
+
+**1·9 — the gate (`src/lib/sites/gate.ts`)**
+- [ ] The bypass header goes only to an exact `<project>-<hash>-<slug>.vercel.app` host of the row (`app_site_url_ok`'s rule), with `redirect: 'manual'`.
+- [ ] `app_site_checks` runs as `frata_studio_cron`, after `ready` is committed, never inside the drain's events window.
+- [ ] `checks` are rendered as text only; no HTML parser that runs scripts.
+- [ ] **At 1·0:** whether Vercel exposes `VERCEL_AUTOMATION_BYPASS_SECRET` to the deployment's own code (unconfirmed). "Automatically expose System Environment Variables" is **off** on frrata-sites; one project per site.
+
+**1·10 — the card**
+- [ ] "Open preview" opens only a URL `app_site_url_ok` accepts (this project's host); never the automation secret in a browser.
+
+**Go-live (the hand step)**
+- [ ] The promote rebuilds with the **Production** environment: the checks ran on a different build, so the promoted build is fetched and checked again before the alias is shared.
+- [ ] The bypass secret stays Production-only and Sensitive in `frata` (S1).
+- [ ] 0204 and 0205 are applied in one release step, after both placeholders are replaced.
 
 ### Accounts and ids (ids only; nothing secret)
 - **Frrata session** App: App ID 5899215, Client ID `Iv23liveTAm2Or8gyF2E`, installation 185265239. Its private key is

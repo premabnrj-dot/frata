@@ -21,7 +21,8 @@ export type DeploymentTimes = {
  * requested: Frrata asked for a build and GitHub has not reported one yet (pushed or not); building: reported started;
  * ready, failed, canceled: finished (at most one, a CHECK); superseded: unfinished while a later row of the site
  * exists (a finished one stays what it is: every ready row is a version, phase 2); stale: unfinished and nothing heard
- * for STALE_AFTER_MINUTES since the build started, or since the request when it never did.
+ * for STALE_AFTER_MINUTES since the build started, else since the push, else since the request (the request's own
+ * rule, `app_site_request`, measures a pushed row from its push too: security review LOW-4, 2026-12-01).
  */
 export type DeploymentState = 'requested' | 'building' | 'ready' | 'failed' | 'canceled' | 'superseded' | 'stale'
 
@@ -47,7 +48,7 @@ export function deploymentState(t: DeploymentTimes, hasLater: boolean, now: Date
   if (t.failedAt) return 'failed'
   if (t.readyAt) return 'ready'
   if (hasLater) return 'superseded'
-  const since = (t.buildingAt ?? t.createdAt).getTime()
+  const since = (t.buildingAt ?? t.pushedAt ?? t.createdAt).getTime()
   if (now.getTime() - since > STALE_AFTER_MINUTES * 60_000) return 'stale'
   return t.buildingAt ? 'building' : 'requested'
 }

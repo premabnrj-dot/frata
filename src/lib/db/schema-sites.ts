@@ -74,7 +74,9 @@ export const siteDeployments = pgTable('site_deployments', {
   /** Vercel's deployment id (`dpl_…`). CONFIRM AT SPIKE 1·0: whether a `deployment_status` delivery carries it (the plan
    *  draws it nullable and unique; nothing writes it until the payload is read). */
   hostDeploymentId: text('host_deployment_id'),
-  /** The preview's address: https on `*.vercel.app` (or the preview domain, 1b), host only. */
+  /** The preview's address, host only: https on `*-<frrata-sites team slug>.vercel.app` (or the preview domain, 1b). Its
+   *  CHECK (`site_deployments_url`) is in drizzle/0205_sites_access.sql, built on the one slug constant
+   *  `app_sites_team_slug()` there (CONFIRM AT 1·0), so drizzle-kit does not own it. */
   url: text('url'),
   buildingAt: at('building_at'),
   readyAt: at('ready_at'),
@@ -109,7 +111,6 @@ export const siteDeployments = pgTable('site_deployments', {
   check('site_deployments_pushed', sql`(${t.commitSha} is null) = (${t.pushedAt} is null)`),
   check('site_deployments_source_positive', sql`${t.sourceDeploymentId} is null or ${t.sourceDeploymentId} > 0`),
   check('site_deployments_host_shape', sql`${t.hostDeploymentId} is null or ${t.hostDeploymentId} ~ '^dpl_[A-Za-z0-9]{1,64}$'`),
-  check('site_deployments_url', sql`${t.url} is null or ${t.url} ~ '^https://[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?\\.(vercel\\.app|frratapreview\\.online)$'`),
   check('site_deployments_one_end', sql`num_nonnulls(${t.readyAt}, ${t.failedAt}, ${t.canceledAt}) <= 1`),
   check('site_deployments_failed', sql`(${t.failedAt} is null) = (${t.failedCode} is null)`),
   check('site_deployments_failed_code', sql`${t.failedCode} is null or ${t.failedCode} ~ '^[a-z_]{1,40}$'`),

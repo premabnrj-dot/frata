@@ -32,6 +32,9 @@ describe('deploymentState', () => {
     expect(deploymentState(row({ createdAt: ago(STALE_AFTER_MINUTES + 1) }), false, now)).toBe('stale')
     expect(deploymentState(row({ createdAt: ago(40), buildingAt: ago(5) }), false, now)).toBe('building')
     expect(deploymentState(row({ createdAt: ago(40), buildingAt: ago(16) }), false, now)).toBe('stale')
+    // A pushed row is measured from its push, as app_site_request measures it (security review LOW-4, 2026-12-01).
+    expect(deploymentState(row({ createdAt: ago(40), pushedAt: ago(5) }), false, now)).toBe('requested')
+    expect(deploymentState(row({ createdAt: ago(40), pushedAt: ago(16) }), false, now)).toBe('stale')
   })
   it('finished and in flight are its two views', () => {
     expect(finished(row({ readyAt: ago(0) }))).toBe(true)

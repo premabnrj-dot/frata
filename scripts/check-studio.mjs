@@ -69,6 +69,19 @@ const DEFINERS = {
   app_studio_cleanup_of: ['src/lib/studio/cron.ts'],
   app_studio_delete_of: ['src/lib/studio/cron.ts'],
   app_studio_mark: ['src/lib/studio/cron.ts'],
+  // V2a sites (drizzle/0205; review fixes 2026-12-01): each definer to its one caller. Files not built yet are the plan's
+  // paths (docs/plans/2026-11-24-v2a-builds-and-previews.md § Pilot re-cut). The bound person's two, from the preview_build
+  // tool executor only (the bind carries no turn id, so no other file may request while a turn is open):
+  app_site_create: ['src/lib/studio/tools/preview-build.ts'],
+  app_site_request: ['src/lib/studio/tools/preview-build.ts'],
+  // The background steps, as frata_studio_cron (check:tenant § 7d): the site.build sender (1·7), the GitHub webhook
+  // route (1·8: the repository-to-store look-up), its processor and the drain (1·8), the gate (1·9).
+  app_site_push_result: ['src/lib/sites/build-sender.ts'],
+  app_site_event_store: ['src/app/api/webhooks/github/route.ts'],
+  app_site_deployment_seen: ['src/lib/sites/deployment-events.ts', 'src/app/api/cron/drain/route.ts'],
+  app_site_checks: ['src/lib/sites/gate.ts'],
+  // The SQL editor only, by a master admin (Q2): no file.
+  app_site_register: [],
 }
 /** Who may import the turn's doors (tenancy audit of R5, M): a turn id reaches them only from the cron's ids-only work
  *  list or from the person's own open session read under withStudio (sessions.ts), never from a request. */
@@ -81,7 +94,11 @@ const IMPORTERS = {
   // The credits run's stale sweep settles an ended session from ids the database gave it (V3b K5, settleEnded).
   'src/lib/studio/cron': ['src/app/api/cron/studio/route.ts', 'src/lib/studio/run.ts'],
   // The runner's own login (V3b K6): sets a store from any id, so only the cron's two files open it.
-  'src/lib/db/studio-cron': ['src/lib/db/studio.ts', 'src/lib/studio/cron.ts'],
+  'src/lib/db/studio-cron': ['src/lib/db/studio.ts', 'src/lib/studio/cron.ts',
+    // V2a's background steps (the sites definers they run are frata_studio_cron's only; their store from the claimed
+    // outbox row, the repository's open site, the pending-events list or the ready row, never a request).
+    'src/lib/sites/build-sender.ts', 'src/app/api/webhooks/github/route.ts', 'src/lib/sites/deployment-events.ts',
+    'src/app/api/cron/drain/route.ts', 'src/lib/sites/gate.ts'],
   // asTurn and its bind step (withTurnBound) are reached only through this module: the advance, and the tools, which
   // only ever get the turn asTurn hands them (their exemption is this module's only).
   'src/lib/studio/as-turn': ['src/lib/studio/advance.ts'],
@@ -118,7 +135,7 @@ function spans(text, opener) {
 function sourceRules(file, text) {
   if (SETTING.test(text)) fail(file, 'bind: writes the partner bind setting — only the database\'s definers bind (drizzle/0167)')
   for (const [fn, allowed] of Object.entries(DEFINERS)) {
-    if (new RegExp(`\\b${fn}\\s*\\(`).test(text) && !allowed.includes(file)) fail(file, `definers: calls ${fn}( — only ${allowed.join(', ')}`)
+    if (new RegExp(`\\b${fn}\\s*\\(`).test(text) && !allowed.includes(file)) fail(file, `definers: calls ${fn}( — only ${allowed.join(', ') || 'the SQL editor (no file)'}`)
   }
   for (const path of reached(file, text)) {
     const allowed = IMPORTERS[path]

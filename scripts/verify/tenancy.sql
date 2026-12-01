@@ -7041,7 +7041,9 @@ do $$ declare fn text; r text; begin
      or exists (select 1 from information_schema.role_column_grants g where g.grantee = 'frata_studio_cron') then raise exception 'FAIL: 109 the runner holds a table'; end if;
   if (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and (p.proname like 'app\_%' or p.proname like 'admin\_%') and has_function_privilege('frata_studio_cron', p.oid, 'execute')
         and not p.proname in ('app_studio_due', 'app_studio_session_facts', 'app_studio_cleanup_of', 'app_studio_delete_of', 'app_studio_mark', 'app_studio_sweep_binds',
-          'app_studio_end_unbound', 'app_studio_settle_ended_unbound')) > 0 then raise exception 'FAIL: 109 the runner runs a function that is not the cron''s'; end if;
+          'app_studio_end_unbound', 'app_studio_settle_ended_unbound',
+          -- V2a's background steps (drizzle/0205, review fixes 2026-12-01; § 90 pins them): the sender, the webhook, the gate.
+          'app_site_push_result', 'app_site_event_store', 'app_site_deployment_seen', 'app_site_checks')) > 0 then raise exception 'FAIL: 109 the runner runs a function that is not the cron''s'; end if;
   foreach fn in array array['app_studio_due(integer)', 'app_studio_session_facts(uuid)', 'app_studio_cleanup_of(uuid)', 'app_studio_delete_of(uuid)',
     'app_studio_mark(uuid, text)', 'app_studio_sweep_binds()', 'app_studio_end_unbound(uuid, text, bigint)', 'app_studio_settle_ended_unbound(uuid, bigint)'] loop
     if has_function_privilege('frata_app', 'public.' || fn, 'execute') then raise exception 'FAIL: 109 the app''s login can run the cron''s %', fn; end if;
@@ -8409,16 +8411,23 @@ do $$ declare r text; c text; begin
   end loop;
 end $$;
 -- § 90 · V2a phase 0, sites (drizzle/0204_sites.sql, 0205_sites_access.sql; docs/plans/2026-11-24-v2a-builds-and-previews.md
--- § Phase 0 and § Pilot re-cut, owner 2026-12-01). Two stores, a site each. frata_app only reads its own store's rows and
--- writes none by hand; every write is a definer that takes the store from the transaction and the person from Studio's
--- bind. Sites: one open a store (a closed one allows a new row), created only by a bound person who is not a Builder, in
--- the one `sites` team; registered once by a master admin; never in the console's team for a store with a partner, never
--- a second there. Deployments: requested from the bound person's open turn, one in flight a site (a queued one replaced,
--- a pushed one stale after 15 minutes, else busy), 20 a day; the push result once; a stored GitHub delivery fills only
--- null timestamps, the first end wins, a URL off the allowed hosts is not kept, a delivery stored under another store is
--- refused; the gate's verdict once on a ready row. A selection points only at its own site's deployment. A Builder reads
+-- § Phase 0 and § Pilot re-cut, owner 2026-12-01; the tenancy and security review fixes of 2026-12-01, V2a·1b). Two stores, a
+-- site each. frata_app only reads its own store's rows and writes none by hand; every write is a definer that takes the
+-- store from the transaction and, for a person, the person from Studio's bind. Sites: one open a store (a closed one allows
+-- a new row), created only by a bound person who is not a Builder, in the one `sites` team; registered once by a master
+-- admin; never in the console's team for a store with a live partner link, from either side (a site, or a link made or put
+-- back), never a second there, and a close always goes through; a site outside the `sites` team never requests or pushes.
+-- Deployments: requested from the bound person's open turn, one in flight a site (a queued one replaced, a pushed one stale
+-- after 15 minutes from its push, else busy), 20 a day. The background steps run as frata_studio_cron only, never frata_app:
+-- the push result names a claimed site.build outbox row of the store (the same commit again 'already', another 'conflict');
+-- a GitHub delivery is stored only through its definer (pinned: the Fleet App's installation, Vercel's bot, a Preview;
+-- trimmed; keyed on signed content; frata_app inserts and updates no `github` row and every other provider as before); a
+-- stored delivery fills only null timestamps, the pins checked again, the first end wins, a URL off this team's
+-- `*-<slug>.vercel.app` is not kept, a delivery stored under another store is refused, a delivery with no row waits 15
+-- minutes; the gate's verdict once on a ready row. A selection points only at its own site's deployment. A Builder reads
 -- named columns of its own store's site and deployments, never a repository or project id, the creator or `checks`, and
 -- nothing without its role set. host_teams: nobody. About 10k deployments: latest() and the webhook's match use an index.
+-- The team slug is a test one here (proof90-team): 0205's is the placeholder the owner replaces at 1·0.
 begin;
 insert into tenants (id, slug, name) values
   ('c9000000-0000-0000-0000-000000000001', 'proof-90-a', 'Proof 90 A'), ('c9000000-0000-0000-0000-000000000002', 'proof-90-b', 'Proof 90 B'),
@@ -8451,6 +8460,10 @@ insert into partner_stepups (partner_member_id, user_id, session_id, passkey_id,
   select k.partner_member_id, k.user_id, 'c9000000-0000-0000-0000-00000000ee01', k.id, 'ph90-' || k.user_id, now() + interval '1 hour' from partner_passkeys k where k.credential_id like 'proof90p-%';
 insert into auth.sessions (id, user_id) select 'c9000000-0000-0000-0000-00000000ee01', u from unnest(array[
   'a9000000-0000-0000-0000-000000000001', 'a9000000-0000-0000-0000-000000000002', 'a9000000-0000-0000-0000-000000000003']::uuid[]) u;
+-- The seeded frrata-sites row and slug are 0205's placeholders (CONFIRM AT 1·0): this transaction removes the row and uses
+-- a test slug, so no check here rests on the real values.
+delete from host_teams where role = 'sites';
+create or replace function app_sites_team_slug() returns text language sql immutable set search_path = '' as $$ select 'proof90-team'::text $$;
 -- No `sites` team yet: a bound person makes no site; nobody unbound makes or requests anything.
 set local role frata_app;
 do $$ declare a constant uuid := 'c9000000-0000-0000-0000-000000000001'; po constant uuid := 'a9000000-0000-0000-0000-000000000001';
@@ -8461,9 +8474,14 @@ do $$ declare a constant uuid := 'c9000000-0000-0000-0000-000000000001'; po cons
   if app_studio_partner(po, ss, 'sh90-' || po, 'ph90-' || po) is distinct from 'c9000000-0000-0000-0000-0000000000f1' then raise exception 'FAIL: 90 the partner owner did not bind'; end if;
   begin perform app_site_create(); raise exception 'FAIL: 90 a site with no sites team'; exception when sqlstate 'P0001' then if sqlerrm <> 'no_team' then raise; end if; end;
   begin perform 1 from host_teams; raise exception 'FAIL: 90 frata_app read host_teams'; exception when insufficient_privilege then null; end;
+  -- the background steps are not the app's login's (tenancy MEDIUM): each refused before it runs
+  begin perform app_site_push_result(gen_random_uuid(), repeat('a', 40), null); raise exception 'FAIL: 90 frata_app ran the push result'; exception when insufficient_privilege then null; end;
+  begin perform app_site_event_store('{}'); raise exception 'FAIL: 90 frata_app stored a GitHub delivery'; exception when insufficient_privilege then null; end;
+  begin perform app_site_deployment_seen(gen_random_uuid()); raise exception 'FAIL: 90 frata_app ran the seen definer'; exception when insufficient_privilege then null; end;
+  begin perform app_site_checks(gen_random_uuid(), true, '{}', 1); raise exception 'FAIL: 90 frata_app wrote a verdict'; exception when insufficient_privilege then null; end;
 end $$;
 reset role;
-insert into host_teams (id, slug, external_id, role) values ('c9000000-0000-0000-0000-0000000000e1', 'proof-90-sites', 'team_proof90sites', 'sites');
+insert into host_teams (id, slug, external_id, role) values ('c9000000-0000-0000-0000-0000000000e1', 'proof90-team', 'team_proof90sites', 'sites');
 -- A second console team is refused; the seed is the one.
 do $$ begin
   begin insert into host_teams (slug, external_id, role) values ('proof-90-console', 'team_proof90console', 'console'); raise exception 'FAIL: 90 a second console team';
@@ -8527,7 +8545,7 @@ do $$ declare s constant uuid := current_setting('proof.site90a')::uuid; begin
   if not exists (select 1 from audit_events where action = 'sites.register' and target = s::text and tenant_id = 'c9000000-0000-0000-0000-000000000001'
                    and actor_user_id = 'a9000000-0000-0000-0000-000000000009') then raise exception 'FAIL: 90 the register is not audited'; end if;
 end $$;
--- Requests, pushes and deliveries on A, as frata_app with the partner owner bound.
+-- Requests on A, as frata_app with the partner owner bound.
 set local role frata_app;
 do $$ declare a constant uuid := 'c9000000-0000-0000-0000-000000000001'; s constant uuid := current_setting('proof.site90a')::uuid;
   ses constant uuid := 'c9000000-0000-0000-0000-0000000000b1'; d1 uuid; d2 uuid; n int; begin
@@ -8538,18 +8556,63 @@ do $$ declare a constant uuid := 'c9000000-0000-0000-0000-000000000001'; s const
   -- a queued row not yet pushed is replaced by a newer request
   d2 := app_site_request(ses);
   if (select canceled_at from site_deployments where id = d1) is null then raise exception 'FAIL: 90 the queued row was not replaced'; end if;
-  if app_site_push_result(d1, repeat('a', 40), null) <> 'canceled' then raise exception 'FAIL: 90 a replaced row took a push'; end if;
-  begin perform app_site_push_result(d2, 'not-a-sha', null); raise exception 'FAIL: 90 a push of a bad SHA'; exception when sqlstate 'P0001' then if sqlerrm <> 'bad_input' then raise; end if; end;
-  begin perform app_site_push_result(d2, repeat('b', 40), 'path_policy'); raise exception 'FAIL: 90 a push both done and refused'; exception when sqlstate 'P0001' then if sqlerrm <> 'bad_input' then raise; end if; end;
-  if app_site_push_result(d2, repeat('b', 40), null) <> 'pushed' then raise exception 'FAIL: 90 the push was not recorded'; end if;
-  if app_site_push_result(d2, repeat('b', 40), null) <> 'already' then raise exception 'FAIL: 90 a retried push'; end if;
-  -- pushed and unheard of: busy
-  begin perform app_site_request(ses); raise exception 'FAIL: 90 two in flight'; exception when sqlstate 'P0001' then if sqlerrm <> 'busy' then raise; end if; end;
+  perform set_config('proof.d90_1', d1::text, true);
   perform set_config('proof.d90a', d2::text, true);
 end $$;
 reset role;
--- 15 minutes on, the pushed row is stale and a new request goes; 20 in any 24 hours.
-update site_deployments set created_at = now() - interval '20 minutes', pushed_at = now() - interval '20 minutes' where id = current_setting('proof.d90a')::uuid;
+-- The sender's outbox rows (1·7 enqueues them in the tool's bound write: ids only), and some that are not a claimable one.
+insert into outbox (id, tenant_id, kind, dedupe_key, payload) values
+  ('c9000000-0000-0000-0000-0000000000a5', 'c9000000-0000-0000-0000-000000000001', 'site.build', 'site.build:' || current_setting('proof.d90_1'), jsonb_build_object('deployment', current_setting('proof.d90_1'))),
+  ('c9000000-0000-0000-0000-0000000000a6', 'c9000000-0000-0000-0000-000000000001', 'site.build', 'site.build:' || current_setting('proof.d90a'), jsonb_build_object('deployment', current_setting('proof.d90a'))),
+  ('c9000000-0000-0000-0000-0000000000a7', 'c9000000-0000-0000-0000-000000000001', 'email.notice', 'proof90:other-kind', jsonb_build_object('deployment', current_setting('proof.d90a'))),
+  ('c9000000-0000-0000-0000-0000000000a8', 'c9000000-0000-0000-0000-000000000001', 'site.build', 'proof90:not-an-id', jsonb_build_object('deployment', 'x')),
+  ('c9000000-0000-0000-0000-0000000000a9', 'c9000000-0000-0000-0000-000000000002', 'site.build', 'proof90:b', jsonb_build_object('deployment', current_setting('proof.d90a')));
+insert into outbox (id, tenant_id, kind, dedupe_key, payload, sent_at) values
+  ('c9000000-0000-0000-0000-0000000000aa', 'c9000000-0000-0000-0000-000000000001', 'site.build', 'proof90:sent', jsonb_build_object('deployment', current_setting('proof.d90a')), now());
+-- The push result, as the runner's login: by the claimed row only; the same commit again 'already', another 'conflict'.
+set local role frata_studio_cron;
+do $$ declare a constant uuid := 'c9000000-0000-0000-0000-000000000001'; o1 constant uuid := 'c9000000-0000-0000-0000-0000000000a5';
+  o2 constant uuid := 'c9000000-0000-0000-0000-0000000000a6'; begin
+  perform set_config('app.tenant_id', '', true);
+  if app_site_push_result(o2, repeat('b', 40), null) <> 'no_store' then raise exception 'FAIL: 90 a push result with no store set'; end if;
+  perform set_config('app.tenant_id', a::text, true);
+  if app_site_push_result(o1, repeat('a', 40), null) <> 'canceled' then raise exception 'FAIL: 90 a replaced row took a push'; end if;
+  begin perform app_site_push_result(o2, 'not-a-sha', null); raise exception 'FAIL: 90 a push of a bad SHA'; exception when sqlstate 'P0001' then if sqlerrm <> 'bad_input' then raise; end if; end;
+  begin perform app_site_push_result(o2, repeat('b', 40), 'path_policy'); raise exception 'FAIL: 90 a push both done and refused'; exception when sqlstate 'P0001' then if sqlerrm <> 'bad_input' then raise; end if; end;
+  if app_site_push_result('c9000000-0000-0000-0000-0000000000a7', repeat('b', 40), null) <> 'not_found' then raise exception 'FAIL: 90 a push named another kind''s row'; end if;
+  if app_site_push_result('c9000000-0000-0000-0000-0000000000a8', repeat('b', 40), null) <> 'not_found' then raise exception 'FAIL: 90 a push from a row with no deployment id'; end if;
+  if app_site_push_result('c9000000-0000-0000-0000-0000000000a9', repeat('b', 40), null) <> 'not_found' then raise exception 'FAIL: 90 a push named another store''s row'; end if;
+  if app_site_push_result('c9000000-0000-0000-0000-0000000000aa', repeat('b', 40), null) <> 'not_found' then raise exception 'FAIL: 90 a push named a sent row'; end if;
+  if app_site_push_result(o2, repeat('b', 40), null) <> 'pushed' then raise exception 'FAIL: 90 the push was not recorded'; end if;
+  if app_site_push_result(o2, repeat('b', 40), null) <> 'already' then raise exception 'FAIL: 90 a retried push'; end if;
+  if app_site_push_result(o2, repeat('e', 40), null) <> 'conflict' then raise exception 'FAIL: 90 another commit answered already (LOW-3)'; end if;
+  if app_site_push_result(o2, null, 'path_policy') <> 'conflict' then raise exception 'FAIL: 90 a refusal after the push'; end if;
+  begin perform 1 from outbox; raise exception 'FAIL: 90 the runner read the outbox'; exception when insufficient_privilege then null; end;
+  begin perform 1 from site_deployments; raise exception 'FAIL: 90 the runner read deployments'; exception when insufficient_privilege then null; end;
+  begin perform app_site_request(gen_random_uuid()); raise exception 'FAIL: 90 the runner requested a build'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+do $$ begin
+  if (select commit_sha from site_deployments where id = current_setting('proof.d90a')::uuid) is distinct from repeat('b', 40) then raise exception 'FAIL: 90 the pushed commit'; end if;
+  if (select commit_sha from site_deployments where id = current_setting('proof.d90_1')::uuid) is not null then raise exception 'FAIL: 90 the replaced row''s commit'; end if;
+end $$;
+-- pushed and unheard of: busy
+set local role frata_app;
+do $$ begin
+  perform set_config('app.tenant_id', 'c9000000-0000-0000-0000-000000000001', true);
+  begin perform app_site_request('c9000000-0000-0000-0000-0000000000b1'); raise exception 'FAIL: 90 two in flight'; exception when sqlstate 'P0001' then if sqlerrm <> 'busy' then raise; end if; end;
+end $$;
+reset role;
+-- 15 minutes after the push (an older request), the pushed row is stale and a new request goes; 20 in any 24 hours.
+update site_deployments set created_at = now() - interval '40 minutes', pushed_at = now() - interval '10 minutes' where id = current_setting('proof.d90a')::uuid;
+set local role frata_app;
+do $$ begin
+  perform set_config('app.tenant_id', 'c9000000-0000-0000-0000-000000000001', true);
+  -- measured from the push, not the request (security LOW-4): pushed 10 minutes ago is still busy
+  begin perform app_site_request('c9000000-0000-0000-0000-0000000000b1'); raise exception 'FAIL: 90 a push 10 minutes old was stale'; exception when sqlstate 'P0001' then if sqlerrm <> 'busy' then raise; end if; end;
+end $$;
+reset role;
+update site_deployments set pushed_at = now() - interval '20 minutes' where id = current_setting('proof.d90a')::uuid;
 set local role frata_app;
 do $$ declare a constant uuid := 'c9000000-0000-0000-0000-000000000001'; ses constant uuid := 'c9000000-0000-0000-0000-0000000000b1'; d3 uuid; begin
   perform set_config('app.tenant_id', a::text, true);
@@ -8569,6 +8632,29 @@ do $$ begin
 end $$;
 reset role;
 delete from site_deployments where branch = 'studio/proof';
+-- A site that reached the console's team by some other road (the triggers skipped, as a hand edit could) never requests
+-- or pushes (tenancy HIGH).
+set session_replication_role = replica;
+update sites set host_team_id = (select id from host_teams where role = 'console') where id = current_setting('proof.site90a')::uuid;
+set session_replication_role = origin;
+set local role frata_app;
+do $$ begin
+  perform set_config('app.tenant_id', 'c9000000-0000-0000-0000-000000000001', true);
+  begin perform app_site_request('c9000000-0000-0000-0000-0000000000b1'); raise exception 'FAIL: 90 a console-team site requested a build';
+  exception when sqlstate 'P0001' then if sqlerrm <> 'wrong_team' then raise; end if; end;
+end $$;
+reset role;
+insert into outbox (id, tenant_id, kind, dedupe_key, payload) values
+  ('c9000000-0000-0000-0000-0000000000ab', 'c9000000-0000-0000-0000-000000000001', 'site.build', 'site.build:' || current_setting('proof.d90c'), jsonb_build_object('deployment', current_setting('proof.d90c')));
+set local role frata_studio_cron;
+do $$ begin
+  perform set_config('app.tenant_id', 'c9000000-0000-0000-0000-000000000001', true);
+  if app_site_push_result('c9000000-0000-0000-0000-0000000000ab', repeat('c', 40), null) <> 'wrong_team' then raise exception 'FAIL: 90 a console-team site took a push'; end if;
+end $$;
+reset role;
+set session_replication_role = replica;
+update sites set host_team_id = 'c9000000-0000-0000-0000-0000000000e1' where id = current_setting('proof.site90a')::uuid;
+set session_replication_role = origin;
 -- The Builder binds (partners switch on, assigned, its step-up) but builds nothing; it holds no site definer.
 insert into platform_switches (key, until, set_by, reason) values ('studio_partners', null, 'proof@p90.test', 'Proof 90');
 set local role frata_app;
@@ -8581,41 +8667,105 @@ do $$ declare bd constant uuid := 'a9000000-0000-0000-0000-000000000003'; begin
 end $$;
 reset role;
 delete from platform_switches where reason = 'Proof 90';
--- GitHub's deliveries, stored with their store (1·8): A's pushed commit, then one stored under B naming A's repository.
+-- GitHub's deliveries (1·8), A's pushed commit: stored through the definer as the runner's login (the webhook route), pinned
+-- and trimmed; frata_app stores and updates no `github` row; others reach the table only as postgres here.
 update site_deployments set commit_sha = repeat('c', 40), pushed_at = now() where id = current_setting('proof.d90c')::uuid;
+set local role frata_studio_cron;
+do $$ declare base constant jsonb := jsonb_build_object(
+    'repository', jsonb_build_object('id', 1001), 'installation', jsonb_build_object('id', 185265402),
+    'deployment', jsonb_build_object('id', 7001, 'sha', repeat('c', 40), 'ref', 'studio/c9000000-0000-0000-0000-0000000000b1', 'environment', 'Preview',
+      'creator', jsonb_build_object('login', 'vercel[bot]', 'id', 35613825)),
+    'deployment_status', jsonb_build_object('id', 9001, 'state', 'in_progress'),
+    'sender', jsonb_build_object('login', 'someone', 'email', 'someone@example.com'));
+  r record; begin
+  perform set_config('app.tenant_id', '', true);
+  select * into r from app_site_event_store(base);
+  if r.code <> 'stored' or r.tenant_id <> 'c9000000-0000-0000-0000-000000000001' then raise exception 'FAIL: 90 the in-progress delivery (%)', r; end if;
+  perform set_config('proof.e90_1', r.event_id::text, true);
+  if (select x.code from app_site_event_store(base) x) <> 'duplicate' then raise exception 'FAIL: 90 a delivery stored twice'; end if;
+  select * into r from app_site_event_store(jsonb_set(jsonb_set(jsonb_set(base, '{deployment_status,id}', '9002'), '{deployment_status,state}', '"success"'),
+    '{deployment_status,environment_url}', '"https://site-c9000000-git-studio-proof90-team.vercel.app/"'));
+  if r.code <> 'stored' then raise exception 'FAIL: 90 the success delivery (%)', r; end if;
+  perform set_config('proof.e90_2', r.event_id::text, true);
+  select * into r from app_site_event_store(jsonb_set(jsonb_set(base, '{deployment_status,id}', '9003'), '{deployment_status,state}', '"failure"'));
+  perform set_config('proof.e90_3', r.event_id::text, true);
+  -- a pushed commit nothing matches yet: waits
+  select * into r from app_site_event_store(jsonb_set(jsonb_set(jsonb_set(base, '{deployment_status,id}', '9010'), '{deployment,id}', '7010'), '{deployment,sha}', to_jsonb(repeat('f', 40))));
+  perform set_config('proof.e90_10', r.event_id::text, true);
+  -- the pins (security MED-2) and the shape
+  if (select x.code from app_site_event_store(jsonb_set(jsonb_set(base, '{deployment_status,id}', '9020'), '{installation,id}', '1')) x) <> 'pinned_out' then raise exception 'FAIL: 90 another installation'; end if;
+  if (select x.code from app_site_event_store(jsonb_set(jsonb_set(base, '{deployment_status,id}', '9021'), '{deployment,creator,login}', '"someone"')) x) <> 'pinned_out' then raise exception 'FAIL: 90 another creator'; end if;
+  if (select x.code from app_site_event_store(jsonb_set(jsonb_set(base, '{deployment_status,id}', '9022'), '{deployment,environment}', '"Production"')) x) <> 'pinned_out' then raise exception 'FAIL: 90 a Production deployment'; end if;
+  if (select x.code from app_site_event_store(jsonb_set(base, '{deployment_status,id}', '9023') #- '{deployment,environment}') x) <> 'pinned_out' then raise exception 'FAIL: 90 no environment'; end if;
+  if (select x.code from app_site_event_store(base #- '{deployment_status,id}') x) <> 'bad_payload' then raise exception 'FAIL: 90 no deployment_status id'; end if;
+  if (select x.code from app_site_event_store(jsonb_set(jsonb_set(base, '{deployment_status,id}', '9024'), '{repository,id}', '9999')) x) <> 'no_site' then raise exception 'FAIL: 90 an unknown repository stored'; end if;
+  if (select x.code from app_site_event_store('[]') x) <> 'bad_payload' then raise exception 'FAIL: 90 a payload that is not an object'; end if;
+  if (select x.code from app_site_event_store(jsonb_set(jsonb_set(base, '{deployment_status,id}', '9025'), '{deployment,environment}', '"Preview – frrata-sites"')) x) <> 'stored'
+    then raise exception 'FAIL: 90 a project''s Preview environment'; end if;
+end $$;
+reset role;
+-- Trimmed and keyed on signed content; the refused ones stored nothing.
+do $$ begin
+  if (select payload ? 'sender' or (payload -> 'deployment' -> 'creator') ? 'id' from webhook_events where id = current_setting('proof.e90_2')::uuid)
+    then raise exception 'FAIL: 90 the stored delivery kept fields it does not read'; end if;
+  if (select event_key from webhook_events where id = current_setting('proof.e90_2')::uuid) <> 'github:deployment_status:9002' then raise exception 'FAIL: 90 the event key'; end if;
+  if exists (select 1 from webhook_events where event_key in ('github:deployment_status:9020', 'github:deployment_status:9021', 'github:deployment_status:9022', 'github:deployment_status:9023', 'github:deployment_status:9024'))
+    then raise exception 'FAIL: 90 a refused delivery was stored'; end if;
+end $$;
+-- frata_app: no `github` row written or updated; every other provider's insert and update as before (security MED-2).
 insert into webhook_events (id, provider, event_key, tenant_id, payload) values
-  ('c9000000-0000-0000-0000-0000000000c1', 'github', 'github:proof90-1', 'c9000000-0000-0000-0000-000000000001',
-   jsonb_build_object('repository', jsonb_build_object('id', 1001), 'deployment', jsonb_build_object('id', 7001, 'sha', repeat('c', 40), 'ref', 'studio/c9000000-0000-0000-0000-0000000000b1'),
-     'deployment_status', jsonb_build_object('state', 'in_progress'))),
-  ('c9000000-0000-0000-0000-0000000000c2', 'github', 'github:proof90-2', 'c9000000-0000-0000-0000-000000000001',
-   jsonb_build_object('repository', jsonb_build_object('id', 1001), 'deployment', jsonb_build_object('id', 7001, 'sha', repeat('c', 40), 'ref', 'studio/c9000000-0000-0000-0000-0000000000b1'),
-     'deployment_status', jsonb_build_object('state', 'success', 'environment_url', 'https://site-c9000000-git-studio-frrata.vercel.app/'))),
-  ('c9000000-0000-0000-0000-0000000000c3', 'github', 'github:proof90-3', 'c9000000-0000-0000-0000-000000000001',
-   jsonb_build_object('repository', jsonb_build_object('id', 1001), 'deployment', jsonb_build_object('id', 7001, 'sha', repeat('c', 40), 'ref', 'studio/c9000000-0000-0000-0000-0000000000b1'),
-     'deployment_status', jsonb_build_object('state', 'failure'))),
-  ('c9000000-0000-0000-0000-0000000000c4', 'github', 'github:proof90-4', 'c9000000-0000-0000-0000-000000000002',
-   jsonb_build_object('repository', jsonb_build_object('id', 1001), 'deployment', jsonb_build_object('id', 7002, 'sha', repeat('c', 40), 'ref', 'studio/x'),
-     'deployment_status', jsonb_build_object('state', 'success'))),
-  ('c9000000-0000-0000-0000-0000000000c5', 'github', 'github:proof90-5', 'c9000000-0000-0000-0000-000000000001',
-   jsonb_build_object('repository', jsonb_build_object('id', 9999), 'deployment', jsonb_build_object('id', 7003, 'sha', repeat('c', 40), 'ref', 'studio/x'),
-     'deployment_status', jsonb_build_object('state', 'success'))),
-  ('c9000000-0000-0000-0000-0000000000c6', 'github', 'github:proof90-6', 'c9000000-0000-0000-0000-000000000001',
-   jsonb_build_object('repository', jsonb_build_object('id', 'x'), 'deployment_status', jsonb_build_object('state', 'success')));
+  ('c9000000-0000-0000-0000-0000000000c8', 'razorpay', 'razorpay:proof90-a', 'c9000000-0000-0000-0000-000000000001', '{}');
 set local role frata_app;
+do $$ declare n int; begin
+  perform set_config('app.tenant_id', 'c9000000-0000-0000-0000-000000000001', true);
+  begin insert into webhook_events (provider, event_key, tenant_id, payload) values ('github', 'github:proof90-app', 'c9000000-0000-0000-0000-000000000001', '{}');
+    raise exception 'FAIL: 90 frata_app stored a github delivery'; exception when insufficient_privilege then null; end;
+  update webhook_events set processed_at = now() where id = current_setting('proof.e90_1')::uuid; get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL: 90 frata_app updated a github delivery'; end if;
+  begin update webhook_events set provider = 'github' where id = 'c9000000-0000-0000-0000-0000000000c8'; raise exception 'FAIL: 90 frata_app turned a row into github';
+  exception when insufficient_privilege then null; end;
+  insert into webhook_events (provider, event_key, tenant_id, payload) values ('razorpay', 'razorpay:proof90-app', 'c9000000-0000-0000-0000-000000000001', '{}');
+  insert into webhook_events (provider, event_key, tenant_id, payload) values ('mux', 'mux:proof90-app', 'c9000000-0000-0000-0000-000000000001', '{}');
+  update webhook_events set processed_at = now() where id = 'c9000000-0000-0000-0000-0000000000c8'; get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAIL: 90 frata_app no longer updates its razorpay row'; end if;
+  begin insert into webhook_events (provider, event_key, tenant_id, payload) values ('razorpay', 'razorpay:proof90-b', 'c9000000-0000-0000-0000-000000000002', '{}');
+    raise exception 'FAIL: 90 frata_app stored a row for another store'; exception when insufficient_privilege then null; end;
+  begin insert into webhook_events (provider, event_key, tenant_id, payload) values ('razorpay', 'razorpay:proof90-none', null, '{}');
+    raise exception 'FAIL: 90 frata_app stored a row for no store'; exception when insufficient_privilege then null; end;
+  -- its reads are as before: its store's rows, github's too
+  if (select count(*) from webhook_events where provider = 'github') < 4 or exists (select 1 from webhook_events where tenant_id is distinct from 'c9000000-0000-0000-0000-000000000001')
+    then raise exception 'FAIL: 90 frata_app''s webhook reads changed'; end if;
+end $$;
+reset role;
+-- Rows that reached the table some other way (as postgres): one stored under B naming A's repository, one misshapen, one
+-- outside the pins. The seen definer checks the pins again.
+insert into webhook_events (id, provider, event_key, tenant_id, payload) values
+  ('c9000000-0000-0000-0000-0000000000c4', 'github', 'github:proof90-4', 'c9000000-0000-0000-0000-000000000002',
+   jsonb_build_object('repository', jsonb_build_object('id', 1001), 'installation', jsonb_build_object('id', 185265402),
+     'deployment', jsonb_build_object('id', 7002, 'sha', repeat('c', 40), 'ref', 'studio/x', 'environment', 'Preview', 'creator', jsonb_build_object('login', 'vercel[bot]')),
+     'deployment_status', jsonb_build_object('id', 9004, 'state', 'success'))),
+  ('c9000000-0000-0000-0000-0000000000c6', 'github', 'github:proof90-6', 'c9000000-0000-0000-0000-000000000001',
+   jsonb_build_object('repository', jsonb_build_object('id', 'x'), 'deployment_status', jsonb_build_object('state', 'success'))),
+  ('c9000000-0000-0000-0000-0000000000c7', 'github', 'github:proof90-7', 'c9000000-0000-0000-0000-000000000001',
+   jsonb_build_object('repository', jsonb_build_object('id', 1001), 'installation', jsonb_build_object('id', 1),
+     'deployment', jsonb_build_object('id', 7001, 'sha', repeat('c', 40), 'ref', 'studio/c9000000-0000-0000-0000-0000000000b1', 'environment', 'Preview', 'creator', jsonb_build_object('login', 'vercel[bot]')),
+     'deployment_status', jsonb_build_object('id', 9007, 'state', 'success')));
+set local role frata_studio_cron;
 do $$ declare a constant uuid := 'c9000000-0000-0000-0000-000000000001'; d constant uuid := current_setting('proof.d90c')::uuid; r record; begin
   perform set_config('app.tenant_id', '', true);
-  if (select x.code from app_site_deployment_seen('c9000000-0000-0000-0000-0000000000c1') x) <> 'no_store' then raise exception 'FAIL: 90 a delivery processed with no store set'; end if;
+  if (select x.code from app_site_deployment_seen(current_setting('proof.e90_1')::uuid) x) <> 'no_store' then raise exception 'FAIL: 90 a delivery processed with no store set'; end if;
   perform set_config('app.tenant_id', a::text, true);
+  -- outside the pins, though in the table: fills nothing
+  if (select x.code from app_site_deployment_seen('c9000000-0000-0000-0000-0000000000c7') x) <> 'pinned_out' then raise exception 'FAIL: 90 a stored row outside the pins'; end if;
+  -- (had it filled the row, the success below would answer already_final)
   -- out of order: success first, then the in-progress that came late, then a failure after the end
-  select * into r from app_site_deployment_seen('c9000000-0000-0000-0000-0000000000c2');
+  select * into r from app_site_deployment_seen(current_setting('proof.e90_2')::uuid);
   if r.code <> 'seen' or r.deployment_id <> d then raise exception 'FAIL: 90 the success (%)', r; end if;
-  if (select (ready_at is not null, building_at is not null, source_deployment_id, url) from site_deployments where id = d)
-     is distinct from (true, true, 7001::bigint, 'https://site-c9000000-git-studio-frrata.vercel.app'::text) then raise exception 'FAIL: 90 the ready row'; end if;
-  if (select x.code from app_site_deployment_seen('c9000000-0000-0000-0000-0000000000c1') x) <> 'seen' then raise exception 'FAIL: 90 a late in-progress'; end if;
-  if (select x.code from app_site_deployment_seen('c9000000-0000-0000-0000-0000000000c3') x) <> 'already_final' then raise exception 'FAIL: 90 a failure after ready'; end if;
-  if (select failed_at from site_deployments where id = d) is not null then raise exception 'FAIL: 90 a second end was written'; end if;
-  if (select x.code from app_site_deployment_seen('c9000000-0000-0000-0000-0000000000c5') x) <> 'no_site' then raise exception 'FAIL: 90 an unknown repository matched'; end if;
+  if (select x.code from app_site_deployment_seen(current_setting('proof.e90_1')::uuid) x) <> 'seen' then raise exception 'FAIL: 90 a late in-progress'; end if;
+  if (select x.code from app_site_deployment_seen(current_setting('proof.e90_3')::uuid) x) <> 'already_final' then raise exception 'FAIL: 90 a failure after ready'; end if;
   if (select x.code from app_site_deployment_seen('c9000000-0000-0000-0000-0000000000c6') x) <> 'bad_payload' then raise exception 'FAIL: 90 a bad payload'; end if;
+  -- no row for the commit yet: waits (unmarked) for 15 minutes
+  if (select x.code from app_site_deployment_seen(current_setting('proof.e90_10')::uuid) x) <> 'no_deployment' then raise exception 'FAIL: 90 a delivery before its push'; end if;
   -- B's event is not A's to read
   if (select x.code from app_site_deployment_seen('c9000000-0000-0000-0000-0000000000c4') x) <> 'not_found' then raise exception 'FAIL: 90 A read B''s delivery'; end if;
   -- the gate's verdict: once, on a ready row
@@ -8624,21 +8774,52 @@ do $$ declare a constant uuid := 'c9000000-0000-0000-0000-000000000001'; d const
   if not app_site_checks(d, true, '{"home":"ok"}', 1) then raise exception 'FAIL: 90 the verdict was not written'; end if;
   if app_site_checks(d, false, '{}', 2) then raise exception 'FAIL: 90 a second verdict'; end if;
   if app_site_checks(current_setting('proof.d90a')::uuid, true, '{}', 1) then raise exception 'FAIL: 90 a verdict on a row that is not ready'; end if;
-  -- the state mirror
-  if app_site_deployment_state(now() - interval '1 minute', null, null, null, null, false, now()) <> 'requested'
-     or app_site_deployment_state(now() - interval '20 minutes', null, null, null, null, false, now()) <> 'stale'
-     or app_site_deployment_state(now() - interval '20 minutes', now() - interval '5 minutes', null, null, null, false, now()) <> 'building'
-     or app_site_deployment_state(now(), null, null, null, null, true, now()) <> 'superseded'
-     or app_site_deployment_state(now(), null, now(), null, null, true, now()) <> 'ready' then raise exception 'FAIL: 90 the state mirror'; end if;
+  perform set_config('app.tenant_id', 'c9000000-0000-0000-0000-000000000002', true);
+  -- B's own delivery names A's repository: refused, nothing of A's moves
+  if (select x.code from app_site_deployment_seen('c9000000-0000-0000-0000-0000000000c4') x) <> 'deployment_elsewhere' then raise exception 'FAIL: 90 B''s delivery reached A''s site'; end if;
+  if app_site_push_result('c9000000-0000-0000-0000-0000000000ab', repeat('d', 40), null) <> 'not_found' or app_site_checks(d, false, '{}', 1) then raise exception 'FAIL: 90 B wrote A''s deployment'; end if;
+end $$;
+reset role;
+do $$ declare d constant uuid := current_setting('proof.d90c')::uuid; begin
+  if (select (ready_at is not null, building_at is not null, failed_at is null, source_deployment_id, url, checks_passed) from site_deployments where id = d)
+     is distinct from (true, true, true, 7001::bigint, 'https://site-c9000000-git-studio-proof90-team.vercel.app'::text, true) then raise exception 'FAIL: 90 the ready row'; end if;
+  -- marked processed by the definer, our code as the error unless used; the waiting one not yet
+  if (select count(*) from webhook_events where id in (current_setting('proof.e90_1')::uuid, current_setting('proof.e90_2')::uuid, current_setting('proof.e90_3')::uuid)
+        and processed_at is not null and last_error is null) <> 3 then raise exception 'FAIL: 90 the used deliveries were not marked'; end if;
+  if (select (processed_at is not null, last_error) from webhook_events where id = 'c9000000-0000-0000-0000-0000000000c6') is distinct from (true, 'bad_payload'::text)
+     or (select (processed_at is not null, last_error) from webhook_events where id = 'c9000000-0000-0000-0000-0000000000c7') is distinct from (true, 'pinned_out'::text)
+     or (select (processed_at is not null, last_error) from webhook_events where id = 'c9000000-0000-0000-0000-0000000000c4') is distinct from (true, 'deployment_elsewhere'::text)
+    then raise exception 'FAIL: 90 a refused delivery was not marked with its code'; end if;
+  if (select processed_at from webhook_events where id = current_setting('proof.e90_10')::uuid) is not null then raise exception 'FAIL: 90 a waiting delivery was marked'; end if;
+  update webhook_events set received_at = now() - interval '20 minutes' where id = current_setting('proof.e90_10')::uuid;
+end $$;
+set local role frata_studio_cron;
+do $$ begin
+  perform set_config('app.tenant_id', 'c9000000-0000-0000-0000-000000000001', true);
+  if (select x.code from app_site_deployment_seen(current_setting('proof.e90_10')::uuid) x) <> 'no_deployment' then raise exception 'FAIL: 90 a delivery 20 minutes old'; end if;
+end $$;
+reset role;
+do $$ begin
+  if (select (processed_at is not null, last_error) from webhook_events where id = current_setting('proof.e90_10')::uuid) is distinct from (true, 'no_deployment'::text)
+    then raise exception 'FAIL: 90 a delivery with no row after 15 minutes was not marked'; end if;
+end $$;
+set local role frata_app;
+do $$ declare a constant uuid := 'c9000000-0000-0000-0000-000000000001'; begin
+  perform set_config('app.tenant_id', a::text, true);
+  -- the state mirror (stale from the build's start, else the push, else the request)
+  if app_site_deployment_state(now() - interval '1 minute', null, null, null, null, null, false, now()) <> 'requested'
+     or app_site_deployment_state(now() - interval '20 minutes', null, null, null, null, null, false, now()) <> 'stale'
+     or app_site_deployment_state(now() - interval '20 minutes', now() - interval '5 minutes', null, null, null, null, false, now()) <> 'requested'
+     or app_site_deployment_state(now() - interval '40 minutes', now() - interval '20 minutes', null, null, null, null, false, now()) <> 'stale'
+     or app_site_deployment_state(now() - interval '20 minutes', now() - interval '20 minutes', now() - interval '5 minutes', null, null, null, false, now()) <> 'building'
+     or app_site_deployment_state(now(), null, null, null, null, null, true, now()) <> 'superseded'
+     or app_site_deployment_state(now(), null, null, now(), null, null, true, now()) <> 'ready' then raise exception 'FAIL: 90 the state mirror'; end if;
   -- A reads only A's site and deployments
   if (select count(*) from sites) <> 1 or exists (select 1 from site_deployments where tenant_id <> a) or (select count(*) from site_deployments) <> 3
     then raise exception 'FAIL: 90 A''s reads'; end if;
   perform set_config('app.tenant_id', 'c9000000-0000-0000-0000-000000000002', true);
-  -- B's own delivery names A's repository: refused, nothing of A's moves
-  if (select x.code from app_site_deployment_seen('c9000000-0000-0000-0000-0000000000c4') x) <> 'deployment_elsewhere' then raise exception 'FAIL: 90 B''s delivery reached A''s site'; end if;
   if (select count(*) from sites) <> 1 or (select id from sites) <> 'c9000000-0000-0000-0000-0000000000d2' or exists (select 1 from site_deployments)
     then raise exception 'FAIL: 90 B''s reads'; end if;
-  if app_site_push_result(d, repeat('d', 40), null) <> 'not_found' or app_site_checks(d, false, '{}', 1) then raise exception 'FAIL: 90 B wrote A''s deployment'; end if;
   perform set_config('app.tenant_id', '', true);
   if exists (select 1 from sites) or exists (select 1 from site_deployments) or exists (select 1 from site_selections) then raise exception 'FAIL: 90 rows with no store set'; end if;
 end $$;
@@ -8650,7 +8831,7 @@ do $$ declare n int; begin
   select count(*) into n from (select id from sites) x; if n <> 0 then raise exception 'FAIL: 90 a Builder read a site with no role set'; end if;
   perform set_config('app.member_role', 'builder', true);
   select count(*) into n from (select id, created_at, closed_at from sites) x; if n <> 1 then raise exception 'FAIL: 90 the Builder sees % sites', n; end if;
-  begin perform app_site_deployment_state(now(), null, null, null, null, false, now()); raise exception 'FAIL: 90 the Builder ran the state mirror';
+  begin perform app_site_deployment_state(now(), null, null, null, null, null, false, now()); raise exception 'FAIL: 90 the Builder ran the state mirror';
   exception when insufficient_privilege then null; end;
   select count(*) into n from (select id, url, ready_at, checks_passed, commit_sha, branch from site_deployments) x; if n <> 3 then raise exception 'FAIL: 90 the Builder sees % deployments', n; end if;
   begin perform repository_id from sites; raise exception 'FAIL: 90 the Builder read a repository id'; exception when insufficient_privilege then null; end;
@@ -8672,6 +8853,28 @@ do $$ begin
   begin perform 1 from host_teams; raise exception 'FAIL: 90 Admin read host_teams'; exception when insufficient_privilege then null; end;
 end $$;
 reset role;
+-- A preview URL off this team's hosts is not kept (security MED-1): B's build reports another team's address.
+insert into site_deployments (id, tenant_id, site_id, cause, branch, commit_sha, pushed_at) values
+  ('c9000000-0000-0000-0000-0000000000d9', 'c9000000-0000-0000-0000-000000000002', 'c9000000-0000-0000-0000-0000000000d2', 'agent', 'studio/x', repeat('e', 40), now());
+set local role frata_studio_cron;
+do $$ declare r record; begin
+  select * into r from app_site_event_store(jsonb_build_object('repository', jsonb_build_object('id', 2002), 'installation', jsonb_build_object('id', 185265402),
+    'deployment', jsonb_build_object('id', 7005, 'sha', repeat('e', 40), 'ref', 'studio/x', 'environment', 'Preview', 'creator', jsonb_build_object('login', 'vercel[bot]')),
+    'deployment_status', jsonb_build_object('id', 9005, 'state', 'success', 'environment_url', 'https://site-c9000000-git-studio-otherteam.vercel.app')));
+  if r.code <> 'stored' or r.tenant_id <> 'c9000000-0000-0000-0000-000000000002' then raise exception 'FAIL: 90 B''s delivery (%)', r; end if;
+  perform set_config('app.tenant_id', r.tenant_id::text, true);
+  if (select x.code from app_site_deployment_seen(r.event_id) x) <> 'seen' then raise exception 'FAIL: 90 B''s delivery not seen'; end if;
+end $$;
+reset role;
+do $$ begin
+  if (select (ready_at is not null, url) from site_deployments where id = 'c9000000-0000-0000-0000-0000000000d9') is distinct from (true, null::text)
+    then raise exception 'FAIL: 90 a URL off this team''s hosts was kept'; end if;
+  if not app_site_url_ok('https://site-c9000000-git-studio-proof90-team.vercel.app') or not app_site_url_ok('https://x.frratapreview.online')
+     or app_site_url_ok('https://site-c9000000-git-studio-otherteam.vercel.app') or app_site_url_ok('https://proof90-team.vercel.app')
+     or app_site_url_ok('https://a-proof90-team.vercel.app.evil.example') or app_site_url_ok('http://a-proof90-team.vercel.app')
+     or app_site_url_ok('https://a-proof90-team.vercel.app/x') then raise exception 'FAIL: 90 the preview URL rule'; end if;
+end $$;
+delete from site_deployments where id = 'c9000000-0000-0000-0000-0000000000d9';
 -- A selection points only at its own site's deployment (as postgres: the foreign key, whoever writes).
 do $$ declare a constant uuid := 'c9000000-0000-0000-0000-000000000001'; s constant uuid := current_setting('proof.site90a')::uuid; d constant uuid := current_setting('proof.d90c')::uuid; s2 uuid; begin
   insert into site_selections (tenant_id, site_id, deployment_id, kind) values (a, s, d, 'preview');
@@ -8697,11 +8900,30 @@ do $$ declare a constant uuid := 'c9000000-0000-0000-0000-000000000001'; s const
   select id into s2 from sites where tenant_id = 'c9000000-0000-0000-0000-000000000002';
   begin update sites set host_team_id = (select id from host_teams where role = 'console') where id = s2;
     raise exception 'FAIL: 90 a partner''s site moved into the console team'; exception when sqlstate 'P0001' then if sqlerrm <> 'console_partner' then raise; end if; end;
+  -- ... and from the link's side (tenancy HIGH): no live link, new or put back, while the store's open site is the console's
+  begin insert into partner_links (tenant_id, partner_id, share_bps, share_months, notice_days) values ('c9000000-0000-0000-0000-000000000003', 'c9000000-0000-0000-0000-0000000000f2', 0, 24, 90);
+    raise exception 'FAIL: 90 a partner linked to a console-team site''s store'; exception when sqlstate 'P0001' then if sqlerrm <> 'console_site' then raise; end if; end;
+  insert into partner_links (tenant_id, partner_id, share_bps, share_months, notice_days, removed_at) values ('c9000000-0000-0000-0000-000000000003', 'c9000000-0000-0000-0000-0000000000f2', 0, 24, 90, now());
+  begin update partner_links set removed_at = null where tenant_id = 'c9000000-0000-0000-0000-000000000003';
+    raise exception 'FAIL: 90 a removed link put back on a console-team site''s store'; exception when sqlstate 'P0001' then if sqlerrm <> 'console_site' then raise; end if; end;
+  -- a store without a console-team site links as before
+  insert into partner_links (tenant_id, partner_id, share_bps, share_months, notice_days) values ('c9000000-0000-0000-0000-000000000004', 'c9000000-0000-0000-0000-0000000000f2', 0, 24, 90);
   -- the CHECKs a definer could miss
   begin update site_deployments set url = 'https://evil.example.com' where id = d; raise exception 'FAIL: 90 a URL off the allowed hosts'; exception when check_violation then null; end;
+  begin update site_deployments set url = 'https://site-c9000000-otherteam.vercel.app' where id = d; raise exception 'FAIL: 90 another team''s vercel.app URL'; exception when check_violation then null; end;
   begin update site_deployments set failed_at = now(), failed_code = 'x' where id = d; raise exception 'FAIL: 90 two ends'; exception when check_violation then null; end;
   begin update site_deployments set commit_sha = 'abc' where id = d; raise exception 'FAIL: 90 a short SHA'; exception when check_violation then null; end;
   begin update site_deployments set branch = 'main' where id = d; raise exception 'FAIL: 90 a build of main'; exception when check_violation then null; end;
+end $$;
+-- The way out (tenancy LOW): a console-team site whose store gained a live link anyway (the triggers skipped) still closes.
+set session_replication_role = replica;
+update partner_links set removed_at = null where tenant_id = 'c9000000-0000-0000-0000-000000000003';
+set session_replication_role = origin;
+do $$ declare n int; begin
+  begin
+    update sites set closed_at = now() where tenant_id = 'c9000000-0000-0000-0000-000000000003' and closed_at is null; get diagnostics n = row_count;
+  exception when sqlstate 'P0001' then raise exception 'FAIL: 90 the console-team site could not close (%)', sqlerrm; end;
+  if n <> 1 then raise exception 'FAIL: 90 the console-team site did not close'; end if;
 end $$;
 -- About 10k deployments: latest() and the webhook's match read an index (speed review, 2026-11-24).
 insert into site_deployments (tenant_id, site_id, cause, branch, created_at, commit_sha, pushed_at, canceled_at)
@@ -8736,15 +8958,41 @@ do $$ declare r text; tb text; fn text; begin
     if exists (select 1 from pg_policies where tablename = tb and roles @> array['frata_app']::name[] and (qual ~ 'is null' or with_check ~ 'is null'))
       then raise exception 'FAIL: 90 % has a null-store branch', tb; end if;
   end loop;
+  -- Each sites function runs as its one login (tenancy MEDIUM; check:tenant § 7d): the bound person's two and the state
+  -- mirror as frata_app; the background steps as frata_studio_cron; the rest as nobody.
   foreach fn in array array['app_site_create()', 'app_site_register(uuid, uuid, bigint, text)', 'app_site_request(uuid)', 'app_site_push_result(uuid, text, text)',
-      'app_site_deployment_seen(uuid)', 'app_site_checks(uuid, boolean, jsonb, integer)', 'app_site_builder_bind()', 'app_sites_console_rules()'] loop
-    foreach r in array array['anon', 'authenticated', 'service_role', 'frata_admin', 'frata_builder', 'frata_studio_cron'] loop
+      'app_site_event_store(jsonb)', 'app_site_deployment_seen(uuid)', 'app_site_checks(uuid, boolean, jsonb, integer)', 'app_site_builder_bind()',
+      'app_sites_console_rules()', 'app_partner_links_console_site()', 'app_sites_team_slug()', 'app_site_url_ok(text)', 'app_site_event_refused(jsonb)',
+      'app_site_deployment_state(timestamptz, timestamptz, timestamptz, timestamptz, timestamptz, timestamptz, boolean, timestamptz)'] loop
+    foreach r in array array['anon', 'authenticated', 'service_role', 'frata_admin', 'frata_builder'] loop
       if has_function_privilege(r, 'public.' || fn, 'execute') then raise exception 'FAIL: 90 % can run %', r, fn; end if;
     end loop;
-    if has_function_privilege('frata_app', 'public.' || fn, 'execute') <> (fn not in ('app_site_register(uuid, uuid, bigint, text)', 'app_site_builder_bind()', 'app_sites_console_rules()'))
+    if has_function_privilege('frata_app', 'public.' || fn, 'execute') <> (fn in ('app_site_create()', 'app_site_request(uuid)',
+        'app_site_deployment_state(timestamptz, timestamptz, timestamptz, timestamptz, timestamptz, timestamptz, boolean, timestamptz)'))
       then raise exception 'FAIL: 90 frata_app''s reach on %', fn; end if;
-    if not coalesce((select p.prosecdef and 'search_path=""' = any(p.proconfig) from pg_proc p where p.oid = ('public.' || fn)::regprocedure), false)
+    if has_function_privilege('frata_studio_cron', 'public.' || fn, 'execute') <> (fn in ('app_site_push_result(uuid, text, text)', 'app_site_event_store(jsonb)',
+        'app_site_deployment_seen(uuid)', 'app_site_checks(uuid, boolean, jsonb, integer)'))
+      then raise exception 'FAIL: 90 the runner''s reach on %', fn; end if;
+    if not coalesce((select 'search_path=""' = any(p.proconfig) and (p.prosecdef or p.proname in ('app_sites_team_slug', 'app_site_url_ok', 'app_site_event_refused', 'app_site_deployment_state'))
+                       from pg_proc p where p.oid = ('public.' || fn)::regprocedure), false)
       then raise exception 'FAIL: 90 % is not a definer with an empty search_path', fn; end if;
   end loop;
+  if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'app_site_deployment_state' and p.pronargs <> 8)
+    then raise exception 'FAIL: 90 an old state mirror is left'; end if;
+  -- Both console rules lock the console's host_teams row before they look (tenancy LOW: two writers at once).
+  if (select count(*) from pg_proc where proname in ('app_sites_console_rules', 'app_partner_links_console_site') and prosrc ~ 'role = ''console'' for update') <> 2
+    then raise exception 'FAIL: 90 a console rule reads without the lock'; end if;
+  -- The seeds: the console's team once, frrata-sites' once, its slug the one constant (CONFIRM AT 1·0).
+  if (select count(*) from host_teams where role = 'console') <> 1 or (select count(*) from host_teams where role = 'sites') <> 1
+     or (select slug from host_teams where role = 'sites') <> app_sites_team_slug() then raise exception 'FAIL: 90 the host_teams seeds'; end if;
+  -- The webhook policies: every provider as 0043 left it, `github` out of frata_app's insert and update (security MED-2).
+  if (select coalesce(qual, '-') || ' | ' || coalesce(with_check, '-') from pg_policies where tablename = 'webhook_events' and policyname = 'webhook_read')
+        is distinct from '(tenant_id = app_current_tenant()) | -'
+     or (select coalesce(qual, '-') || ' | ' || coalesce(with_check, '-') from pg_policies where tablename = 'webhook_events' and policyname = 'webhook_insert')
+        is distinct from '- | ((tenant_id = app_current_tenant()) AND (provider <> ''github''::text))'
+     or (select coalesce(qual, '-') || ' | ' || coalesce(with_check, '-') from pg_policies where tablename = 'webhook_events' and policyname = 'webhook_update')
+        is distinct from '((tenant_id = app_current_tenant()) AND (provider <> ''github''::text)) | ((tenant_id = app_current_tenant()) AND (provider <> ''github''::text))'
+     or (select count(*) from pg_policies where tablename = 'webhook_events' and 'frata_app' = any(roles)) <> 3
+    then raise exception 'FAIL: 90 the webhook policies'; end if;
 end $$;
 \echo 'tenancy proof — all checks passed (through § 112, § D1, § 113, § S0, § 113b, § 113c, § 3·6, § 114 and § 90)'

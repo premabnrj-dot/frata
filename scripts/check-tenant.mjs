@@ -444,6 +444,24 @@ for (const m of sql.matchAll(/\bgrant\s+([^;]*?)\bon\s+(?:table\s+)?([^;]*?)\bto
     if (!appSelect && !builderColumns) failures.push(`grant ${what} on ${on} to ${to}  — ${t}: only "grant select on ${t} to frata_app" (writes are definers) and a Builder's named columns (V2a, check:tenant § 7c)`)
   }
 }
+// 7d. The sites definers each run as ONE login (V2a review fixes 2026-12-01: tenancy MEDIUM, security pinning). The bound
+// person's two and the state mirror as frata_app; the background steps (the sender, the webhook route and processor, the
+// gate) only as Studio's runner login, frata_studio_cron, so no person's request, console page or storefront path can
+// forge a pushed commit, a delivery or a verdict. Any other grant naming an app_site_* / app_sites_* function, to any
+// role, in any migration, fails; check:studio pins each to its files.
+const SITE_DEFINER_LOGIN = {
+  app_site_create: 'frata_app', app_site_request: 'frata_app', app_site_deployment_state: 'frata_app',
+  app_site_push_result: 'frata_studio_cron', app_site_event_store: 'frata_studio_cron',
+  app_site_deployment_seen: 'frata_studio_cron', app_site_checks: 'frata_studio_cron',
+}
+for (const m of sql.matchAll(/\bgrant\s+([^;]*?)\bon\s+function\s+([^;]*?)\bto\s+([^;]*);/g)) {
+  const fns = [...m[2].matchAll(/\b(app_sites?_[a-z_]+)\s*\(/g)].map((x) => x[1])
+  if (!fns.length) continue
+  const to = m[3].split(',').map((x) => x.trim())
+  for (const fn of fns) for (const role of to) {
+    if (SITE_DEFINER_LOGIN[fn] !== role) failures.push(`grant execute on ${fn} to ${role}  — ${fn} runs as ${SITE_DEFINER_LOGIN[fn] ?? 'nobody'} only (V2a, check:tenant § 7d)`)
+  }
+}
 
 // 8. The analytics database (A·2): its own folder, the same rules, and no open tables at all.
 const aSql = readdirSync('drizzle-analytics').filter(f => f.endsWith('.sql'))

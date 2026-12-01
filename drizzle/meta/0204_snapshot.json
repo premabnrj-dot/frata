@@ -25321,10 +25321,6 @@
           "name": "site_deployments_host_shape",
           "value": "\"site_deployments\".\"host_deployment_id\" is null or \"site_deployments\".\"host_deployment_id\" ~ '^dpl_[A-Za-z0-9]{1,64}$'"
         },
-        "site_deployments_url": {
-          "name": "site_deployments_url",
-          "value": "\"site_deployments\".\"url\" is null or \"site_deployments\".\"url\" ~ '^https://[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?\\.(vercel\\.app|frratapreview\\.online)$'"
-        },
         "site_deployments_one_end": {
           "name": "site_deployments_one_end",
           "value": "num_nonnulls(\"site_deployments\".\"ready_at\", \"site_deployments\".\"failed_at\", \"site_deployments\".\"canceled_at\") <= 1"

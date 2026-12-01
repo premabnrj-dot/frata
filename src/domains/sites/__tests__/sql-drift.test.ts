@@ -8,11 +8,15 @@ import { CHECKS_MAX_BYTES, DAILY_CAP, DEPLOYMENT_CAUSES, HOST_TEAM_ROLES, SELECT
 // here until a migration follows.
 const access = readFileSync(join(process.cwd(), 'drizzle/0205_sites_access.sql'), 'utf8')
 const tables = readFileSync(join(process.cwd(), 'drizzle/0204_sites.sql'), 'utf8')
+const engine = readFileSync(join(process.cwd(), 'src/domains/sites/state.ts'), 'utf8')
 const list = (xs: readonly string[]) => `(${xs.map((x) => `'${x}'`).join(',')})`
 
 describe('the SQL keeps the engine’s numbers', () => {
-  it('stale after the same minutes, in the mirror and the request', () => {
-    expect(access).toContain(`coalesce(p_building, p_created) > interval '${STALE_AFTER_MINUTES} minutes' then 'stale'`)
+  it('stale after the same minutes, from the same moment, in the engine, the mirror and the request', () => {
+    // The engine measures from the build's start, else the push, else the request (security review LOW-4, 2026-12-01);
+    // the request's in-flight rows have no build start, so it measures from the push, else the request.
+    expect(engine).toContain('const since = (t.buildingAt ?? t.pushedAt ?? t.createdAt).getTime()')
+    expect(access).toContain(`coalesce(p_building, p_pushed, p_created) > interval '${STALE_AFTER_MINUTES} minutes' then 'stale'`)
     expect(access).toContain(`coalesce(d.pushed_at, d.created_at) < now() - interval '${STALE_AFTER_MINUTES} minutes'`)
   })
   it('the daily cap', () => expect(access).toContain(`interval '24 hours') >= ${DAILY_CAP} then`))

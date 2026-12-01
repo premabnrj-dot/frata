@@ -23,9 +23,9 @@ describe.skipIf(!host)('app_site_deployment_state matches deploymentState()', ()
       const maybe = (odds: number) => (r() < odds ? ago() : null)
       const seen = new Set<string>()
       for (let i = 0; i < 500; i++) {
-        const t: DeploymentTimes = { createdAt: ago(), pushedAt: null, buildingAt: maybe(0.5), readyAt: maybe(0.15), failedAt: maybe(0.1), canceledAt: maybe(0.1) }
+        const t: DeploymentTimes = { createdAt: ago(), pushedAt: maybe(0.5), buildingAt: maybe(0.5), readyAt: maybe(0.15), failedAt: maybe(0.1), canceledAt: maybe(0.1) }
         const hasLater = r() < 0.3
-        const [row] = await sql<{ s: string }[]>`select app_site_deployment_state(${t.createdAt}, ${t.buildingAt}, ${t.readyAt}, ${t.failedAt},
+        const [row] = await sql<{ s: string }[]>`select app_site_deployment_state(${t.createdAt}, ${t.pushedAt}, ${t.buildingAt}, ${t.readyAt}, ${t.failedAt},
           ${t.canceledAt}, ${hasLater}, ${now}) as s`
         const want = deploymentState(t, hasLater, now)
         seen.add(want)
