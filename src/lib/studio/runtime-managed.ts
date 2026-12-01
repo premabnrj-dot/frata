@@ -133,7 +133,9 @@ export const managedRuntime: StudioRuntime = {
       title: input.title.slice(0, 120),
       budget: { type: 'limit', max_list_cost: { amount: String(input.budgetCents), currency: 'USD' } },
       vault_ids: [input.vaultId],
-      ...(input.fileId ? { resources: [{ type: 'file', file_id: input.fileId, mount_path: '/workspace/starter-0.tar' }] } : {}),
+      // The site repository at the commit Frrata read (V2a 1·6), else Starter 0's file.
+      ...(input.repo ? { resources: [{ type: 'github_repository', url: input.repo.url, authorization_token: input.repo.token, mount_path: input.repo.path, checkout: { type: 'commit', sha: input.repo.sha } }] }
+        : input.fileId ? { resources: [{ type: 'file', file_id: input.fileId, mount_path: '/workspace/starter-0.tar' }] } : {}),
       ...BETA,
     } as never, { timeout: CALL_MS.control }))
     return s.id
@@ -143,6 +145,15 @@ export const managedRuntime: StudioRuntime = {
     if (!(cents > 0)) throw new RuntimeError('budget')
     const c = client()
     await call('budget', () => c.beta.sessions.update(runtimeId, { budget: { type: 'limit', max_list_cost: { amount: String(cents), currency: 'USD' } }, ...BETA } as never, { timeout: CALL_MS.control }))
+  },
+
+  async rotateMount(runtimeId, token) {
+    const c = client()
+    const page = await call('resources', () => c.beta.sessions.resources.list(runtimeId, { ...BETA } as never, { timeout: CALL_MS.control }))
+    const repo = (page.data as { id: string; type: string }[]).find((r) => r.type === 'github_repository')
+    if (!repo) return false
+    await call('resources.update', () => c.beta.sessions.resources.update(repo.id, { session_id: runtimeId, authorization_token: token, ...BETA } as never, { timeout: CALL_MS.control }))
+    return true
   },
 
   async send(runtimeId, text) {

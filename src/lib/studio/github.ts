@@ -184,12 +184,21 @@ const needSha = (s: unknown) => { if (typeof s !== 'string' || !SHA.test(s)) thr
 export type TreeEntry = { path: string; sha: string | null }
 export type MoveResult = 'moved' | 'moved_since'
 
+/** A file of a tree as GitHub lists it: a blob (any mode) or a submodule (`commit`, mode 160000); trees themselves are
+ *  left out of the list. */
+export type TreeFile = { path: string; mode: string; type: 'blob' | 'commit'; sha: string }
+/** The most files a site tree may list (GitHub truncates a recursive list at 100,000 entries or 7 MB). */
+export const TREE_MAX_FILES = 5000
+
 /** Reads, with a read token or a write one. */
 export interface GitReader {
   /** The commit a branch (`main` or `studio/*`) points at, or null when it does not exist. */
   head(branch: string): Promise<string | null>
   /** A commit's tree and parents. */
   commit(sha: string): Promise<{ sha: string; tree: string; parents: string[] }>
+  /** Every file of a tree, recursively (1·6's instruction check, 1·7's diff). A truncated or oversized list is refused
+   *  (`bad_answer`): never a partial picture of the repository. */
+  files(tree: string): Promise<TreeFile[]>
 }
 /** The writes a push makes (1·7). */
 export interface GitWriter extends GitReader {
@@ -227,8 +236,26 @@ function reader(t: RepoToken): GitReader {
       if (j?.sha !== sha) throw new GitHubError('bad_answer', r.status)
       return { sha, tree: shaOut(j.tree, r.status), parents: (j.parents ?? []).map((p) => shaOut(p, r.status)) }
     },
+    async files(tree) {
+      needSha(tree)
+      const r = await call('GET', `${base}/trees/${tree}?recursive=1`, t.reveal())
+      if (r.status !== 200) throw fail(r.status)
+      const j = r.json as { sha?: unknown; truncated?: unknown; tree?: { path?: unknown; mode?: unknown; type?: unknown; sha?: unknown }[] } | null
+      if (j?.sha !== tree || j.truncated !== false || !Array.isArray(j.tree)) throw new GitHubError('bad_answer', r.status)
+      const out: TreeFile[] = []
+      for (const e of j.tree) {
+        if (e.type === 'tree') continue
+        if ((e.type !== 'blob' && e.type !== 'commit') || typeof e.path !== 'string' || typeof e.mode !== 'string' || !/^[0-7]{6}$/.test(e.mode)) throw new GitHubError('bad_answer', r.status)
+        out.push({ path: e.path, mode: e.mode, type: e.type, sha: shaOut(e, r.status) })
+      }
+      if (out.length > TREE_MAX_FILES) throw new GitHubError('bad_answer', r.status)
+      return out
+    },
   }
 }
+
+/** The reads a token allows (1·6: the mount's own read token reads the head it will check out, before it is handed on). */
+export const readerOf = (t: RepoToken): GitReader => reader(t)
 
 function writer(t: RepoToken): GitWriter {
   const base = repoPath(t)

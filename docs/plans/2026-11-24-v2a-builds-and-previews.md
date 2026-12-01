@@ -256,6 +256,24 @@ Where it differs from § Phase 0, with why:
 - **Stale** is measured from the build's start, else the push, else the request, in `state.ts`, its mirror
   (`app_site_deployment_state` gained `p_pushed`) and the request; `sql-drift.test.ts` pins all three.
 
+### 1·6 as built (2026-12-01; on fakes, waits for spike 2 and 4 on the real accounts)
+`src/lib/studio/mount.ts` (the one new importer of the GitHub client), `src/domains/sites/instructions.ts`, Send in
+`src/lib/studio/sessions.ts`. Where it differs from the task row, with why:
+- **The mount replaces Starter 0's file only for a store whose open site is registered** (`siteRepositoryWith`); a store
+  without one, or a server without the session App's key (`not_configured`: a preview, a local run), keeps the file.
+  Any other refusal (instruction files differ, no head, GitHub unavailable) fails the start.
+- **The checkout is a commit**, the head read with the read token itself: `studio/<session>` when a push made it, else
+  `main`. The instruction check compares every `.claude/**`, `CLAUDE.md`, `CLAUDE.local.md` and `AGENTS.md` path at that
+  commit (any depth, without case) with kit/starter's git blob SHAs (`starterBlobs`); the token is revoked on a refusal.
+- **Rotation each later Send** (`sessions.resources.update` after listing the session's resources); a failed rotation
+  is logged and the turn goes on (the clone is made; the sandbox never pushes), the unused new token revoked.
+- **DECIDED: the mount token's value is not kept**, so the token a rotation replaces and the session's last one are not
+  revoked; each ends within the hour it was minted for. Keeping them needs a live repository credential at rest (sealed
+  under `PAYMENT_KEYS_SECRET`), a migration on the live `studio_sessions` and two definers, for a token that is
+  read-only, for one repository, never in the sandbox and useless once the cron archives the session. The 1·5 lines "a
+  rotated mount token revokes the old one; the last is revoked in `app_studio_end`" stay open for the owner and
+  `security-reviewer` to accept or send back.
+
 ### Constraints the later tasks carry (security and tenancy reviews, 2026-12-01)
 Each task's reviewers tick its list before the task closes.
 

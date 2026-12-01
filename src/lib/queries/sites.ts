@@ -67,3 +67,11 @@ export function sitePreview(tenantId: string, now: Date): Promise<SitePreview<{ 
     return { site: { ...p.site, registered: r?.registered ?? false }, deployments: p.deployments }
   })
 }
+
+/** The store's open site's GitHub repository id, once staff registered it (1·3), inside the caller's transaction (the app's
+ *  login; Studio's Send reads it in the person's own bind, V2a 1·6). Null without a registered open site. */
+export async function siteRepositoryWith(tx: Tx, tenantId: string): Promise<number | null> {
+  const [r] = await tx.select({ repositoryId: sites.repositoryId }).from(sites)
+    .where(and(eq(sites.tenantId, tenantId), isNull(sites.closedAt))).limit(1)
+  return r?.repositoryId ?? null
+}

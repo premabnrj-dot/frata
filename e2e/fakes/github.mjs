@@ -8,7 +8,7 @@
 //     never beyond the installation's repositories or the App's permissions (422 otherwise), and lasts one hour; the
 //     answer lists the token's permissions (metadata read added, as GitHub does) and repositories;
 //   - DELETE /installation/token revokes the token that calls it (204); a revoked or expired token is a 401;
-//   - the Git Data API: GET git/ref/heads/<branch>, GET git/commits/<sha>, POST git/blobs (base64), POST git/trees
+//   - the Git Data API: GET git/ref/heads/<branch>, GET git/commits/<sha>, GET git/trees/<sha>?recursive=1, POST git/blobs (base64), POST git/trees
 //     (base_tree + entries; a null sha deletes, deleting a missing path is a 422), POST git/commits, POST git/refs,
 //     PATCH git/refs/heads/<branch> (fast-forward only unless `force`: a 422 otherwise). Reads need contents read,
 //     writes contents write (403 otherwise); a token works only on its own repositories (404 elsewhere, as GitHub).
@@ -196,6 +196,13 @@ export function startFakeGitHub(opts) {
         const c = obj(rest ?? '', 'commit')
         if (!c) return err(res, 404, 'Not Found')
         return send(res, 200, { sha: rest, tree: { sha: c.tree }, parents: c.parents.map((sha) => ({ sha })), message: c.message })
+      }
+      if (req.method === 'GET' && kind === 'trees' && rest) {
+        // A recursive list (?recursive=1): this fake's trees are flat, so every entry is a file.
+        const tr = obj(rest, 'tree')
+        if (!tr) return err(res, 404, 'Not Found')
+        const list = Object.entries(tr.entries).map(([path, e]) => ({ path, mode: e.mode, type: e.mode === '160000' ? 'commit' : 'blob', sha: e.sha, size: repo.objects.get(e.sha)?.bytes?.length ?? 0 }))
+        return send(res, 200, { sha: rest, tree: list, truncated: false })
       }
       if (req.method === 'POST' && kind === 'blobs' && !rest) {
         if (body?.encoding !== 'base64' || typeof body.content !== 'string') return err(res, 422, 'fake: base64 only')

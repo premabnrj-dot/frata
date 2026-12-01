@@ -107,9 +107,9 @@ const IMPORTERS = {
   'src/lib/studio/as-turn': ['src/lib/studio/advance.ts'],
 }
 /** The session App's client mints repository tokens (V2a 1·5; security rule 4): only the files named here may reach it.
- *  None yet; 1·6 (the mount) and 1·7 (the `site.build` sender) add theirs, each a reviewed change. The App's key is read
- *  in src/lib/env.ts and imported by that client alone. */
-const GITHUB_IMPORTERS = []
+ *  1·6: the mount (a read token, handed to Managed Agents, rotated each turn). The App's key is read in src/lib/env.ts
+ *  and imported by that client alone. */
+const GITHUB_IMPORTERS = ['src/lib/studio/mount.ts']
 const GITHUB_KEY = /\bGITHUB_SESSION_APP_PRIVATE_KEY\b/
 /** Every module a file reaches at run time (static imports, `export … from`, dynamic imports), as repo paths without an
  *  extension; type-only imports aside (security re-review of R5: a relative or re-exported path passed the first pin). */
