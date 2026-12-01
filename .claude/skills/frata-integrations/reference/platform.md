@@ -231,7 +231,10 @@ Part of `frata-integrations` (SKILL.md holds the dating rule and the rules for e
   and the REST update takes `update: { secret, isEnvVar, note }` [V-undated]: so a site's own code (agent-written, built in
   that project) can read it whenever system variables are exposed to the deployment. Whether `isEnvVar: false` or "Automatically
   expose System Environment Variables" off keeps it out of the build and the functions is [U] → spike 1·0 (the plan's 1·9
-  constraint).
+  constraint). Whether Vercel strips the request's `x-vercel-protection-bypass` header before the site's own function runs is
+  also [U] (security MED-1, 2026-12-01) → spike 1·0's echo test; if it reaches the function, Frrata does not set the secret
+  (share links, 1b) unless the owner accepts in writing. Frrata holds the secrets as a per-project map
+  (`FRRATA_SITES_BYPASS_SECRET`, `{"prj_…": "<secret>"}`, never one shared value), rotated at go-live.
 
 ## Reading vendors' bills by API — checked 2026-11-23 (`integration-researcher`; plan `docs/specs/2026-11-23-costs-autofill.md`)
 
