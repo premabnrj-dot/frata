@@ -8735,6 +8735,11 @@ do $$ declare n int; begin
   -- its reads are as before: its store's rows, github's too
   if (select count(*) from webhook_events where provider = 'github') < 4 or exists (select 1 from webhook_events where tenant_id is distinct from 'c9000000-0000-0000-0000-000000000001')
     then raise exception 'FAIL: 90 frata_app''s webhook reads changed'; end if;
+  -- the drain learns which stores have GitHub deliveries waiting, ids only (1·8: app_pending_event_shops('github'))
+  if not exists (select 1 from app_pending_event_shops('github') x where x = 'c9000000-0000-0000-0000-000000000001')
+    then raise exception 'FAIL: 90 the drain cannot find a store with GitHub deliveries waiting'; end if;
+  if exists (select 1 from app_pending_event_shops('github') x where x = 'c9000000-0000-0000-0000-000000000002')
+    then raise exception 'FAIL: 90 the drain lists a store with no GitHub delivery'; end if;
 end $$;
 reset role;
 -- Rows that reached the table some other way (as postgres): one stored under B naming A's repository, one misshapen, one

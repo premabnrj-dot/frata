@@ -50,6 +50,7 @@ const ENTRY_POINTS = {
   'src/app/api/webhooks/ekcode/route.ts': ['Meta webhook for EkCode\'s number: HMAC of the raw body with EkCode\'s app secret; only its own number\'s statuses, through a definer', 'verifyMetaSignature('],
   'src/app/api/webhooks/razorpay/[key]/route.ts': ['Razorpay webhook: HMAC of the raw body with the shop\'s own secret, found by our key', 'verifyRazorpaySignature('],
   'src/app/api/webhooks/mux/route.ts': ['Mux webhook: HMAC of `t.body` with Frrata\'s webhook secret (current or previous), 5-minute window; each event routed by our video id and its upload id through a definer', 'verifyMuxSignature('],
+  'src/app/api/webhooks/github/route.ts': ['GitHub webhook (the Frrata fleet App, V2a 1·8): HMAC of the raw body with the App\'s webhook secret; deployment_status only, FrrataGit only; stored through the definer that pins it and finds the store by its open site', 'verifyGitHubSignature('],
   'src/app/api/webhooks/billing/route.ts': ['Frrata\'s own billing webhook: HMAC of the raw body with Frrata\'s billing secret (current or previous)', 'webhookSigned('],
   // A2·2: the visit beacon's ingest, public by design; the shop from the host (requireShop inside ingest), headers and
   // caps before the lookup, off until ANALYTICS_INGEST_ON (src/lib/analytics/ingest.ts).

@@ -231,4 +231,8 @@ export const GITHUB_SESSION_APP_PRIVATE_KEY = secret(process.env.GITHUB_SESSION_
 /** Local fake only (e2e/fakes/github.mjs): honoured off Vercel and only on 127.0.0.1 (fakeBase); on Vercel, always
  *  api.github.com. */
 export const GITHUB_API_BASE = process.env.GITHUB_API_BASE ?? ''
+/** The Frrata fleet GitHub App's webhook secret (V2a 1·8; plan 2026-11-24 § Accounts and ids): the HMAC key of every
+ *  `deployment_status` delivery to /api/webhooks/github. Production only, Sensitive; the owner puts the same value in
+ *  the Fleet App's settings and in Vercel, never in chat. Unset: the route refuses every delivery (503). */
+export const GITHUB_WEBHOOK_SECRET = secret(process.env.GITHUB_WEBHOOK_SECRET)
 export const isStudioConfigured = () => STUDIO_ANTHROPIC_KEY !== '' && DATABASE_URL_STUDIO_CRON !== '' && /^agent_\w+$/.test(STUDIO_AGENT_ID) && STUDIO_AGENT_VERSION > 0 && /^env_\w+$/.test(STUDIO_ENVIRONMENT_ID)

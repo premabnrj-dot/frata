@@ -6,6 +6,7 @@ import { pagedSweep } from '@/lib/storefront/sweeps'
 import { refreshKeys } from '@/lib/queries/storefront-api'
 import { refreshShop } from '@/lib/storefront/refresh'
 import { processEvents } from '@/lib/orders/payment'
+import { processDeploymentEvents } from '@/lib/sites/deployment-events'
 import { sendStaffNotices } from '@/lib/admin/staff-notices'
 import { errName } from '@/lib/log'
 
@@ -32,6 +33,18 @@ export async function GET(request: Request) {
       events += n // read after the await: four shops run at once
     })
   } catch (e) { console.error('[cron] drain events list', errName(e)) }
+  // GitHub's deliveries (V2a 1·8) the webhook's after() did not finish, and a `no_deployment` waiting for its push to be
+  // recorded (the definer leaves one pending for 15 minutes): stores from the ids-only list, each delivery through
+  // app_site_deployment_seen as the runner's login (src/lib/sites/deployment-events.ts). Within the same 15 s.
+  let deployments = 0
+  try {
+    const sites = await shopsWithPendingEvents('github')
+    await eachLimited(sites, 2, async (tenantId) => {
+      if (Date.now() > started + 15_000) return
+      const n = await processDeploymentEvents(tenantId, 50, started + 15_000).catch((e) => { console.error('[cron] drain deployments', tenantId, errName(e)); return 0 })
+      deployments += n // read after the await
+    })
+  } catch (e) { console.error('[cron] drain deployments list', errName(e)) }
   // The Storefront API's sweeps (V1 SA1; paged in SA1b D·6): moments that write nothing then (a drop, an offer starting
   // or ending, a bar starting), and stops or starts no console action sees (a partner removed, suspended or reinstated,
   // a domain gone). The last 6 minutes (one run overlaps the next), ids only, page by page, all by a fixed moment that
@@ -48,7 +61,7 @@ export async function GET(request: Request) {
   const staffMail = await sendStaffNotices().catch((e) => { console.error('[cron] staff notices', errName(e)); return 0 })
   try {
     const r = await drainOutbox(started + 50_000)
-    return NextResponse.json({ ...r, events, staffMail })
+    return NextResponse.json({ ...r, events, deployments, staffMail })
   } catch (e) {
     console.error('[cron] drain', errName(e))
     return NextResponse.json({ error: 'drain' }, { status: 500 })

@@ -237,7 +237,7 @@ export async function paymentWebhookFor(key: string): Promise<{ tenantId: string
 }
 
 /** Shops with a provider's events still to process (the daily safety net; read with no tenant set, which the policy allows). */
-export async function shopsWithPendingEvents(provider: 'razorpay' | 'whatsapp' | 'mux' = 'razorpay'): Promise<string[]> {
+export async function shopsWithPendingEvents(provider: 'razorpay' | 'whatsapp' | 'mux' | 'github' = 'razorpay'): Promise<string[]> {
   const rows = await db().execute<{ t: string }>(sql`select t from app_pending_event_shops(${provider}) as t`)
   return rows.map((r) => r.t)
 }

@@ -278,11 +278,18 @@ Each task's reviewers tick its list before the task closes.
 - [ ] `next.config.*`, postcss and tailwind config match the starter's hash.
 
 **1·8 — the webhook (`src/app/api/webhooks/github/route.ts`, `src/lib/sites/deployment-events.ts`, the drain)**
-- [ ] The raw body is read under a streaming cap (not only `content-length`) before the HMAC; the length is checked, then `sha256=` hex compared with `timingSafeEqual`.
-- [ ] Only `X-GitHub-Event: deployment_status`; the route stores through `app_site_event_store` as `frata_studio_cron` (it pins the installation, creator and environment and keys on `deployment_status.id`; the route also pins the `FrrataGit` owner). It never inserts a `webhook_events` row itself (frata_app cannot for `github`).
-- [ ] Processing runs `app_site_deployment_seen` as `frata_studio_cron` in `after()` and from `/api/cron/drain`; the event ids come from an ids-only list (`app_pending_event_shops('github')` gives the stores; a definer for the ids, or frata_app's own read of its store's rows); `no_deployment` stays retryable for 15 minutes (the definer marks it after).
-- [ ] The body and the signature are never logged.
-- [ ] `src/lib/db/studio-cron` is imported by these files only (`check:studio` IMPORTERS already names them).
+- [x] The raw body is read under a streaming cap (not only `content-length`) before the HMAC; the length is checked, then `sha256=` hex compared with `timingSafeEqual`.
+- [x] Only `X-GitHub-Event: deployment_status`; the route stores through `app_site_event_store` as `frata_studio_cron` (it pins the installation, creator and environment and keys on `deployment_status.id`; the route also pins the `FrrataGit` owner). It never inserts a `webhook_events` row itself (frata_app cannot for `github`).
+- [x] Processing runs `app_site_deployment_seen` as `frata_studio_cron` in `after()` and from `/api/cron/drain`; the event ids come from an ids-only list (`app_pending_event_shops('github')` gives the stores; a definer for the ids, or frata_app's own read of its store's rows); `no_deployment` stays retryable for 15 minutes (the definer marks it after).
+- [x] The body and the signature are never logged.
+- [x] `src/lib/db/studio-cron` is imported by these files only (`check:studio` IMPORTERS already names them).
+- As built (2026-12-01; held from production with 0204/0205): `src/lib/sites/webhook.ts` (cap 64 kB, signature, the fields the definer
+  reads, ids that JavaScript holds exactly, `FrrataGit` only), the route (503 while `GITHUB_WEBHOOK_SECRET` or the runner's login is unset;
+  `ping` and other events 200 and dropped; our code in the answer), `src/lib/sites/deployment-events.ts` (frata_app lists its store's
+  pending `github` ids, then `app_site_deployment_seen` per id through `withCronTenant`), the drain's GitHub pass (15 s budget, two stores
+  at once). No migration: `app_pending_event_shops(provider)` already takes any provider; proof § 90 gains its `github` check. No GitHub
+  look-up of rows still building after 15 minutes: the pilot holds no token that reads deployments, so such a row reads `stale`
+  (`state.ts`). Fixture: GitHub's documented shape (`src/lib/sites/__tests__/deployment-status-fixture.ts`), replaced at 1·0.
 
 **1·9 — the gate (`src/lib/sites/gate.ts`)**
 - [ ] The bypass header goes only to an exact `<project>-<hash>-<slug>.vercel.app` host of the row (`app_site_url_ok`'s rule), with `redirect: 'manual'`.

@@ -260,3 +260,26 @@ Client: `src/lib/studio/github.ts`; fake: `e2e/fakes/github.mjs`. Nothing here w
 - **Still to confirm with the real App (spike 1·0)**: that a contents-read token mounted in Managed Agents cannot push (item 2); whether Vercel
   builds a commit whose author is `COMMIT_IDENTITY` (`Frrata Studio <studio@noreply.frrata.shop>`, not a GitHub or Vercel user) on a
   private repository in a Pro team.
+
+### The `deployment_status` webhook (V2a 1·8) — checked 2026-12-01 (`github/rest-api-description` main, info 1.1.4, `x-webhooks.deployment-status-created`; `github/docs` main `webhook-events-and-payloads.md`, `validating-webhook-deliveries.md`, `best-practices-for-using-webhooks.md`, `redelivering-webhooks.md`, `data/reusables/webhooks/payload_cap.md`; raw.githubusercontent.com that day)
+Route: `src/app/api/webhooks/github/route.ts`; checks: `src/lib/sites/webhook.ts`; processing: `src/lib/sites/deployment-events.ts`; fixture
+`src/lib/sites/__tests__/deployment-status-fixture.ts` (the documented shape, **to be replaced by the Fleet App's first real delivery at spike 1·0**).
+- **Signature** [V, validating-webhook-deliveries]: `X-Hub-Signature-256: sha256=<hex>`, HMAC-SHA256 of the body with the webhook's secret;
+  compare in constant time (`timingSafeEqual`). GitHub's test vector: secret `It's a Secret to Everybody`, body `Hello, World!` →
+  `757107ea0eb2509fc211221cce984b8a37570b6d7586c22c46f4379c8b043e17` (in `webhook.test.ts`). `X-Hub-Signature` (SHA-1) is legacy; never read.
+- **Headers** [V, webhook-events-and-payloads]: `X-GitHub-Event` (the event name; a new App webhook first sends `ping`), `X-GitHub-Delivery` (a
+  GUID, **the same on a redelivery**), `X-GitHub-Hook-ID`, `X-GitHub-Hook-Installation-Target-Type`/`-ID`, `User-Agent: GitHub-Hookshot/…`.
+  Frrata keys on `deployment_status.id` from the signed body, never the delivery header.
+- **The payload** [V, REST description]: action `created`; required `deployment_status`, `deployment`, `repository`, `sender`; `installation`
+  (`id`, `node_id`) when sent to an App. `deployment` requires `id` (integer), `sha`, `ref`, `environment`, `original_environment`, `creator`,
+  `task`, `payload`, …; `deployment_status` requires `id` (integer), `state`, `environment`, `target_url`, `creator`, …; `environment_url` and
+  `log_url` optional. `repository.id` int64, `repository.owner.login`.
+- **States** [V]: the REST status enum is `error`, `failure`, `inactive`, `pending`, `success`, `queued`, `in_progress`; **no webhook is sent for
+  `inactive`**. How a cancelled Vercel build reports is NOT documented [U]: spike 1·0.
+- **Size** [V, payload_cap]: payloads are capped at 25 MB (larger ones are not delivered). The documented shape is about 13 kB; Frrata caps
+  the body at 64 kB [U until 1·0 measures a real one].
+- **Delivery** [V, best practices; redelivering]: answer 2XX within **10 seconds** (else a failed delivery); **GitHub does not automatically
+  redeliver failed deliveries** (manual redelivery for the past few days only), so the drain must finish what after() did not.
+- **What only a real delivery from the Fleet App confirms (spike 1·0)** [U]: Vercel's creator login (`vercel[bot]`), the environment name
+  ("Preview" or "Preview – <project>"), whether a `dpl_` id appears anywhere, the `environment_url` host, the installation id carried
+  (185265402), the real size.

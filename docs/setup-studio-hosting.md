@@ -41,6 +41,11 @@ Create each in the organisation: **Settings › Developer settings › GitHub Ap
 Also: "Where can this GitHub App be installed?" → **Only on this account**.
 **Send back:** each App's **name, App ID and Client ID** (shown on its settings page), and the installation id of each install. Never the private key or the client secret.
 
+**The Fleet App's webhook secret (V2a 1·8, 2026-12-01):** make one long random value (e.g. `openssl rand -hex 32` on your own machine), put
+it in the Fleet App's **Webhook secret** field, and the same value in Vercel project `frata` as **`GITHUB_WEBHOOK_SECRET`** (Production
+only, Sensitive). Never in a chat. The URL stays `https://frata.vercel.app/api/webhooks/github`, events **Deployment status** only, content
+type `application/json`. Until both hold the same value the route answers 503 to every delivery (shown under the App's Recent deliveries).
+
 ## 3. The test repository
 The spike's items 2, 3 (private), 4 and 14 need it (`docs/research/2026-11-22-studio-agent-spike.md`: "a private repository `frrata/spike-fixture` holding `spike.mjs fixture`'s files").
 1. FrrataGit › **New repository** › name **`spike-fixture`**, **Private**, no README, no template. (The earlier name was in `frrata`; the owner's change moves it.)
