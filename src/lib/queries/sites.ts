@@ -75,3 +75,24 @@ export async function siteRepositoryWith(tx: Tx, tenantId: string): Promise<numb
     .where(and(eq(sites.tenantId, tenantId), isNull(sites.closedAt))).limit(1)
   return r?.repositoryId ?? null
 }
+
+export type BuildFacts = {
+  siteId: string; sessionId: string | null; branch: string; createdAt: Date; pushedAt: Date | null; commitSha: string | null
+  finished: boolean; repositoryId: number | null; siteClosed: boolean
+}
+/** What the `site.build` sender needs of one deployment (V2a 1·7), the store's own (its id from the claimed outbox row):
+ *  the branch, the request's time (the commit's fixed date), what was pushed, and the repository from the site row
+ *  (never from the outbox payload). One short read, closed before any download or GitHub call. */
+export function deploymentForBuild(tenantId: string, deploymentId: string): Promise<BuildFacts | null> {
+  return withTenant(tenantId, async (tx) => {
+    const [r] = await tx.select({
+      siteId: siteDeployments.siteId, sessionId: siteDeployments.sessionId, branch: siteDeployments.branch, createdAt: siteDeployments.createdAt,
+      pushedAt: siteDeployments.pushedAt, commitSha: siteDeployments.commitSha,
+      finished: sql<boolean>`(${siteDeployments.readyAt} is not null or ${siteDeployments.failedAt} is not null or ${siteDeployments.canceledAt} is not null)`,
+      repositoryId: sites.repositoryId, siteClosed: sql<boolean>`${sites.closedAt} is not null`,
+    }).from(siteDeployments)
+      .innerJoin(sites, and(eq(sites.tenantId, siteDeployments.tenantId), eq(sites.id, siteDeployments.siteId)))
+      .where(and(eq(siteDeployments.tenantId, tenantId), eq(siteDeployments.id, deploymentId)))
+    return r ?? null
+  })
+}

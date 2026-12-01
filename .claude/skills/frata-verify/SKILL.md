@@ -2,7 +2,7 @@
 name: frata-verify
 description: Use before saying a Frata change works - to run the gates, typecheck, tests and production build, run the end-to-end browser flows (npm run e2e), check a mockup, prove tenant isolation on a real Postgres, run the built app locally against that database with storefront and console Host headers, and exercise webhooks and cron with curl.
 metadata:
-  version: 1.18.0
+  version: 1.19.0
   owner: owner
   verified: 2026-11-30
   covers: ["scripts/verify/**", "e2e/run.mjs", "e2e/stack.mjs", "e2e/speed/**", "scripts/check-speed.mjs", "scripts/check-mockup.mjs"]
@@ -68,7 +68,8 @@ Changed a policy? Also break it on purpose
 ## Studio's agent — never the live API (V3a, 2026-11-23)
 
 Every test of Studio's runtime runs against the fake Managed Agents server `e2e/fakes/anthropic.mjs` (vaults, files,
-budgets with the pause and the settle-only rule, cursor-listed events, one idle a round; the person's words script the
+budgets with the pause and the settle-only rule, cursor-listed events, one idle a round; V2a: repository mounts and their
+token rotation, session outputs by `scope_id` and a test door that plants one; the person's words script the
 agent: "accent", "logo", "facts", "preview", "two", "expensive"). Unit tests start it in-process; the e2e stack runs it on
 loopback (`PORTS.anthropic`) and sets the Studio settings for `next start`; a flow fails its next call of a path with
 `POST /_test/fail`. Its clock follows real time: a turn adopts only a message created no earlier than it was sent.

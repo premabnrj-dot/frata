@@ -158,7 +158,9 @@ export async function send(auth: StudioOk, raw: string, deps: Deps = DEFAULT): P
       await tx.execute(sql`select app_studio_say(${sessionId}::uuid, ${text})`)
       const s = await spendOf(tx, sessionId)
       const b = budgetFor({ ...s, ceiling, floor: caps.floor })
-      const repositoryId = await siteRepositoryWith(tx, auth.tenantId)
+      // A Builder's bind reads as frata_builder, which holds no grant on the repository id (0205), and never builds (K7):
+      // its sessions keep Starter 0's file.
+      const repositoryId = auth.builder ? null : await siteRepositoryWith(tx, auth.tenantId)
       return { sessionId, turnId, runtimeId, budgetCents: b.ok ? b.cents : 0, pausedBefore, fresh, repositoryId }
     })
   } catch (err) {

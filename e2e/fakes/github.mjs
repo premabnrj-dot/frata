@@ -18,7 +18,18 @@
 // and committer (with their dates) make the same commit SHA, as in git.
 import http from 'node:http'
 import { createHash, createPublicKey, randomBytes, verify } from 'node:crypto'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
+
+/** A directory's files as { path: text } (a repository seeded the way staff seed one from kit/starter: never
+ *  node_modules, a build or an env file). */
+export function filesOf(dir) {
+  const out = {}
+  const walk = (d) => { for (const n of readdirSync(d).sort()) { if (n === 'node_modules' || n === '.next' || n === '.git' || (n.startsWith('.env') && n !== '.env.example')) continue; const p = join(d, n); if (statSync(p).isDirectory()) walk(p); else out[relative(dir, p).split('\\').join('/')] = readFileSync(p, 'utf8') } }
+  walk(dir)
+  return out
+}
 
 const APP_PERMISSIONS = { contents: 'write', metadata: 'read' }
 const LEVEL = { read: 1, write: 2 }
@@ -267,7 +278,8 @@ export function startFakeGitHub(opts) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  // The e2e stack: the App's public key (PEM) and the site repositories as JSON ([{ id, name, files }]).
-  const f = await startFakeGitHub({ port: Number(process.env.PORT), publicKey: process.env.PUBLIC_KEY ?? '', repos: JSON.parse(process.env.REPOS || '[]') })
+  // The e2e stack: the App's public key (PEM) and the site repositories as JSON ([{ id, name, files } or { id, name, dir }]).
+  const repos = JSON.parse(process.env.REPOS || '[]').map((r) => (r.dir ? { id: r.id, name: r.name, files: filesOf(r.dir) } : r))
+  const f = await startFakeGitHub({ port: Number(process.env.PORT), publicKey: process.env.PUBLIC_KEY ?? '', repos })
   console.log(`fake github on ${f.url}`)
 }

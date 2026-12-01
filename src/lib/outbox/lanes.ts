@@ -22,6 +22,7 @@ export const CONNECTORS = {
   razorpay: { cap: 4, ordered: false },     // a shop's own account; Frrata's billing account for bill:attempt
   mux: { cap: 1, ordered: true },           // POST: a bucket of 20, 1/s per environment (platform.md, 2026-06-03)
   vercel: { cap: 2, ordered: true },        // domains on the project
+  github: { cap: 1, ordered: true },        // V2a site.build: one push at a time (a write token, Git Data calls), a store's in order (speed D8)
   whatsapp: { cap: 4, ordered: false },     // a shop's own number (80 msg/s per number)
   photo: { cap: 2, ordered: false },        // fetch + sharp: CPU on this instance
   local: { cap: 4, ordered: false },        // writes in our own database only (a Notice)
@@ -31,6 +32,7 @@ export const CONNECTORS = {
 const KIND: Record<string, Connector> = {
   'bill:attempt': 'razorpay', 'payment.check': 'razorpay', 'edit.payment': 'razorpay', 'refund.send': 'razorpay', 'refund.check': 'razorpay',
   'domain.add': 'vercel', 'domain.remove': 'vercel',
+  'site.build': 'github',
   'review:ask': 'whatsapp',
   'mux.asset.delete': 'mux', 'mux.upload.cancel': 'mux', 'mux.rendition.create': 'mux', 'mux.loop.rendition': 'mux',
   'email.notice': 'ses', 'email.order': 'ses', 'email.tenant': 'ses-setup',

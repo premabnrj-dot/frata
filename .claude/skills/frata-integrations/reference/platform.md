@@ -254,6 +254,9 @@ Client: `src/lib/studio/github.ts`; fake: `e2e/fakes/github.mjs`. Nothing here w
   `base_tree` every other file is deleted); `POST …/git/commits` (`message`, `tree`, `parents`, optional `author`/`committer` with `name`,
   `email`, `date` — the date fixed makes a retry the same SHA); `POST …/git/refs` (`ref: refs/heads/…`; not on an empty repository);
   `PATCH …/git/refs/heads/<branch>` (`sha`, `force` default false = fast-forward only; 422 otherwise).
+- **A recursive tree** [V, REST description `git/get-tree`, read 2026-12-01 from raw.githubusercontent.com]: `GET …/git/trees/{tree_sha}?recursive=1`
+  answers `sha`, `tree` (each `path`, `mode`, `type`, `sha`, `size`) and `truncated`; past 100,000 entries or 7 MB it is truncated. Frrata
+  (V2a 1·6 mount check, 1·7 push diff, `GitReader.files`) refuses a truncated list and more than 5,000 files.
 - **Versions** [V, github/docs, its REST config file]: api.github.com serves `2022-11-28` and `2026-03-10`; a request without
   `X-GitHub-Api-Version` gets the default. Frrata pins `2022-11-28` (the description read above). Moving to `2026-03-10` needs its
   breaking-changes page read first (not read: the page's data file did not load).

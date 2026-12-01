@@ -2,7 +2,7 @@
 name: frata-architecture
 description: Use when adding a page, route, server action, query, database table, migration, webhook, cron or connector to Frata, or when deciding where code belongs, how tenant isolation and auth are enforced, how money is stored, or how data reaches a component.
 metadata:
-  version: 3.31.0
+  version: 3.32.0
   owner: owner
   verified: 2026-12-01
   decisions: [ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0006, ADR-0007, ADR-0008, ADR-0012, ADR-0013, ADR-0015, ADR-0018, ADR-0020]
@@ -471,8 +471,8 @@ period (frata-integrations § Domains). Build for daily; a beta schedule is an o
 
 - **The loop runs outside the sandbox, code inside it, anything that touches Frrata on Frrata's server.** The runtime is
   Managed Agents behind one adapter (`src/lib/studio/runtime.ts`, `runtime-managed.ts`; the client only in `client.ts`,
-  `check:config`): vaults, files, start (always with a budget), budget, send, answer, interrupt, events, usage, archive,
-  remove. Nothing else calls Anthropic for a session. Tests use `e2e/fakes/anthropic.mjs`, never the live API.
+  `check:config`): vaults, files, start (with a budget; the site repo, reference/studio.md § The site repository), budget,
+  mount, outputs, send, answer, interrupt, events, usage, archive, remove. Nothing else calls Anthropic for a session.
 - **A person enters through `requireStudio()`** (`with-studio.ts`): `STUDIO_OPEN=staff`, Frrata staff with a live staff
   check who is also a live partner person with their check, both on one browser session, on the switcher's store where
   they are the partner (never a support visit). `withStudio` then asks the database to bind them.

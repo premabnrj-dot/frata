@@ -156,6 +156,22 @@ export const managedRuntime: StudioRuntime = {
     return true
   },
 
+  async outputFile(runtimeId, name, maxBytes, peek = false) {
+    const c = client()
+    // Session outputs are listed by scope_id, which needs the Managed Agents beta on the files call (claude-api skill,
+    // managed-agents-environments § Session outputs); newest first, the first page is enough for one fixed name.
+    const page = await call('outputs', () => c.beta.files.list({ scope_id: runtimeId, limit: 100, betas: ['managed-agents-2026-04-01'] } as never, { timeout: CALL_MS.control }))
+    const files = (page.data as { id: string; filename: string; size_bytes: number; created_at: string; downloadable?: boolean }[])
+      .filter((f) => f.filename === name).sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
+    const f = files[0]
+    if (!f) return null
+    if (!(f.size_bytes <= maxBytes)) return 'too_large'
+    if (peek) return true
+    const r = await call('outputs.download', () => c.beta.files.download(f.id, { betas: ['managed-agents-2026-04-01'] } as never, { timeout: CALL_MS.control }))
+    const bytes = new Uint8Array(await call('outputs.read', () => r.arrayBuffer()))
+    return bytes.byteLength > maxBytes ? 'too_large' : bytes
+  },
+
   async send(runtimeId, text) {
     const c = client()
     await call('send', () => c.beta.sessions.events.send(runtimeId, { events: [{ type: 'user.message', content: [{ type: 'text', text }] }], ...BETA } as never, { timeout: CALL_MS.control }))

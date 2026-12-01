@@ -12,7 +12,8 @@ publishes, so the app checks the sign-in itself and a deleted row signs the brow
 person in; `authCalls()` in `e2e/lib.mjs` counts its requests; `AUTH_LOCAL_CLAIMS=off npm run e2e` runs the old getUser path) and fake Razorpay API
 (`e2e/fakes/razorpay.mjs`); a stand-in Blob store (`e2e/fakes/blob.mjs`: a flow puts what the browser
 uploaded there, and the app reads it through the test-only preload `e2e/fakes/blob-read.mjs`); the fake Managed Agents server
-(`e2e/fakes/anthropic.mjs`, port 4070, with the Studio settings on `next start`; never the live API); a production build started on port 3077 (and on 3078 with Studio open to partners, V3b K6, for 99-studio-agent), the shop
+(`e2e/fakes/anthropic.mjs`, port 4070, with the Studio settings on `next start`; never the live API); the fake GitHub
+(`e2e/fakes/github.mjs`, port 4080: one site repository seeded from kit/starter, the session App's key made per run); a production build started on port 3077 (and on 3078 with Studio open to partners, V3b K6, for 99-studio-agent), the shop
 reached as `kesar-studio.frata.test` through Chromium's host resolver. `E2E_PORT_OFFSET=<n>` runs a second stack
 beside the first: every port + n, Postgres in `/var/tmp/frata-e2e-<n>` (a worktree, or `npm run speed` beside `npm run e2e`). It never
 touches Supabase; the app's database password is made up per run.

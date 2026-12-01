@@ -140,6 +140,20 @@ Probes now run on Haiku 5.5 (owner, 2026-11-22).
 - **Haiku 5.5 above 100K prompt tokens** is priced at the higher rate ($0.50 in, $2.50 out; cache read 0.1×, a 1-hour
   write 2×): Studio's caps use it (`src/domains/studio/spend.ts`), since a page turn's prompt crosses 100K.
 
+## V2a: the site repository and session outputs — 2026-12-01 (claude-api skill bundle `shared/managed-agents-environments.md`, SDK 1.12.0 types; fake server only, not yet the live API: spike 1·0 items 2 and the outputs download)
+- **`github_repository` resource** [V, bundle]: `url`, `authorization_token` (never echoed; injected by Anthropic's git proxy,
+  never in the container), `mount_path`, `checkout` `{type: 'branch'|'commit'}`; the repository's root `.claude/skills` is
+  loaded at session start. Frrata mounts at `/workspace/site`, checkout by commit (`src/lib/studio/mount.ts`).
+- **Token rotation** [V, bundle; SDK `sessions.resources.update(resource_id, { session_id, authorization_token })`]: on a
+  running session; the resource id from `resources.list`. Repositories can't be swapped on a running session.
+- **A file resource's `mount_path` is rooted under `/mnt/session/uploads/`** [V, bundle]: Starter 0's file mounted at
+  `/workspace/starter-0.tar` lands at `/mnt/session/uploads/workspace/starter-0.tar` per the bundle (the agent is told to
+  look in both places; confirm at spike 1·0).
+- **Session outputs** [V, bundle]: files the agent writes to `/mnt/session/outputs/` are listed by
+  `beta.files.list({ scope_id: <session id>, betas: ['managed-agents-2026-04-01'] })` (the files namespace does not add
+  that header itself) and downloaded with `beta.files.download(id)`; 1–3 s indexing lag after idle. Frrata reads one fixed
+  name, `site.tar.gz`, size-checked before download (`outputFile`, `src/lib/studio/runtime-managed.ts`).
+
 ## Reading Anthropic's bill by API — checked 2026-11-23 (`integration-researcher`; plan `docs/specs/2026-11-23-costs-autofill.md`)
 
 [V-undated] = primary page read, the page carries no date. [U] = unverified. Every row below was read on platform.claude.com or support.claude.com.
