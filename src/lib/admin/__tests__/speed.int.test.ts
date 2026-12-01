@@ -14,7 +14,7 @@ const pass = process.env.INT_DB_PASSWORD ?? 'x'
 describe.skipIf(!host)('Admin › Speed on real databases', () => {
   let lib: typeof import('../speed')
   let owner: import('postgres').Sql, aOwner: import('postgres').Sql
-  let fake: Server, envStatus = 403
+  let fake: Server, envStatus = 403, queryStatus = 200
   const queries: { metric: string; aggregation: string; scope: unknown }[] = []
   const staff = { ok: true as const, userId: 'aaaaaaaa-0000-0000-0000-0000000000fa', email: 'speed@frata.test', role: 'support' as const, sessionId: '00000000-0000-4000-8000-000000000000', confirmedAt: new Date() }
 
@@ -32,6 +32,7 @@ describe.skipIf(!host)('Admin › Speed on real databases', () => {
       req.on('end', () => {
         if (req.url?.startsWith('/v9/projects/')) { res.writeHead(envStatus); res.end('{}'); return }
         if (req.method === 'GET') { res.writeHead(200, { 'x-vercel-cache': 'HIT' }); res.end('a shop page'); return }
+        if (queryStatus !== 200) { res.writeHead(queryStatus); res.end('{}'); return }
         const q = JSON.parse(body)
         queries.push(q)
         const key = `${q.metric.replaceAll('.', '_')}_${q.aggregation}`
@@ -114,6 +115,9 @@ describe.skipIf(!host)('Admin › Speed on real databases', () => {
       expect(v.data.routes.find((r) => r.route === '/console/orders')).toEqual({ route: '/console/orders', ttfbP75: 40, ttfbP95: 921, invocations: 279, errors: 2, timeouts: 2 })
       expect(v.data.cacheHitShare).toBe(0.75)
     }
+    queryStatus = 402 // the query refused for another reason: Vercel's status is kept in the snapshot
+    expect((await lib.pullVercelSpeed(new Date(), Date.now() + 10_000)).why).toBe('query_402')
+    queryStatus = 200
     envStatus = 429 // a Vercel hiccup says nothing about the token: stop, never go ahead (security review L2)
     expect((await lib.pullVercelSpeed(new Date(), Date.now() + 10_000)).why).toBe('env_check_429')
     envStatus = 200

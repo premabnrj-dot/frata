@@ -19,7 +19,7 @@ const CAP = 2 * 1024 * 1024
 const auth = () => ({ authorization: `Bearer ${VERCEL_OBSERVABILITY_TOKEN}` })
 const team = () => new URLSearchParams({ teamId: VERCEL_TEAM_ID }).toString()
 
-export type Why = 'not_connected' | 'token_too_wide' | 'refused' | 'unavailable' | 'too_large'
+export type Why = 'not_connected' | 'token_too_wide' | 'refused' | 'too_large' | `query_${string}`
 export type SummaryRead = { ok: true; rows: SummaryRow[] } | { ok: false; why: Why }
 
 /** True when the token can read the project's environment variables, which this token must not. */
@@ -32,8 +32,11 @@ export async function tooWide(deadline: number): Promise<boolean | `env_check_${
     // snapshot's reason (2026-12-01: 15 pulls said only "unavailable" and nobody could tell why).
     if (r.ok) return true
     return r.status === 401 || r.status === 403 || r.status === 404 ? false : `env_check_${r.status}`
-  } catch (e) { return (e as Error)?.name === 'TimeoutError' || /timed out/.test(String((e as Error)?.message)) ? 'env_check_timeout' : 'env_check_error' }
+  } catch (e) { return `env_check_${failure(e)}` }
 }
+
+/** Why a call threw, in a word a snapshot can keep (no message text: it may carry a URL). */
+const failure = (e: unknown) => (/timed out/.test(String((e as Error)?.message)) || (e as Error)?.name === 'TimeoutError' ? 'timeout' : /redirect/i.test(String((e as Error)?.message)) ? 'redirect' : 'error')
 
 export type Query = { metric: string; aggregation: string; groupBy: string[] }
 
@@ -50,7 +53,8 @@ export async function summary(q: Query, from: Date, to: Date, deadline: number):
       method: 'POST', headers: { ...auth(), 'content-type': 'application/json' }, body: JSON.stringify(body), redirect: 'error', cache: 'no-store',
     }, Math.max(1_000, Math.min(15_000, deadline - Date.now())))
     if (r.status === 401 || r.status === 403) { await r.body?.cancel(); return { ok: false, why: 'refused' } }
-    if (!r.ok || !r.body) { await r.body?.cancel(); return { ok: false, why: 'unavailable' } }
+    // Vercel's status is kept in the reason (2026-12-01: "unavailable" alone hid it for a day).
+    if (!r.ok || !r.body) { await r.body?.cancel(); return { ok: false, why: `query_${r.status}` } }
     const reader = r.body.getReader(), chunks: Uint8Array[] = []
     let size = 0
     for (;;) {
@@ -62,5 +66,5 @@ export async function summary(q: Query, from: Date, to: Date, deadline: number):
     }
     const json = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { summary?: unknown }
     return { ok: true, rows: Array.isArray(json.summary) ? (json.summary.filter((x) => x && typeof x === 'object') as SummaryRow[]) : [] }
-  } catch { return { ok: false, why: 'unavailable' } }
+  } catch (e) { return { ok: false, why: `query_${failure(e)}` } }
 }
