@@ -7,6 +7,7 @@ import { refreshKeys } from '@/lib/queries/storefront-api'
 import { refreshShop } from '@/lib/storefront/refresh'
 import { processEvents } from '@/lib/orders/payment'
 import { processDeploymentEvents } from '@/lib/sites/deployment-events'
+import { checkReadyPreviews } from '@/lib/sites/gate'
 import { sendStaffNotices } from '@/lib/admin/staff-notices'
 import { errName } from '@/lib/log'
 
@@ -45,6 +46,10 @@ export async function GET(request: Request) {
       deployments += n // read after the await
     })
   } catch (e) { console.error('[cron] drain deployments list', errName(e)) }
+  // The gate (V2a 1·9): a ready preview the webhook's after() did not check. After the events window, beside the sweeps
+  // (its 20 s are fetches, not the database), one preview a run, started only if it ends by the sweeps' moment; awaited
+  // before the outbox (src/lib/sites/gate.ts).
+  const gate = checkReadyPreviews({ limit: 1, deadline: started + 25_000 }).catch((e) => { console.error('[cron] drain gate', errName(e)); return 0 })
   // The Storefront API's sweeps (V1 SA1; paged in SA1b D·6): moments that write nothing then (a drop, an offer starting
   // or ending, a bar starting), and stops or starts no console action sees (a partner removed, suspended or reinstated,
   // a domain gone). The last 6 minutes (one run overlaps the next), ids only, page by page, all by a fixed moment that
@@ -58,10 +63,11 @@ export async function GET(request: Request) {
   // A domain gone: only the store entry (its main address, the move to the brand's website), never the catalogue.
   await pagedSweep('domains', shopsWithDomainGone, since, until, sweepsBy, async (ids) => { for (const t of ids) refreshShop(t, 'settings') })
   // Staff security emails (staff passkeys): a handful a day; their own queue, outside the shops' outbox.
+  const checked = await gate
   const staffMail = await sendStaffNotices().catch((e) => { console.error('[cron] staff notices', errName(e)); return 0 })
   try {
     const r = await drainOutbox(started + 50_000)
-    return NextResponse.json({ ...r, events, deployments, staffMail })
+    return NextResponse.json({ ...r, events, deployments, checked, staffMail })
   } catch (e) {
     console.error('[cron] drain', errName(e))
     return NextResponse.json({ error: 'drain' }, { status: 500 })

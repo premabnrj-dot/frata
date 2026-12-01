@@ -235,4 +235,9 @@ export const GITHUB_API_BASE = process.env.GITHUB_API_BASE ?? ''
  *  `deployment_status` delivery to /api/webhooks/github. Production only, Sensitive; the owner puts the same value in
  *  the Fleet App's settings and in Vercel, never in chat. Unset: the route refuses every delivery (503). */
 export const GITHUB_WEBHOOK_SECRET = secret(process.env.GITHUB_WEBHOOK_SECRET)
+/** frrata-sites' Protection Bypass for Automation secret (V2a 1·9; plan 2026-11-24 Q4, Deviations row 5): the gate
+ *  sends it as `x-vercel-protection-bypass` only to the row's own `site-<8>-…-<team slug>.vercel.app` host, so the checks
+ *  can read a protected preview. Production only, Sensitive, server only; read only by src/lib/sites/gate.ts
+ *  (check:studio). Never in a browser, a log or a check result. Unset: no preview is checked (no verdict written). */
+export const FRRATA_SITES_BYPASS_SECRET = secret(process.env.FRRATA_SITES_BYPASS_SECRET)
 export const isStudioConfigured = () => STUDIO_ANTHROPIC_KEY !== '' && DATABASE_URL_STUDIO_CRON !== '' && /^agent_\w+$/.test(STUDIO_AGENT_ID) && STUDIO_AGENT_VERSION > 0 && /^env_\w+$/.test(STUDIO_ENVIRONMENT_ID)

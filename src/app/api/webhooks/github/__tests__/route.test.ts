@@ -27,6 +27,9 @@ vi.mock('@/lib/db/studio-cron', () => ({
 }))
 const seen: [string, string][] = []
 vi.mock('@/lib/sites/deployment-events', () => ({ seeDeploymentEvent: async (t: string, e: string) => { seen.push([t, e]); return 'seen' } }))
+// The gate (1·9) runs after the row is seen, for that store only.
+const gated: { tenantId?: string; limit: number }[] = []
+vi.mock('@/lib/sites/gate', () => ({ checkReadyPreviews: async (o: { tenantId?: string; limit: number }) => { gated.push(o); return 0 } }))
 vi.mock('next/server', async (orig) => ({ ...(await orig<typeof import('next/server')>()), after: (f: () => unknown) => { afters.push(f) } }))
 
 const { POST } = await import('../route')
@@ -37,7 +40,7 @@ const post = (raw: string, headers: Record<string, string> = {}) => POST(new Req
 
 describe('POST /api/webhooks/github', () => {
   beforeEach(() => {
-    calls.length = 0; afters.length = 0; seen.length = 0; secret = SECRET; storeFails = null
+    calls.length = 0; afters.length = 0; seen.length = 0; gated.length = 0; secret = SECRET; storeFails = null
     storeAnswer = { code: 'stored', event_id: 'e1', tenant_id: 't1' }
   })
 
@@ -48,8 +51,10 @@ describe('POST /api/webhooks/github', () => {
     expect(calls).toHaveLength(1)
     expect(calls[0]!.text).toContain('app_site_event_store(?::jsonb)')
     expect(seen).toEqual([])
+    expect(gated).toEqual([])
     await Promise.all(afters.map((f) => f()))
     expect(seen).toEqual([['t1', 'e1']])
+    expect(gated).toMatchObject([{ tenantId: 't1', limit: 1 }])
   })
 
   it('passes the definer only the fields it reads', async () => {

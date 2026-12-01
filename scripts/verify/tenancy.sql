@@ -7043,7 +7043,7 @@ do $$ declare fn text; r text; begin
         and not p.proname in ('app_studio_due', 'app_studio_session_facts', 'app_studio_cleanup_of', 'app_studio_delete_of', 'app_studio_mark', 'app_studio_sweep_binds',
           'app_studio_end_unbound', 'app_studio_settle_ended_unbound',
           -- V2a's background steps (drizzle/0205, review fixes 2026-12-01; § 90 pins them): the sender, the webhook, the gate.
-          'app_site_push_result', 'app_site_event_store', 'app_site_deployment_seen', 'app_site_checks')) > 0 then raise exception 'FAIL: 109 the runner runs a function that is not the cron''s'; end if;
+          'app_site_push_result', 'app_site_event_store', 'app_site_deployment_seen', 'app_site_checks', 'app_site_to_check')) > 0 then raise exception 'FAIL: 109 the runner runs a function that is not the cron''s'; end if;
   foreach fn in array array['app_studio_due(integer)', 'app_studio_session_facts(uuid)', 'app_studio_cleanup_of(uuid)', 'app_studio_delete_of(uuid)',
     'app_studio_mark(uuid, text)', 'app_studio_sweep_binds()', 'app_studio_end_unbound(uuid, text, bigint)', 'app_studio_settle_ended_unbound(uuid, bigint)'] loop
     if has_function_privilege('frata_app', 'public.' || fn, 'execute') then raise exception 'FAIL: 109 the app''s login can run the cron''s %', fn; end if;
@@ -8479,6 +8479,7 @@ do $$ declare a constant uuid := 'c9000000-0000-0000-0000-000000000001'; po cons
   begin perform app_site_event_store('{}'); raise exception 'FAIL: 90 frata_app stored a GitHub delivery'; exception when insufficient_privilege then null; end;
   begin perform app_site_deployment_seen(gen_random_uuid()); raise exception 'FAIL: 90 frata_app ran the seen definer'; exception when insufficient_privilege then null; end;
   begin perform app_site_checks(gen_random_uuid(), true, '{}', 1); raise exception 'FAIL: 90 frata_app wrote a verdict'; exception when insufficient_privilege then null; end;
+  begin perform app_site_to_check(5); raise exception 'FAIL: 90 frata_app read the gate''s list'; exception when insufficient_privilege then null; end;
 end $$;
 reset role;
 insert into host_teams (id, slug, external_id, role) values ('c9000000-0000-0000-0000-0000000000e1', 'proof90-team', 'team_proof90sites', 'sites');
@@ -8773,11 +8774,23 @@ do $$ declare a constant uuid := 'c9000000-0000-0000-0000-000000000001'; d const
   if (select x.code from app_site_deployment_seen(current_setting('proof.e90_10')::uuid) x) <> 'no_deployment' then raise exception 'FAIL: 90 a delivery before its push'; end if;
   -- B's event is not A's to read
   if (select x.code from app_site_deployment_seen('c9000000-0000-0000-0000-0000000000c4') x) <> 'not_found' then raise exception 'FAIL: 90 A read B''s delivery'; end if;
+  -- the gate's work list (1·9): the ready row with no verdict, ids and its kept URL; the store's own with a store set,
+  -- every store's with none, another store's never; at most 20
+  if not exists (select 1 from app_site_to_check(5) x where x.deployment_id = d and x.tenant_id = a and x.url = 'https://site-c9000000-git-studio-proof90-team.vercel.app')
+    then raise exception 'FAIL: 90 the gate''s list misses the ready row'; end if;
+  if exists (select 1 from app_site_to_check(5) x where x.deployment_id <> d or x.tenant_id <> a) then raise exception 'FAIL: 90 the gate''s list holds a row not ready or another store''s'; end if;
+  if exists (select 1 from app_site_to_check(0)) or exists (select 1 from app_site_to_check(null)) then raise exception 'FAIL: 90 the gate''s list ignores its limit'; end if;
+  perform set_config('app.tenant_id', 'c9000000-0000-0000-0000-000000000002', true);
+  if exists (select 1 from app_site_to_check(5)) then raise exception 'FAIL: 90 B''s gate listed A''s row'; end if;
+  perform set_config('app.tenant_id', '', true);
+  if not exists (select 1 from app_site_to_check(5) x where x.deployment_id = d) then raise exception 'FAIL: 90 the drain''s gate list misses the ready row'; end if;
+  perform set_config('app.tenant_id', a::text, true);
   -- the gate's verdict: once, on a ready row
   begin perform app_site_checks(d, true, '[]', 1); raise exception 'FAIL: 90 checks that are not an object'; exception when sqlstate 'P0001' then if sqlerrm <> 'bad_input' then raise; end if; end;
   begin perform app_site_checks(d, true, jsonb_build_object('x', repeat('a', 70000)), 1); raise exception 'FAIL: 90 checks over 64 kB'; exception when sqlstate 'P0001' then if sqlerrm <> 'bad_input' then raise; end if; end;
   if not app_site_checks(d, true, '{"home":"ok"}', 1) then raise exception 'FAIL: 90 the verdict was not written'; end if;
   if app_site_checks(d, false, '{}', 2) then raise exception 'FAIL: 90 a second verdict'; end if;
+  if exists (select 1 from app_site_to_check(5) x where x.deployment_id = d) then raise exception 'FAIL: 90 a checked row is still on the gate''s list'; end if;
   if app_site_checks(current_setting('proof.d90a')::uuid, true, '{}', 1) then raise exception 'FAIL: 90 a verdict on a row that is not ready'; end if;
   perform set_config('app.tenant_id', 'c9000000-0000-0000-0000-000000000002', true);
   -- B's own delivery names A's repository: refused, nothing of A's moves
@@ -8966,7 +8979,7 @@ do $$ declare r text; tb text; fn text; begin
   -- Each sites function runs as its one login (tenancy MEDIUM; check:tenant § 7d): the bound person's two and the state
   -- mirror as frata_app; the background steps as frata_studio_cron; the rest as nobody.
   foreach fn in array array['app_site_create()', 'app_site_register(uuid, uuid, bigint, text)', 'app_site_request(uuid)', 'app_site_push_result(uuid, text, text)',
-      'app_site_event_store(jsonb)', 'app_site_deployment_seen(uuid)', 'app_site_checks(uuid, boolean, jsonb, integer)', 'app_site_builder_bind()',
+      'app_site_event_store(jsonb)', 'app_site_deployment_seen(uuid)', 'app_site_checks(uuid, boolean, jsonb, integer)', 'app_site_to_check(integer)', 'app_site_builder_bind()',
       'app_sites_console_rules()', 'app_partner_links_console_site()', 'app_sites_team_slug()', 'app_site_url_ok(text)', 'app_site_event_refused(jsonb)',
       'app_site_deployment_state(timestamptz, timestamptz, timestamptz, timestamptz, timestamptz, timestamptz, boolean, timestamptz)'] loop
     foreach r in array array['anon', 'authenticated', 'service_role', 'frata_admin', 'frata_builder'] loop
@@ -8976,7 +8989,7 @@ do $$ declare r text; tb text; fn text; begin
         'app_site_deployment_state(timestamptz, timestamptz, timestamptz, timestamptz, timestamptz, timestamptz, boolean, timestamptz)'))
       then raise exception 'FAIL: 90 frata_app''s reach on %', fn; end if;
     if has_function_privilege('frata_studio_cron', 'public.' || fn, 'execute') <> (fn in ('app_site_push_result(uuid, text, text)', 'app_site_event_store(jsonb)',
-        'app_site_deployment_seen(uuid)', 'app_site_checks(uuid, boolean, jsonb, integer)'))
+        'app_site_deployment_seen(uuid)', 'app_site_checks(uuid, boolean, jsonb, integer)', 'app_site_to_check(integer)'))
       then raise exception 'FAIL: 90 the runner''s reach on %', fn; end if;
     if not coalesce((select 'search_path=""' = any(p.proconfig) and (p.prosecdef or p.proname in ('app_sites_team_slug', 'app_site_url_ok', 'app_site_event_refused', 'app_site_deployment_state'))
                        from pg_proc p where p.oid = ('public.' || fn)::regprocedure), false)

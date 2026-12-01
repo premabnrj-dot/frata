@@ -220,6 +220,18 @@ Part of `frata-integrations` (SKILL.md holds the dating rule and the rules for e
   windows [V developer.android.com, undated]. Instagram's in-app engine undocumented by Meta [U]; WhatsApp iOS in-app browser
   in development [S MacRumors 2026-10-20]. WebKit: same-site frames are first-party; 7-day deletion only for JS-made cookies
   and storage; CNAME-cloaked cookies capped at 7 days (top-navigation over-cap fixed in Safari 27.2, 2026-10-26) [V].
+- **Protection Bypass for Automation** (checked 2026-12-01, V2a 1·9; Vercel docs through Context7:
+  `deployment-protection/methods-to-bypass-deployment-protection/protection-bypass-automation`, `…/automated-agent-access`,
+  `environment-variables/system-environment-variables`, REST `projects/update-protection-bypass-for-automation`; pages undated
+  in that index: V-undated = read that day): a per-project secret generated in Deployment Protection settings, sent as the
+  header **`x-vercel-protection-bypass: <secret>`** (or the same-named query parameter, which Frrata never uses: it would put
+  the secret in a URL); optional `x-vercel-set-bypass-cookie: true` for browsers (not used: the gate is a server) [V-undated].
+  A right secret answers 200, a wrong or absent one 401 [V-undated, password-protection page's curl check]. **The secret is
+  also a System Environment Variable, `VERCEL_AUTOMATION_BYPASS_SECRET`, "available at both build and runtime"** [V-undated],
+  and the REST update takes `update: { secret, isEnvVar, note }` [V-undated]: so a site's own code (agent-written, built in
+  that project) can read it whenever system variables are exposed to the deployment. Whether `isEnvVar: false` or "Automatically
+  expose System Environment Variables" off keeps it out of the build and the functions is [U] → spike 1·0 (the plan's 1·9
+  constraint).
 
 ## Reading vendors' bills by API — checked 2026-11-23 (`integration-researcher`; plan `docs/specs/2026-11-23-costs-autofill.md`)
 

@@ -26,6 +26,7 @@
 --   app_site_event_store(payload)                   frata_studio_cron  the GitHub webhook route stores one pinned delivery (1·8)
 --   app_site_deployment_seen(webhook_event)         frata_studio_cron  the webhook processor and the drain fill the row (1·8)
 --   app_site_checks(deployment, passed, checks, v)  frata_studio_cron  the gate's verdict, once (1·9)
+--   app_site_to_check(limit)                       frata_studio_cron  the gate's work list: ready rows with no verdict (1·9)
 --   app_site_preview_set comes with phase 2.
 -- A deployment's state is its timestamps; app_site_deployment_state is the SQL mirror of src/domains/sites/state.ts.
 
@@ -378,11 +379,29 @@ begin
   return n = 1;
 end $$;--> statement-breakpoint
 
+-- ── app_site_to_check: the gate's work list (1·9). A ready deployment with no verdict is the row the gate's outside call
+--    stands on (ADR-0006: the row is there before the request; app_site_checks closes it once). Ids and the kept URL only,
+--    oldest ready first, of OPEN sites in the `sites` team, ready within the last day (an older one is left unchecked:
+--    the card reads it as not checked). With a store set (withCronTenant: the webhook's after()), that store's only; with
+--    none (the drain), every store's. At most 20. ──
+create function app_site_to_check(p_limit integer) returns table (tenant_id uuid, site_id uuid, deployment_id uuid, url text, ready_at timestamptz)
+  language sql stable security definer set search_path = '' as $$
+  select d.tenant_id, d.site_id, d.id, d.url, d.ready_at
+    from public.site_deployments d
+    join public.sites s on s.tenant_id = d.tenant_id and s.id = d.site_id and s.closed_at is null
+    join public.host_teams h on h.id = s.host_team_id and h.role = 'sites'
+   where d.ready_at is not null and d.checked_at is null and d.ready_at > now() - interval '1 day'
+     and (public.app_current_tenant() is null or d.tenant_id = public.app_current_tenant())
+   order by d.ready_at, d.id
+   limit least(greatest(coalesce(p_limit, 0), 0), 20)
+$$;--> statement-breakpoint
+
 revoke all on function app_site_create(), app_site_register(uuid, uuid, bigint, text), app_site_request(uuid),
-  app_site_push_result(uuid, text, text), app_site_event_store(jsonb), app_site_deployment_seen(uuid), app_site_checks(uuid, boolean, jsonb, integer)
+  app_site_push_result(uuid, text, text), app_site_event_store(jsonb), app_site_deployment_seen(uuid), app_site_checks(uuid, boolean, jsonb, integer),
+  app_site_to_check(integer)
   from public, anon, authenticated, service_role, frata_app, frata_admin, frata_builder, frata_studio_cron;--> statement-breakpoint
 -- The bound person's two, through the preview_build tool executor (the app's login).
 grant execute on function app_site_create(), app_site_request(uuid) to frata_app;--> statement-breakpoint
 -- The background steps: the runner's own login only (0186's precedent).
 grant execute on function app_site_push_result(uuid, text, text), app_site_event_store(jsonb), app_site_deployment_seen(uuid),
-  app_site_checks(uuid, boolean, jsonb, integer) to frata_studio_cron;
+  app_site_checks(uuid, boolean, jsonb, integer), app_site_to_check(integer) to frata_studio_cron;

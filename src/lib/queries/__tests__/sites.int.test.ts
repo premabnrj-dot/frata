@@ -38,7 +38,7 @@ describe.skipIf(!host || !admin)('the store’s site on a real database', () => 
     // A closed site of A's: history, never the one shown.
     await owner`insert into sites (tenant_id, host_team_id, created_by, closed_at) values (${A}, ${TEAM}, gen_random_uuid(), now())`
     await owner`insert into site_deployments (tenant_id, site_id, cause, branch, created_at, commit_sha, pushed_at, building_at, ready_at, url, checks_passed, checks, checks_version, checked_at) values
-      (${A}, ${SA}, 'agent', 'studio/one', ${ago(60)}, ${'a'.repeat(40)}, ${ago(59)}, ${ago(58)}, ${ago(55)}, 'https://site-one.vercel.app', true, '{"home":"ok"}', 1, ${ago(54)}),
+      (${A}, ${SA}, 'agent', 'studio/one', ${ago(60)}, ${'a'.repeat(40)}, ${ago(59)}, ${ago(58)}, ${ago(55)}, 'https://site-one-confirm-at-1-0.vercel.app', true, '{"home":"ok"}', 1, ${ago(54)}),
       (${A}, ${SA}, 'agent', 'studio/one', ${ago(30)}, ${'b'.repeat(40)}, ${ago(29)}, ${ago(28)}, null, null, null, null, null, null),
       (${A}, ${SA}, 'agent', 'studio/one', ${ago(2)}, null, null, null, null, null, null, null, null, null),
       (${B}, ${SB}, 'agent', 'studio/two', ${ago(1)}, null, null, null, null, null, null, null, null, null)`
@@ -59,7 +59,7 @@ describe.skipIf(!host || !admin)('the store’s site on a real database', () => 
     const p = await sites.sitePreview(A, now)
     expect(p.site).toEqual({ id: SA, createdAt: expect.any(Date), registered: true })
     expect(p.deployments.map((d) => d.state)).toEqual(['requested', 'superseded', 'ready'])
-    expect(p.deployments[2]).toMatchObject({ url: 'https://site-one.vercel.app', checksPassed: true, commitSha: 'a'.repeat(40) })
+    expect(p.deployments[2]).toMatchObject({ url: 'https://site-one-confirm-at-1-0.vercel.app', checksPassed: true, commitSha: 'a'.repeat(40) })
     for (const d of p.deployments) expect(d).not.toHaveProperty('checks')
   })
 

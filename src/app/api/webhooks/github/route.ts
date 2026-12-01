@@ -5,6 +5,7 @@ import { GITHUB_WEBHOOK_SECRET } from '@/lib/env'
 import { readCapped } from '@/lib/http/capped'
 import { errName } from '@/lib/log'
 import { seeDeploymentEvent } from '@/lib/sites/deployment-events'
+import { checkReadyPreviews } from '@/lib/sites/gate'
 import { DEPLOYMENT_STATUS, MAX_BODY, deploymentStatusDelivery, verifyGitHubSignature } from '@/lib/sites/webhook'
 
 // Cost guardrails G·1 (scripts/check-duration.mjs): a route stops at its limit, never Vercel's 300 s.
@@ -44,6 +45,10 @@ export async function POST(request: Request) {
   // 'stored': fill its row now. 'duplicate' (a redelivery), 'no_site', 'pinned_out', 'bad_payload': nothing to do, and
   // 200 so the delivery reads as received in the App's Recent deliveries (our code beside it, never the body).
   const { code, event_id: eventId, tenant_id: tenantId } = row ?? { code: 'error', event_id: null, tenant_id: null }
-  if (code === 'stored' && eventId && tenantId) after(() => seeDeploymentEvent(tenantId, eventId).then(() => undefined))
+  // Then the gate (1·9) on that store's ready rows, once the seen transaction has committed: outside it, never inside.
+  if (code === 'stored' && eventId && tenantId) {
+    after(() => seeDeploymentEvent(tenantId, eventId)
+      .then((seen) => seen === 'seen' ? checkReadyPreviews({ tenantId, limit: 1, deadline: Date.now() + 40_000 }) : 0).then(() => undefined))
+  }
   return NextResponse.json({ ok: true, code })
 }

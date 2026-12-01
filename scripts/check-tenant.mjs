@@ -452,7 +452,7 @@ for (const m of sql.matchAll(/\bgrant\s+([^;]*?)\bon\s+(?:table\s+)?([^;]*?)\bto
 const SITE_DEFINER_LOGIN = {
   app_site_create: 'frata_app', app_site_request: 'frata_app', app_site_deployment_state: 'frata_app',
   app_site_push_result: 'frata_studio_cron', app_site_event_store: 'frata_studio_cron',
-  app_site_deployment_seen: 'frata_studio_cron', app_site_checks: 'frata_studio_cron',
+  app_site_deployment_seen: 'frata_studio_cron', app_site_checks: 'frata_studio_cron', app_site_to_check: 'frata_studio_cron',
 }
 for (const m of sql.matchAll(/\bgrant\s+([^;]*?)\bon\s+function\s+([^;]*?)\bto\s+([^;]*);/g)) {
   const fns = [...m[2].matchAll(/\b(app_sites?_[a-z_]+)\s*\(/g)].map((x) => x[1])

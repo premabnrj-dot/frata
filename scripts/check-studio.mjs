@@ -26,6 +26,8 @@
 //   github   the session App's key named outside src/lib/env.ts and src/lib/studio/github.ts, or that client reached
 //            from a file GITHUB_IMPORTERS does not name (V2a 1·5: repository tokens are minted by one module, for two
 //            callers: the mount and the push).
+//   bypass   frrata-sites' Protection Bypass for Automation secret named outside src/lib/env.ts and src/lib/sites/gate.ts
+//            (V2a 1·9, Q4: the gate alone sends it, to the row's own preview host).
 // Comment lines are skipped everywhere (and in a Markdown file all but its fenced code), so this header and the records
 // that describe the gate cannot fail it: `node scripts/check-studio.mjs <file>` runs the source rules on one file, and
 // this file, docs/decisions/0020-studio-agent.md and docs/plans/2026-11-22-v3a-runtime.md must stay clean.
@@ -83,6 +85,7 @@ const DEFINERS = {
   app_site_event_store: ['src/app/api/webhooks/github/route.ts'],
   app_site_deployment_seen: ['src/lib/sites/deployment-events.ts', 'src/app/api/cron/drain/route.ts'],
   app_site_checks: ['src/lib/sites/gate.ts'],
+  app_site_to_check: ['src/lib/sites/gate.ts'],
   // The SQL editor only, by a master admin (Q2): no file.
   app_site_register: [],
 }
@@ -111,6 +114,9 @@ const IMPORTERS = {
  *  in src/lib/env.ts and imported by that client alone. */
 const GITHUB_IMPORTERS = []
 const GITHUB_KEY = /\bGITHUB_SESSION_APP_PRIVATE_KEY\b/
+/** frrata-sites' Protection Bypass for Automation secret (V2a 1·9, Q4; security rule 7): read in src/lib/env.ts, sent only by
+ *  the gate, only to that project's own preview host. No other file names it. */
+const BYPASS_KEY = /\bFRRATA_SITES_BYPASS_SECRET\b/
 /** Every module a file reaches at run time (static imports, `export … from`, dynamic imports), as repo paths without an
  *  extension; type-only imports aside (security re-review of R5: a relative or re-exported path passed the first pin). */
 function reached(file, text) {
@@ -143,6 +149,7 @@ function spans(text, opener) {
 function sourceRules(file, text) {
   if (GITHUB_KEY.test(text) && file !== 'src/lib/env.ts' && file !== 'src/lib/studio/github.ts') fail(file, 'github: names the session App\'s key — only src/lib/studio/github.ts uses it')
   if (file !== 'src/lib/studio/github.ts' && reached(file, text).includes('src/lib/studio/github') && !GITHUB_IMPORTERS.includes(file)) fail(file, `github: reaches src/lib/studio/github — only ${GITHUB_IMPORTERS.join(', ') || 'the files GITHUB_IMPORTERS names (none yet)'}`)
+  if (BYPASS_KEY.test(text) && file !== 'src/lib/env.ts' && file !== 'src/lib/sites/gate.ts') fail(file, 'bypass: names frrata-sites\' bypass secret — only src/lib/sites/gate.ts sends it')
   if (SETTING.test(text)) fail(file, 'bind: writes the partner bind setting — only the database\'s definers bind (drizzle/0167)')
   for (const [fn, allowed] of Object.entries(DEFINERS)) {
     if (new RegExp(`\\b${fn}\\s*\\(`).test(text) && !allowed.includes(file)) fail(file, `definers: calls ${fn}( — only ${allowed.join(', ') || 'the SQL editor (no file)'}`)

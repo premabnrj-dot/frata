@@ -292,10 +292,26 @@ Each task's reviewers tick its list before the task closes.
   (`state.ts`). Fixture: GitHub's documented shape (`src/lib/sites/__tests__/deployment-status-fixture.ts`), replaced at 1·0.
 
 **1·9 — the gate (`src/lib/sites/gate.ts`)**
-- [ ] The bypass header goes only to an exact `<project>-<hash>-<slug>.vercel.app` host of the row (`app_site_url_ok`'s rule), with `redirect: 'manual'`.
-- [ ] `app_site_checks` runs as `frata_studio_cron`, after `ready` is committed, never inside the drain's events window.
-- [ ] `checks` are rendered as text only; no HTML parser that runs scripts.
-- [ ] **At 1·0:** whether Vercel exposes `VERCEL_AUTOMATION_BYPASS_SECRET` to the deployment's own code (unconfirmed). "Automatically expose System Environment Variables" is **off** on frrata-sites; one project per site.
+- [x] The bypass header goes only to an exact `<project>-<hash>-<slug>.vercel.app` host of the row (`app_site_url_ok`'s rule), with `redirect: 'manual'`.
+- [x] `app_site_checks` runs as `frata_studio_cron`, after `ready` is committed, never inside the drain's events window.
+- [x] `checks` are rendered as text only; no HTML parser that runs scripts. (The verdict holds our codes, numbers and validated paths only; 1·10 renders it.)
+- [ ] **At 1·0:** whether Vercel exposes `VERCEL_AUTOMATION_BYPASS_SECRET` to the deployment's own code (unconfirmed). "Automatically expose System Environment Variables" is **off** on frrata-sites; one project per site. Vercel's docs (read 2026-12-01, `frata-integrations` platform.md) call it a system variable "available at both build and runtime", and the bypass API takes an `isEnvVar` flag: the spike reads a deployment's env with both settings off.
+- As built (2026-12-01; held from production with 0204/0205): `src/domains/sites/gate.ts` (pure: the host rule, the page reads by regular
+  expression, the verdict) and `src/lib/sites/gate.ts` (the fetches, the list, the write). **The row is the request's row** (ADR-0006): a
+  ready deployment with no verdict is the work; `app_site_to_check(limit)` (new, 0205, frata_studio_cron only, pinned to gate.ts in
+  `check:studio`, § 7d in `check:tenant`, proof § 90) lists ids and the kept URL of open sites in the `sites` team, ready within a day, one
+  store's when a store is set, every store's when not. Run in the GitHub webhook's after() once `app_site_deployment_seen` answers `seen`
+  (that store, its transaction closed) and by `/api/cron/drain` after its events window, beside the sweeps, one preview a run, awaited
+  before the outbox. Host: `site-<first 8 of the site id>-…-<slug>.vercel.app` only (the project is the site's, the slug
+  `SITES_TEAM_SLUG`, pinned to `app_sites_team_slug()`); every request is re-checked against that origin before the header is set.
+  Checks (the plan's list): home, the first product and collection linked from home, and `/robots.txt` answer 200 (HTML for the pages);
+  no `<script src>` from another origin; the product page's own scripts ≤ 120 kB gzipped (all read, ≤ 30); no merchant-cost field
+  (`scripts/cost-sentinels.mjs`'s list, pinned) and no storefront-key shape in any page or script; Q9 (pilot): `noindex` meta on each
+  page and `Disallow: /` for every agent. No collection linked from home is noted (`skipped`), not failed. A preview that did not answer
+  at all is asked again for 30 minutes after `ready`, then judged; any answer (a 401 from a refused bypass, a redirect) is judged at
+  once. The secret is **`FRRATA_SITES_BYPASS_SECRET`** (secret(), Production only, Sensitive; `check:studio` names it in env.ts and
+  gate.ts only); unset, nothing is fetched or written. Tests run on an in-memory fake protected host (`src/lib/sites/__tests__/preview-fake.ts`);
+  no e2e fake server, since the host rule admits only `*.vercel.app` over https.
 
 **1·10 — the card**
 - [ ] "Open preview" opens only a URL `app_site_url_ok` accepts (this project's host); never the automation secret in a browser.
