@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // placeFor (Settings › Store's Pickup PIN code and the Delivery Zones popup, O1·5): only a person who may edit the
 // store asks India Post's directory, only for six digits, and a failed read says "unknown", never an error. I/O stubbed.
@@ -15,6 +15,8 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn(), 
 vi.mock('@/lib/db/platform', async (orig) => ({ ...(await orig<object>()), placeForPincode: (pin: string) => lookup(pin) }))
 
 describe('placeFor', () => {
+  // The first test imports the whole Settings actions module cold; under a full parallel run that alone can pass 5 s.
+  beforeAll(async () => { await import('../actions') }, 30_000)
   beforeEach(() => { state.ok = true; lookup.mockReset(); lookup.mockResolvedValue({ city: 'Jaipur', state: 'Rajasthan' }) })
 
   it('asks for a store editor and returns the city and state', async () => {
