@@ -37,3 +37,20 @@ export async function markPartnerNoticesRead(uid: string, ids: string[]): Promis
   if (!ids.length) return
   await db().execute(sql`select app_partner_notices_read(${uid}::uuid, ${`{${ids.slice(0, 100).join(',')}}`}::uuid[])`)
 }
+
+export type PartnerNoticeMailRow = { id: string; kind: PartnerNoticeKind; client: string; detail: string; email: string | null }
+type ClaimRow = { id: string; kind: string; client: string; detail: string; href: string | null; email: string | null }
+
+/** The sender's claim/done pair (mirrors src/lib/db/partner-credits.ts's noticesClaim/noticeDone): the address is
+ *  resolved here, at claim time, from the live membership — never stored on the row, and null when the recipient
+ *  is no longer live or accepted (security review S5: a notice queued while they were live still sends nothing
+ *  once they're gone by the time the drain runs). */
+export const partnerNoticeMail = {
+  async claim(limit: number, skip: string[] = []): Promise<PartnerNoticeMailRow[]> {
+    const rows = await db().execute<ClaimRow>(sql`select * from partner_notices_claim(${limit}, ${`{${skip.join(',')}}`}::uuid[])`)
+    return rows.map((r) => ({ id: r.id, kind: r.kind as PartnerNoticeKind, client: r.client, detail: r.detail, email: r.email }))
+  },
+  async done(id: string, ok: boolean, error: string | null): Promise<void> {
+    await db().execute(sql`select partner_notices_mail_done(${id}::uuid, ${ok}, ${error})`)
+  },
+}
