@@ -6,7 +6,7 @@ import type { IngestBatch } from '@/domains/analytics/event'
 import type { PerfBatch } from '@/domains/speed/report'
 import { ANALYTICS_ADMIN_DATABASE_URL, ANALYTICS_DATABASE_URL } from '@/lib/env'
 import * as schema from './analytics-schema'
-import { attachPool, drainPool, POOL, poolReleased, STALE_AFTER_MS, STALE_BUSY_MS } from './index'
+import { attachPool, drainPool, keepAlive, POOL, poolReleased, STALE_AFTER_MS, STALE_BUSY_MS } from './index'
 import { idleWatch, onePerConnection } from './one-per-connection'
 import { parseDatabaseUrl } from './url'
 
@@ -36,7 +36,7 @@ function analyticsDb() {
   }
   if (!client) {
     attachPool()
-    raw = onePerConnection(postgres(parseDatabaseUrl(ANALYTICS_DATABASE_URL, 'frata_app', 'ANALYTICS_DATABASE_URL'), ANALYTICS_POOL), ANALYTICS_POOL.max, idle)
+    raw = onePerConnection(postgres(parseDatabaseUrl(ANALYTICS_DATABASE_URL, 'frata_app', 'ANALYTICS_DATABASE_URL'), ANALYTICS_POOL), ANALYTICS_POOL.max, idle, keepAlive)
     client = drizzle(raw, { schema, logger: { logQuery: () => { idle.touch(); poolReleased() } } })
   }
   return client

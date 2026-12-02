@@ -58,10 +58,30 @@ export function idleWatch(idleMs: number, busyMs: number): IdleWatch {
   }
 }
 
-export function onePerConnection<T extends Sql>(sql: T, max: number, watch?: IdleWatch): T {
+/**
+ * `keepAlive` (Vercel's waitUntil, src/lib/db/index.ts) is handed each query's or transaction's whole life, its wait for
+ * a slot included (2026-12-02): a shop home starts about ten background refreshes of its cached reads at once, they
+ * queue for the pool's slots, and Vercel paused the instance 20 s after the last query SENT (attachDatabasePool), with
+ * the queued ones still waiting. They woke hours later on dead sockets (write CONNECTION_CLOSED, ETIMEDOUT, a statement
+ * timeout on set_config). The function now stays up until the pool's work is done.
+ */
+/** `p`, settled at the latest after `ms` and never rejecting: a hold on the function that a query lost on a dead socket
+ *  cannot stretch to maxDuration (impact review 2026-12-02). The timer is cleared when `p` settles first. */
+export function capped(p: Promise<unknown>, ms: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const cap = new Promise<void>((r) => { timer = setTimeout(r, ms); (timer as { unref?: () => void }).unref?.() })
+  return Promise.race([p.then(() => undefined, () => undefined), cap]).finally(() => clearTimeout(timer))
+}
+
+export function onePerConnection<T extends Sql>(sql: T, max: number, watch?: IdleWatch, keepAlive?: (p: Promise<unknown>) => void): T {
   let running = 0
   const waiting: (() => void)[] = []
-  const slot = async <R>(work: () => Promise<R>): Promise<R> => {
+  const slot = <R>(work: () => Promise<R>): Promise<R> => {
+    const p = inSlot(work)
+    keepAlive?.(p.then(() => undefined, () => undefined))
+    return p
+  }
+  const inSlot = async <R>(work: () => Promise<R>): Promise<R> => {
     // A freed slot passes straight to the longest waiter (security review): a newcomer never jumps the queue.
     const w = slotWatch.getStore()
     if (running < max) running++

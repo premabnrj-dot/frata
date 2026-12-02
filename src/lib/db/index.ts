@@ -1,11 +1,11 @@
 import 'server-only'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
-import { attachDatabasePool } from '@vercel/functions'
+import { attachDatabasePool, waitUntil } from '@vercel/functions'
 import { DATABASE_URL } from '@/lib/env'
 import * as schema from './schema'
 import { parseDatabaseUrl } from './url'
-import { idleWatch, onePerConnection, slotWatch, type SlotWatch } from './one-per-connection'
+import { capped, idleWatch, onePerConnection, slotWatch, type SlotWatch } from './one-per-connection'
 import { withArrayTypes } from './pg-arrays'
 
 // =============================================================================
@@ -56,6 +56,13 @@ export function attachPool() {
   attachDatabasePool({ options: { idleTimeoutMillis: POOL.idle_timeout * 1000 }, on: (_event: 'release', listener: () => void) => { released.push(listener) } })
 }
 
+/** On Vercel, each query's and transaction's whole life (its wait for a slot included) holds the function up
+ *  (./one-per-connection.ts keepAlive), for at most HOLD_CAP_MS: past the roles' 20 s statement timeout a query that
+ *  has not settled is lost on a dead socket, and must not keep an instance billed to maxDuration. Elsewhere there is no
+ *  request to hold. The short-lived pools (Admin's per request, builder's, studio cron's, idle_timeout 5 s) take none. */
+export const HOLD_CAP_MS = 25_000
+export const keepAlive = (p: Promise<unknown>) => { if (process.env.VERCEL) waitUntil(capped(p, HOLD_CAP_MS)) }
+
 let raw: ReturnType<typeof postgres> | null = null
 
 /**
@@ -85,7 +92,7 @@ export function db() {
   }
   if (!client) {
     attachPool()
-    raw = onePerConnection(withArrayTypes(postgres(parseDatabaseUrl(DATABASE_URL, 'frata_app'), APP_POOL)), POOL.max, appIdle)
+    raw = onePerConnection(withArrayTypes(postgres(parseDatabaseUrl(DATABASE_URL, 'frata_app'), APP_POOL)), POOL.max, appIdle, keepAlive)
     client = drizzle(raw, { schema, logger: { logQuery: () => { appIdle.touch(); poolReleased() } } })
   }
   return client

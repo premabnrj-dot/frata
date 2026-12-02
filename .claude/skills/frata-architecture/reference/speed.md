@@ -109,6 +109,8 @@ Rules:
   (`poolReleased`). It does not know postgres-js and throws on it unadapted. A pool kept across requests (main,
   visits) is dropped for a fresh one when it has been silent past `STALE_AFTER_MS` (idle timeout + 5 s; 90 s while a
   slot is held): its sockets slept with the instance (`idleWatch`, frata-gotchas "first shop page after a quiet spell").
+  Each query's and transaction's whole life, its wait for a slot included, is handed to Vercel's `waitUntil`
+  (`keepAlive`, capped at 25 s): queued background refreshes must not be paused with the instance.
 - **Row security keeps Postgres off an index for ILIKE / LIKE** (not leakproof): a trigram index helps
   no query `frata_app` runs (P10, measured; drizzle/0044). Search a tenant's history with ILIKE only
   where the plan can walk an ordered index and stop at the page (orders search: 100 ms at 150k), or
