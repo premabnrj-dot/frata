@@ -40,19 +40,19 @@ preview frame after it loads (same origin, no script runs inside it). No read is
 ## Deviations
 | Mockup element | What was built | Reason | Owner seen |
 |---|---|---|---|
-| The count on the panel button, white on amber | The count in ink (`--on-warn-mark`, g950) on the warn mark | A law: white on the warn mark reads 3.1:1, under WCAG 1.4.3's 4.5:1 for text (check:contrast holds the pair) | no |
-| The amber mark `#D98E1A` | The existing warn mark `#C98318` | A law: the drawn amber is 2.68:1 on white, under 3:1 for a mark (Neel N0's own deviation); no new colour enters the palette | no |
-| Text 3 for "No requests yet", the steps done, the steps not yet reached and the menu's keys | Text 2 | A law: text 3 is 3.4:1 on white, under 4.5:1 for words (text 3 is for icons only) | no |
-| Design: Colours, Headings, Body, Corners, Spacing | The same rows, and a Logo row when the store has a logo | A fact the mockup did not have: Apply changes the logo too, and the old Design showed it | no |
-| "Open preview in a new tab" always in the row | Drawn only when the shown preview has its own link | A fact: before a site's first build there is no link; opening the store preview frame in a tab would run the store's scripts on the console's origin | no |
-| Pages Home, Product, Size help | Home, then the store's own header links, read from the preview frame | The mockup's pages were samples (owner call 4: the website's first four pages); no read is added on the server | no |
-| Steps under every request | Steps only while a request runs, and after one that asked for a build | A fact: a request that changes only Brand never builds, so Building, Checking and Ready would say what did not happen | no |
-| Design's Colours: four swatches | The four main colours as drawn, then "+7 more", which opens all eleven with their names and values | A fact: the brand record has eleven colours, and Apply can change any of them | no |
-| Stop (the square) while a build runs | Send's arrow stays, off (aria-disabled, dimmed), until the build ends | A fact: a build can't be cancelled from Studio in phases 0–1, so a Stop would stop nothing | no |
-| "212 kB first load. The limit is 150 kB." | "{kb} kB first load. The limit is 120 kB." | A fact: the gate's real limit is 120 kB (gate.ts `GATE_LIMITS.firstLoadKb`) | no |
-| "v7" in the top row before any build | No version tag until the first build | A fact: before the first build there is no version to name | no |
-| Build again and Ask the agent to fix at 30 px on a phone; the switch tabs and Send and Stop under 44 px on a phone | 44 px on a phone (desktop as drawn) | A law: a phone's touch targets are 44 px (§ UX foundation; WCAG 2.5.5) | no |
-| The chosen switch tab and the preview frame with e1 (a soft shadow) | A hairline edge, no shadow | Design review: a shadow is for what floats (§ Depth); a tab and a frame rest | no |
+| The count on the panel button, white on amber | The count in ink (`--on-warn-mark`, g950) on the warn mark | A law: white on the warn mark reads 3.1:1, under WCAG 1.4.3's 4.5:1 for text (check:contrast holds the pair) | yes, accepted 2026-12-02 |
+| The amber mark `#D98E1A` | The existing warn mark `#C98318` | A law: the drawn amber is 2.68:1 on white, under 3:1 for a mark (Neel N0's own deviation); no new colour enters the palette | yes, accepted 2026-12-02 |
+| Text 3 for "No requests yet", the steps done, the steps not yet reached and the menu's keys | Text 2 | A law: text 3 is 3.4:1 on white, under 4.5:1 for words (text 3 is for icons only) | yes, accepted 2026-12-02 |
+| Design: Colours, Headings, Body, Corners, Spacing | The same rows, and a Logo row when the store has a logo | A fact the mockup did not have: Apply changes the logo too, and the old Design showed it | yes, accepted 2026-12-02 |
+| "Open preview in a new tab" always in the row | Drawn only when the shown preview has its own link | A fact: before a site's first build there is no link; opening the store preview frame in a tab would run the store's scripts on the console's origin | yes, accepted 2026-12-02 |
+| Pages Home, Product, Size help | Home, then the store's own header links, read from the preview frame | The mockup's pages were samples (owner call 4: the website's first four pages); no read is added on the server | yes, accepted 2026-12-02 |
+| Steps under every request | Steps only while a request runs, and after one that asked for a build | A fact: a request that changes only Brand never builds, so Building, Checking and Ready would say what did not happen | yes, accepted 2026-12-02 |
+| Design's Colours: four swatches | The four main colours as drawn, then "+7 more", which opens all eleven with their names and values | A fact: the brand record has eleven colours, and Apply can change any of them | yes, accepted 2026-12-02 |
+| Stop (the square) while a build runs | Send's arrow stays, off (aria-disabled, dimmed), until the build ends | A fact: a build can't be cancelled from Studio in phases 0–1, so a Stop would stop nothing | yes, accepted 2026-12-02 |
+| "212 kB first load. The limit is 150 kB." | "{kb} kB first load. The limit is 120 kB." | A fact: the gate's real limit is 120 kB (gate.ts `GATE_LIMITS.firstLoadKb`) | yes, accepted 2026-12-02 |
+| "v7" in the top row before any build | No version tag until the first build | A fact: before the first build there is no version to name | yes, accepted 2026-12-02 |
+| Build again and Ask the agent to fix at 30 px on a phone; the switch tabs and Send and Stop under 44 px on a phone | 44 px on a phone (desktop as drawn) | A law: a phone's touch targets are 44 px (§ UX foundation; WCAG 2.5.5) | yes, accepted 2026-12-02 |
+| The chosen switch tab and the preview frame with e1 (a soft shadow) | A hairline edge, no shadow | Design review: a shadow is for what floats (§ Depth); a tab and a frame rest | yes, accepted 2026-12-02 |
 
 ## As built
 - The live screen is `studio/_live/screen.tsx` (layout, keys, widths, the pulse), `top-parts.tsx` (the top row, loaded
