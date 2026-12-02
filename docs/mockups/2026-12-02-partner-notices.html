@@ -151,13 +151,17 @@ svg.i { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.
 <section class="sec">
   <h2>In short</h2>
   <div class="note">
-    <p><b class="lead">What to take:</b> the same engine the console already has (<code>notices</code>, read state, email
-    prefs) — a partner gets the identical page, with partner events instead of shop events. No new system.</p>
+    <p><b class="lead">What to take:</b> the identical page the console already has — same component, same visual
+    language — but not the same tables underneath. A partner has no tenant of their own, so its notices and mail
+    need their own small, locked-down table pair and queue (§ Design in the spec); reusing the shop's `notices`
+    table would have let a shop's own staff, or a later partner after a relink, read a prior partner's facts.</p>
     <p><b class="lead">Why now:</b> a client ending the engagement or approving a change reaches no one today; a
-    partner finds out by a dead login. Six event kinds close the loop both ways.</p>
-    <p><b class="lead">What it costs:</b> one migration (audience on the existing tables), one sender path already
-    built, one page already built — copied, not invented. No new design system, no partner branding.</p>
-    <p><b class="lead">Needed from you:</b> the six events below, and the three calls in § Your calls.</p>
+    partner finds out by a dead login. Five FYI event kinds close the loop both ways.</p>
+    <p><b class="lead">What it costs:</b> one small migration (its own tables, not a tenant filter added to the
+    existing ones), the five events wired into the writers that already exist for them, one page copied visually
+    from the console's. No new design system, no partner branding.</p>
+    <p><b class="lead">Needed from you:</b> the five events below (down from six — two were deferred as real gaps,
+    not line items, after review), and the calls in § Your calls.</p>
   </div>
 </section>
 
@@ -396,12 +400,17 @@ svg.i { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.
 </section>
 
 <section class="sec" id="popup-needsyou">
-  <h2>"Needs you" popup — the three notices that block a decision</h2>
+  <h2>"Needs you" popup — the one notice that blocks a decision</h2>
   <div class="note">
-    <p>One pattern, three sources: a partner's brand or checkout change waiting, a handover offered, a draft ready
-    for review. Shown once, the next time the person who must decide opens the console or workspace — not repeated
-    every page. "Not now" dismisses it for the session; the notice stays, unread, in the list. It never stacks: a
-    second one waits its turn behind the first.</p>
+    <p>Scope corrected after review (2026-12-02): only a partner's brand or checkout change waiting on the owner or
+    a Manager uses this. D·1's five partner events are all FYI — none needs a decision. A handover offer already has
+    its own secure, email-bound accept link; giving it a second, notice-based Approve/Decline would let the wrong
+    person decide it. "Draft ready for review" has no review flow to point at yet. Both stay list-only (or out
+    entirely) until there's something real behind them — see the spec's Out of scope.</p>
+    <p>Shown once, the next time the person who must decide opens the console — not repeated every page. "Is
+    anything waiting" is asked of the change itself (decided or not), never a scan of the notices list, and the
+    popup's own code loads only when the answer is yes. "Not now" dismisses it for the session; the notice stays,
+    unread, in the list. It never stacks: a second one waits its turn behind the first.</p>
   </div>
   <div class="screen"><div class="app">
     <div class="side">
@@ -497,11 +506,12 @@ svg.i { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.
   <div class="call"><b>1. Group by day, unread first within Today.</b><br><span class="rec">Recommendation: yes</span> — matches Linear and GitHub; no new concept for a merchant who already reads order dates this way.</div>
   <div class="call"><b>2. All / Unread, not a filter per type.</b><br><span class="rec">Recommendation: yes</span> — a merchant has at most 4 types; a second filter axis is for a mailbox with hundreds, not this.</div>
   <div class="call"><b>3. Whole row opens the notice; reading a page's rows marks them read, as today.</b><br><span class="rec">Recommendation: keep as built</span> — already the console's rule (mark-on-view); only the target size and grouping change.</div>
-  <div class="call"><b>4. Which six partner events get a notice:</b> client approved/declined a change, client ended the engagement, a person was assigned, a handover was offered, a draft is ready for review.<br><span class="rec">Decided: all six, email + in-app, none required-locked</span>.</div>
+  <div class="call"><b>4. Which partner events get a notice — revised to five after review:</b> client approved a change, client declined a change, client ended the engagement, a person was assigned, budget raised. Handover offered already has its own secure accept link (a second decision path on top of it is a security hole, not a convenience); draft ready for review has no review flow yet to point at.<br><span class="rec">Decided: these five, email + in-app, none required-locked</span>. Budget raised is partner-internal — the partner owner and assigned Leads only, never the merchant.</div>
   <div class="call"><b>5. Colour by kind, five tones, no new hex.</b> Billing → warn (amber). Security → danger (red). Frrata acted on your store → info (blue). Resolved/FYI (approved, declined, ended, assigned) → neutral (grey). Needs you — a brand or checkout change waiting, a handover offered, a draft ready for review — → the one action colour, not a status tone.<br><span class="rec">Recommendation: yes, exactly these five</span> — reusing tokens the console already has everywhere else; a sixth colour for a rare case is not worth it.</div>
   <div class="call"><b>6. A side drawer for the full notice, not a bigger row.</b> Opens from the right on a wide screen (the list stays, dimmed behind it), a bottom sheet on a phone — the same mechanics as Dialog's phone sheet, reused rather than invented.<br><span class="rec">Recommendation: yes</span>.</div>
-  <div class="call"><b>7. A popup for "needs you" only — a new, third kind of popup.</b> Today's Dialog serves two jobs: confirming something that loses work, money or stock, and a short setup job. This is neither — it is a notice that already happened and now blocks someone. Proposed as that third kind, shown once per session until decided, never stacked, "Not now" the one way out besides deciding.<br><span class="rec">Recommendation: yes, and record it in frata-design-language § Feedback as the third popup kind</span> once you've seen it — it changes a shared rule, not just this page.</div>
-  <div class="step"><b>Step by step (merchant or partner, same page):</b> A "needs you" popup greets whoever must decide, once → Approve/Decline/Not now → otherwise, open Notices from the sidebar → the bell's pill clears as each row is read → tap a row to open its drawer, read the full facts, act or close → Mark all read to clear the rest.</div>
+  <div class="call"><b>7. A popup for "needs you" only — a new, third kind of popup.</b> Today's Dialog serves two jobs: confirming something that loses work, money or stock, and a short setup job. This is neither — it is a notice that already happened and now blocks someone. Proposed as that third kind, for the brand/checkout change alone, shown once per session until decided, never stacked, "Not now" the one way out besides deciding.<br><span class="rec">Recommendation: yes, and record it in frata-design-language § Feedback as the third popup kind</span> once you've seen it — it changes a shared rule, not just this page.</div>
+  <div class="call"><b>8. A row's unread state clears when its drawer opens, not when the page renders.</b> The current console page marks everything on screen read on load; with an Unread filter that would clear itself the moment it's opened.<br><span class="rec">Recommendation: yes — this changes the console's existing Notices page too</span>, not only the new partner one; the ten-minute "skip the optional email if already read" rule keeps using that same moment.</div>
+  <div class="step"><b>Step by step (merchant or partner, same page):</b> A waiting brand/checkout change greets the owner or Manager once, as a popup → Approve/Decline/Not now → otherwise, open Notices from the sidebar → tap a row to open its drawer (this marks it read) → Mark all read to clear the rest without opening each.</div>
 </section>
 
 </div>

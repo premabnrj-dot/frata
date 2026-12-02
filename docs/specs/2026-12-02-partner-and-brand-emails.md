@@ -63,14 +63,60 @@ Clothing ended" rather than "Your collaborator access has been revoked"). Two de
 
 ## Design — the three mails this proposal adds, and the one deliverability fix
 
-**D·1 Partner notices (revives E·1's held item).** Reuses `notices` / `notice_prefs` / `app_admin_notice_fanout`
-exactly as merchants already have them, with a partner member as the recipient instead of a shop member:
-- Merchant → partner (through Frrata, Frrata layout, partner's name as a fact, no partner branding — see Research):
-  a client approved/declined a change request, paused or ended the engagement, a budget was raised.
-- Partner → merchant (same path, reversed): a Lead/Builder was assigned, a draft/page is ready for review, a
-  handover was offered, a store was published.
-- Partner workspace gets the same bell + unread pill + `/partner/notices` page the console already has, not a new
-  component.
+**D·1 Partner notices (revives E·1's held item) — revised 2026-12-02 after architecture, tenancy, security and
+speed review (all four: RETHINK/FIX BEFORE MERGE as first written).** The first draft said this "reuses `notices` /
+`notice_prefs` / `app_admin_notice_fanout` exactly." That is wrong and would have leaked: a partner has no
+`tenant_id` (one partner serves many client tenants), so a row written under a shop's tenant is readable by that
+shop's own Staff and, after a relink, by a *later* partner. The sender would mail the same facts to every member of
+that shop through `app_notice_members`. Corrected design:
+
+- **Own tables, own queue, no reuse of `notices`/`notice_reads`/`notice_prefs`/`outbox`.** `partner_notices`,
+  `partner_notice_reads`, `partner_notice_prefs` — platform scope, no grant to any role, RLS `using (false) with
+  check (false)` (the pattern `partner_credit_notices` already uses), keyed on `partner_id` and `partner_member_id`
+  (never `tenant_id`; a tenant id is the *subject* of a row, never its access key). Read only through a definer
+  (`app_partner_notices(uid, session, stepup)`) that resolves the caller's own live partner membership the way
+  `app_pm_live` and `app_partner_clients` already do. Mail goes through its own small queue (the `partner_credit_notices`/
+  `staff_notices` pattern), never the shared `outbox` (`outbox.tenant_id` is `not null`; a partner row has none).
+- **Five events, corrected audience and direction** (the first draft had two directions wrong and two events that
+  don't exist yet — see Deviations):
+  1. **Client approved a change** — raised inside `decideBrand`'s own transaction (`src/lib/content/save.ts`), not a
+     separate notify step; recipient is the proposal's `proposed_by` partner member, resolved and copied (summary,
+     ≤120 characters, the decision's own words) at decision time — never read back out of `brand_proposals` from the
+     partner side, which has no tenant context to read it with.
+  2. **Client declined a change** — same trigger and recipient as 1.
+  3. **Client ended the engagement** — raised inside `app_remove_partner`/`admin_end_partner`'s own transaction; one
+     notice, to the removed member only, never one per thing that closes as a result.
+  4. **A person was assigned to a client** — raised inside `app_partner_assign`, owner-triggered only, only on an
+     actual change (not a no-op reassignment), to the assigned person.
+  5. **Budget raised — partner-internal, not merchant-facing** (the first draft had this backwards). Raised inside
+     `app_partner_set_budget`; recipients are the partner owner and the Leads assigned to that client, never the
+     merchant. No button; it is a fact, not a decision.
+  All five are FYI: no popup, in-app + email, email coalesced to one open notice per subject per day (the
+  `app_ask_owner` dedupe pattern), recipients re-checked at send time (still live, still assigned, partner not
+  suspended, link not removed) since mail can go out minutes after the event.
+- **Deferred out of D·1 (not a UI gap — a missing mechanism; recorded under Out of scope):**
+  - *Handover offered.* It already has its own secure, email-bound accept flow (`src/app/handover/actions.ts`,
+    `claimKey`/`acceptHandoverAction`) — adding a second, notice-based Approve/Decline on top of it is exactly the
+    hole the security review caught (nobody but the invitee can safely decide it that way, and before acceptance the
+    store has no owner, so a tenant-scoped notice would reach the wrong people). If it ships at all it is FYI-only,
+    to the partner's own team, with no buttons — the decision stays on the existing link.
+  - *Draft ready for review.* No review/publish-draft mechanism exists anywhere in the code today. A notice needs
+    something to point at; building the review flow itself (an immutable draft version, an Approve bound to that
+    exact version, a refusal if the draft changed since) is a separate feature with its own spec and mockup.
+- **The console's existing mark-on-view also changes.** With an Unread filter in the redesigned page, marking
+  everything on a page *read* the moment it's viewed defeats the filter. Read moves to: a row is read when its
+  **drawer opens**, not when the list renders. This applies to the merchant console's existing Notices page too,
+  not only the new partner one — the ten-minute "already read, skip the optional email" rule keeps using that same
+  moment.
+- **The "needs you" popup ships for the one case that already justifies it**: a brand/checkout change waiting on
+  the owner or a Manager. It is not invented for the other four partner events (none of them need a decision) or
+  for the two deferred ones. "Is anything still waiting" is asked of the *source* (`brand_proposals.decision is
+  null` for the caller's tenant) as a scalar subquery folded into the page's existing `navCounts` call — never a
+  scan over `notices` (measured at 20 ms and growing with the whole table when tried the naive way) — so it adds no
+  new statement or round trip. The popup component itself loads with `next/dynamic` only when that check is true,
+  so pages that show nothing pay nothing against their JS budget (Orders has 0.8 kB of headroom left in Neel).
+- Partner workspace gets its own `/partner/notices` page, visually the same component (colour by kind, the drawer),
+  reading from `app_partner_notices` instead of `listNotices`.
 
 **D·2 Frrata → partner, the rest of the lifecycle.** Same `frrataEmail` layout and `partner-credits.ts` pattern,
 new facts: application approved/declined, a member invited/accepted/removed, a passkey request needing the owner's
@@ -87,25 +133,30 @@ SES identity per shop move.
 **Not proposed:** a partner-branded visual layer (logo/colour) on any mail, a block/visual editor beyond the
 existing plain-text field overrides, or any change to the parked marketing spec.
 
-## Design review (frata-planning § 3 — summary; full agent run before a plan is written)
-- **Tenancy/security** — identical shape to the merchant notices already proven (proof 65/66): a definer computes the
-  audience (a partner member, not a shop), the row and its outbox entry are written by the definer in one
-  transaction, `frata_app` never inserts a notice. No new surface: `tenancy-auditor` and `security-reviewer` run on
-  the plan before code, same as E·1.
-- **Modularity/SSOT** — zero new engines. `src/domains/messaging/events.ts` gains partner event kinds; `notices.ts`
-  gains partner wording; the sender, the outbox kind, the bell component are reused untouched.
-- **YAGNI** — partner visual branding, regional language, and festive tone are all named above and deliberately
-  left out, each with the signal that would reopen it (a partner asks to be named on a page they didn't send; the
-  owner reopens the marketing spec; a support pattern shows a language gap).
-- **Scalability** — D·1/D·2 add outbox rows and `email_messages` rows at the same per-event rate partner actions
-  already happen at (far below order volume); no new hot path. D·3 adds one SES tenant setup call per shop domain,
-  already designed in decision 12 of the E·0–E·2 plan (paced, 1/s) — this proposal does not change that design, only
-  un-holds it.
-- **Maintainability/customizability** — one template engine stays one template engine: adding a third audience to
-  `frrataEmail` is a data problem (which facts, which words), not a new layout. Customizability for merchants is
-  already at the right depth (`shop_emails` plain-text overrides, Revert, preview on a real order); this proposal
-  does **not** add per-partner wording overrides — partner mail is Frrata's own operational voice, not something a
-  partner edits, matching Research's "no second branding system" call.
+## Design review (frata-planning § 3 — run 2026-12-02: architecture, tenancy, security, speed; all four returned
+RETHINK/FIX BEFORE MERGE against the first draft above the line in § Design; the design above is the corrected one,
+folding every finding. Full reports kept in the plan's Findings map.)
+- **Tenancy/security** — `notices`/`outbox` do not extend to a partner audience (no `tenant_id` of their own); fixed
+  by `partner_notices` as its own platform-scope table pair, `using (false)` RLS, definer-only reads keyed to the
+  live partner membership, never a tenant filter. Every write happens inside the existing state-changing definer
+  (`decideBrand`, `app_remove_partner`, `app_partner_assign`, `app_partner_set_budget`), never a separate
+  `notify(kind)` call a lower-privileged role could reach. Recipients re-checked at send time. `handover offered`
+  stays on its existing email-bound accept action; no new notice-based decide path for it.
+- **Modularity/SSOT** — a new small domain module (`src/domains/partners/notices.ts`, mirroring
+  `src/domains/email/notices.ts`'s shape: types, tone, words) rather than bending the merchant one; one pure
+  `noticeTone(type, state)` function is the single source for colour, read by both the console and partner pages
+  (the first mockup drew "Approved" in two different colours in two places — exactly the drift this prevents).
+- **YAGNI** — partner visual branding, regional language, festive tone, and (newly) a notice-based decision path
+  for handovers and an unbuilt draft-review flow are all deliberately left out, each with the signal that reopens
+  it (named above and in Out of scope).
+- **Scalability/speed** — measured on a 10× seed (220k existing notices, 120k partner-notice rows for a 200-client
+  agency): the corrected design's reads are sub-millisecond with `(partner_member_id, created_at desc)` and a
+  partial `where read_at is null` index; the naive "ask `notices`" version of the popup check was a 20 ms seq scan
+  and is replaced by asking the source table directly. Outbox-equivalent volume for the five events is under 0.2
+  rows/s against the drain's 26 rows/s — no new hot path. D·3 is unchanged by this revision.
+- **Maintainability/customizability** — still one template engine (`frrataEmail`); partner mail is Frrata's own
+  operational voice, no per-partner overrides, matching Research's "no second branding system" call. The popup
+  component is lazy-loaded so pages that never need it (four of the five events, both deferred ones) pay nothing.
 
 ## Out of scope (with the signal that brings each back)
 - Shopper email marketing — stays parked; reopened only by the owner.
@@ -113,6 +164,13 @@ existing plain-text field overrides, or any change to the parked marketing spec.
   second trust surface.
 - Regional-language mail — reopened by a measured support signal, not by this proposal.
 - WhatsApp for any of these pairs — M·1 territory, not written here.
+- **A notice-based decision path for a handover offer** — reopened only if the existing accept-by-link flow proves
+  insufficient in practice (a real support ticket, not a hypothetical).
+- **"Draft ready for review" as a notice** — reopened once a review/publish-draft flow exists to point at; that
+  flow is its own spec, not a line item here.
+- **Partner notice preferences as a full Settings page** — D·1 ships the five events at their one default
+  (email + in-app, not switchable); a partner "Your notifications" page is reopened only if a partner asks to turn
+  one off.
 
 ## Phases (mockup before code, per Rule 1)
 1. **D·1 Partner notices** — events, definer, workspace bell/page, 4–6 notice kinds.
@@ -124,23 +182,30 @@ existing plain-text field overrides, or any change to the parked marketing spec.
 1. **Partner mail carries no partner branding** — one sender, one trust signal, per Research. 2. **No regional
    language yet** — English only, revisit on a real signal. 3. **Order of phases: D·1 before D·3** — partner notices
    are pure gap-filling with existing infrastructure and ship fastest; D·3 touches every shop's DNS and deserves its
-   own careful rollout, not bundled under this request. 4. **Decided (2026-12-02): all six partner events get a
-   notice, email and in-app, none required-locked** — client approved/declined a change, client ended the
-   engagement, a person assigned, a budget raised, a handover offered, a draft ready for review.
+   own careful rollout, not bundled under this request. 4. **Decided (2026-12-02), revised after review (2026-12-02
+   evening): five partner events get a notice, email + in-app, none required-locked** — client approved a change,
+   client declined a change, client ended the engagement, a person assigned, budget raised (partner-internal).
+   Handover offered and draft ready for review are deferred (§ Out of scope) — the owner should know the six
+   became five and why before this ships, even though the direction (ship D·1) stands.
 
 ## Notices page — recorded additions (mockup `docs/mockups/2026-12-02-partner-notices.html`, 2026-12-02)
 Beyond D·1's content, the owner asked for three UI changes that apply to both the console's and the partner
 workspace's Notices page (one component, Research § "no second branding system" still holds):
 1. **Colour by kind**, reusing the five existing status tokens — no new hex: `billing` → warn, `security` → danger,
-   `frrata_action` → info, `product_update`/the new informational partner events → neutral, `needs_you` (and the
-   two action-needed partner events, handover offered and draft ready for review) → the one action colour, not a
-   status tone, since it is literally a call to action. The unread/read dot carries the colour (filled when unread,
-   a coloured ring when read), so one mark does both jobs instead of a second colour code.
+   `frrata_action` → info, `product_update`/every FYI partner event (all five of D·1's) → neutral, `needs_you` → the
+   one action colour, not a status tone, since it is literally a call to action. The unread/read dot carries the
+   colour (filled when unread, a coloured ring when read), so one mark does both jobs instead of a second colour
+   code. Single source: `noticeTone(type, state)`, read by both pages — not redrawn per screen (a drift the first
+   mockup already had: "Approved" in two different colours in two places).
 2. **A detail drawer**, not a bigger inline row: opening a notice slides in a panel (desktop: from the right, over
    a scrim; phone: the existing Dialog sheet) with the full title, body, source facts and its action if it has one.
-   The list stays mounted behind it — closing returns to where it was, nothing re-fetched.
-3. **A popup for the notices that block a decision** — proposed as a new, third popup kind beside Dialog's confirm
-   and setup popups (frata-design-language § Feedback rule 4), so it needs the owner's sign-off before it is
-   written into that skill. Only `needs_you`-class notices (a brand/checkout change waiting, a handover offered, a
-   draft ready for review) interrupt with it; the other four of the six partner events and all FYI types stay
-   list-only. Full design in the mockup § "Needs you" popup and § Your calls.
+   The list stays mounted behind it — closing returns to where it was, nothing re-fetched. **Opening the drawer is
+   also what marks a notice read now** (not rendering the list), on both pages, so the Unread filter means
+   something.
+3. **A popup for the one notice that blocks a decision** — proposed as a new, third popup kind beside Dialog's
+   confirm and setup popups (frata-design-language § Feedback rule 4), so it needs the owner's sign-off before it
+   is written into that skill. Scope corrected after review: only the existing brand/checkout-change decision uses
+   it (D·1's five events are all FYI, and the two deferred events have no popup to speak of). "Is anything
+   waiting" is asked of `brand_proposals` directly, folded into the page's existing count query, never a scan over
+   `notices`; the popup component itself loads only when that's true, so it costs nothing on every other page view.
+   Full design in the mockup § "Needs you" popup and § Your calls.
