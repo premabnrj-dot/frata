@@ -139,6 +139,12 @@ Rules:
   as they were. **Every async chunk is one more entry in every console page's script loader** (~20 B gzipped each):
   pages at their pins felt four popup chunks, so related popups share ONE chunk (`setup/popups.ts`), and a rarely drawn
   part of a pinned page (Settings' LockedFacts, Brand's ReviewCard) loads when drawn rather than raising a pin.
+- **A lazy-loaded component reached from a shared LAYOUT, not one page, costs more than the ~20 B above** (D·1,
+  2026-12-02, `docs/plans/2026-12-02-partner-notices.md`, the needs-you popup): measured on a real build,
+  `next/dynamic`'s own loadable manifest added about 1 kB to the console's shared layout chunk — enough on its own
+  to put Orders over its pin, which the ~20 B same-page figure did not predict. A plain dynamic `import()` inside a
+  `useEffect` (no `next/dynamic` wrapper) gave the same lazy load back within budget. Measure a layout-level
+  lazy-loaded trigger on a real `npm run build`, never assume the same-page figure carries over.
 
 ## Writes (speed plan SP·1 1·4–1·6, lane W, 2026-11-30)
 
