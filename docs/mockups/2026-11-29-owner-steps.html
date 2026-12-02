@@ -33,38 +33,37 @@ ul { margin:0; padding-left:20px; display:grid; gap:6px } li { color:var(--text-
 @media (prefers-reduced-motion: reduce) { .prog i { transition:none } }
 </style>
 <div class="doc">
-  <div><h1>Launch the Studio test store</h1><p class="sub">1 Dec 2026 · Only what stops one test store's website being built in Studio</p></div>
+  <div><h1>Launch the Studio test store</h1><p class="sub">2 Dec 2026 · Only what stops one test store's website being built in Studio</p></div>
   <p class="alert">Never send a password, key, token or private key in chat. Send names and ids. The private key goes into the secure form.</p>
   <div class="chips"><span class="chip b">Waiting on you: 1 approval, 4 accounts</span><span class="chip n">Studio runner: working</span><span class="chip d">Everything else: paused</span></div>
 
   <section aria-labelledby="h-why">
     <h2 id="h-why">Where it stands</h2>
     <ul>
-      <li><b>Studio is live for staff.</b> It changes a store's brand: colours, fonts, logo.</li>
-      <li><b>It can't make a website yet.</b> The code a session writes is thrown away when it ends, and nothing builds a preview.</li>
-      <li><b>The fix is planned and reviewed:</b> each site's code kept in its own repository, built on a preview, shown in Studio. It waits for you.</li>
+      <li><b>Built and tested:</b> site tables, the GitHub connection, the push, GitHub's build messages, the preview checks and the preview card. On the branch; not in production yet.</li>
+      <li><b>Next:</b> your remaining steps, then one end-to-end check on the real accounts, then the release.</li>
     </ul>
   </section>
 
   <section aria-labelledby="h-do">
     <h2 id="h-do">Your steps</h2>
     <div class="prog" aria-hidden="true"><i id="bar"></i></div>
-    <p class="sub" id="count" aria-live="polite">0 of 7 done</p>
-    <label class="step"><input type="checkbox" data-k="a1"><b>Approve the build</b><span class="meta"><span>Builds and previews, phases 0 and 1, for one staff-run test store · 1 min</span><span>Also: turning that one site's live build on by hand, so its website has a public address before Publish exists.</span></span><span class="send">Send: "approved"</span></label>
-    <label class="step"><input type="checkbox" data-k="a2"><b>Name the test store</b><span class="meta"><span>One of the two stores you are a partner of · 1 min</span><span>And yes or no to Frrata paying its agent turns, up to $100 a month.</span></span><span class="send">Send: the store's name and yes/no</span></label>
-    <label class="step"><input type="checkbox" data-k="a3"><b>Put FrrataGit on GitHub Team</b><span class="meta"><span>github.com/FrrataGit › Settings › Billing and plans · 5 min</span><span>About $4 a member a month.</span></span><span class="send">Send: "Team, 1 member"</span></label>
-    <label class="step"><input type="checkbox" data-k="a4"><b>Make the session App's private key</b><span class="meta"><span>FrrataGit › Settings › Developer settings › GitHub Apps › Frrata session (App ID 5899215) › Generate a private key · 5 min</span><span>The .pem file goes only into the secure form I send you.</span></span><span class="send">Send: its Client ID</span></label>
-    <label class="step"><input type="checkbox" data-k="a5"><b>Set the fleet App</b><span class="meta"><span>Same screen, Frrata fleet (App ID 5899250) · 10 min</span><span>Deployments: read only. Webhook on, deployment_status only. No private key.</span></span><span class="send">Send: its Client ID and "done"</span></label>
-    <label class="step"><input type="checkbox" data-k="a6"><b>Create the Vercel team frrata-sites</b><span class="meta"><span>vercel.com › team switcher › Create Team › Pro · 10 min</span><span>Settings › Deployment Protection › Standard Protection on; spend management on. Accept the connector's access request. Make no token. About $20 a month plus use.</span></span><span class="send">Send: its slug and team id</span></label>
-    <label class="step"><input type="checkbox" data-k="a7"><b>Type the dollar rate</b><span class="meta"><span>Admin › Rate · by 4 Dec, then at least every 4 days</span><span>Without a recent rate, Studio stops.</span></span><span class="send">Nothing to send</span></label>
+    <p class="sub" id="count" aria-live="polite">0 of 9 done</p>
+    <label class="step"><input type="checkbox" data-k="b1" checked><b>Approve, name the store, the session App's key, both Apps' ids</b><span class="meta"><span>Done 1 Dec. Test store: House of Ayuda (testing).</span></span><span class="send">Done</span></label>
+    <label class="step"><input type="checkbox" data-k="b2"><b>Make yourself the partner of testing</b><span class="meta"><span>As the testing store's owner: Console › Settings › People › Add a person › your staff email, role Partner › Send invitation.</span><span>Then as your staff account: /partner › Invitations › Accept House of Ayuda.</span></span><span class="send">Send: "partner done"</span></label>
+    <label class="step"><input type="checkbox" data-k="b3"><b>Put FrrataGit on GitHub Team</b><span class="meta"><span>github.com/FrrataGit › Settings › Billing and plans · about $4 a member a month</span></span><span class="send">Send: "Team, 1 member"</span></label>
+    <label class="step"><input type="checkbox" data-k="b4"><b>Create the Vercel team frrata-sites</b><span class="meta"><span>vercel.com › team switcher › Create Team › Pro. Standard Protection on; spend management on.</span><span>Settings › Environment Variables: turn off "Automatically expose System Environment Variables". Accept the connector's access request. Make no token.</span></span><span class="send">Send: its slug and team id</span></label>
+    <label class="step"><input type="checkbox" data-k="b5"><b>Set the webhook secret</b><span class="meta"><span>Make one value on your computer: openssl rand -hex 32</span><span>Put it in FrrataGit › GitHub Apps › Frrata fleet › Webhook secret (URL https://frata.vercel.app/api/webhooks/github), and in Vercel frata as GITHUB_WEBHOOK_SECRET (Production, Sensitive). Never in chat.</span></span><span class="send">Send: "webhook done"</span></label>
+    <label class="step"><input type="checkbox" data-k="b6"><b>Type the dollar rate</b><span class="meta"><span>Admin › Rate · by 4 Dec, then at least every 4 days. Without it Studio stops.</span></span><span class="send">Nothing to send</span></label>
+    <label class="step"><input type="checkbox" data-k="b7"><b>Later, I'll ask: the preview bypass secret</b><span class="meta"><span>After the site's Vercel project exists: its Protection Bypass secret into Vercel frata as FRRATA_SITES_BYPASS_SECRET, in the exact form I send you. Only if the account check says it's safe.</span></span><span class="send">Wait for my message</span></label>
+    <label class="step"><input type="checkbox" data-k="b8"><b>Later, together: re-register Studio's agent</b><span class="meta"><span>Its instructions changed. One command in the studio-eval workspace, then its new version number into Vercel. I'll give the exact steps.</span></span><span class="send">Wait for my message</span></label>
+    <label class="step"><input type="checkbox" data-k="b9"><b>Last: put the site live</b><span class="meta"><span>Console › Settings › Website › make a Test key; type it into the site's frrata-sites project as FRRATA_KEY (Production, Sensitive); Promote the checked preview to Production.</span></span><span class="send">Send: "live"</span></label>
   </section>
 
   <section aria-labelledby="h-next">
     <h2 id="h-next">Then</h2>
     <ul>
-      <li><b>I build it:</b> the accounts checked end to end, the site tables, then repository, push, preview and the preview in Studio. Reviewed, then released.</li>
-      <li><b>I put the test store live by hand:</b> it stays unopened; its website gets its own address with a 30-day test key.</li>
-      <li><b>You try it:</b> open Studio on the test store, ask for a home page, see the preview, then the live address.</li>
+      <li><b>You try it:</b> open Studio on House of Ayuda, ask for a home page, watch the preview build, then open the live address.</li>
     </ul>
   </section>
 
@@ -82,15 +81,17 @@ ul { margin:0; padding-left:20px; display:grid; gap:6px } li { color:var(--text-
     <ul>
       <li><b>Studio's runner login</b> is set and working.</li>
       <li><b>Studio's agent and key</b> are in place, and Studio is open to staff.</li>
+      <li><b>The session App's key</b> is in Vercel; both Apps' ids are recorded.</li>
+      <li><b>The preview card's six differences</b> and the code-reading key were approved on 2 Dec.</li>
     </ul>
   </section>
 </div>
 <script>
 (() => {
   const boxes = [...document.querySelectorAll('input[data-k]')]
-  let saved = {}; try { saved = JSON.parse(localStorage.getItem('studio-test-store') || '{}') } catch {}
+  let saved = {}; try { saved = JSON.parse(localStorage.getItem('studio-test-store-2') || '{}') } catch {}
   const paint = () => { const n = boxes.filter((b) => b.checked).length; document.getElementById('count').textContent = `${n} of ${boxes.length} done`; document.getElementById('bar').style.width = `${(n / boxes.length) * 100}%` }
-  boxes.forEach((b) => { b.checked = !!saved[b.dataset.k]; b.addEventListener('change', () => { saved[b.dataset.k] = b.checked; try { localStorage.setItem('studio-test-store', JSON.stringify(saved)) } catch {} paint() }) })
+  boxes.forEach((b) => { b.checked = !!saved[b.dataset.k]; b.addEventListener('change', () => { saved[b.dataset.k] = b.checked; try { localStorage.setItem('studio-test-store-2', JSON.stringify(saved)) } catch {} paint() }) })
   paint()
 })()
 </script>

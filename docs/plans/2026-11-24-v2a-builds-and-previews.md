@@ -407,7 +407,7 @@ Each task's reviewers tick its list before the task closes.
   flows; **CONFIRM AT 1·0**), no port, no sign-in, no path; anything else draws no link. `target="_blank" rel="noopener noreferrer"`.
 - Words are in `src/domains/studio/preview-words.ts` (its own file: a page's first load takes a module's unused object).
 
-### Deviations from the workbench mockup in 1·10 (owner seen: no)
+### Deviations from the workbench mockup in 1·10 (owner seen: yes, accepted 2026-12-02)
 | Drawn in the mockup (2026-11-22, screen 1) | What 1·10 does | Reason |
 |---|---|---|
 | Versions: "Restore v6" on older versions; the Compare segment (v7 / v8 / Side by side) | **Not built** | Phase 2: `app_site_preview_set` (choosing the shown version) is not approved yet; nothing to restore to or compare with |
