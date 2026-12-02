@@ -62,6 +62,15 @@ export default {
       await expectToast(meera, 'Approved.', 'ok')
       const [row] = await db`select approved_at from partners where user_id = ${P.id}`
       assert.ok(row.approved_at)
+      // D·2: the decision's own mail, not the old sign-in-link send — a static button, no credential.
+      const [mail] = await db`select kind, about from staff_notices where to_email = ${P.email} and kind = 'application_approved'`
+      assert.equal(mail?.kind, 'application_approved')
+      assert.equal(mail?.about, 'Pia Studio')
+      // Approving twice (the old replay path security review closed) mails no second row.
+      await meera.reload()
+      assert.equal(await meera.getByRole('button', { name: 'Approve Pia Studio' }).count(), 0, 'a decided application leaves the review queue')
+      const [{ n }] = await db`select count(*)::int as n from staff_notices where to_email = ${P.email} and kind = 'application_approved'`
+      assert.equal(n, 1)
       await meera.screenshot({ path: t.out('admin') })
       // Approved now: the workspace asks for the partner's passkey (T1b), seeded for this session (80 drives it for real).
       await pia.goto(CONSOLE + '/partner')
