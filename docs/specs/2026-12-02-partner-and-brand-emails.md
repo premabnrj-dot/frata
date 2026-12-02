@@ -122,5 +122,23 @@ existing plain-text field overrides, or any change to the parked marketing spec.
 1. **Partner mail carries no partner branding** — one sender, one trust signal, per Research. 2. **No regional
    language yet** — English only, revisit on a real signal. 3. **Order of phases: D·1 before D·3** — partner notices
    are pure gap-filling with existing infrastructure and ship fastest; D·3 touches every shop's DNS and deserves its
-   own careful rollout, not bundled under this request. 4. Which partner events actually need an email vs. in-app
-   only (a full list is Step 4's job, after this draft is approved).
+   own careful rollout, not bundled under this request. 4. **Decided (2026-12-02): all six partner events get a
+   notice, email and in-app, none required-locked** — client approved/declined a change, client ended the
+   engagement, a person assigned, a budget raised, a handover offered, a draft ready for review.
+
+## Notices page — recorded additions (mockup `docs/mockups/2026-12-02-partner-notices.html`, 2026-12-02)
+Beyond D·1's content, the owner asked for three UI changes that apply to both the console's and the partner
+workspace's Notices page (one component, Research § "no second branding system" still holds):
+1. **Colour by kind**, reusing the five existing status tokens — no new hex: `billing` → warn, `security` → danger,
+   `frrata_action` → info, `product_update`/the new informational partner events → neutral, `needs_you` (and the
+   two action-needed partner events, handover offered and draft ready for review) → the one action colour, not a
+   status tone, since it is literally a call to action. The unread/read dot carries the colour (filled when unread,
+   a coloured ring when read), so one mark does both jobs instead of a second colour code.
+2. **A detail drawer**, not a bigger inline row: opening a notice slides in a panel (desktop: from the right, over
+   a scrim; phone: the existing Dialog sheet) with the full title, body, source facts and its action if it has one.
+   The list stays mounted behind it — closing returns to where it was, nothing re-fetched.
+3. **A popup for the notices that block a decision** — proposed as a new, third popup kind beside Dialog's confirm
+   and setup popups (frata-design-language § Feedback rule 4), so it needs the owner's sign-off before it is
+   written into that skill. Only `needs_you`-class notices (a brand/checkout change waiting, a handover offered, a
+   draft ready for review) interrupt with it; the other four of the six partner events and all FYI types stay
+   list-only. Full design in the mockup § "Needs you" popup and § Your calls.
