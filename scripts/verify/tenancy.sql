@@ -8296,4 +8296,81 @@ do $$ declare who text[]; begin
   if who is distinct from array['frata_app']::text[] then raise exception 'FAIL: 3·6 app_prune_done is executable by %', who; end if;
 end $$;
 rollback;
-\echo 'tenancy proof — all checks passed (through § 112, § D1, § 113, § S0, § 113b, § 113c and § 3·6)'
+-- § 114 · Partner notices (D·1, drizzle/0203–0204; plan docs/plans/2026-12-02-partner-notices.md). Platform scope,
+-- no tenant_id as an access key: no role reaches partner_notices directly; every read and write goes through a
+-- definer keyed on the caller's own live partner_member_id (app_pm_live), never a partner id or tenant id taken
+-- from a form. An unassigned person, a different partner and a removed member each get nothing; a no-op re-assign
+-- or a repeated budget raises nothing new; "ended" notifies the owner once, never the Lead; a notice queued while
+-- the recipient was live still shows no email once they are removed before the mail drain claims it (security S5).
+begin;
+insert into auth.users (id, email, email_confirmed_at) values
+  ('11111111-1111-1111-1111-eeeeee000001', 'owner114@studio114.test', now()),
+  ('11111111-1111-1111-1111-eeeeee000002', 'lead114@studio114.test', now()),
+  ('11111111-1111-1111-1111-eeeeee000003', 'owner114b@other114.test', now()),
+  ('11111111-1111-1111-1111-eeeeee000004', 'merchant114@shop114.test', now());
+insert into tenants (id, slug, name) values ('11111111-1111-1111-1111-eeeeee000010', 'shop114', 'Shop 114');
+insert into partners (id, user_id, email, name, business_name, phone, city, services, work_url, brands_now, terms_version, agreed_at, approved_at) values
+  ('11111111-1111-1111-1111-eeeeee000020', '11111111-1111-1111-1111-eeeeee000001', 'owner114@studio114.test', 'O', 'Studio 114', '919000000114', 'Pune', '{}', '', '0', 1, now(), now()),
+  ('11111111-1111-1111-1111-eeeeee000021', '11111111-1111-1111-1111-eeeeee000003', 'owner114b@other114.test', 'O2', 'Other 114', '919000000115', 'Pune', '{}', '', '0', 1, now(), now());
+insert into partner_members (id, partner_id, user_id, email, role, accepted_at) values
+  ('11111111-1111-1111-1111-eeeeee000030', '11111111-1111-1111-1111-eeeeee000020', '11111111-1111-1111-1111-eeeeee000001', 'owner114@studio114.test', 'owner', now()),
+  ('11111111-1111-1111-1111-eeeeee000031', '11111111-1111-1111-1111-eeeeee000020', '11111111-1111-1111-1111-eeeeee000002', 'lead114@studio114.test', 'lead', now()),
+  ('11111111-1111-1111-1111-eeeeee000032', '11111111-1111-1111-1111-eeeeee000021', '11111111-1111-1111-1111-eeeeee000003', 'owner114b@other114.test', 'owner', now());
+insert into members (tenant_id, user_id, role) values ('11111111-1111-1111-1111-eeeeee000010', '11111111-1111-1111-1111-eeeeee000004', 'owner');
+insert into partner_links (id, tenant_id, partner_id, share_bps, share_months, notice_days) values
+  ('11111111-1111-1111-1111-eeeeee000040', '11111111-1111-1111-1111-eeeeee000010', '11111111-1111-1111-1111-eeeeee000020', 500, 6, 30);
+insert into platform_switches (key, set_by, reason) values ('passkeys_off', '11111111-1111-1111-1111-eeeeee000001', 'proof 114')
+  on conflict (key) do nothing;
+set local role frata_app;
+do $$ declare v_cnt integer; begin
+  -- A no-op re-assign raises nothing new; only the first, real change does.
+  perform app_partner_assign('11111111-1111-1111-1111-eeeeee000001', gen_random_uuid(), 'x', '11111111-1111-1111-1111-eeeeee000031', '11111111-1111-1111-1111-eeeeee000010', true);
+  perform app_partner_assign('11111111-1111-1111-1111-eeeeee000001', gen_random_uuid(), 'x', '11111111-1111-1111-1111-eeeeee000031', '11111111-1111-1111-1111-eeeeee000010', true);
+  select count(*) into v_cnt from app_partner_notices('11111111-1111-1111-1111-eeeeee000002');
+  if v_cnt <> 1 then raise exception 'FAIL: 114 a no-op re-assign raised % notices, want 1', v_cnt; end if;
+  -- A different partner, with no link to this tenant at all, sees nothing.
+  select count(*) into v_cnt from app_partner_notices('11111111-1111-1111-1111-eeeeee000003');
+  if v_cnt <> 0 then raise exception 'FAIL: 114 an unrelated partner saw % notices', v_cnt; end if;
+  -- Ending the engagement notifies the owner once, never the Lead who was assigned.
+  perform app_remove_partner('11111111-1111-1111-1111-eeeeee000010', '11111111-1111-1111-1111-eeeeee000004');
+  select count(*) into v_cnt from app_partner_notices('11111111-1111-1111-1111-eeeeee000001') where kind = 'ended';
+  if v_cnt <> 1 then raise exception 'FAIL: 114 ending the engagement told the owner % times, want 1', v_cnt; end if;
+  select count(*) into v_cnt from app_partner_notices('11111111-1111-1111-1111-eeeeee000002') where kind = 'ended';
+  if v_cnt <> 0 then raise exception 'FAIL: 114 the Lead was told the engagement ended'; end if;
+end $$;
+reset role;
+update partner_members set removed_at = now() where id = '11111111-1111-1111-1111-eeeeee000031';
+set local role frata_app;
+do $$ declare v_email text; begin
+  select email into v_email from partner_notices_claim(50, '{}') where kind = 'assigned' and client = 'Shop 114';
+  if v_email is not null then raise exception 'FAIL: 114 a removed member still has a mail address at claim time: %', v_email; end if;
+end $$;
+do $$ declare r text; begin
+  foreach r in array array['anon', 'authenticated', 'service_role', 'frata_app', 'frata_admin', 'frata_builder'] loop
+    if has_table_privilege(r, 'partner_notices', 'select') or has_table_privilege(r, 'partner_notices', 'insert')
+       or has_table_privilege(r, 'partner_notices', 'update') or has_table_privilege(r, 'partner_notices', 'delete') then
+      raise exception 'FAIL: 114 % reaches partner_notices', r;
+    end if;
+  end loop;
+end $$;
+reset role;
+do $$ declare r text; f text; begin
+  -- Purely internal (no grant at all, called only from inside another definer that already resolved its own facts).
+  foreach f in array array['partner_notice_write(uuid,uuid,text,uuid,text,text,text,text)',
+    'partner_notice_from_removal(uuid,uuid)', 'partner_notice_from_assign(uuid,uuid)', 'partner_notice_from_budget(uuid,uuid,integer)'] loop
+    foreach r in array array['anon', 'authenticated', 'service_role', 'frata_builder', 'frata_admin', 'frata_app'] loop
+      if has_function_privilege(r, f, 'execute') then raise exception 'FAIL: 114 % can run the internal %', r, f; end if;
+    end loop;
+  end loop;
+  -- The one entry point a server action calls directly (decideBrand's frata_app transaction): frata_app only.
+  foreach r in array array['anon', 'authenticated', 'service_role', 'frata_builder', 'frata_admin'] loop
+    if has_function_privilege(r, 'partner_notice_from_brand(uuid,uuid,uuid,text,text)', 'execute') then
+      raise exception 'FAIL: 114 % can run partner_notice_from_brand', r;
+    end if;
+  end loop;
+  if not has_function_privilege('frata_app', 'partner_notice_from_brand(uuid,uuid,uuid,text,text)', 'execute') then
+    raise exception 'FAIL: 114 frata_app cannot run partner_notice_from_brand';
+  end if;
+end $$;
+rollback;
+\echo 'tenancy proof — all checks passed (through § 112, § D1, § 113, § S0, § 113b, § 113c, § 3·6 and § 114)'

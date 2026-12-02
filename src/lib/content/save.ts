@@ -230,12 +230,18 @@ export async function decideBrand(input: unknown): Promise<BrandResult> {
     const t = auth.membership.tenantId, me = auth.userId, now = new Date()
     // One door for both kinds (the Notices row answers either): a checkout change is applied to checkout_design against
     // its own version, never as a brand record (one-address P2·6).
-    const [p] = await tx.select({ id: brandProposals.id, kind: brandProposals.kind, record: brandProposals.record, base: brandProposals.baseVersion }).from(brandProposals)
+    const [p] = await tx.select({ id: brandProposals.id, kind: brandProposals.kind, record: brandProposals.record, base: brandProposals.baseVersion,
+      proposedBy: brandProposals.proposedBy, summary: brandProposals.summary }).from(brandProposals)
       .where(and(eq(brandProposals.tenantId, t), eq(brandProposals.id, id), isNull(brandProposals.decidedAt))).for('update')
     if (!p) return { error: await settledWords(tx, t, id, me, now) }
     if (kind && p.kind !== kind) return { error: NOTHING }
-    const settle = () => tx.update(brandProposals).set({ decidedAt: now, decision: decision === 'approve' ? 'approved' : 'declined', decidedBy: me })
+    const decided = decision === 'approve' ? 'approved' : 'declined'
+    // One call, wherever the proposal settles (decline, checkout approve, brand approve): the partner is told it was
+    // decided either way. partner_notice_from_brand is a no-op when the proposer wasn't a partner seat (an owner's
+    // own save) or that seat is no longer live (D·1, docs/plans/2026-12-02-partner-notices.md).
+    const settle = async () => { await tx.update(brandProposals).set({ decidedAt: now, decision: decided, decidedBy: me })
       .where(and(eq(brandProposals.tenantId, t), eq(brandProposals.id, id)))
+      await tx.execute(sql`select partner_notice_from_brand(${t}::uuid, ${p.id}::uuid, ${p.proposedBy}::uuid, ${decided}, ${p.summary})`) }
     const area = p.kind === 'checkout' ? 'brand.checkout' : 'brand'
     if (decision === 'decline') {
       await settle()
