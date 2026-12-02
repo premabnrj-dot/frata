@@ -1,5 +1,5 @@
 # Partner and brand emails — closing the email map
-Status: active (D·1 only; D·2/D·3 stay draft) · Date: 2026-12-02 · Mockup: https://claude.ai/artifact/3SDoJCcop5w69oYim4pPZx
+Status: active (D·1 and D·2 built; D·3 parked by the owner alongside shopper marketing) · Date: 2026-12-02 · Mockup: https://claude.ai/artifact/3SDoJCcop5w69oYim4pPZx
 (`docs/mockups/2026-12-02-partner-notices.html`) · Approved: owner, 2026-12-02 (D·1: all six events, email + in-app,
 none required; colour by kind; detail drawer; the needs-you popup as a new third popup kind)
 Builds on: `docs/specs/2026-11-08-messaging.md` (E·0–E·2, built), `docs/plans/2026-11-11-email.md` (held: partner

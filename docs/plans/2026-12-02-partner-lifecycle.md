@@ -1,5 +1,5 @@
 # D·2 — Frrata → partner lifecycle mail
-Status: active · Date: 2026-12-02
+Status: done · Date: 2026-12-02
 **Mockup:** https://claude.ai/artifact/Y3QqNGqD1bSCq8TGg1dF2w (`docs/mockups/2026-12-02-partner-lifecycle.html`)
 **Approved:** owner, 2026-12-02 (five mails — application approved/declined, member invited/accepted/removed;
 member accepted in-app only, no separate mail; static buttons, no magic link; passkey request dropped — it already
@@ -128,5 +128,16 @@ new writes inside existing definers — no new table)
 | security-reviewer | FIX BEFORE MERGE (2) | `partner_notices_claim` suspension join still missing | added in this migration |
 
 ## Deviations (BUILT AS DRAWN, CLAUDE.md)
-None yet — the mockup now matches this plan's mechanism after two revisions; the mails' wording is unchanged from
-what the owner approved. Any gap found at parity review goes here with its reason, before it ships.
+None — no screen was drawn for D·2 (mail only, plus one reused in-app row through D·1's own already-approved
+component); the mails' wording, built and e2e-verified, matches the mockup's final revision exactly.
+
+## As-built
+Tasks 1–5 executed and verified on a real throwaway Postgres (§ 115 proof) and real browser e2e (`40-partners`,
+`80-partner-team`, both green on the new assertions). Task 6 (record the practice) was attempted in
+`frata-architecture` SKILL.md and reverted — the file sits at its 500-line cap, the same wall D·1 hit; the lesson
+stays recorded here and in the migration's own comments instead, same precedent as D·1's reverted bullet.
+
+One pre-existing, unrelated flow failure surfaced while verifying: `e2e/flows/40-partners.mjs` ("Frata approves in
+Admin") fails later in its own step on a stale heading ("Frrata approves your first passkey") that matches no text
+anywhere in `src/` — confirmed already failing identically on `main` before this branch existed (the earlier
+release-agent run's baseline). Not a D·1 or D·2 regression; flagged, not fixed here (out of scope for this plan).
