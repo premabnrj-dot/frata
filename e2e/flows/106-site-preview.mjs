@@ -20,7 +20,7 @@
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { mkdirSync, readFileSync } from 'node:fs'
-import { PORTS, SITES_TEAM_SLUG, USERS, partnerOn, signedIn, until } from '../lib.mjs'
+import { PORTS, SITES_TEAM_SLUG, USERS, idle, partnerOn, signedIn, until } from '../lib.mjs'
 
 const KESAR = 'd7342b03-4f9e-45db-b5e0-3760967cb3c7'
 const APP = `http://localhost:${PORTS.appPartners}`
@@ -98,10 +98,12 @@ export default {
     const cron = () => fetch(`${APP}/api/cron/studio`, { headers: { authorization: 'Bearer e2e-cron' } })
     const tag = (p) => p.locator('[data-version-tag]')
     const chatOf = (p) => p.getByRole('complementary', { name: 'Chat' })
-    const panelOf = (p) => p.getByRole('complementary', { name: 'Design, checks and versions' })
-    const toggle = (p) => p.getByRole('button', { name: /^(Show|Hide) design, checks and versions/ })
+    const panelOf = (p) => p.getByRole('complementary', { name: 'Design, Checks and Versions' })
+    const toggle = (p) => p.getByRole('button', { name: /^(Show|Hide) Design, Checks and Versions/ })
     const openLink = (p) => p.getByRole('link', { name: 'Open preview in a new tab' })
     const reload = async (p) => { await p.reload(); await p.getByRole('main', { name: 'Preview' }).waitFor() }
+    /** Every finite animation and transition done (a menu's fade-in), before a shot. */
+    const settled = (p) => p.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))))
     const showPanel = async (p, tab) => {
       if (!(await panelOf(p).isVisible())) await toggle(p).click()
       if (tab) await panelOf(p).getByRole('tab', { name: new RegExp(`^${tab}`) }).click()
@@ -112,7 +114,7 @@ export default {
       const p = owner.p
       await t.step('no site: no version tag', async () => {
         await p.goto(STUDIO)
-        await p.locator('iframe[title="Store preview"]').waitFor()
+        await p.locator('iframe[title="Website preview"]').waitFor()
         assert.equal(await tag(p).count(), 0)
       })
 
@@ -180,8 +182,11 @@ export default {
         const mark = p.locator('[data-mark="fix"]')
         assert.equal(await mark.textContent(), '1')
         assert.equal(await mark.getAttribute('data-pulse'), '', 'a new event pulses')
-        assert.equal(await toggle(p).getAttribute('aria-label'), 'Show design, checks and versions. 1 check to fix')
+        assert.equal(await toggle(p).getAttribute('aria-label'), 'Show Design, Checks and Versions. 1 check to fix')
         assert.equal(await tag(p).getByText(/fix/i).count(), 0, 'the top row draws no To fix chip')
+        // It plays once: the mark drawn again when the panel closes does not pulse again (design review HIGH 1).
+        await toggle(p).click(); await panelOf(p).waitFor(); await toggle(p).click(); await panelOf(p).waitFor({ state: 'detached' })
+        assert.equal(await p.locator('[data-mark="fix"]').getAttribute('data-pulse'), null, 'pulsed again when the panel closed')
         await reload(p)
         assert.equal(await p.locator('[data-mark="fix"]').getAttribute('data-pulse'), null, 'pulsed again on a reload')
         await toggle(p).click()
@@ -189,13 +194,13 @@ export default {
         assert.equal(await insp.getByRole('tab', { name: 'Checks 1 to fix' }).getAttribute('aria-selected'), 'true', 'the button opens the tab that needs the person')
         const first = insp.locator('[data-check]').first()
         assert.equal(await first.getAttribute('data-check'), 'fix', 'failures first')
-        await first.getByText('130 kB first load · over 120 kB').waitFor()
+        await first.getByText('130 kB first load. The limit is 120 kB.').waitFor()
         await insp.getByText('4 passed', { exact: true }).waitFor()
         await p.screenshot({ path: 'e2e/.out/site-preview-P-checks-fix.png' })
         const lines = await chatOf(p).locator('p').count()
         await first.getByRole('button', { name: 'Ask the agent to fix' }).click()
         const box = chatOf(p).getByRole('textbox', { name: 'Ask for a change' })
-        assert.equal(await box.inputValue(), 'Fix the Phone speed check. 130 kB first load · over 120 kB.')
+        assert.equal(await box.inputValue(), 'Fix the Phone speed check. 130 kB first load. The limit is 120 kB.')
         assert.equal(await chatOf(p).locator('p').count(), lines, 'nothing was sent')
         await box.fill('')
       })
@@ -217,7 +222,7 @@ export default {
         await chatOf(p).getByRole('button', { name: 'Build again' }).waitFor()
         await tag(p).getByText('v1', { exact: true }).waitFor()
         assert.equal(await p.locator('[data-mark="fail"]').count(), 1)
-        assert.equal(await toggle(p).getAttribute('aria-label'), 'Show design, checks and versions. Build failed')
+        assert.equal(await toggle(p).getAttribute('aria-label'), 'Show Design, Checks and Versions. Build failed')
         await toggle(p).click()
         assert.equal(await panelOf(p).getByRole('tab', { name: 'Versions' }).getAttribute('aria-selected'), 'true')
         await panelOf(p).getByText('Build failed', { exact: true }).waitFor()
@@ -271,7 +276,7 @@ export default {
         assert.deepEqual(await audit(p), [])
         await p.screenshot({ path: 'e2e/.out/site-preview-8-phone-failed.png' })
         await toggle(p).click()
-        const sheet = p.getByRole('dialog', { name: 'Design, checks and versions' })
+        const sheet = p.getByRole('dialog', { name: 'Design, Checks and Versions' })
         await sheet.getByText('Build failed', { exact: true }).waitFor()
         assert.deepEqual(await audit(p), [])
         await p.screenshot({ path: 'e2e/.out/site-preview-8b-phone-sheet.png' })
@@ -306,7 +311,7 @@ export default {
         await reload(p)
         await chatOf(p).getByRole('button', { name: 'Build again' }).click()
         await chatOf(p).getByText('Build the preview again').waitFor()
-        await until(async () => (await chatOf(p).getByRole('button', { name: 'Send' }).isEnabled()) || (await cron(), false), 30_000)
+        await until(async () => (await idle(chatOf(p))) || (await cron(), false), 30_000)
       })
 
       await t.step('the screen’s states, shot at 1280 and 390 (mockup 2026-12-02): idle, thinking, replying, building, ready, 1 to fix, failed', async () => {
@@ -330,7 +335,7 @@ export default {
             if (width === 390 && o.site) await p.getByRole('tab', { name: 'Website' }).click()
             if (o.panel) { await toggle(p).click(); await p.locator('[role="tabpanel"]:not([hidden])').first().waitFor() }
             if (o.wait) await o.wait(p)
-            await p.screenshot({ path: `${SHOTS}/${name}-${width}.png` })
+            await settled(p); await p.screenshot({ path: `${SHOTS}/${name}-${width}.png` })
           }
         }
         await db`update studio_sessions set ended_at = now(), end_reason = 'stopped' where tenant_id = ${S} and ended_at is null`
@@ -338,38 +343,66 @@ export default {
         await db`insert into studio_sessions (tenant_id, partner_id, partner_member_id, user_id, ended_at, end_reason) values (${S}, ${PID}, ${pm.m}, ${P.id}, now(), 'stopped')`
         await shot('1-idle', { wait: (q) => chatOf(q).getByText('No requests yet').waitFor() })
         await shot('1b-idle-panel-open', { panel: true })
+        // Design's Colours: the four drawn, then +7 more opens all eleven with their values (parity 1).
+        await shot('1c-idle-colours-open', { panel: true, wait: async (q) => {
+          assert.equal(await q.getByRole('img', { name: /^(Accent|Background|Panel|Text) #/ }).count(), 4)
+          await q.locator('summary', { hasText: '+7 more' }).click(); await q.getByText('Control edge', { exact: true }).waitFor()
+        } })
         await rows([[60, { ready: true, url: LINK, checks: true }]])
         await turn()
-        await shot('2-thinking', { wait: (q) => chatOf(q).getByRole('status', { name: 'Thinking' }).waitFor() })
+        await shot('2-thinking', { wait: (q) => chatOf(q).locator('[role=status][data-steps="Thinking"]').waitFor() })
         await turn({ replied: true })
-        await shot('3-replying', { wait: (q) => chatOf(q).getByRole('status', { name: 'Writing' }).waitFor() })
+        await shot('3-replying', { wait: (q) => chatOf(q).locator('[role=status][data-steps="Writing"]').waitFor() })
         await turn({ replied: true, done: true, built: true })
         await rows([[60, { ready: true, url: LINK, checks: true }], [1, { building: true }]])
-        await shot('4-building', { wait: (q) => chatOf(q).getByRole('status', { name: 'Building' }).waitFor() })
+        // A build can't be stopped from Studio: Send stays, off, while it runs (Deviations).
+        await shot('4-building', { wait: async (q) => {
+          await chatOf(q).locator('[role=status] > .sr-only', { hasText: /^Building$/ }).waitFor()
+          assert.equal(await chatOf(q).getByRole('button', { name: 'Send message' }).getAttribute('aria-disabled'), 'true', 'Send on while a build runs')
+        } })
         await shot('4b-building-website', { site: true })
         await rows([[60, { ready: true, url: LINK, checks: true }], [3, { ready: true, url: LINK, checks: true }]])
-        await shot('5-ready', { wait: (q) => chatOf(q).getByRole('status', { name: 'Ready' }).waitFor() })
+        await shot('5-ready', { wait: (q) => chatOf(q).locator('[role=status] > .sr-only', { hasText: /^Ready$/ }).waitFor() })
         await shot('5b-ready-website', { site: true })
         await rows([[60, { ready: true, url: LINK, checks: true }], [3, { ready: true, url: LINK, checks: false }]])
-        await shot('6-fix', { wait: (q) => chatOf(q).getByRole('status', { name: 'Ready. 1 check to fix' }).waitFor() })
+        await shot('6-fix', { wait: (q) => chatOf(q).locator('[role=status] > .sr-only', { hasText: /^Ready. 1 check to fix$/ }).waitFor() })
         await shot('6b-fix-panel-open', { panel: true })
         await rows([[60, { ready: true, url: LINK, checks: true }], [3, { failed: true }]])
-        await shot('7-failed', { wait: (q) => chatOf(q).getByRole('status', { name: 'Build failed' }).waitFor() })
+        await shot('7-failed', { wait: (q) => chatOf(q).locator('[role=status] > .sr-only', { hasText: /^Build failed$/ }).waitFor() })
         await shot('7b-failed-panel-open', { panel: true })
         // The top row as the window narrows: 1100 moves Phone or Computer and the new tab into ⋯; 900 opens the panel over the preview.
         for (const width of [1100, 900]) {
           await p.setViewportSize({ width, height: 860 }); await reload(p)
           assert.equal(await p.getByRole('tablist', { name: 'Device' }).count(), 0, `Phone or Computer in the row at ${width}`)
           await p.getByRole('button', { name: 'More', exact: true }).click()
-          assert.deepEqual(await p.getByRole('menuitem').allInnerTexts().then((x) => x.map((s) => s.split('\n')[0].trim())), ['Hide chat', 'Preview only', 'Keys', 'Phone', 'Computer', 'Open preview in a new tab'])
-          await p.screenshot({ path: `${SHOTS}/8-top-row-${width}.png` })
+          assert.deepEqual(await p.getByRole('menuitem').allInnerTexts().then((x) => x.map((s) => s.split('\n')[0].trim())), ['Hide chat', 'Preview only', 'Show shortcuts', 'Phone', 'Computer', 'Open preview in a new tab'])
+          await settled(p); await p.screenshot({ path: `${SHOTS}/8-top-row-${width}-menu.png` })
           await p.keyboard.press('Escape')
+          if (width === 900) {
+            // Over the preview, Esc inside the panel closes it and focus goes back to its button (design review 6).
+            await toggle(p).click(); await panelOf(p).waitFor(); await settled(p)
+            await p.screenshot({ path: `${SHOTS}/8-top-row-900-panel-over.png` })
+            await panelOf(p).getByRole('tab', { selected: true }).focus(); await p.keyboard.press('Escape')
+            await panelOf(p).waitFor({ state: 'detached' })
+            await until(() => p.evaluate(() => document.activeElement?.getAttribute('aria-label')?.startsWith('Show Design')), 3000).catch(async () => {
+              assert.fail(`focus back on the panel button, not ${await p.evaluate(() => document.activeElement?.outerHTML.slice(0, 120))}`)
+            })
+          }
         }
         await p.setViewportSize({ width: 1280, height: 860 }); await reload(p)
-        await p.getByRole('button', { name: 'More', exact: true }).click()
-        assert.deepEqual(await p.getByRole('menuitem').allInnerTexts().then((x) => x.map((s) => s.split('\n')[0].trim())), ['Hide chat', 'Preview only', 'Keys'])
-        await p.screenshot({ path: `${SHOTS}/8-top-row-1280-menu.png` })
-        await p.keyboard.press('Escape')
+        const more = () => p.getByRole('button', { name: 'More', exact: true })
+        const items = () => p.getByRole('menuitem').allInnerTexts().then((x) => x.map((s) => s.split('\n')[0].trim()))
+        await more().click()
+        assert.deepEqual(await items(), ['Hide chat', 'Preview only', 'Show shortcuts'])
+        assert.equal(await p.getByRole('menuitem', { name: 'Hide chat' }).getAttribute('aria-keyshortcuts'), '[')
+        await settled(p); await p.screenshot({ path: `${SHOTS}/8-top-row-1280-menu.png` })
+        // Preview only: one Show chat, never two (design review HIGH 2).
+        await p.getByRole('menuitem', { name: 'Preview only' }).click()
+        await more().click()
+        assert.deepEqual(await items(), ['Show chat', 'Show shortcuts'])
+        await settled(p); await p.screenshot({ path: `${SHOTS}/8-top-row-1280-menu-preview-only.png` })
+        await p.getByRole('menuitem', { name: 'Show chat' }).click()
+        await chatOf(p).waitFor()
       })
       await owner.c.close()
     } finally {

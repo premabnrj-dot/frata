@@ -73,7 +73,7 @@ export function Menu({ label = 'More', items, align = 'end', size, variant = 'se
           : <button key={it.label} type="button" role="menuitem" tabIndex={-1} className={itemClass(it.danger)} // Focus to More FIRST (the menu is still open, so this cannot race a dialog the item opens): a dialog
             // opened next returns focus to More when it closes.
             onClick={() => { back.current = false; trigger.current?.focus(); pop.current?.hidePopover(); it.onSelect() }}
-            aria-current={it.checked ? 'true' : undefined}><span className="flex-1">{it.label}</span>{it.checked ? <Check aria-hidden className="size-4 text-muted-foreground" /> : null}
+            aria-current={it.checked ? 'true' : undefined} aria-keyshortcuts={it.keys}><span className="flex-1">{it.label}</span>{it.checked ? <Check aria-hidden className="size-4 text-muted-foreground" /> : null}
             {it.keys ? <kbd aria-hidden="true" className="rounded-xs border border-b-2 border-border px-1.5 text-kbd text-muted-foreground">{it.keys}</kbd> : null}</button>])}
       </div>
     </>

@@ -65,9 +65,9 @@ describe('the panel button: its mark, one pulse an event, the tab it opens', () 
     expect(tabFor(null, 'versions')).toBe('versions')
   })
   it('names what needs the person', () => {
-    expect(panelName(false, { kind: 'fix', id: 'x', count: 1 })).toBe('Show design, checks and versions. 1 check to fix')
-    expect(panelName(false, { kind: 'fail', id: 'x' })).toBe('Show design, checks and versions. Build failed')
-    expect(panelName(true, null)).toBe('Hide design, checks and versions')
+    expect(panelName(false, { kind: 'fix', id: 'x', count: 1 })).toBe('Show Design, Checks and Versions. 1 check to fix')
+    expect(panelName(false, { kind: 'fail', id: 'x' })).toBe('Show Design, Checks and Versions. Build failed')
+    expect(panelName(true, null)).toBe('Hide Design, Checks and Versions')
   })
 })
 

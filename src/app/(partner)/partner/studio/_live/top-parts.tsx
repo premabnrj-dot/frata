@@ -20,8 +20,8 @@ type Device = 'phone' | 'computer'
 export function PageTabs({ base, controls, tabs, rest, path, onGo }: { base: string; controls: string; tabs: Page[]; rest: Page[]; path: string; onGo: (path: string) => void }) {
   return (
     <div className="flex min-w-0 items-center gap-1">
-      <Tabs base={base} label="Page" variant="switch" controls={controls} value={tabs.some((p) => p.path === path) ? path : ''} onChange={onGo}
-        tabs={tabs.map((p) => ({ id: p.path, label: p.label }))} />
+      <Tabs base={base} label="Page" variant="switch" controls={controls} value={tabs.some((p) => p.path === path) ? path : ''} onChange={onGo} className="min-w-0 shrink overflow-x-auto"
+        tabs={tabs.map((p) => ({ id: p.path, label: <span className="max-w-32 truncate">{p.label}</span> }))} />
       {rest.length ? <Menu label="More pages" variant="ghost" size="sm" items={rest.map((p) => ({ label: p.label, checked: p.path === path, onSelect: () => onGo(p.path) }))} /> : null}
     </div>
   )
@@ -35,11 +35,12 @@ export function MoreMenu({ items, chatFolded, previewOnly, device, link, onFold,
   items: readonly MoreItem[]; chatFolded: boolean; previewOnly: boolean; device: Device; link: string | null
   onFold: () => void; onPreviewOnly: () => void; onKeys: () => void; onDevice: (d: Device) => void
 }) {
+  // With Preview only on, one "Show chat" (from \), never two items of the same words.
   const all = items.flatMap((m): MenuItem[] => {
     switch (m) {
-      case 'hideChat': return [{ label: chatFolded ? 'Show chat' : 'Hide chat', keys: '[', onSelect: onFold }]
+      case 'hideChat': return previewOnly ? [] : [{ label: chatFolded ? 'Show chat' : 'Hide chat', keys: '[', onSelect: onFold }]
       case 'previewOnly': return [{ label: previewOnly ? 'Show chat' : 'Preview only', keys: '\\', onSelect: onPreviewOnly }]
-      case 'keys': return [{ label: 'Keys', keys: '?', onSelect: onKeys }]
+      case 'keys': return [{ label: 'Show shortcuts', keys: '?', onSelect: onKeys }]
       case 'device': return [{ label: 'Phone', checked: device === 'phone', onSelect: () => onDevice('phone') }, { label: 'Computer', checked: device === 'computer', onSelect: () => onDevice('computer') }]
       case 'open': return link ? [{ label: 'Open preview in a new tab', href: link, newTab: true }] : []
     }
@@ -59,7 +60,7 @@ export function TopRow(p: {
   base: string; previewId: string; panelId: string; phone: boolean; row: TopRowSpec; chatHidden: boolean; store: string
   pages: { tabs: Page[]; rest: Page[] }; path: string; onGo: (path: string) => void
   tag: { words: string; working: boolean } | null; device: Device; onDevice: (d: Device) => void; link: string | null
-  notice: Notice | null; pulse: boolean; open: boolean; onToggle: () => void; toggleRef: React.RefObject<HTMLButtonElement | null>
+  notice: Notice | null; pulse: boolean; onPulsed: () => void; open: boolean; onToggle: () => void; toggleRef: React.RefObject<HTMLButtonElement | null>
   chatFolded: boolean; previewOnly: boolean; onFold: () => void; onPreviewOnly: () => void; onKeys: () => void
 }) {
   const { notice, phone } = p
@@ -76,15 +77,16 @@ export function TopRow(p: {
     : null
   const mark = notice && !p.open
     ? <span key={notice.id} aria-hidden="true" data-pulse={p.pulse ? '' : undefined} data-mark={notice.kind}
+        onAnimationEnd={(e) => { if (e.animationName === 'studio-pulse') p.onPulsed() }}
         className={cn('absolute rounded-full border-2 border-side', notice.kind === 'fix'
-          ? 'box-content grid h-4 min-w-4 place-items-center bg-warn-mark px-1 text-kbd leading-none font-semibold text-on-warn-mark [--pulse-soft:var(--warn)]'
-          : 'size-3 bg-danger-mark [--pulse-soft:var(--danger)]',
+          ? 'box-content grid h-4 min-w-4 place-items-center bg-warn-mark px-1 text-kbd leading-none font-semibold text-on-warn-mark tabular-nums [--pulse-ring:var(--warn-ring)]'
+          : 'size-3 bg-danger-mark [--pulse-ring:var(--danger-ring)]',
           notice.kind === 'fix' ? (phone ? 'top-2 right-1.5' : 'top-0.5 right-0') : (phone ? 'top-2.5 right-2.5' : 'top-1.5 right-1.5'))}>
         {notice.kind === 'fix' && notice.count > 0 ? notice.count : null}
       </span>
     : null
   const panel = (
-    <button ref={p.toggleRef} type="button" aria-label={panelName(p.open, notice)} aria-expanded={p.open} aria-controls={p.open ? p.panelId : undefined} onClick={p.onToggle} className={ICON_BUTTON}>
+    <button ref={p.toggleRef} type="button" aria-label={panelName(p.open, notice)} aria-expanded={p.open} aria-controls={p.open ? p.panelId : undefined} onClick={p.onToggle} className={cn(ICON_BUTTON, 'aria-expanded:bg-sunk aria-expanded:text-foreground')}>
       <Icon name={STUDIO_ICONS.inspector} className="size-4" />{mark}
     </button>
   )

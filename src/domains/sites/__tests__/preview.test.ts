@@ -76,7 +76,7 @@ describe('checkRows: the gate’s verdict in our words, never the site’s', () 
       ['Phone speed', false], ['Scripts from this site only', false], ['No cost fields', false], ['Hidden from search', false],
       ['Pages open', true], ['Links to a product and a collection', true], ['No store keys', true],
     ])
-    expect(rows[0]!.line).toBe('130 kB first load · over 120 kB')
+    expect(rows[0]!.line).toBe('130 kB first load. The limit is 120 kB.')
     expect(rows[1]!.line).toBe('2 from elsewhere')
     expect(rows[2]!.line).toBe('Found on Home')
     expect(rows[3]!.line).toBe('Shown on Home, robots.txt')

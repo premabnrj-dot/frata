@@ -51,7 +51,7 @@ export const CHECK_WORDS = {
   noLink: 'No product link on Home',
   elsewhere: 'from elsewhere',
   firstLoad: 'kB first load',
-  over: 'over',
+  limit: 'The limit is',
   unread: 'scripts didn’t load',
   foundOn: 'Found on',
   notHidden: 'Shown on',

@@ -35,7 +35,7 @@ export const EXCEPTIONS = {
   'nav-run': { props: [], ms: 1400, why: 'the progress bar creeping while a move is on its way; it is interrupted when the page lands' },
   'undo-window': { props: [], ms: 8000, why: 'the 8 s Undo window, shown as a shrinking bar (1D, § Work queues 4)' },
   'going-live': { props: [], ms: 1400, why: 'publishing a look: the header line fills while the publish runs (Look v3), like nav-run' },
-  'studio-run': { props: [], ms: 1600, why: 'the Studio screen: a band moves along the running step and across the preview while the agent works or a build runs (mockup 2026-12-02), like nav-run; still under reduced motion' },
+  'studio-run': { props: [], ms: 1600, why: 'the Studio screen: a band moves along the running step and the Building tag (1400 ms) and across the preview (1600 ms) while the agent works or a build runs (mockup 2026-12-02), like nav-run; none under reduced motion, where the band is held still' },
   'studio-caret': { props: ['opacity'], ms: 1000, why: 'the Studio screen: the point the reply is written to blinks while the agent writes (mockup 2026-12-02); none under reduced motion' },
   'studio-pulse': { props: ['box-shadow'], ms: 640, why: "the Studio screen: the panel button's mark pulses three times, once for each new event (mockup 2026-12-02); none under reduced motion" },
   'going-sweep': { props: ['background-position'], ms: 1400, why: 'publishing a look: a light sweeps across the preview while it goes live (Look v3); paint only, inside the preview frame' },

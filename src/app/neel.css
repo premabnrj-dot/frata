@@ -39,6 +39,7 @@
   --support: #22201E;            /* g900: a support visit's strip and banner (Neel § Banners) */
   --support-foreground: #FFFFFF;
   --ok-mark: #2F9E62; --warn-mark: #C98318; --danger-mark: #DC3B3B; --info-mark: #3B82E0;
+  --warn-ring: #C983184D; --danger-ring: #DC3B3B4D;   /* each mark at 30%: the ring of a pulsing mark (Studio's panel button) */
   --on-ok-mark: #FFFFFF;          /* what is drawn on an ok mark (the setup card's done tick) */
   --on-warn-mark: #171615;        /* a count drawn on a warn mark (Studio's panel button; white reads 3.1:1 there) */
   /* ── Neel only ── */

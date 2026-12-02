@@ -71,6 +71,8 @@
   --neutral: #F2F1EF; --neutral-text: #5F5A55;
   /* Status MARKS: the solid dot/square beside a word, a progress fill, later a chart series. Never text. */
   --ok-mark: #1E7B52; --warn-mark: #A86400; --danger-mark: #C02A2F; --info-mark: #3451B2;
+  /* A mark at 30%: the ring a pulsing mark throws (the Studio screen's panel button, mockup 2026-12-02). */
+  --warn-ring: #A864004D; --danger-ring: #C02A2F4D;
   /* The support-mode banner (ADR-0007) and nothing else. */
   --support: #8A5000; --support-foreground: #FFFFFF;
   /* ILLUSTRATION — pictograms and spot illustrations only (frata-design-language § Graphic language).
@@ -134,6 +136,7 @@
   --info: #16203D;    --info-text: #A3B6F5;
   --neutral: #262320; --neutral-text: #A9A29B;
   --ok-mark: #7FD3A6; --warn-mark: #F2C14E; --danger-mark: #F59A9C; --info-mark: #A3B6F5;
+  --warn-ring: #F2C14E4D; --danger-ring: #F59A9C4D;
   --support: #8A5000; --support-foreground: #FFFFFF;
   --illo-line: #EDEAE6; --illo-paper: #1C1A18; --illo-fill: #2A2623;
   --illo-haldi: var(--haldi); --illo-haldi-soft: #3A3018; --illo-indigo-soft: #222B44;

@@ -9,6 +9,7 @@ import { useToast } from '@/components/ui/toast'
 import { Agent, Person, StopCard } from '@/components/studio/chat-parts'
 import { STUDIO_WORDS as W, refusedWords } from '@/domains/studio/words'
 import { noticeOf, versionTag } from '@/domains/studio/screen'
+import { cn } from '@/lib/utils'
 import type { Chat, ChatCard, ChatLine, StudioCredits } from '@/lib/queries/studio'
 import { RefusalAction } from './refusal'
 import { PREVIEW_AGAIN } from '@/domains/studio/words'
@@ -131,7 +132,7 @@ export function StudioApp({ site: firstSite, store, storeId, chat: first, credit
   const keepFocus = (id: string) => requestAnimationFrame(() => document.getElementById(`card-${id}-frame`)?.focus())
   /** Ask the agent to fix (owner call 7): fills the box with the check, never sends; the person sends it. */
   const askFix = (api: ScreenApi) => (name: string, line: string) => {
-    setText(`Fix the ${name} check. ${line}.`); setRefused(null); setWhy(null); api.toChat()
+    setText(`Fix the ${name} check. ${line.replace(/\.$/, '')}.`); setRefused(null); setWhy(null); api.toChat()
     requestAnimationFrame(() => box.current?.focus())
   }
 
@@ -152,7 +153,8 @@ export function StudioApp({ site: firstSite, store, storeId, chat: first, credit
   const last = chat.lines.at(-1)
   const feed = () => (
     <div className="flex min-h-0 flex-col gap-3 overflow-auto p-4 outline-none focus-visible:ring-3 focus-visible:ring-halo" aria-live="polite" aria-relevant="additions" tabIndex={0} aria-label="Chat messages">
-      {chat.lines.length === 0 && !working ? <p className="my-auto py-10 text-center text-muted-foreground">{W.empty}</p> : <span aria-hidden="true" className="flex-1" />}
+      <span aria-hidden="true" className="flex-1" />
+      {chat.lines.length === 0 && !working ? <p className="py-10 text-center text-muted-foreground">{W.empty}</p> : null}
       {chat.lines.map((l) => {
         if (l.kind === 'person') return <Person key={l.id}>{l.text}</Person>
         if (l.kind === 'agent') return <Agent key={l.id} writing={working && l === last}>{l.text}</Agent>
@@ -174,20 +176,23 @@ export function StudioApp({ site: firstSite, store, storeId, chat: first, credit
     </div>
   )
 
-  const submit = () => { if (!working && !pending && text.trim()) send(text) }
-  const round = 'grid size-10 shrink-0 place-items-center rounded-full md:size-8'
+  // A build can't be stopped from Studio (phases 0–1): while one runs, Send stays, off (Deviations), never a Stop that stops nothing.
+  const off = building || !text.trim()
+  const submit = () => { if (!working && !pending && !off) send(text) }
+  const round = 'grid size-11 shrink-0 place-items-center rounded-full md:size-8'
   const composer = () => (
     <form className="grid gap-2 border-t border-line-soft px-3 pt-2.5 pb-3" onSubmit={(e) => { e.preventDefault(); submit() }}>
       <div className="flex items-end gap-1.5 rounded-lg border border-input bg-card py-1.5 pr-1.5 pl-3 focus-within:border-ring focus-within:ring-3 focus-within:ring-halo">
         <textarea ref={box} name="ask" rows={1} aria-label="Ask for a change" value={text} maxLength={2000} placeholder="Ask for a change"
           onChange={(e) => { setText(e.target.value); if (refused) { setRefused(null); setWhy(null) } }}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit() } }}
-          {...fieldProps('ask', refused)} className="max-h-30 min-h-9 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-sm outline-none [field-sizing:content] placeholder:text-text-3" />
+          {...fieldProps('ask', refused)} className="max-h-30 min-h-9 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-sm outline-none [field-sizing:content] placeholder:text-text-3 md:min-h-8" />
         {working
-          ? <button type="button" aria-label="Stop" aria-disabled={pending || undefined} onClick={() => { if (!pending) stop() }} className={`${round} bg-line-soft text-foreground`}>
+          ? <button type="button" aria-label="Stop request" aria-disabled={pending || undefined} onClick={() => { if (!pending) stop() }} className={`${round} bg-line-soft text-foreground`}>
               {pending ? <Spinner className="size-4" /> : <Glyph d={STUDIO_ICONS.stop} />}
             </button>
-          : <button type="submit" aria-label="Send" aria-disabled={pending || undefined} className={`${round} bg-primary text-primary-foreground hover:bg-primary-hover`}>
+          : <button type="submit" aria-label="Send message" aria-disabled={pending || off || undefined}
+              className={cn(round, 'bg-primary text-primary-foreground', off && !pending ? 'opacity-50' : 'hover:bg-primary-hover')}>
               {pending ? <Spinner className="size-4" /> : <Glyph d={STUDIO_ICONS.send} />}
             </button>}
       </div>

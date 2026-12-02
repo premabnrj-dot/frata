@@ -141,6 +141,12 @@ export async function until(fn, ms = 5000) {
   const end = Date.now() + ms
   for (;;) { const v = await fn(); if (v) return v; if (Date.now() > end) throw new Error('timed out waiting'); await wait(150) }
 }
+/** Studio's chat is idle: Send is back and not busy (no Stop, no spinner). Send is aria-disabled while the box is empty,
+ *  so `isEnabled()` can't say this. */
+export async function idle(chat) {
+  const send = chat.getByRole('button', { name: 'Send message' })
+  return (await send.isVisible()) && (await send.locator('.animate-spin').count()) === 0
+}
 
 /**
  * A moment `minutes` ago that is still TODAY in India (risk counts "COD orders from this phone today" by the IST

@@ -31,10 +31,10 @@ export const shouldPulse = (n: Notice | null, seen: string | null): boolean => n
 /** The tab the panel's button opens: the one that needs the person, else the last one open. */
 export const tabFor = (n: Notice | null, last: PanelTab): PanelTab => (n?.kind === 'fix' ? 'checks' : n?.kind === 'fail' ? 'versions' : last)
 
-/** The button's name, with what needs the person ("Show design, checks and versions. 1 check to fix"). */
+/** The button's name, with what needs the person ("Show Design, Checks and Versions. 1 check to fix"). */
 export function panelName(open: boolean, n: Notice | null): string {
   const said = n?.kind === 'fix' ? `. ${n.count > 0 ? `${n.count} ${n.count === 1 ? 'check' : 'checks'} to fix` : 'Checks to fix'}` : n?.kind === 'fail' ? '. Build failed' : ''
-  return `${open ? 'Hide' : 'Show'} design, checks and versions${said}`
+  return `${open ? 'Hide' : 'Show'} Design, Checks and Versions${said}`
 }
 
 // ─── The version tag: the only status in the top row ─────────────────────────────────────────────────────────────────

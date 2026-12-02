@@ -7,13 +7,13 @@ import { cn } from '@/lib/utils'
 export function Agent({ children, writing = false }: { children: React.ReactNode; writing?: boolean }) {
   return (
     <div className="max-w-[92%] whitespace-pre-wrap">
-      {children}{writing ? <span aria-hidden="true" data-caret="" className="ml-0.5 inline-block h-[15px] w-0.5 bg-info-mark align-[-2px]" /> : null}
+      {children}{writing ? <span aria-hidden="true" data-caret="" className="ml-0.5 inline-block h-3.75 w-0.5 bg-info-mark align-text-bottom" /> : null}
     </div>
   )
 }
 
 export function Person({ children }: { children: React.ReactNode }) {
-  return <p className="max-w-[85%] self-end rounded-lg bg-select px-[11px] py-[7px] whitespace-pre-wrap">{children}</p>
+  return <p className="max-w-[85%] self-end rounded-lg bg-select px-2.75 py-1.75 whitespace-pre-wrap">{children}</p>
 }
 
 /** A limit reached (warn), a request that could not finish or a build that did not (bad). */

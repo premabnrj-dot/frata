@@ -84,7 +84,8 @@ export function Screen({ store, feed, composer, tag, link, panel, notice, said: 
   const say = useCallback((words: string) => setSaid((s) => (s === words ? `${words} ` : words)), [])
   useEffect(() => { if (told) say(told) }, [told, say])
 
-  // The pulse: three times for an event this browser session has not seen; never again on a reload.
+  // The pulse: three times for an event this browser session has not seen; never again on a reload. It plays once: it
+  // ends when its third beat ends (onPulsed) or the panel opens, so a mark drawn again on a close never replays it.
   const nid = notice?.id ?? null
   useEffect(() => {
     let seen: string | null = null
@@ -95,7 +96,7 @@ export function Screen({ store, feed, composer, tag, link, panel, notice, said: 
     try { sessionStorage.setItem(SEEN, nid!) } catch { /* this visit only */ }
   }, [nid])
 
-  const showPanel = useCallback((t?: PanelTab) => { setTab((last) => t ?? tabFor(notice, last)); setOpen(true) }, [notice])
+  const showPanel = useCallback((t?: PanelTab) => { setTab((last) => t ?? tabFor(notice, last)); setOpen(true); setPulse(false) }, [notice])
   const togglePanel = () => (open ? setOpen(false) : showPanel())
   const closePanel = () => { setOpen(false); requestAnimationFrame(() => toggleRef.current?.focus()) }
   const foldChat = useCallback(() => setLayout((l) => { const n = { ...l, chat: { ...l.chat, folded: !l.chat.folded } }; say(`Chat ${n.chat.folded ? 'hidden' : 'shown'}`); return n }), [say])
@@ -159,7 +160,7 @@ export function Screen({ store, feed, composer, tag, link, panel, notice, said: 
   }
 
   const top = <Suspense><TopRow base={base} previewId={`${base}-preview`} panelId={`${base}-inspector`} phone={phone} row={row} chatHidden={chatHidden} store={store}
-    pages={pages} path={path} onGo={go} tag={tag} device={device} onDevice={setDevice} link={link} notice={notice} pulse={pulse} open={open}
+    pages={pages} path={path} onGo={go} tag={tag} device={device} onDevice={setDevice} link={link} notice={notice} pulse={pulse} onPulsed={() => setPulse(false)} open={open}
     onToggle={togglePanel} toggleRef={toggleRef} chatFolded={layout.chat.folded} previewOnly={previewOnlyOn} onFold={foldChat} onPreviewOnly={previewOnly} onKeys={() => setHelp(true)} /></Suspense>
   const pageTabs = <Suspense><PageTabs base={`${base}-page`} controls={`${base}-preview`} tabs={pages.tabs} rest={pages.rest} path={path} onGo={go} /></Suspense>
   const panelView = open
@@ -181,7 +182,7 @@ export function Screen({ store, feed, composer, tag, link, panel, notice, said: 
       {phone ? null : <Suspense><ResizeEdge label="Resize chat" controls={`${base}-chat`} {...chatEdge} onChange={(w) => setLayout((l) => resize(l, 'chat', w))} /></Suspense>}
     </aside>
   )
-  const skip = <a href={`#${base}-preview`} className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-card focus:p-2">Skip to content</a>
+  const skip = <a href={`#${base}-preview`} className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-card focus:p-2">Skip to the preview</a>
   const tail = <>
     <p role="status" aria-live="polite" className="sr-only">{said}</p>
     {help ? <Suspense><KeyList open onClose={() => setHelp(false)} enabled={keysOn} onEnabled={setKeysOn} screen /></Suspense> : null}
@@ -192,7 +193,7 @@ export function Screen({ store, feed, composer, tag, link, panel, notice, said: 
       {skip}
       {top}
       {chat}{stage}
-      <nav aria-label="Studio views" data-region tabIndex={-1} className="flex items-center border-t border-border bg-side px-3 py-2 outline-none">
+      <nav aria-label="Studio views" data-region tabIndex={-1} className="flex items-center border-t border-border bg-side px-3 py-1.5 outline-none">
         <Suspense><ViewTabs base={`${base}-view`} view={view} onView={setView} /></Suspense>
       </nav>
       {panelView}{tail}

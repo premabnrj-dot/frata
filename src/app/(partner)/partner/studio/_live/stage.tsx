@@ -27,9 +27,9 @@ export function Stage({ id, frame, onLoad, device, phone, building, label, pages
         : null}
       {pages ?? <span />}
       <div className={cn('grid min-h-0 justify-items-center overflow-auto', phone ? 'pt-2.5' : 'p-4.5')}>
-        <div data-device={device} className={cn('h-full overflow-hidden bg-card', phone ? 'w-full' : 'rounded-lg border border-border shadow-sm',
+        <div data-device={device} className={cn('h-full overflow-hidden bg-card', phone ? 'w-full' : 'rounded-lg border border-border',
           !phone && (device === 'phone' ? 'w-[375px]' : 'w-full max-w-[1040px]'))}>
-          <iframe ref={frame} title="Store preview" src={PREVIEW_BASE} sandbox="allow-same-origin" referrerPolicy="same-origin" onLoad={onLoad} className="block h-full w-full border-0 bg-card" />
+          <iframe ref={frame} title="Website preview" src={PREVIEW_BASE} sandbox="allow-same-origin" referrerPolicy="same-origin" onLoad={onLoad} className="block h-full w-full border-0 bg-card" />
         </div>
       </div>
     </main>

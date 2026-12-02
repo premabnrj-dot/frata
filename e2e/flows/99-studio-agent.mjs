@@ -154,10 +154,10 @@ export default {
     })
     const { ctx, p } = await open({ width: 1280, height: 860 })
     // The Studio screen (mockup 2026-12-02): the panel starts closed; its button opens it.
-    const chat = p.getByRole('complementary', { name: 'Chat' }), insp = p.getByRole('complementary', { name: 'Design, checks and versions' })
-    const openPanel = async () => { if (!(await insp.isVisible())) await p.getByRole('button', { name: /^Show design, checks and versions/ }).click(); await insp.waitFor() }
+    const chat = p.getByRole('complementary', { name: 'Chat' }), insp = p.getByRole('complementary', { name: 'Design, Checks and Versions' })
+    const openPanel = async () => { if (!(await insp.isVisible())) await p.getByRole('button', { name: /^Show Design, Checks and Versions/ }).click(); await insp.waitFor() }
     const ask = chat.getByRole('textbox', { name: 'Ask for a change' })
-    const say = async (words) => { await ask.fill(words); await chat.getByRole('button', { name: 'Send' }).click() }
+    const say = async (words) => { await ask.fill(words); await chat.getByRole('button', { name: 'Send message' }).click() }
     const cron = () => fetch(`${CONSOLE}/api/cron/studio`, { headers: { authorization: 'Bearer e2e-cron' } })
 
     await t.step('state 2: no request yet, one line; the store named in the top row; the panel closed', async () => {
@@ -200,15 +200,15 @@ export default {
     })
 
     await t.step('states 7 and 8: the store’s own preview, Phone first; Code hidden, Checks empty', async () => {
-      await p.locator('iframe[title="Store preview"]').waitFor()
+      await p.locator('iframe[title="Website preview"]').waitFor()
       for (const words of ['Store preview', 'Drafts included']) assert.equal(await p.getByText(words, { exact: true }).count(), 0, `"${words}" tag in the top row`)
       assert.equal(await p.getByRole('tab', { name: 'Phone' }).getAttribute('aria-selected'), 'true', 'the preview starts at Phone')
       assert.equal(await p.locator('[data-device]').getAttribute('data-device'), 'phone')
       // The store alone (owner 2026-11-23): its own bare document, sandboxed with nothing but same-origin.
-      const pane = p.locator('iframe[title="Store preview"]')
+      const pane = p.locator('iframe[title="Website preview"]')
       assert.equal(await pane.getAttribute('src'), '/console/studio-preview')
       assert.equal(await pane.getAttribute('sandbox'), 'allow-same-origin')
-      const frame = p.frameLocator('iframe[title="Store preview"]')
+      const frame = p.frameLocator('iframe[title="Website preview"]')
       await frame.getByText('Kesar test').first().waitFor()
       // No console in the frame: no console or Admin link, no Building-for bar, no Hand over, no Back to products.
       const out = await frame.locator('a[href]').evaluateAll((as) => as.map((a) => a.getAttribute('href')).filter((h) => /^\/(console|admin|partner)(\/|$)/.test(h) && !/^\/console\/studio-preview(\/|$)/.test(h)))
@@ -235,7 +235,7 @@ export default {
       assert.equal(asked.status(), 200)
       assert.ok((await asked.text()).includes('Kesar test'), 'a URL parameter chose another store')
       await other.close()
-      await p.goto(URL); await p.locator('iframe[title="Store preview"]').waitFor()
+      await p.goto(URL); await p.locator('iframe[title="Website preview"]').waitFor()
       assert.equal(await insp.count(), 0, 'the panel is closed at every visit')
       await openPanel()
       assert.deepEqual(await insp.getByRole('tab').allTextContents(), ['Design', 'Checks', 'Versions'], 'Code is hidden until a code view exists')
@@ -278,7 +278,7 @@ export default {
     await t.step('state 5: a request that failed on Frrata’s side; Try again', async () => {
       await failNext('POST /v1/sessions/sesn_*/events')
       await ask.fill('Tighten spacing')
-      await chat.getByRole('button', { name: 'Send' }).click()
+      await chat.getByRole('button', { name: 'Send message' }).click()
       await chat.getByText('We couldn’t finish this request').waitFor()
       await chat.getByText('Nothing was changed.').first().waitFor()
       await chat.getByRole('button', { name: 'Try again' }).waitFor()
@@ -366,13 +366,13 @@ export default {
                (${S}, ${pm.p}, ${s3.id}, ${t3.id}, 'sevt_e2e_b', 'tokens_propose', '{}', now() - interval '1 second', null, null, null, null)`
       await p.reload()
       // As drawn (mockup 2026-12-02): five steps on one row, the running one named; the arrow is a square Stop.
-      await chat.getByRole('status', { name: 'Thinking' }).waitFor()
+      await chat.locator('[role=status][data-steps="Thinking"]').waitFor()
       assert.deepEqual(await chat.locator('[data-steps] > span[aria-hidden] ').allInnerTexts().then((x) => x.filter(Boolean)), ['Thinking', 'Writing', 'Building', 'Checking', 'Ready'])
-      assert.equal(await chat.getByRole('button', { name: 'Send' }).count(), 0, 'Send beside Stop')
-      await chat.getByRole('button', { name: 'Stop' }).waitFor()
+      assert.equal(await chat.getByRole('button', { name: 'Send message' }).count(), 0, 'Send beside Stop')
+      await chat.getByRole('button', { name: 'Stop request' }).waitFor()
       await p.screenshot({ path: 'e2e/.out/99-studio-agent-3-working.png' })
-      await chat.getByRole('button', { name: 'Stop' }).click()
-      await chat.getByRole('button', { name: 'Send' }).waitFor()
+      await chat.getByRole('button', { name: 'Stop request' }).click()
+      await chat.getByRole('button', { name: 'Send message' }).waitFor()
       assert.equal((await db`select end_reason from studio_sessions where id = ${s3.id}`)[0].end_reason, 'stopped')
     })
     await ctx.close()
@@ -425,7 +425,7 @@ export default {
         await q.goto(PARTNERS)
         const bchat = q.getByRole('complementary', { name: 'Chat' })
         await bchat.getByRole('textbox', { name: 'Ask for a change' }).fill('Make the accent warmer')
-        await bchat.getByRole('button', { name: 'Send' }).click()
+        await bchat.getByRole('button', { name: 'Send message' }).click()
         await bchat.getByText('Make the accent warmer').waitFor()
         const card = bchat.getByRole('region', { name: 'Colours for Brand' })
         const cronP = () => fetch(`http://localhost:${PORTS.appPartners}/api/cron/studio`, { headers: { authorization: 'Bearer e2e-cron' } })

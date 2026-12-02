@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 
 const CELL: Record<Progress['cells'][number]['state'], { word: string; dot: string }> = {
   done: { word: 'text-muted-foreground', dot: 'border-neutral-mark bg-neutral-mark' },
-  now: { word: 'font-medium text-info-text', dot: 'border-info-mark bg-info shadow-[0_0_0_4px_var(--info)]' },
+  now: { word: 'font-medium text-info-text', dot: 'border-info-mark bg-info ring-4 ring-info' },
   next: { word: 'text-muted-foreground', dot: 'border-edge bg-card' },
   ok: { word: 'font-medium text-ok-text', dot: 'border-ok-mark bg-ok-mark' },
   fix: { word: 'font-medium text-warn-text', dot: 'border-warn-mark bg-warn-mark' },
@@ -15,7 +15,7 @@ const CELL: Record<Progress['cells'][number]['state'], { word: string; dot: stri
 }
 
 /** The request's progress (mockup `.steps`): Thinking, Writing, Building, Checking, Ready on one row; the track, the
- *  part done, and a band moving along the step running. Said once as a status (its label), never step by step. */
+ *  part done, and a band moving along the step running. Said as a status (its label, in words a screen reader hears when it changes), never step by step. */
 export function Steps({ turn, lines, work, card }: Pick<ProgressInput, 'turn' | 'card'> & {
   lines: readonly { kind: string; seq: number }[]; work: readonly { words: string }[]
 }) {
@@ -23,7 +23,8 @@ export function Steps({ turn, lines, work, card }: Pick<ProgressInput, 'turn' | 
   if (!p) return null
   const done = p.end && p.end !== 'bad' ? 80 : p.at * 20
   return (
-    <div role="status" aria-label={p.label} data-steps={p.end ?? p.cells[p.at]!.words} className="relative grid grid-cols-5 pt-0.5">
+    <div role="status" data-steps={p.end ?? p.cells[p.at]!.words} className="relative grid grid-cols-5 pt-0.5 tabular-nums">
+      <span className="sr-only">{p.label}</span>
       <span aria-hidden="true" className="absolute top-1.5 right-[10%] left-[10%] h-0.5 rounded-xs bg-line-soft" />
       <span aria-hidden="true" style={{ width: `${done}%` }} className="absolute top-1.5 left-[10%] h-0.5 rounded-xs bg-neutral-mark" />
       {p.end ? null : <span aria-hidden="true" style={{ left: `${10 + p.at * 20}%` }} className="absolute top-1.5 h-0.5 w-[20%] overflow-hidden rounded-xs"><span data-run="" className="absolute inset-0" /></span>}

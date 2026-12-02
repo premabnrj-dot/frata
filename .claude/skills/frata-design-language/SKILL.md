@@ -2,7 +2,7 @@
 name: frata-design-language
 description: Use when building or changing any Frata UI - a console page, table, filter, form, dialog, badge, empty or error state, the storefront, a theme - or when choosing a colour, font, spacing or motion, or how to show money, an order number, a date, a status or COD risk.
 metadata:
-  version: 10.11.0
+  version: 10.11.1
   owner: owner
   verified: 2026-11-23
   covers: ["src/app/base.css", "src/app/globals.css", "src/app/shop.css", "src/app/site.css", "src/components/brand/site-home.tsx"]
@@ -294,7 +294,7 @@ values, keyboard and axe at phone and desktop. A new primitive or state joins th
   panel's inner edge: its value the width, ← → 16 px (Shift 64), Home and End its limits, a drag; a 2 px neel line on
   hover and focus. `ICON_BUTTON`: 32 px from 768, 44 on a phone. `Tabs variant="line"`: underline tabs over a panel.
 - **One switch a screen** (Studio screen, owner 2026-12-02): `Tabs variant="switch"` (grey track, the chosen one white
-  with e1; `size="lg"` fills a phone's foot; `controls` names the area it moves) for every set of tabs on one screen.
+  with a hairline edge, no shadow; 44 px tabs on a phone; `size="lg"` fills a phone's foot; `controls` names the area it moves) for every set of tabs on one screen.
   A closed panel's button carries what needs the person (a count, or a dot for a failure, words in its name), pulses
   three times once an event (never on a reload), and opens on the tab that needs them. Working is the info blue.
 - **Dialog**: 16 px, e3, its body `[data-dialog-body]` 18 in; a sheet on a phone. **Menu**: 12 px, e2, 220 wide.

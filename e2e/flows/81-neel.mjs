@@ -141,7 +141,7 @@ export default {
         const ib = await p.getByRole('button', { name: 'Icon copy' }).evaluate((b) => Math.round(b.getBoundingClientRect().width))
         assert.equal(ib, size === 'phone' ? 44 : 32)
         assert.equal(await p.getByRole('button', { name: 'Preview only' }).evaluate((b) => getComputedStyle(b).backgroundColor), 'rgb(246, 245, 243)')
-        // The Studio screen's switch (2026-12-02): the chosen one white with e1 on the grey track; arrows move and choose.
+        // The Studio screen's switch (2026-12-02): the chosen one white with a hairline edge on the grey track; arrows move and choose.
         const sw = p.getByRole('tablist', { name: 'Device' })
         const ph = sw.getByRole('tab', { name: 'Phone' })
         assert.equal(await ph.evaluate((b) => getComputedStyle(b).backgroundColor), 'rgb(255, 255, 255)')

@@ -82,7 +82,7 @@ function lineOf(group: (typeof GROUPS)[number][0], items: Item[], ok: boolean): 
     const unread = items.find((i) => i.count)?.count
     if (!ok && unread) return `${unread} ${C.unread}`
     if (kb === undefined) return ok ? C.passes : C.noAnswer
-    return `${kb} ${C.firstLoad} · ${ok ? C.passes : `${C.over} 120 kB`}`
+    return ok ? `${kb} ${C.firstLoad} · ${C.passes}` : `${kb} ${C.firstLoad}. ${C.limit} 120 kB.` // 120: GATE_LIMITS.firstLoadKb (gate.ts stays out of client chunks)
   }
   if (ok) return C.passes
   const bad = items.filter((i) => !i.ok)
