@@ -127,6 +127,30 @@ Spec: `docs/specs/2026-12-02-partner-and-brand-emails.md` § D·1 (revised). Fin
 | P4 | speed | "Draft ready" could fire 600 times from one bulk import | Deferred; `assigned`'s no-op suppressed similarly |
 | P5 | speed | Drawer must not re-fetch | Reuses the 50 rows the page already loaded |
 
+## As built (2026-12-02)
+Tasks 1–7 built and verified; task 8 (skills) follows in the same commit series.
+- **Tasks 1–5** (migration, writers, domain words, queries, sender): as planned, plus the dedupe-forever fix
+  (impact review) and the file move to `src/lib/db/` (`check:tenant`'s platform-scope rule).
+- **Task 6 (UI)**: the drawer is `Dialog`'s own `variant="drawer"` (a CSS-only addition to the existing primitive,
+  not a new one) — right-anchored on a wide screen, the existing phone sheet below 768px. The needs-you popup is
+  the existing `Dialog` too, just opened by application logic instead of a click; **no new popup kind was added to
+  the design language** (the plan's first pass over-stated this — Dialog already covers the shape). **Found while
+  building:** `next/dynamic` (as the speed review's fix suggested) still cost ~1 kB on the shared console layout —
+  enough to put Orders over its 148.5 kB pin — measured with and without it on a real build; a plain dynamic
+  `import()` in a `useEffect` (no `next/dynamic` wrapper) gave the same lazy-load with Orders back at 147.8 kB.
+  Recorded in frata-architecture § Speed (task 8) so the next lazy-loaded layout-level component starts there.
+- **Task 7 (e2e)**: `71-email.mjs` updated for mark-on-drawer-open (was mark-on-render); new
+  `100-partner-notices.mjs` (isolation between a Lead and the owner, the bell, the drawer, mark-read). Both run
+  green in a real browser. The partner-side UI for actually assigning a person has no page yet (`app_partner_assign`
+  has no caller outside `src/lib/db/partners.ts` today) — out of scope here; this flow seeds the notice directly,
+  the same way the backend proof does, and checks only what D·1 owns: reading and marking it.
+
+## Deviations (BUILT AS DRAWN, CLAUDE.md)
+| Mockup element | What was built | Reason | Owner seen |
+|---|---|---|---|
+| `needs_you`'s badge and dot in a sixth, invented "action colour" (not `ok`/`warn`/`danger`/`info`/`neutral`) | `tone="warn"`, the existing five tones only | `console/brand/_components/review-card.tsx` already colours the same "Needs you" label `tone="warn"`; a second, mockup-only colour for the identical label would fork the design system for no reason not found until the existing component was read during build, not before | no |
+| "A new, third popup kind beside Dialog's confirm and setup popups" | The existing `Dialog`, a `variant="drawer"` CSS addition for the drawer only; the needs-you popup is the same `Dialog` opened by application logic, nothing new in the design language | `Dialog` already takes a title, description, actions and an error slot — exactly the needs-you popup's shape; the "new kind" was the trigger (on load, not a click), not the component | no |
+
 ## Repetitive work → agents and scripts
 | Chore | Becomes |
 |---|---|

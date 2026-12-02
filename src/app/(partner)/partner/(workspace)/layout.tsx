@@ -2,9 +2,11 @@ import { railFrom } from '@/components/shell/rail'
 import type { Build } from '@/lib/db/platform'
 import { cookies, headers } from 'next/headers'
 import Link from 'next/link'
+import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { AppShell, type Place } from '@/components/shell/app-shell'
-import type { NavItem } from '@/components/shell/nav'
+import { NavPill, type NavItem } from '@/components/shell/nav'
+import { unreadPartnerNotices } from '@/lib/db/partner-notices'
 import { button } from '@/components/ui/button'
 import { Panel } from '@/components/ui/panel'
 import { partnerCan } from '@/domains/partners/team'
@@ -26,6 +28,12 @@ import { signOutAction } from '@/app/(admin)/admin/sign-out/actions'
 
 export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { title: { template: '%s · Frrata Partners', default: 'Frrata Partners' } }
+
+/** D·1 (docs/plans/2026-12-02-partner-notices.md): the bell's unread count, streamed so the shell never waits. */
+async function PartnerBell({ userId }: { userId: string }) {
+  const n = await unreadPartnerNotices(userId).catch(() => 0)
+  return <NavPill n={n} label="unread notices" max={9} />
+}
 
 /**
  * The partner workspace: the console's shell with a PARTNER tag (frata-design-language § Partner workspace).
@@ -86,7 +94,9 @@ export default async function PartnerLayout({ children }: { children: React.Reac
   // Everyone's own computers (G·3; four screens § 2): a Builder's page says who may sign one in. The phone bar is four
   // cells (nav.tsx): three places and More; Developer and anything past three sit in More.
   const developer: NavItem = { href: '/partner/developer', label: 'Developer', icon: 'code' }
-  const items = [clients, ...(can('budgets') ? [credits] : []), ...(can('manageTeam') ? [team] : []), passkeys, developer, ...(can('seeDetails') ? [details] : [])]
+  // D·1: a person's own notices (client approved/declined a change, ended the engagement, assigned, budget raised).
+  const notices: NavItem = { href: '/partner/notices', label: 'Notices', icon: 'bell', badge: <Suspense fallback={null}><PartnerBell userId={auth.userId} /></Suspense> }
+  const items = [clients, notices, ...(can('budgets') ? [credits] : []), ...(can('manageTeam') ? [team] : []), passkeys, developer, ...(can('seeDetails') ? [details] : [])]
   const bar = items.filter((i) => i !== developer)
   const name = auth.partner.businessName || auth.partner.name
   return (

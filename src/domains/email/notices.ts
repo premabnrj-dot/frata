@@ -20,6 +20,20 @@ export const TYPE_LABEL: Record<NoticeType, string> = {
   billing: 'Billing', security: 'Security', frrata_action: 'Frrata acted on your store', needs_you: 'Needs you', product_update: 'Frrata update',
 }
 
+/** Colour by kind (D·1, docs/plans/2026-12-02-partner-notices.md), one source read by the badge and the unread dot.
+ *  `needs_you` reads warn, not an invented sixth tone — `console/brand/_components/review-card.tsx` already colours
+ *  the same label that way; built as drawn would have forked the design system for no reason (a deviation from the
+ *  mockup's own invented "action colour", caught only once the existing component was read, not before). */
+export function noticeTone(type: NoticeType): 'ok' | 'warn' | 'danger' | 'info' | 'neutral' {
+  switch (type) {
+    case 'billing': return 'warn'
+    case 'security': return 'danger'
+    case 'frrata_action': return 'info'
+    case 'needs_you': return 'warn'
+    case 'product_update': return 'neutral'
+  }
+}
+
 export type NoticeSource =
   | { kind: 'billing_notice'; billingKind: string; amount: string; debitAt: string | null; invoiceNumber: string | null }
   | { kind: 'support_session'; reason: string; minutes: number | null }

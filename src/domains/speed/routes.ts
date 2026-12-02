@@ -26,7 +26,7 @@ export const APP_ROUTES = [
   '/console/settings/shipping-costs', '/console/settings/web-address', '/console/settings/website', '/console/setup',
   '/console/studio-preview/[[...path]]', '/console/theme-preview/[revision]/[[...path]]',
   '/partner', '/partner/clients/[link]', '/partner/credits', '/partner/details', '/partner/developer', '/partner/fixtures/studio',
-  '/partner/new', '/partner/passkeys', '/partner/sign-in', '/partner/studio', '/partner/team',
+  '/partner/new', '/partner/notices', '/partner/passkeys', '/partner/sign-in', '/partner/studio', '/partner/team',
 ] as const
 
 /** A shop page's template, from the visit beacon's own path shape (src/domains/analytics/event.ts pathShape). */

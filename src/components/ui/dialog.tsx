@@ -21,10 +21,14 @@ import { cn } from '@/lib/utils'
 // activation since the last one) still reaches onClose through `close`.
 // =============================================================================
 
-export function Dialog({ open, onClose, onDismiss, picto, title, titleAfter, description, children, actions, error, className }: {
+export function Dialog({ open, onClose, onDismiss, picto, title, titleAfter, description, children, actions, error, className, variant }: {
   open: boolean
   /** Esc, Android's Back, the backdrop and the safe button all call this. It must set `open` to false: the browser may already have closed the dialog. */
   onClose: () => void
+  /** `"drawer"` (D·1, docs/plans/2026-12-02-partner-notices.md): anchored to the right on a wide screen (neel.css),
+   *  the same phone sheet as every other dialog below 768px — not a new primitive, the bag's own `data-store-drawer`
+   *  pattern brought to Neel. Omit for the usual centred dialog. */
+  variant?: 'drawer'
   /**
    * Draws the close mark (`data-dialog-x`, a mask in base.css; `aria-label="Close"`) at the header's end, which calls this (O1·8; a setup popup or a choice, never a
    * confirm of what loses something). It must set `open` to false, as onClose; it may be the same function.
@@ -61,7 +65,7 @@ export function Dialog({ open, onClose, onDismiss, picto, title, titleAfter, des
     if (!open && d.open) d.close()
   }, [open])
   return (
-    <dialog ref={ref} data-dialog aria-labelledby={titleId} aria-describedby={description ? descId : undefined}
+    <dialog ref={ref} data-dialog={variant ?? ''} aria-labelledby={titleId} aria-describedby={description ? descId : undefined}
       onCancel={(e) => { e.preventDefault(); onClose() }}
       onClose={() => { if (wanted.current) onClose() }}
       onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
