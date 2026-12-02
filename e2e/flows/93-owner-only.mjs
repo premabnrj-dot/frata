@@ -119,8 +119,13 @@ export default {
         const row = owner.p.locator('li').filter({ hasText: 'Your partner asks you to update the grievance officer' })
         await row.waitFor()
         await row.getByText('See it in Settings.').waitFor()
-        assert.match(await row.getByRole('link', { name: 'Open' }).getAttribute('href') ?? '', /\/console\/settings\/contact$/)
+        await row.getByRole('button').click() // opens the detail drawer (D·1); the row itself carries no link
+        const drawer = owner.p.getByRole('dialog')
+        await drawer.waitFor()
+        const link = drawer.getByRole('link', { name: 'See settings' }) // noticeLinkLabel: a /console/settings/* href, not /console/settings/billing or /people
+        assert.match(await link.getAttribute('href') ?? '', /\/console\/settings\/contact$/)
         await owner.p.screenshot({ path: t.out('owner-only-notices') })
+        await owner.p.keyboard.press('Escape')
         await db`insert into members (tenant_id, user_id, role) values (${KESAR}, ${USERS.staff.id}, 'staff') on conflict do nothing`
         const staff = await open('staff')
         try {
