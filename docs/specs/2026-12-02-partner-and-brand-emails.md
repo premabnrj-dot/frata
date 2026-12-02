@@ -240,6 +240,35 @@ for the two application-decision mails, one write apiece inside `app_partner_inv
 and one new `partner_notices` kind (a name distinct from the table's existing `approved`/`declined` — e.g.
 `member_joined`) for the one in-app case.
 
+**Security review (2026-12-02, FIX BEFORE MERGE, folded in):**
+- **The decision and its mail are one definer, not two steps** — `admin_decide_partner(p_staff, p_partner, p_approve,
+  p_reason)`, shaped like `admin_end_partner` (`drizzle/0124`): checks `platform_staff.role = 'admin'` itself, runs
+  `update partners ... where id = p_partner and approved_at is null and declined_at is null returning ...`, and
+  writes the mail row **only when that update returned a row**. `decidePartner()` calls this instead of a raw
+  update. Without this, the mail could be replayed indefinitely (nothing dedupes `staff_notices`, and the "is it
+  decided" check reads columns `frata_admin` can write itself through its own grant — proving nothing). Revoke
+  `frata_admin`'s column `UPDATE` on `approved_at`/`approved_by`/`declined_at`/`declined_by`/`decline_reason` once
+  this definer exists.
+- **`staff_notices`' button/footer can't be inferred from a kind-name prefix** — it needs each new kind's button
+  (`null` for declined and removed, a static `/partner` for approved and invited) and footer text named explicitly,
+  with a migration widening `staff_notices_kind`'s constraint. The sender's existing kind-prefix guess would
+  otherwise show an applicant an "Open Frrata Admin" button.
+- **The invite mail**: `businessName` is partner-written, capped at 80 — snapshot it as
+  `left(coalesce(nullif(business_name,''), name), 60)`, plain text, control characters stripped, never in an href.
+  Insert the row to the invitee only (not through `app_partner_notify`, which also mails the owner).
+- **The removal mail**: the "only if accepted" guard reads `accepted_at` from the definer's own locked row, never
+  a parameter. The recipient's address comes from `auth.users` via the row's `user_id`, not the invite-time
+  `partner_members.email` (which can go stale) — direct insert, not `app_partner_notify`.
+- **`member_joined`'s shape**: `client` (not null, 1–80 chars) and `detail` need a defined value — this event has
+  no client; the invited person has no name column, only an email. Dedupe key `'member_joined:' || <invite row id>`.
+  Resolve the recipient (the owner) from the locked invite row's `partner_id`, which already requires the caller's
+  confirmed email to match — no IDOR risk. Widen `PARTNER_NOTICE_KINDS`; write through an internal definer with no
+  grant, like `_from_removal`/`_assign`/`_budget`.
+- **Carry-over confirmed still open**: `partner_notices_claim` only checks `removed_at`/`accepted_at`, not
+  `partners.suspended_at`, despite the spec earlier claiming this was folded in. Add the join in D·2's migration.
+- **Passkey request (dropped from D·2)**: confirmed sound as it stands — `app_partner_notify` has no grant, takes
+  no address argument, and its `device`/`city` stay request-scoped and capped. Nothing here reopens it.
+
 ---
 
 ### Original draft (2026-12-02, superseded above — kept as the record of what review caught)
