@@ -174,10 +174,70 @@ folding every finding. Full reports kept in the plan's Findings map.)
   one off.
 
 ## Phases (mockup before code, per Rule 1)
-1. **D·1 Partner notices** — events, definer, workspace bell/page, 4–6 notice kinds.
+1. **D·1 Partner notices** — events, definer, workspace bell/page, 4–6 notice kinds. **Built, 2026-12-02.**
 2. **D·2 Frrata → partner lifecycle mail** — application, membership, passkey-request kinds on the existing layout.
-3. **D·3 Own domain (E·3)** — SES identity + DNS per shop, cutover of existing order mail; unblocks marketing later
-   if the owner reopens it.
+3. **D·3 Own domain (E·3)** — **parked by the owner, 2026-12-02**, alongside shopper marketing (§ Out of scope).
+   SES identity + DNS per shop, cutover of existing order mail; unblocks marketing later if the owner reopens it.
+
+## D·2 design — Frrata → partner, the rest of the lifecycle (draft, 2026-12-02)
+
+**Code map** (§ Step 2): six moments on the partner's own lifecycle have no purpose-built mail today.
+
+| # | Event | Trigger (file) | Today | Recipient |
+|---|---|---|---|---|
+| 1 | Application approved | `decidePartner()` approve path, `src/lib/admin/partners.ts` | Reuses the generic sign-in-link mail; no partner-specific wording | The applicant (`partners.email`) |
+| 2 | Application declined | `decidePartner()` decline path | Nothing — no mail, no record the applicant can see | The applicant |
+| 3 | Member invited | `invitePartnerPerson()`, `src/app/(partner)/partner/(workspace)/team/actions.ts` | The generic Supabase sign-in-link mail, no "invited to X" framing | The invitee |
+| 4 | Member accepted | `acceptPartnerInvite()` → `app_partner_accept` | Nothing — the owner has no signal someone joined without opening Team | The owner and whoever invited them |
+| 5 | Member removed | `removePartnerPerson()` → `app_partner_remove_member` | Nothing — the removed person isn't told why their session stopped working | The removed person |
+| 6 | Passkey request | `partner_passkey_requests` row created (Lead/Builder "Let me add a passkey"; the owner's own request goes to a master admin) | In-app only — `RequestCard` inside `/partner/team` (or Admin › Partners for the owner's own), read fresh each page load, no push | The owner (or a master admin for the owner's own request) |
+
+**Facts used, not guessed:** `partners.businessName` (the applicant's/partner's name on every mail below — never "your account"), `partnerMembers.role` through `PARTNER_ROLE_LABEL` (`Owner`/`Lead`/`Builder`, never the raw `lead`/`builder` string on screen), `partnerPasskeyRequests.device`/`.city` (already captured, ≤ 60 characters each, § schema comment "context for the approver only").
+
+**Mail** — same `frrataEmail` layout, same `partner-credits.ts` shape (`{ subject, body, button }`, pure function, figures formatted in):
+
+```ts
+export type LifecycleMail = { subject: string; body: string; button: { label: string; href: string } | null }
+
+export type LifecycleFacts =
+  | { kind: 'application_approved'; signInHref: string }
+  | { kind: 'application_declined'; reason: string | null }
+  | { kind: 'member_invited'; partnerName: string; role: string; signInHref: string }
+  | { kind: 'member_accepted'; partnerName: string; memberName: string; role: string }
+  | { kind: 'member_removed'; partnerName: string }
+  | { kind: 'passkey_request'; requesterName: string; device: string | null; city: string | null; forAdmin: boolean }
+
+export function lifecycleMail(f: LifecycleFacts): LifecycleMail {
+  switch (f.kind) {
+    case 'application_approved':
+      return { subject: 'Frrata approved your partner application', body: 'Sign in to set up your Studio.', button: { label: 'Sign in', href: f.signInHref } }
+    case 'application_declined':
+      return { subject: 'Frrata didn’t approve your partner application', body: f.reason ?? 'You can apply again.', button: null }
+    case 'member_invited':
+      return { subject: `${f.partnerName} invited you to join as ${f.role}`, body: `Sign in to join ${f.partnerName}’s team.`, button: { label: 'Sign in', href: f.signInHref } }
+    case 'member_accepted':
+      return { subject: `${f.memberName} joined ${f.partnerName}`, body: `They’re now a ${f.role} on your team.`, button: { label: 'Open team', href: '/partner/team' } }
+    case 'member_removed':
+      return { subject: `Your access to ${f.partnerName} ended`, body: 'You can no longer sign in to its workspace.', button: null }
+    case 'passkey_request':
+      return {
+        subject: `${f.requesterName} asks to add a passkey`,
+        body: f.device && f.city ? `From ${f.device} in ${f.city}.` : 'Review it to allow or decline.',
+        button: { label: 'Review request', href: f.forAdmin ? '/admin/partners' : '/partner/team' },
+      }
+  }
+}
+```
+
+**Two items unlike `partner-credits.ts`:** (a) `application_approved` and `member_invited`'s button `href` is the live magic sign-in link itself (one-time, short-lived), not a static app path like every other button in this file and in `partner-credits.ts` — the sender must pass it through unchanged, never re-derive or cache it. (b) `application_declined` and `member_removed` carry no button at all: both tell someone a door closed, and Research's "state what happened, not what to do next" (words rule 4) holds — there is nothing to do.
+
+**In-app — an owner call, not yet decided.** D·1 built `partner_notices` as a platform-scope table keyed to a *live* partner membership. Two of these six events have one at the moment they fire:
+- **Member accepted** — the owner is already live; this fits `partner_notices` exactly as an FYI kind (`member_accepted`, tone `neutral`), same shape as D·1's five.
+- **Passkey request** — the owner (or the requester, who is also live) is reading a decision that's still open; this is `needs_you`-shaped, not FYI, so it would need its own popup-or-drawer treatment, not a sixth email-only kind sitting outside everything D·1 just built.
+
+The other four do **not** fit `partner_notices`: an applicant has no partner row yet (approve/decline), an invitee has no membership row yet (invited), and a removed person's membership is no longer live the moment the event fires (removed) — `partner_notices`' own access rule ("resolves the caller's own **live** partner membership") would make the row unreadable by the one person it's for. Those three stay email-only, like the magic-link mail they replace today.
+
+**Recommendation:** ship all six as email (this is D·2's whole job — the lifecycle gap); also raise an in-app `partner_notices` row for *member_accepted* (FYI, cheap, consistent) and *passkey_request* (reuses D·1's `needs_you` popup pattern, since it already blocks a decision the exact same way a brand/checkout change does). Owner to confirm before the mockup is drawn for sign-off — this changes what ships in-app, not just the mail.
 
 ## Owner calls (recommendation first)
 1. **Partner mail carries no partner branding** — one sender, one trust signal, per Research. 2. **No regional
