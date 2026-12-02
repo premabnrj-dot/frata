@@ -14,9 +14,13 @@ export const PREVIEW_WORDS = {
   building: 'Building',
   notSetUp: 'Not set up yet',
   /** Versions rows for builds that did not finish (the bar draws none: the stop card says it). */
-  row: { failed: 'Build failed', stale: 'Taking too long', canceled: 'Build cancelled' },
+  row: { failed: 'Build failed', stale: 'Taking too long', canceled: 'Build cancelled', earlier: 'Earlier' },
   checksOn: 'Checks on',
   passed: 'Passed',
+  /** "4 passed": the passed checks folded into one line (Studio screen mockup 2026-12-02). */
+  passedCount: 'passed',
+  /** Fills the chat box with the check, never sends (owner call 7, 2026-12-02). */
+  askFix: 'Ask the agent to fix',
   toFix: 'to fix',
   fix: 'To fix',
   stop: {

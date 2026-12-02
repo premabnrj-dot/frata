@@ -1,41 +1,45 @@
 'use client'
 
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useRef, useState, useTransition } from 'react'
-import { Icon } from '@/components/icons/icon'
-import { Badge, Tag } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
+import { STUDIO_ICONS } from '@/components/icons/studio-icons'
+import { Button, Spinner } from '@/components/ui/button'
 import { FieldError, fieldProps } from '@/components/ui/field-error'
-import { ICON_BUTTON } from '@/components/ui/panel-rail'
 import { useToast } from '@/components/ui/toast'
-import { Agent, Person, StopCard, WorkLines } from '@/components/studio/chat-parts'
-import { WorkbenchShell } from '@/components/studio/shell'
+import { Agent, Person, StopCard } from '@/components/studio/chat-parts'
 import { STUDIO_WORDS as W, refusedWords } from '@/domains/studio/words'
+import { noticeOf, versionTag } from '@/domains/studio/screen'
 import type { Chat, ChatCard, ChatLine, StudioCredits } from '@/lib/queries/studio'
 import { RefusalAction } from './refusal'
 import { PREVIEW_AGAIN } from '@/domains/studio/words'
 import type { SiteView } from '@/lib/studio/with-studio'
 import { applyAction, dismissAction, sendAction, stopAction } from '../actions'
+import { Screen, type ScreenApi } from './screen'
 import dynamic from 'next/dynamic'
 // A card loads when the chat first shows one (the page's script pin).
+const Steps = dynamic(() => import('@/components/studio/steps').then((m) => m.Steps))
 const SitePart = dynamic(() => import('./site-more').then((m) => m.SitePart))
 const ProposalCard = dynamic(() => import('./card').then((m) => m.ProposalCard), { loading: () => <span className="block h-24 rounded-lg border border-border bg-card" aria-hidden="true" /> })
 
 // =============================================================================
-// STUDIO, LIVE (plan docs/plans/2026-11-22-v3a-runtime.md R7; workbench mockup 2026-11-22 screen 1; states mockup
-// 2026-11-22, approved 2026-11-23): the shared shell with the person's own chat, the store's preview (state 7), the
-// brand record in Design, and Code, Checks and Versions empty (state 8). The chat polls its rows route while a turn
-// runs (3, 5, 10, 20 s), a keyset with each line once by id. Send, Stop, Apply and Not this are the page's actions;
-// nothing here names a store, a session or a turn.
+// STUDIO, LIVE (plan docs/plans/2026-11-22-v3a-runtime.md R7; the screen as revised, docs/plans/2026-12-02-studio-screen.md,
+// mockup 2026-12-02, owner-approved): the person's own chat on the Studio screen (./screen.tsx), the store's preview,
+// the brand record in Design, the preview's checks and versions in the panel. The chat polls its rows route while a
+// turn runs or a build is asked for or runs (3, 5, 10, 20 s), a keyset with each line once by id. Send, Stop, Apply and
+// Not this are the page's actions; nothing here names a store, a session or a turn.
 // =============================================================================
 
 /** Drawn on the server and handed in as nodes (the page's script pin): `design`, the brand record as it is now
- *  (./brand-read.tsx); `empty`, the feed's, Code's, Checks' and Versions' empty states (states 2 and 8). */
-export type Empties = { feed: React.ReactNode; code: React.ReactNode; checks: React.ReactNode; versions: React.ReactNode }
+ *  (./brand-read.tsx); `empty`, Checks' and Versions' empty states. */
+export type Empties = { checks: React.ReactNode; versions: React.ReactNode }
 type Props = { site: SiteView; chat: Chat; credits: StudioCredits; design: React.ReactNode; empty: Empties; store: string; storeId: string; version: number | null
   /** A partner's Builder (V3b K7): cards show what the agent proposed, without Apply or Not this. */
   readOnly?: boolean }
+/** Send's arrow and Stop's square, drawn as icon.tsx draws an icon (24 grid, 1.75 stroke, round), without its shared map
+ *  of every icon (the page's script pin: the top row's icons load with the top row). */
+const Glyph = ({ d }: { d: readonly [string, string] }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4"><path d={d[0]} /><path d={d[1]} /></svg>
+)
 const BACKOFF = [3000, 3000, 5000, 5000, 10_000, 20_000]
 
 function merge(lines: ChatLine[], more: ChatLine[]): ChatLine[] {
@@ -50,7 +54,7 @@ export function StudioApp({ site: firstSite, store, storeId, chat: first, credit
   const toast = useToast()
   const [chat, setChat] = useState<Chat>(first)
   const [site, setSite] = useState<SiteView>(firstSite)
-  // What the shell says when the build moves (queued, building, ready, failed): never on the first paint.
+  // What the screen says when the build moves (queued, building, ready, failed): never on the first paint.
   const [notice, setNotice] = useState('')
   const [cards, setCards] = useState<Map<string, ChatCard>>(() => new Map(first.cards.map((c) => [c.id, c])))
   const [text, setText] = useState('')
@@ -61,7 +65,7 @@ export function StudioApp({ site: firstSite, store, storeId, chat: first, credit
   const [pending, start] = useTransition()
   const tries = useRef(0)
   const feedEnd = useRef<HTMLDivElement>(null)
-  const box = useRef<HTMLInputElement>(null)
+  const box = useRef<HTMLTextAreaElement>(null)
   const working = chat.turn?.state === 'sending' || chat.turn?.state === 'running'
 
   // The poll: after the last line, while a turn runs or a build is asked for or runs (the preview card rides the same
@@ -94,10 +98,12 @@ export function StudioApp({ site: firstSite, store, storeId, chat: first, credit
     return () => clearTimeout(t)
   }, [working, building, poll, chat])
   const card = site.card
+  const latest = site.rows[0] ?? null
+  const mark = useMemo(() => noticeOf(card, latest?.id ?? null), [card, latest?.id])
 
   // The newest line in view whenever the chat grows or the turn changes state.
   const turnState = chat.turn?.state
-  useEffect(() => { feedEnd.current?.scrollIntoView({ block: 'end' }) }, [chat.lines.length, turnState, refused])
+  useEffect(() => { feedEnd.current?.scrollIntoView({ block: 'end' }) }, [chat.lines.length, turnState, refused, card.state])
 
   const send = (words: string) => start(async () => {
     setRefused(null); setWhy(null)
@@ -123,6 +129,11 @@ export function StudioApp({ site: firstSite, store, storeId, chat: first, credit
   const lastAsk = [...chat.lines].reverse().find((l) => l.kind === 'person')?.text ?? ''
   /** After Apply or Not this, its buttons leave: focus stays on the card (design-system review of R7). */
   const keepFocus = (id: string) => requestAnimationFrame(() => document.getElementById(`card-${id}-frame`)?.focus())
+  /** Ask the agent to fix (owner call 7): fills the box with the check, never sends; the person sends it. */
+  const askFix = (api: ScreenApi) => (name: string, line: string) => {
+    setText(`Fix the ${name} check. ${line}.`); setRefused(null); setWhy(null); api.toChat()
+    requestAnimationFrame(() => box.current?.focus())
+  }
 
   const apply = (c: ChatCard) => start(async () => {
     setBusyCard(c.id)
@@ -138,38 +149,47 @@ export function StudioApp({ site: firstSite, store, storeId, chat: first, credit
     if (r.ok) { setCards((m) => new Map(m).set(c.id, { ...c, state: 'dismissed' })); keepFocus(c.id) }
   })
 
+  const last = chat.lines.at(-1)
   const feed = () => (
-    <div className="grid content-start gap-3 overflow-auto p-3 outline-none focus-visible:ring-3 focus-visible:ring-halo" aria-live="polite" aria-relevant="additions" tabIndex={0} aria-label="Chat messages">
-      {chat.lines.length === 0 && !working ? empty.feed : null}
+    <div className="flex min-h-0 flex-col gap-3 overflow-auto p-4 outline-none focus-visible:ring-3 focus-visible:ring-halo" aria-live="polite" aria-relevant="additions" tabIndex={0} aria-label="Chat messages">
+      {chat.lines.length === 0 && !working ? <p className="my-auto py-10 text-center text-muted-foreground">{W.empty}</p> : <span aria-hidden="true" className="flex-1" />}
       {chat.lines.map((l) => {
         if (l.kind === 'person') return <Person key={l.id}>{l.text}</Person>
-        if (l.kind === 'agent') return <Agent key={l.id}><p className="whitespace-pre-wrap">{l.text}</p></Agent>
+        if (l.kind === 'agent') return <Agent key={l.id} writing={working && l === last}>{l.text}</Agent>
         const card = l.proposalId ? cards.get(l.proposalId) : undefined
-        return card ? <Agent key={l.id}><ProposalCard card={card} readOnly={readOnly} busy={busyCard === card.id && pending} onApply={() => apply(card)} onDismiss={() => dismiss(card)} onReload={() => router.refresh()} /></Agent> : null
+        return card ? <div key={l.id} className="max-w-[92%]"><ProposalCard card={card} readOnly={readOnly} busy={busyCard === card.id && pending} onApply={() => apply(card)} onDismiss={() => dismiss(card)} onReload={() => router.refresh()} /></div> : null
       })}
-      {chat.turn && working
-        ? <Agent><WorkLines lines={chat.turn.work.some((w) => !w.done) ? chat.turn.work : [...chat.turn.work, { words: 'Working', done: false }]} /></Agent>
-        : null}
+      {/* The request's five steps; the build ask is read from the turn's own work lines (src/domains/studio/steps.ts). */}
+      <Suspense><Steps turn={chat.turn?.state ?? null} lines={chat.lines} work={chat.turn?.work ?? []} card={card} /></Suspense>
       {chat.turn?.state === 'paused'
-        ? <Agent><StopCard tone="warn" title={W.paused.title} line={W.paused.line} action={<Button size="sm" variant="secondary" busy={pending} onClick={() => send('Continue the request')}>{W.paused.action}</Button>} /></Agent>
+        ? <StopCard tone="warn" title={W.paused.title} line={W.paused.line} action={<Button size="sm" variant="secondary" busy={pending} onClick={() => send('Continue the request')}>{W.paused.action}</Button>} />
         : null}
-      {chat.turn?.state === 'paused' && dayLimit ? <Agent><StopCard tone="warn" title={W.day.title} line={W.day.line} /></Agent> : null}
+      {chat.turn?.state === 'paused' && dayLimit ? <StopCard tone="warn" title={W.day.title} line={W.day.line} /> : null}
       {chat.turn?.state === 'failed'
-        ? <Agent><StopCard tone="bad" title={W.failed.title} line={W.failed.line} action={lastAsk ? <Button size="sm" variant="secondary" busy={pending} onClick={() => send(lastAsk)}>{W.failed.action}</Button> : undefined} /></Agent>
+        ? <StopCard tone="bad" title={W.failed.title} line={W.failed.line} action={lastAsk ? <Button size="sm" variant="secondary" busy={pending} onClick={() => send(lastAsk)}>{W.failed.action}</Button> : undefined} />
         : null}
+      {/* A build that did not finish: in the chat, beside the box (owner call 2). */}
+      <Suspense><SitePart part="stop" card={card} busy={pending} canTry={!readOnly && !working} onTry={() => send(PREVIEW_AGAIN)} /></Suspense>
       <div ref={feedEnd} aria-hidden="true" />
     </div>
   )
 
+  const submit = () => { if (!working && !pending && text.trim()) send(text) }
+  const round = 'grid size-10 shrink-0 place-items-center rounded-full md:size-8'
   const composer = () => (
-    <form className="grid gap-2 border-t border-line-soft px-3 py-2.5" onSubmit={(e) => { e.preventDefault(); if (!working && text.trim()) send(text) }}>
-      {working ? <p className="text-label text-muted-foreground">{W.working}</p> : null}
-      <div className="flex items-center gap-1.5 rounded-md border border-input bg-card py-1 pr-1 pl-2.5 focus-within:border-ring focus-within:ring-3 focus-within:ring-halo">
-        <input ref={box} name="ask" aria-label="Ask for a change" value={text} onChange={(e) => { setText(e.target.value); if (refused) { setRefused(null); setWhy(null) } }} maxLength={2000} placeholder="Ask for a change"
-          {...fieldProps('ask', refused)} className="min-h-8 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-text-3" />
+    <form className="grid gap-2 border-t border-line-soft px-3 pt-2.5 pb-3" onSubmit={(e) => { e.preventDefault(); submit() }}>
+      <div className="flex items-end gap-1.5 rounded-lg border border-input bg-card py-1.5 pr-1.5 pl-3 focus-within:border-ring focus-within:ring-3 focus-within:ring-halo">
+        <textarea ref={box} name="ask" rows={1} aria-label="Ask for a change" value={text} maxLength={2000} placeholder="Ask for a change"
+          onChange={(e) => { setText(e.target.value); if (refused) { setRefused(null); setWhy(null) } }}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit() } }}
+          {...fieldProps('ask', refused)} className="max-h-30 min-h-9 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-sm outline-none [field-sizing:content] placeholder:text-text-3" />
         {working
-          ? <Button type="button" size="sm" variant="secondary" busy={pending} onClick={stop}>Stop</Button>
-          : <Button type="submit" size="sm" busy={pending}>Send</Button>}
+          ? <button type="button" aria-label="Stop" aria-disabled={pending || undefined} onClick={() => { if (!pending) stop() }} className={`${round} bg-line-soft text-foreground`}>
+              {pending ? <Spinner className="size-4" /> : <Glyph d={STUDIO_ICONS.stop} />}
+            </button>
+          : <button type="submit" aria-label="Send" aria-disabled={pending || undefined} className={`${round} bg-primary text-primary-foreground hover:bg-primary-hover`}>
+              {pending ? <Spinner className="size-4" /> : <Glyph d={STUDIO_ICONS.send} />}
+            </button>}
       </div>
       {refused ? <div className="flex flex-wrap items-center justify-between gap-2">
         <FieldError name="ask" message={refused} />
@@ -179,42 +199,12 @@ export function StudioApp({ site: firstSite, store, storeId, chat: first, credit
   )
 
   return (
-    <WorkbenchShell slots={{
-      top: () => (
-        <header className="flex min-w-0 items-center gap-2.5 border-b border-border bg-side px-3">
-          <Link href="/partner" aria-label="Back to Clients" className={ICON_BUTTON}><Icon name="back" className="size-4" /></Link>
-          <span className="truncate font-semibold">{store}</span>
-        </header>
-      ),
-      chat: { feed, composer, railNote: working ? 'Working' : undefined },
-      preview: () => (
-        <>
-          <div>
-            {/* One row that scrolls sideways when it can't fit (the mockup's `.cbar`, at 390 too). */}
-            <div className="flex min-w-0 items-center gap-2 overflow-x-auto border-b border-border bg-card px-2 py-1.5">
-              <Tag className="shrink-0">{W.previewTitle}</Tag><Badge tone="neutral" className="shrink-0 whitespace-nowrap">{W.previewTag}</Badge>
-              <SitePart part="bar" card={card} />
-            </div>
-            <SitePart part="stop" card={card} busy={pending} canTry={!readOnly && !working} onTry={() => send(PREVIEW_AGAIN)} />
-          </div>
-          {/* The store alone (owner 2026-11-23), never the console. sandbox="allow-same-origin" and nothing else: no
-              scripts (so allow-same-origin can't be used to lift the sandbox), no forms (no console action can run), no
-              popups, no top navigation (the frame can never move Studio's own window). A link moves only this frame, and
-              only within the preview: every console and Admin page refuses to be framed. Same origin so the frame's own
-              page loads carry the sign-in (requireStudio). What is lost: the store's own scripts (the bag drawer, swipe
-              galleries) don't run here; layout, brand and content, which Studio changes, all show. */}
-          <iframe title={W.previewTitle} src="/console/studio-preview" sandbox="allow-same-origin" referrerPolicy="same-origin" className="h-full w-full border-0 bg-card" />
-        </>
-      ),
-      inspector: {
-        design: () => design,
-        code: () => empty.code,
-        checks: () => (card.shown && card.shown.checksPassed !== null ? <SitePart part="checks" card={card} /> : empty.checks),
-        versions: () => (site.rows.length ? <SitePart part="versions" rows={site.rows} /> : empty.versions),
+    <Screen store={store} feed={feed} composer={composer} tag={versionTag(card, latest?.version ?? null)} link={card.shown?.link ?? null} notice={mark} said={notice}
+      panel={{
+        design,
+        checks: (api) => (card.shown && card.shown.checksPassed !== null ? <Suspense><SitePart part="checks" card={card} onFix={askFix(api)} /></Suspense> : empty.checks),
+        versions: site.rows.length ? <Suspense><SitePart part="versions" rows={site.rows} /></Suspense> : empty.versions,
         toFix: card.toFix,
-      },
-      notice,
-    }} />
+      }} />
   )
 }
-

@@ -153,18 +153,21 @@ export default {
       await c.close()
     })
     const { ctx, p } = await open({ width: 1280, height: 860 })
-    const chat = p.getByRole('complementary', { name: 'Chat' }), insp = p.getByRole('complementary', { name: 'Inspector' })
+    // The Studio screen (mockup 2026-12-02): the panel starts closed; its button opens it.
+    const chat = p.getByRole('complementary', { name: 'Chat' }), insp = p.getByRole('complementary', { name: 'Design, checks and versions' })
+    const openPanel = async () => { if (!(await insp.isVisible())) await p.getByRole('button', { name: /^Show design, checks and versions/ }).click(); await insp.waitFor() }
     const ask = chat.getByRole('textbox', { name: 'Ask for a change' })
     const say = async (words) => { await ask.fill(words); await chat.getByRole('button', { name: 'Send' }).click() }
     const cron = () => fetch(`${CONSOLE}/api/cron/studio`, { headers: { authorization: 'Bearer e2e-cron' } })
 
-    await t.step('state 2: no request yet, the store named', async () => {
+    await t.step('state 2: no request yet, one line; the store named in the top row; the panel closed', async () => {
       await chat.getByText('No requests yet').waitFor()
-      await chat.getByText('Kesar test').waitFor()
+      await p.locator('[data-shell]').getByText('Kesar test', { exact: true }).first().waitFor()
+      assert.equal(await insp.count(), 0, 'the panel opened by itself')
       await p.screenshot({ path: 'e2e/.out/99-studio-agent-2-empty.png' })
     })
 
-    await t.step('a request: work lines, a card with the exact colour, Apply through the console’s save', async () => {
+    await t.step('a request: the steps, a card with the exact colour, Apply through the console’s save', async () => {
       await say('Make the accent warmer')
       await chat.getByText('Make the accent warmer').waitFor()
       const card = chat.getByRole('region', { name: 'Colours for Brand' })
@@ -196,9 +199,11 @@ export default {
       await card.getByText('Not used').waitFor()
     })
 
-    await t.step('states 7 and 8: the store’s own preview; Code and Checks empty', async () => {
-      await p.getByText('Store preview').first().waitFor()
-      await p.getByText('Drafts included').waitFor()
+    await t.step('states 7 and 8: the store’s own preview, Phone first; Code hidden, Checks empty', async () => {
+      await p.locator('iframe[title="Store preview"]').waitFor()
+      for (const words of ['Store preview', 'Drafts included']) assert.equal(await p.getByText(words, { exact: true }).count(), 0, `"${words}" tag in the top row`)
+      assert.equal(await p.getByRole('tab', { name: 'Phone' }).getAttribute('aria-selected'), 'true', 'the preview starts at Phone')
+      assert.equal(await p.locator('[data-device]').getAttribute('data-device'), 'phone')
       // The store alone (owner 2026-11-23): its own bare document, sandboxed with nothing but same-origin.
       const pane = p.locator('iframe[title="Store preview"]')
       assert.equal(await pane.getAttribute('src'), '/console/studio-preview')
@@ -230,14 +235,28 @@ export default {
       assert.equal(asked.status(), 200)
       assert.ok((await asked.text()).includes('Kesar test'), 'a URL parameter chose another store')
       await other.close()
-      await p.goto(URL); await p.getByText('Store preview').first().waitFor()
-      await insp.getByRole('tab', { name: 'Code' }).click()
-      await insp.getByText('No code yet').waitFor()
+      await p.goto(URL); await p.locator('iframe[title="Store preview"]').waitFor()
+      assert.equal(await insp.count(), 0, 'the panel is closed at every visit')
+      await openPanel()
+      assert.deepEqual(await insp.getByRole('tab').allTextContents(), ['Design', 'Checks', 'Versions'], 'Code is hidden until a code view exists')
       await insp.getByRole('tab', { name: 'Checks' }).click()
       await insp.getByText('No checks yet').waitFor()
       await p.screenshot({ path: 'e2e/.out/99-studio-agent-8-empty-tabs.png' })
       await insp.getByRole('tab', { name: 'Design' }).click()
-      await insp.getByText('Headings font').waitFor()
+      await insp.getByText('Headings', { exact: true }).waitFor()
+      // The page tabs: Home, then the store's own header links; a tab moves the frame, never Studio's window.
+      const pages = p.getByRole('tablist', { name: 'Page' })
+      assert.equal(await pages.getByRole('tab').first().textContent(), 'Home')
+      if (await pages.getByRole('tab').count() > 1) {
+        await pages.getByRole('tab').nth(1).click()
+        await until(async () => p.frames().some((f) => /\/console\/studio-preview\/./.test(f.url())), 10_000)
+        assert.ok(p.url().endsWith('/partner/studio'), 'a page tab moved Studio itself')
+        await pages.getByRole('tab', { name: 'Home' }).click()
+      }
+      // Phone or Computer: the frame's width follows.
+      await p.getByRole('tab', { name: 'Computer' }).click()
+      await p.locator('[data-device="computer"]').waitFor()
+      await p.getByRole('tab', { name: 'Phone' }).click()
     })
 
     await t.step('state 4: a request at its limit; state 6: a Send refused at today’s limit', async () => {
@@ -335,7 +354,7 @@ export default {
       }
     })
 
-    await t.step('state 3: a slow step: what was done, what is running, Stop', async () => {
+    await t.step('state 3: a slow step: the steps, Thinking, and Stop', async () => {
       // A turn caught mid-run, written as the advance would leave it (the fake answers too fast to see one).
       await db`update studio_sessions set ended_at = now(), end_reason = 'stopped' where tenant_id = ${S} and ended_at is null`
       const [pm] = await db`select partner_member_id as m, (select partner_id from partner_members where id = partner_member_id) as p from members where tenant_id = ${S} and user_id = ${P.id}`
@@ -346,12 +365,10 @@ export default {
         values (${S}, ${pm.p}, ${s3.id}, ${t3.id}, 'sevt_e2e_a', 'store_facts', '{}', now() - interval '2 seconds', now(), '{}', false, now()),
                (${S}, ${pm.p}, ${s3.id}, ${t3.id}, 'sevt_e2e_b', 'tokens_propose', '{}', now() - interval '1 second', null, null, null, null)`
       await p.reload()
-      await chat.getByText('Read the brand').waitFor()
-      await chat.getByText('Checking the colours').waitFor()
-      // As drawn: what was done first, then what is running.
-      const lines = await chat.locator('ul li').allInnerTexts()
-      assert.ok(lines.findIndex((l) => l.startsWith('Read the brand')) < lines.findIndex((l) => l.startsWith('Checking the colours')), lines.join(' | '))
-      await chat.getByText('Working · you can still type').waitFor()
+      // As drawn (mockup 2026-12-02): five steps on one row, the running one named; the arrow is a square Stop.
+      await chat.getByRole('status', { name: 'Thinking' }).waitFor()
+      assert.deepEqual(await chat.locator('[data-steps] > span[aria-hidden] ').allInnerTexts().then((x) => x.filter(Boolean)), ['Thinking', 'Writing', 'Building', 'Checking', 'Ready'])
+      assert.equal(await chat.getByRole('button', { name: 'Send' }).count(), 0, 'Send beside Stop')
       await chat.getByRole('button', { name: 'Stop' }).waitFor()
       await p.screenshot({ path: 'e2e/.out/99-studio-agent-3-working.png' })
       await chat.getByRole('button', { name: 'Stop' }).click()

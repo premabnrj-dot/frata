@@ -270,6 +270,12 @@
     "why": "Owner, 2026-11-22: the Studio step is named Website, not Site (the brand's own site built as code, glossary § Surfaces); the Studio workbench shell (WB·3)"
   },
   {
+    "file": "src/app/(partner)/partner/studio/_live/top-parts.tsx",
+    "rule": "W4",
+    "text": "Website",
+    "why": "Owner, 2026-12-02 (Studio screen mockup, call 8): the phone's foot is Chat or Website, the brand's own site built as code (glossary § Surfaces)"
+  },
+  {
     "file": "src/app/(partner)/partner/fixtures/studio/_workbench/fixtures.ts",
     "rule": "W2",
     "text": "Bust or chest: around the fullest part, tape level.",

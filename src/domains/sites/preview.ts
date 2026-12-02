@@ -124,11 +124,13 @@ export function previewCardOf(p: { siteId: string | null; registered: boolean | 
   return { state, shown, checks, toFix, said: saidFor(state) }
 }
 
-/** What a Versions row wears beside its number: "Preview" on the shown one, else the build's own state. */
-export function rowChip(r: Pick<PreviewRow, 'id' | 'state'>, shownId: string | null): { tone: 'ok' | 'neutral' | 'danger' | 'warn'; words: string } | null {
+/** What a Versions row wears beside its number: "Preview" on the shown one, else the build's own state (Studio screen
+ *  mockup 2026-12-02: an earlier ready build says Earlier; one running is Building in the working blue). */
+export function rowChip(r: Pick<PreviewRow, 'id' | 'state'>, shownId: string | null): { tone: 'ok' | 'neutral' | 'danger' | 'warn' | 'info'; words: string } | null {
   if (r.id === shownId) return { tone: 'ok', words: P.tag }
   switch (r.state) {
-    case 'requested': case 'building': return { tone: 'neutral', words: P.building }
+    case 'requested': case 'building': return { tone: 'info', words: P.building }
+    case 'ready': return { tone: 'neutral', words: P.row.earlier }
     case 'failed': return { tone: 'danger', words: P.row.failed }
     case 'stale': return { tone: 'warn', words: P.row.stale }
     case 'canceled': return { tone: 'neutral', words: P.row.canceled }

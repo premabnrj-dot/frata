@@ -78,8 +78,6 @@ export default async function StudioPage() {
     <Toaster>
       <h1 className="sr-only">Studio</h1>
       <StudioApp site={site} store={auth.tenantName} storeId={auth.tenantId} chat={chat} credits={credits} version={brand.version} readOnly={auth.builder} design={<BrandRead brand={brand.record} />} empty={{
-        feed: <Empty title={W.empty}><span className="text-muted-foreground">{auth.tenantName} · test store</span></Empty>,
-        code: <Empty title={W.noCode.title}><span className="text-muted-foreground">{W.noCode.line}</span></Empty>,
         checks: <Empty title={W.noChecks.title}><span className="text-muted-foreground">{W.noChecks.line}</span></Empty>,
         versions: <Empty title="No versions yet" />,
       }} />

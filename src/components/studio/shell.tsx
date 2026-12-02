@@ -24,8 +24,8 @@ import { PanelError } from './panel-error'
 
 // =============================================================================
 // THE STUDIO WORKBENCH'S SHELL (plan docs/plans/2026-11-22-studio-workbench.md WB·3, WB·7; mockup
-// docs/mockups/2026-11-22-studio-workbench.html screen 1), shared by the live screen (/partner/studio, V3a R7) and the
-// test-only fixture page (/partner/fixtures/studio): chat, preview and inspector; each side panel folds to a rail and
+// docs/mockups/2026-11-22-studio-workbench.html screen 1), drawn by the test-only fixture page (/partner/fixtures/studio)
+// as approved then; the live screen moved to the revised Studio screen (studio/_live/screen.tsx, mockup 2026-12-02): chat, preview and inspector; each side panel folds to a rail and
 // resizes by its edge; the layout is kept in this browser only (a convenience, never state: try/catch, and the defaults
 // draw without it). A phone shows one region at a time from a bottom bar. Keys and their rules:
 // src/domains/studio/layout.ts. What fills each region is the caller's (slots); the shell holds no data.

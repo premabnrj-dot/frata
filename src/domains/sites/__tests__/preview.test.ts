@@ -108,9 +108,10 @@ describe('checkRows: the gate’s verdict in our words, never the site’s', () 
 describe('Versions rows and what is said', () => {
   it('the shown build wears Preview; unfinished builds say how they ended; a building one is grey', () => {
     expect(rowChip({ id: 'a', state: 'ready' }, 'a')).toEqual({ tone: 'ok', words: 'Preview' })
-    expect(rowChip({ id: 'b', state: 'ready' }, 'a')).toBeNull()
-    expect(rowChip({ id: 'b', state: 'building' }, 'a')).toEqual({ tone: 'neutral', words: 'Building' })
-    expect(rowChip({ id: 'b', state: 'requested' }, null)).toEqual({ tone: 'neutral', words: 'Building' })
+    // The Studio screen (mockup 2026-12-02 Versions): an earlier ready build says Earlier; a build running, Building in the working blue.
+    expect(rowChip({ id: 'b', state: 'ready' }, 'a')).toEqual({ tone: 'neutral', words: 'Earlier' })
+    expect(rowChip({ id: 'b', state: 'building' }, 'a')).toEqual({ tone: 'info', words: 'Building' })
+    expect(rowChip({ id: 'b', state: 'requested' }, null)).toEqual({ tone: 'info', words: 'Building' })
     expect(rowChip({ id: 'b', state: 'stale' }, null)).toEqual({ tone: 'warn', words: 'Taking too long' })
     expect(rowChip({ id: 'b', state: 'failed' }, null)).toEqual({ tone: 'danger', words: 'Build failed' })
     expect(rowChip({ id: 'b', state: 'superseded' }, null)).toBeNull()
