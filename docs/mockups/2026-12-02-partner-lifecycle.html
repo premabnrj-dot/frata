@@ -102,8 +102,8 @@ svg.i { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.
   <a href="#audit">Audit</a>
   <a href="#application">Application</a>
   <a href="#membership">Membership</a>
-  <a href="#passkey">Passkey request</a>
-  <a href="#inapp">In-app addition</a>
+  <a href="#inapp">Member accepted · in-app</a>
+  <a href="#dropped">Dropped after review</a>
   <a href="#calls">Your calls</a>
 </nav></div>
 
@@ -115,23 +115,22 @@ svg.i { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.
 
 <section class="sec">
   <div class="note">
-    <p><b class="lead">What this is.</b> Six moments in a partner's life with Frrata — joining, being let in, leaving — currently either silent or riding a generic sign-in email that says nothing about what happened. D·2 gives each its own line, on the same Frrata mail Studio billing already uses.</p>
-    <p><b class="lead">Why now.</b> Two of the six (member accepted, member removed) have <b>no notice at all</b> today — not email, not in-app. An owner finds out someone joined by opening Team; a removed person finds out by their next failed sign-in.</p>
-    <p><b class="lead">What it costs.</b> One new pure module (<span class="mono">src/domains/email/partner-lifecycle.ts</span>), one sender following the exact <span class="mono">partner-credits.ts</span> claim/done pattern, no new table for the mail itself. Two kinds (marked below) also want one new <span class="mono">partner_notices</span> row each — your call, not decided yet.</p>
-    <p><b class="lead">What's needed from you.</b> Sign off the six mails' words below, and the one open call in § Your calls: does <i>member accepted</i> and <i>passkey request</i> also show up in-app, or stay email-only like the other four.</p>
+    <p><b class="lead">What this is.</b> Five moments in a partner's life with Frrata — joining, being let in, leaving — currently either silent or riding a generic sign-in email that says nothing about what happened. D·2 gives each its own line. (A sixth, passkey request, turned out to already have a mail — see § Dropped.)</p>
+    <p><b class="lead">Why now.</b> Two of the five (member accepted, member removed) have <b>no notice at all</b> today — not email, not in-app. An owner finds out someone joined by opening Team; a removed person finds out by their next failed sign-in.</p>
+    <p><b class="lead">What it costs.</b> No new table, no new sender module. Three small additions: one <span class="mono">frata_admin</span>-only definer for the two application mails, one write apiece inside the existing <span class="mono">app_partner_invite</span> and <span class="mono">app_partner_remove_member</span> definers, and one new <span class="mono">partner_notices</span> kind for the one in-app case.</p>
+    <p><b class="lead">What's needed from you.</b> Sign off the five mails' words below.</p>
   </div>
 </section>
 
 <section class="sec" id="audit">
-  <h2>Audit — the six moments, as they stand today</h2>
+  <h2>Audit — the five moments, as they stand today</h2>
   <div class="scroll"><table class="plain">
     <tr><th>Moment</th><th>Who needs to know</th><th>Today</th><th>D·2</th></tr>
-    <tr><td>Application approved</td><td>The applicant</td><td>A generic sign-in link, no wording of its own</td><td>Its own mail, same link</td></tr>
-    <tr><td>Application declined</td><td>The applicant</td><td>Nothing</td><td>Its own mail, the reason if there is one</td></tr>
-    <tr><td>Member invited</td><td>The invitee</td><td>A generic sign-in link, no "invited to X" framing</td><td>Its own mail, same link</td></tr>
-    <tr><td>Member accepted</td><td>The owner, the inviter</td><td>Nothing — found only by opening Team</td><td>Mail <b>+ in-app</b> (§ Your calls)</td></tr>
-    <tr><td>Member removed</td><td>The removed person</td><td>Nothing — found out by a failed sign-in</td><td>Its own mail</td></tr>
-    <tr><td>Passkey request</td><td>The owner (or a master admin, for the owner's own)</td><td>In-app only, one page, no push</td><td>Mail <b>+ in-app</b> (§ Your calls)</td></tr>
+    <tr><td>Application approved</td><td>The applicant</td><td>A generic sign-in link, no wording of its own</td><td>Its own mail, static button, the old sign-in-link send dropped</td></tr>
+    <tr><td>Application declined</td><td>The applicant</td><td>Nothing</td><td>Its own mail, body is the decline reason</td></tr>
+    <tr><td>Member invited</td><td>The invitee</td><td>A generic sign-in link, no "invited to X" framing</td><td>A second, new mail with a static button; the sign-in mail stays as it is</td></tr>
+    <tr><td>Member accepted</td><td>The owner</td><td>Nothing — found only by opening Team</td><td>In-app only (§ Member accepted) — no separate mail</td></tr>
+    <tr><td>Member removed</td><td>The removed person</td><td>Nothing — found out by a failed sign-in</td><td>Its own mail, only once accepted</td></tr>
   </table></div>
 </section>
 
@@ -149,7 +148,7 @@ svg.i { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.
         <div class="cta"><a href="#">Sign in</a></div>
         <div class="ft">You're receiving this because you applied to become a Frrata partner.</div>
       </div></div>
-      <div class="mailmeta"><span class="tag t-ok">Approved</span><span class="path">button → the sign-in link itself, not an app path</span></div>
+      <div class="mailmeta"><span class="tag t-ok">Approved</span><span class="path">button → a static <code>/partner</code>, no credential; the old post-approval sign-in mail is dropped, not replaced</span></div>
     </div>
     <div class="mailcard">
       <div class="who">To <b>the applicant</b> · from Frrata</div>
@@ -161,7 +160,7 @@ svg.i { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.
         <div class="msg">Your work doesn't yet show client sites you led end to end.</div>
         <div class="ft">You're receiving this because you applied to become a Frrata partner.</div>
       </div></div>
-      <div class="mailmeta"><span class="tag t-bad">Declined</span><span class="path">no button · body is the reason, or "You can apply again."</span></div>
+      <div class="mailmeta"><span class="tag t-bad">Declined</span><span class="path">no button · body is always the decline reason (a decline always has one)</span></div>
     </div>
   </div>
 </section>
@@ -180,7 +179,7 @@ svg.i { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.
         <div class="cta"><a href="#">Sign in</a></div>
         <div class="ft">You're receiving this because Vibe Studio invited you to Frrata.</div>
       </div></div>
-      <div class="mailmeta"><span class="tag t-info">Invited</span><span class="path">button → the sign-in link itself</span></div>
+      <div class="mailmeta"><span class="tag t-info">Invited</span><span class="path">button → a static <code>/partner</code>; a second, unchanged generic sign-in mail still carries the real code</span></div>
     </div>
     <div class="mailcard">
       <div class="who">To <b>the owner & inviter</b> · from Frrata</div>
@@ -210,43 +209,11 @@ svg.i { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.
   </div>
 </section>
 
-<section class="sec" id="passkey">
-  <h2>Passkey request — needs a decision</h2>
-  <div class="mailgrid">
-    <div class="mailcard">
-      <div class="who">To <b>the owner</b> · from Frrata</div>
-      <div class="subj">Priya Shah asks to add a passkey</div>
-      <div class="prev">From Chrome on Android in Mumbai.</div>
-      <div class="mailbody"><div class="shell">
-        <div class="thread">frrata<b>.</b></div>
-        <div class="heading">Priya Shah asks to add a passkey</div>
-        <div class="msg">From Chrome on Android in Mumbai.</div>
-        <div class="cta"><a href="#">Review request</a></div>
-        <div class="ft">You're receiving this because you own Vibe Studio on Frrata.</div>
-      </div></div>
-      <div class="mailmeta"><span class="tag t-warn">Needs you</span><span class="path"><code>/partner/team</code></span></div>
-    </div>
-    <div class="mailcard">
-      <div class="who">To <b>a master admin</b> · from Frrata</div>
-      <div class="subj">Kabir Rao (Vibe Studio) asks to add a passkey</div>
-      <div class="prev">From Safari on iPhone in Pune.</div>
-      <div class="mailbody"><div class="shell">
-        <div class="thread">frrata<b>.</b></div>
-        <div class="heading">Kabir Rao asks to add a passkey</div>
-        <div class="msg">From Safari on iPhone in Pune.</div>
-        <div class="cta"><a href="#">Review request</a></div>
-        <div class="ft">You're receiving this because you review partner owners' passkeys.</div>
-      </div></div>
-      <div class="mailmeta"><span class="tag t-warn">Needs you</span><span class="path"><code>/admin/partners</code> · an owner's own request</span></div>
-    </div>
-  </div>
-</section>
-
 <section class="sec" id="inapp">
-  <h2>In-app addition — the two that fit <span class="mono">partner_notices</span></h2>
+  <h2>Member accepted — the one in-app addition</h2>
   <div class="note">
     <p>Four of the six have nobody to show it to in-app at the moment they fire: an applicant and an invitee have no partner membership yet, and a removed person's membership just stopped being live — exactly the access rule <span class="mono">partner_notices</span> already enforces ("a live partner membership"). Those four stay mail-only.</p>
-    <p>Two do have a live reader at that moment. Drawn here using D·1's own colours and drawer, unchanged — no new component, no new tone:</p>
+    <p>One has a live reader at that moment, and nowhere to show it otherwise. Drawn here using D·1's own colours, unchanged — no new component, no new tone, and <b>no separate mail</b>: D·1's own drain already mails every <span class="mono">partner_notices</span> row, so this row is the mail.</p>
   </div>
   <div class="screen">
     <div class="card">
@@ -254,26 +221,22 @@ svg.i { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.
       <div class="row"><span class="dot k-neu"></span><div class="body"><span class="t">Arjun Mehta joined Vibe Studio</span><span class="b">They're now a Lead on your team.</span></div><span class="when">10:06 pm</span></div>
     </div>
   </div>
-  <p style="margin-top:6px;font-size:12.5px;color:var(--text-3)">FYI, tone <span class="mono">neutral</span> — same shape as D·1's five, one more <span class="mono">partner_notices</span> kind.</p>
+  <p style="margin-top:6px;font-size:12.5px;color:var(--text-3)">FYI, tone <span class="mono">neutral</span> — one new kind (<span class="mono">member_joined</span>, distinct from the table's existing <span class="mono">approved</span>/<span class="mono">declined</span>), written inside <span class="mono">app_partner_accept</span>.</p>
+</section>
 
-  <div class="screen" style="margin-top:18px">
-    <div class="modal">
-      <div class="box">
-        <div class="picto"><svg class="i" viewBox="0 0 24 24"><path d="M12 2a5 5 0 0 1 5 5v3h.5a1.5 1.5 0 0 1 1.5 1.5v7A2.5 2.5 0 0 1 16.5 21h-9A2.5 2.5 0 0 1 5 18.5v-7A1.5 1.5 0 0 1 6.5 10H7V7a5 5 0 0 1 5-5Zm0 2a3 3 0 0 0-3 3v3h6V7a3 3 0 0 0-3-3Z"/></svg></div>
-        <h3>Priya Shah asks to add a passkey</h3>
-        <p>From Chrome on Android in Mumbai.</p>
-        <div class="acts"><button class="btn pri">Allow passkey</button><button class="btn sec">Stop request</button><a class="later" href="#">Not now</a></div>
-      </div>
-    </div>
+<section class="sec" id="dropped">
+  <h2>Dropped after review</h2>
+  <div class="note">
+    <p><b class="lead">Passkey request already has a mail.</b> <span class="mono">app_partner_pk_request</span> (drizzle/0190) already calls <span class="mono">app_partner_notify('partner_request_made', ...)</span> — it mails the requester, their owner, and, for an owner's own request, every master admin. Admin › Today already lists an owner's open request. D·2 would have built a duplicate mail and an in-app row that mechanically cannot exist for the owner's-own case — <span class="mono">partner_notices</span> is keyed to a partner's own live membership, and a master admin has none.</p>
+    <p><b class="lead">The "real sign-in link in the button" idea doesn't work.</b> That link is minted once, only inside Supabase's own Send Email Hook — there is no service-role key (deliberately), so nothing else in the app can mint one, and storing it in a mail row would put a live credential where mail, not auth, is meant to live. Fixed above: a static <code>/partner</code> button with no credential, same shape as the existing <span class="mono">store_invite</span> mail.</p>
   </div>
-  <p style="margin-top:6px;font-size:12.5px;color:var(--text-3)">Same <span class="mono">needs_you</span>-shaped popup D·1 already built for a brand/checkout decision — this is the second thing that ever opens it, not a new kind.</p>
 </section>
 
 <section class="sec" id="calls">
-  <h2>Your calls</h2>
-  <div class="call"><b>1. Does "member accepted" and "passkey request" also show in-app, or stay mail-only like the other four?</b><div class="rec">Recommended: yes, in-app too — both already have a live reader, and it reuses D·1's components exactly as drawn above.</div></div>
-  <div class="call"><b>2. The sign-in-link mails (approved, invited) carry the real magic link as their button's href, not an app path.</b><div class="rec">Recommended: yes — there is nowhere else useful to send someone who isn't a member yet.</div></div>
-  <div class="call"><b>3. Declined / removed mails carry no button at all.</b><div class="rec">Recommended: yes — both tell someone a door closed; there's nothing to do next.</div></div>
+  <h2>Confirmed</h2>
+  <div class="call"><b>1. Member accepted shows in-app (passkey request does not — it already does, see § Dropped).</b><div class="rec">Confirmed.</div></div>
+  <div class="call"><b>2. The approved/invited mails carry a static button, not a real credential (the real link travels only through the unchanged, separate sign-in mail).</b><div class="rec">Confirmed.</div></div>
+  <div class="call"><b>3. Declined / removed mails carry no button at all.</b><div class="rec">Confirmed.</div></div>
 </section>
 
 </div>

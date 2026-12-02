@@ -179,7 +179,70 @@ folding every finding. Full reports kept in the plan's Findings map.)
 3. **D·3 Own domain (E·3)** — **parked by the owner, 2026-12-02**, alongside shopper marketing (§ Out of scope).
    SES identity + DNS per shop, cutover of existing order mail; unblocks marketing later if the owner reopens it.
 
-## D·2 design — Frrata → partner, the rest of the lifecycle (draft, 2026-12-02)
+## D·2 design — Frrata → partner, the rest of the lifecycle (revised 2026-12-02 evening, after architecture (RETHINK)
+and tenancy (FIX BEFORE MERGE) review — both findings folded in; the draft below the line is kept only as the record
+of what was wrong and why.)
+
+**What the first draft got wrong, in order of how badly:**
+1. **`signInHref` can't exist.** A real sign-in link is minted once, only inside Supabase's Send Email Hook
+   (`src/app/api/auth/send-email/route.ts`), from `signInWithOtp`. There is no service-role key (deliberately —
+   CLAUDE.md), so nothing else in the app can mint one; queuing it into a mail row would also put a live credential
+   somewhere `frata_admin` claims to read mail, not auth. **Fixed:** `application_approved` and `member_invited`
+   carry a static `/partner` button — no credential — exactly the pattern `store_invite` already uses. For
+   `application_approved` the applicant already has an account (`partners.userId` is `not null` from the moment
+   they applied) — so the old post-approval `sendSignInLink()` call is simply dropped, not replaced; they sign in
+   the normal way. For `member_invited`, the real OTP mail (unworded, generic) still goes out exactly as it does
+   today — this is a **second, separate** mail that only says what happened, same two-mail shape as `store_invite`.
+2. **`passkey_request` already has a mail.** `app_partner_pk_request` (`drizzle/0190`) already calls
+   `app_partner_notify('partner_request_made', ...)`, which queues `staff_notices` mail to the requester, their
+   owner, and — for an owner's own request — every master admin (`src/lib/admin/staff-notices.ts`). Admin › Today
+   already lists an owner's open request (`admin_waiting_passkeys`, `drizzle/0138`). **Fixed:** dropped from D·2
+   entirely. No new mail, no new in-app row, no `forAdmin` case (deleted — `partner_notices` is keyed to a partner's
+   own live membership; a master admin has none, and the table's `href` check refuses anything outside `/partner/`
+   on top of that). If the owner wants friendlier wording on the existing mail, that's a one-line `staff-notices.ts`
+   edit, not a D·2 task.
+3. **`member_accepted` would have double-mailed.** D·1's own drain already mails every `partner_notices` row
+   (`partner-notice-sender.ts`). `lifecycleMail`'s separate email for this kind was a second, redundant mail saying
+   the same thing. **Fixed:** `member_accepted` is in-app only, through the table and sender D·1 already built — no
+   new module, no new mail path. Its words live in `src/domains/partners/notices.ts` (mirroring D·1's five), not in
+   a new `lifecycleMail`.
+4. **The four truly-mail-only events had no queue.** `partner-credits.ts`'s pattern resolves the recipient live, at
+   send time — it can't reach someone already removed, or someone who was never a member. `staff_notices` is
+   already the Frrata→partner mail pipe keyed by a fixed email address (`store_invite`, `partner_role_changed`),
+   written inside the state-changing transaction itself. **Fixed:** `application_declined` and `member_removed` (and
+   the informational half of `application_approved`/`member_invited`) ride `staff_notices`, each written inside its
+   own definer's existing transaction — no `partner_notices` involvement (a removed person, and an undecided
+   applicant, have no live partner membership to key a row on).
+5. **`invitedBy` lookup bug.** It is a bare `auth.users` id; one person can hold a different partner's live
+   membership after leaving one. **Fixed:** the lookup joins on `partner_id` too — `pm.partner_id = r.partner_id and
+   pm.user_id = r.invited_by and pm.removed_at is null`.
+6. **Smaller fixes folded in:** `device`/`city` on a passkey request are documented as gone with the request —
+   never snapshot them anywhere persistent (moot now that passkey mail is dropped). `application_declined`'s body is
+   always the decline reason (a decline requires one, per `drizzle/0124`) — the earlier "You can apply again"
+   fallback was false; `app_partner_apply` refuses a second application once one is decided. `member_removed` fires
+   only when `accepted_at is not null` — `app_partner_remove_member` also clears unaccepted invites, which must
+   never read as "your access ended" to someone who never had any. `partner_notices_claim` gets a `partners.suspended_at`
+   join (a D·1 bug the spec claimed was already fixed; it wasn't).
+
+**D·2's design, corrected:**
+
+| # | Event | Mail? | Mechanism | Recipient |
+|---|---|---|---|---|
+| 1 | Application approved | Yes — new, static `/partner` button, no credential | New `frata_admin`-only definer, called inside `decidePartner()`'s transaction, writing a `staff_notices`-shaped row | The applicant |
+| 2 | Application declined | Yes — body is the decline reason, no button | Same new definer, decline path | The applicant |
+| 3 | Member invited | Yes — new informational mail (static button) **and** the unchanged generic OTP mail, same as today | New write inside `app_partner_invite`'s transaction; OTP path untouched | The invitee |
+| 4 | Member accepted | In-app only, through `partner_notices` | New kind in `src/domains/partners/notices.ts`, written inside `app_partner_accept` | The owner (today always == the inviter; `distinct` so never twice) |
+| 5 | Member removed | Yes — no button | New write inside `app_partner_remove_member`'s transaction, only when `accepted_at is not null` | The removed person |
+| 6 | Passkey request | **Dropped — already ships.** | — | — |
+
+No new table, no new sender module, no `lifecycleMail.ts`. Three small additions: one `frata_admin`-only definer
+for the two application-decision mails, one write apiece inside `app_partner_invite` and `app_partner_remove_member`,
+and one new `partner_notices` kind (a name distinct from the table's existing `approved`/`declined` — e.g.
+`member_joined`) for the one in-app case.
+
+---
+
+### Original draft (2026-12-02, superseded above — kept as the record of what review caught)
 
 **Code map** (§ Step 2): six moments on the partner's own lifecycle have no purpose-built mail today.
 
