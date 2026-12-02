@@ -65,7 +65,10 @@ begin
   if v_owner is null then return; end if;
   select t.name into v_client from public.tenants t where t.id = p_tenant;
   if v_client is null then return; end if;
-  perform public.partner_notice_write(p_partner, v_owner, 'ended', p_tenant, v_client, '', null, 'ended:' || p_tenant || ':' || p_partner);
+  -- The day is part of the key (impact review: without it, a later, genuine re-engagement-then-ending the same
+  -- tenant would collide with this one forever, not "one open notice per subject per day" as intended).
+  perform public.partner_notice_write(p_partner, v_owner, 'ended', p_tenant, v_client, '', null,
+    'ended:' || p_tenant || ':' || p_partner || ':' || to_char(now(), 'YYYY-MM-DD'));
 end $$;
 --> statement-breakpoint
 
@@ -79,8 +82,10 @@ begin
   if v_partner is null then return; end if;
   select t.name into v_client from public.tenants t where t.id = p_tenant;
   if v_client is null then return; end if;
+  -- The day is part of the key, for the same reason as `ended`: an unassign followed by a genuine, later
+  -- reassignment must not be swallowed by the first one's key forever.
   perform public.partner_notice_write(v_partner, p_member, 'assigned', p_tenant, v_client, '', null,
-    'assigned:' || p_tenant || ':' || p_member);
+    'assigned:' || p_tenant || ':' || p_member || ':' || to_char(now(), 'YYYY-MM-DD'));
 end $$;
 --> statement-breakpoint
 
@@ -94,15 +99,17 @@ begin
   if v_client is null then return; end if;
   select pm.id into v_owner from public.partner_members pm where pm.partner_id = p_partner and pm.role = 'owner' and pm.removed_at is null;
   if v_owner is not null then
+    -- The day is part of the key: a lower, then a later raise back to the same number must still tell the owner
+    -- (impact review) — not swallowed by a same-amount raise from weeks before.
     perform public.partner_notice_write(p_partner, v_owner, 'budget_raised', p_tenant, v_client, p_credits::text, null,
-      'budget:' || p_tenant || ':' || v_owner || ':' || p_credits);
+      'budget:' || p_tenant || ':' || v_owner || ':' || p_credits || ':' || to_char(now(), 'YYYY-MM-DD'));
   end if;
   for r in select pm.id from public.partner_members pm
              join public.partner_assignments a on a.partner_member_id = pm.id and a.tenant_id = p_tenant
             where pm.partner_id = p_partner and pm.role = 'lead' and pm.removed_at is null
   loop
     perform public.partner_notice_write(p_partner, r.id, 'budget_raised', p_tenant, v_client, p_credits::text, null,
-      'budget:' || p_tenant || ':' || r.id || ':' || p_credits);
+      'budget:' || p_tenant || ':' || r.id || ':' || p_credits || ':' || to_char(now(), 'YYYY-MM-DD'));
   end loop;
 end $$;
 --> statement-breakpoint

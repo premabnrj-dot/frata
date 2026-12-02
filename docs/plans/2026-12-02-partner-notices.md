@@ -16,8 +16,9 @@ Spec: `docs/specs/2026-12-02-partner-and-brand-emails.md` § D·1 (revised). Fin
 
 ## Corrected design (what changed from the mockup's first pass, and why)
 - `notices`/`notice_reads`/`notice_prefs`/`outbox` are **not reused**. Partners have no `tenant_id`; reusing them
-  would show a shop's own staff (and a later partner, after a relink) another partner's notice content. New
-  platform-scope tables: `partner_notices`, `partner_notice_reads` (§ Data).
+  would show a shop's own staff (and a later partner, after a relink) another partner's notice content. One new
+  platform-scope table, `partner_notices` (§ Data) — as built, read state is `read_at` on the row itself, not a
+  second join table: one recipient per row makes a `notice_reads`-style table unnecessary.
 - **Five events**, not six: client approved a change, client declined a change, client ended the engagement, a
   person assigned, budget raised. Two deferred (§ Out of scope in the spec): handover offered (its own secure
   accept link already covers it) and draft ready for review (no review flow exists to point at).
@@ -26,18 +27,22 @@ Spec: `docs/specs/2026-12-02-partner-and-brand-emails.md` § D·1 (revised). Fin
   reads `brand_proposals` directly (folded into the page's existing count query), never `notices`.
 - **Mark-read moves to drawer-open**, on the console's existing page too, not just the new partner one.
 
-## Data (new migration; platform scope, no tenant_id as an access key)
+## Data (migration 0203/0204; platform scope, no tenant_id as an access key)
 - `partner_notices`: id, partner_id, partner_member_id (the one recipient — one row per recipient, never a list),
   kind (`approved`|`declined`|`ended`|`assigned`|`budget_raised`), tenant_id (the client this is about; a fact,
-  never a policy key), summary (≤120 chars, copied at write time — never read back from `brand_proposals` or any
-  tenant table from the partner side), href (`/partner/...` only, mirroring the `^/console` check), created_at,
-  dedupe (unique: one open notice per subject per day, the `app_ask_owner` pattern).
-- `partner_notice_reads`: partner_member_id, notice_id, read_at (unique on the pair).
-- Both: `enable row level security`, `create policy definer_only ... using (false) with check (false)`, **no
-  grant to any role** — the exact `partner_credit_notices` shape. Indexes: `(partner_member_id, created_at desc)`
-  and a partial `(partner_member_id) where read_at is null` (speed finding M1).
-- A small mail queue, same shape as `partner_credit_notices` (ids only — no address, no body; words made at send):
-  `partner_notice_mail`: notice_id (unique), created_at, sent_at, tries, failed_at, error.
+  never a policy key), **`client` and `detail`** (two flat facts, not a summary blob — `client` ≤80 chars,
+  `detail` ≤160; copied at write time, never read back from `brand_proposals` or any tenant table from the partner
+  side), href (`/partner/...` only, mirroring the `^/console` check), created_at, `read_at` (nullable — one
+  recipient per row, so read state is the row itself, not a join table), and the mail-send state on the same row
+  (`mail_sent_at`, `mail_tries`, `mail_failed_at`, `mail_error` — ids only, no address, no body; the address is
+  resolved at send time, never stored). Dedupe: one open notice per subject **per day** — every dedupe key for
+  `ended`/`assigned`/`budget_raised` includes the day (`to_char(now(),'YYYY-MM-DD')`), fixed after impact review
+  caught the first cut dedupe-ing forever with no day in the key (a later, genuine re-engagement-then-ending, or a
+  reassignment after unassigning, would otherwise never notify again).
+- `enable row level security`, `create policy definer_only ... using (false) with check (false)`, **no grant to
+  any role** — the exact `partner_credit_notices` shape. Indexes: `(partner_member_id, created_at desc)`, a
+  partial `(partner_member_id) where read_at is null`, and a partial `(created_at) where mail_sent_at is null and
+  mail_failed_at is null` for the drain.
 - Definers (search_path '', revoked from public/anon/authenticated/service_role, granted execute to `frata_app`
   only — the same caller role every partner definer already uses):
   - `partner_notice_from_brand(p_tenant uuid, p_proposal_id uuid, p_user_id uuid, p_decision text, p_summary text)`
@@ -71,9 +76,11 @@ Spec: `docs/specs/2026-12-02-partner-and-brand-emails.md` § D·1 (revised). Fin
 3. **Domain module** `src/domains/partners/notices.ts` (mirrors `src/domains/email/notices.ts`'s shape): the five
    kinds, their words (Research's register: direct, short, no filler), `noticeTone(type, state)` — the single
    source for colour, read by both the console's and the partner's tone mapping.
-4. **Queries** `src/lib/queries/partner-notices.ts`: thin wrappers over the two read-definers; `src/lib/queries/
-   notices.ts` gains the "is anything waiting" scalar subquery folded into the existing count call (merchant side);
-   its partner-side equivalent folds into `app_partner_notices`'s own return.
+4. **Queries** `src/lib/db/partner-notices.ts` — platform scope, beside `src/lib/db/partners.ts`, not
+   `src/lib/queries/` (`check:tenant`'s `PLATFORM_SCOPE` only allows the raw connection under `src/lib/db/`): thin
+   wrappers over the read definers. `src/lib/queries/notices.ts` gains the "is anything waiting" scalar subquery
+   folded into the existing count call (merchant side); its partner-side equivalent folds into
+   `app_partner_notices`'s own return.
 5. **The send path**: a small sender beside `src/domains/email/partner-credits.ts`'s pattern, drained by the
    existing credits cron's cadence (no new cron). Recipients re-checked at send time (live, assigned, link active).
 6. **UI**: the console's existing Notices page gains colour-by-kind, the drawer (mark-read-on-open replacing

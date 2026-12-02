@@ -70,13 +70,14 @@ speed review (all four: RETHINK/FIX BEFORE MERGE as first written).** The first 
 shop's own Staff and, after a relink, by a *later* partner. The sender would mail the same facts to every member of
 that shop through `app_notice_members`. Corrected design:
 
-- **Own tables, own queue, no reuse of `notices`/`notice_reads`/`notice_prefs`/`outbox`.** `partner_notices`,
-  `partner_notice_reads`, `partner_notice_prefs` — platform scope, no grant to any role, RLS `using (false) with
-  check (false)` (the pattern `partner_credit_notices` already uses), keyed on `partner_id` and `partner_member_id`
-  (never `tenant_id`; a tenant id is the *subject* of a row, never its access key). Read only through a definer
-  (`app_partner_notices(uid, session, stepup)`) that resolves the caller's own live partner membership the way
-  `app_pm_live` and `app_partner_clients` already do. Mail goes through its own small queue (the `partner_credit_notices`/
-  `staff_notices` pattern), never the shared `outbox` (`outbox.tenant_id` is `not null`; a partner row has none).
+- **One own table, no reuse of `notices`/`notice_reads`/`notice_prefs`/`outbox`.** `partner_notices` — platform
+  scope, no grant to any role, RLS `using (false) with check (false)` (the pattern `partner_credit_notices` already
+  uses), keyed on `partner_id` and `partner_member_id` (never `tenant_id`; a tenant id is the row's *subject*,
+  never its access key). As built: one recipient per row, so read state (`read_at`) and the mail queue's send
+  state live on that same row — no second table, no join. Read only through a definer (`app_partner_notices(uid)`)
+  that resolves the caller's own live partner membership the way `app_pm_live` and `app_partner_clients` already
+  do. Mail never uses the shared `outbox` (`outbox.tenant_id` is `not null`; a partner row has none) — its own
+  claim/done definers (`partner_notices_claim`/`partner_notices_mail_done`), the `partner_credit_notices` pattern.
 - **Five events, corrected audience and direction** (the first draft had two directions wrong and two events that
   don't exist yet — see Deviations):
   1. **Client approved a change** — raised inside `decideBrand`'s own transaction (`src/lib/content/save.ts`), not a
