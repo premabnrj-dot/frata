@@ -183,6 +183,8 @@ page the needs-you popup can appear on.
 |---|---|---|---|
 | `needs_you`'s badge and dot in a sixth, invented "action colour" (not `ok`/`warn`/`danger`/`info`/`neutral`) | `tone="warn"`, the existing five tones only | `console/brand/_components/review-card.tsx` already colours the same "Needs you" label `tone="warn"`; a second, mockup-only colour for the identical label would fork the design system for no reason not found until the existing component was read during build, not before | no |
 | "A new, third popup kind beside Dialog's confirm and setup popups" | The existing `Dialog`, a `variant="drawer"` CSS addition for the drawer only; the needs-you popup is the same `Dialog` opened by application logic, nothing new in the design language | `Dialog` already takes a title, description, actions and an error slot — exactly the needs-you popup's shape; the "new kind" was the trigger (on load, not a click), not the component | no |
+| Mockup's segmented pill for All/Unread | The existing `ViewTabs` | `ViewTabs` is the console's one standing filter pattern (frata-design-language § Console patterns) and already does exactly this job; a one-off pill for this screen alone would fork a pattern the design language already owns | no |
+| Drawer and popup's "Partner" fact (partner/agency name) | Dropped — drawer and popup show only `Changed`/`Decided` | A merchant-side read of a partner's name joins `members`→`partnerMembers`→`partners`, tables with no grant to `frata_app`; those joins only exist under `frata_admin` (ADR-0007). Showing it would need a new cross-scope definer, not a UI change, and no such definer was in the signed-off plan | no |
 
 ## Repetitive work → agents and scripts
 | Chore | Becomes |
