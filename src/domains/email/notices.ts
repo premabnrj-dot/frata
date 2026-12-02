@@ -49,6 +49,22 @@ export type NoticeSource =
 
 export type NoticeWords = { title: string; body: string }
 
+/** The drawer's one footer link, worded by where it actually goes (words rule 5: a verb and a thing) — never a
+ *  fixed "See Brand" for every notice (e2e 93-owner-only caught this: an `ask_owner` notice's link pointed at
+ *  Settings but read "See Brand"). Checked by prefix, most specific first. */
+export function noticeLinkLabel(href: string): string {
+  if (href.startsWith('/console/brand/checkout')) return 'See checkout'
+  if (href.startsWith('/console/brand')) return 'See Brand'
+  if (href.startsWith('/console/settings/billing')) return 'See billing'
+  if (href.startsWith('/console/settings/people')) return 'See people'
+  if (href.startsWith('/console/settings/')) return 'See settings'
+  if (href.startsWith('/console/activity')) return 'See activity'
+  if (href.startsWith('/console/apps')) return 'See the app'
+  if (href.startsWith('/console/orders/')) return 'See the order'
+  if (href.startsWith('/console/content')) return 'See content'
+  return 'Open'
+}
+
 /** What a partner's ask names (PP1 mockup § Words; the invoice line is ours, the mockup drew three). */
 const ASKED: Record<AskPage, string> = { contact: 'the grievance officer', policies: 'your policies', business: 'Business and GST', invoices: 'your invoice details', store: 'what you sell' }
 

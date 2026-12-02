@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Panel } from '@/components/ui/panel'
-import { noticeTone, TYPE_LABEL } from '@/domains/email/notices'
+import { noticeLinkLabel, noticeTone, TYPE_LABEL } from '@/domains/email/notices'
 import { dayMonthIN, momentIN } from '@/lib/format-date'
 import { markNoticesReadAction } from './actions'
 import { BrandDecision } from './brand-decision'
@@ -113,7 +113,7 @@ export function NoticesList({ notices, decides, now }: { notices: ShownNotice[];
         title={open?.title ?? ''}
         picto={<span aria-hidden="true" className={`grid size-9 shrink-0 place-items-center rounded-lg ${TONE_TILE[open ? badgeFor(open).tone : 'neutral']}`}><Bell className="size-4.5" /></span>}
         actions={open?.href && open.brand?.state !== 'declined' && open.brand?.state !== 'replaced'
-          ? <Link href={open.href} className="inline-flex min-h-9 items-center rounded-md border border-edge bg-card px-3 text-sm font-medium shadow-sm hover:bg-accent" onClick={() => setOpenId(null)}>See Brand</Link> : undefined}>
+          ? <Link href={open.href} className="inline-flex min-h-9 items-center rounded-md border border-edge bg-card px-3 text-sm font-medium shadow-sm hover:bg-accent" onClick={() => setOpenId(null)}>{noticeLinkLabel(open.href)}</Link> : undefined}>
         {open?.body ? <p className="text-sm">{open.body}</p> : null}
         {open?.brand ? (
           <dl className="grid gap-2 text-sm">
