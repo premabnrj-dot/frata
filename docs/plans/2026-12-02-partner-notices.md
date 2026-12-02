@@ -145,6 +145,39 @@ Tasks 1–7 built and verified; task 8 (skills) follows in the same commit serie
   has no caller outside `src/lib/db/partners.ts` today) — out of scope here; this flow seeds the notice directly,
   the same way the backend proof does, and checks only what D·1 owns: reading and marking it.
 
+## Parity review and two real bugs it led to (2026-12-02)
+`mockup-parity-reviewer` first FAILed task 6 against the mockup — mostly real gaps (fixed below), two already in
+the Deviations table above and not re-raised (`needs_you`'s tone, Dialog as the drawer/popup). Fixed:
+- **Filter control**: kept `ViewTabs` over the mockup's drawn segmented pill — a fourth deviation, same reasoning
+  as the other two (`ViewTabs` is already the console's answer to "switch between views of a list"; redrawing a
+  one-off pill for the identical job would fork the list primitives for no reason). Added to both console and
+  partner pages (the partner page had no filter at all — a real miss, not a deviation).
+- **Row layout, Mark all read, empty state**: time moved to its own right-aligned column; "Mark all read" moved
+  beside the filter, the redundant "N unread" sentence removed (Rule 0 — the Unread tab's own count already said
+  it); the empty state gained a picto tile.
+- **The one open brand/checkout change stays expanded in the list** (Approve/Decline right there), not gated
+  behind the drawer — restored from the mockup's Unread view and, it turns out, from the console's own pre-D·1
+  behaviour (the original page already did this; task 6's first pass was the regression, not the mockup).
+- **Drawer and popup content**: added a picto tile to both, a "Changed"/"Decided" fact grid to the drawer and a
+  "See Brand" button; dropped the mockup's "Partner" fact from both — `partners`/`partner_members` are platform
+  scope with no grant to `frata_app` (CLAUDE.md), so naming the partner here would need a definer of its own,
+  which this one drawer fact doesn't justify on its own.
+
+**Fixing the inline decision surfaced two real bugs, caught only by running the real brand e2e flow (94-brand.mjs)
+repeatedly, not by any gate or a single green run:**
+1. **A redundant `onDone={() => router.refresh()}`** on the restored inline `BrandDecision` raced
+  `BrandDecision`'s own internal `settle(router)` (every other caller — `ReviewCard` on Brand and Brand ›
+  Checkout — passes `onDone` for focus management only, never a refresh). The extra, earlier refresh could
+  re-render the row away before the toast resolved. Removed; `onDone` is now unset on the list and
+  `setOpenId(null)` only in the drawer.
+2. **The needs-you popup also opened on `/console/notices` itself**, stacking a second, independent copy of the
+  same Approve/Decline over the list's own inline one — two live buttons for one decision, racing the same
+  server action. `NeedsYouMount` now also suppresses itself on `/console/notices`, the same way it already did on
+  `/console/brand*`.
+Both were invisible to single-run testing (`npm test`, one `node e2e/run.mjs` pass, even several passes early on)
+and showed up only once the same flow was rerun five-plus times in a loop — worth doing for any change to a
+page the needs-you popup can appear on.
+
 ## Deviations (BUILT AS DRAWN, CLAUDE.md)
 | Mockup element | What was built | Reason | Owner seen |
 |---|---|---|---|

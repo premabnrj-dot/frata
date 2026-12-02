@@ -4,9 +4,11 @@ import { revalidatePath } from 'next/cache'
 import { rerender } from '@/lib/rerender'
 import { z } from 'zod'
 import { asMember } from '@/lib/auth/as-member'
+import { requireMember } from '@/lib/auth/require-member'
 import { CONSOLE_ROLES } from '@/domains/tenancy/roles'
-import { markNoticesRead, setNoticePref } from '@/lib/queries/notices'
+import { brandWaitingDetail, markNoticesRead, setNoticePref } from '@/lib/queries/notices'
 import { OPTIONAL_TYPES } from '@/domains/email/notices'
+import { decidesBrand } from '@/domains/brand/who'
 import { errName } from '@/lib/log'
 
 // Notices (email plan E·1, task 9). The member is the session's, the shop requireMember's; a support visit reads but
@@ -25,6 +27,17 @@ export async function markNoticesReadAction(ids: string[]): Promise<void> {
     })
     if (r.ok && r.value) rerender()
   } catch (err) { console.error('[notices] read', errName(err)) }
+}
+
+/** The needs-you popup's own content, read only once it is actually shown (D·1). A stale id (already decided since
+ *  navCounts' check) comes back null; the popup then shows nothing rather than guess. */
+export async function needsYouDetailAction(id: string): Promise<{ title: string; summary: string } | null> {
+  const parsed = z.uuid().safeParse(id)
+  if (!parsed.success) return null
+  const auth = await requireMember(CONSOLE_ROLES)
+  if (!auth.ok || !decidesBrand(auth.membership.role, auth.membership.supportSessionId)) return null
+  try { return await brandWaitingDetail(auth.membership.tenantId, parsed.data) }
+  catch (err) { console.error('[notices] needs-you detail', errName(err)); return null }
 }
 
 const Pref = z.object({ type: z.enum(OPTIONAL_TYPES), email: z.boolean() })
