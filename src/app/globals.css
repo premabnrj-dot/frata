@@ -77,3 +77,20 @@
   content: ""; display: block; width: 1rem; height: 1rem; margin: auto; background: currentColor;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E") center / contain no-repeat;
 }
+
+/* THE STUDIO SCREEN'S MOTION (mockup docs/mockups/2026-12-02-studio-screen.html, owner-approved 2026-12-02). The working
+   colour is the info blue. [data-run]: a band that moves along its track while the agent works or a build runs (the
+   step running, the line across the preview, the Building tag's underline); its parent clips it. [data-caret]: the
+   point the reply is written to. [data-pulse]: the panel button's mark, three times for each new event (the screen
+   decides when, src/domains/studio/screen.ts); its ring is the mark's soft tint (--pulse-soft). Reduced motion: nothing moves; the band sits still. */
+[data-run] { background: linear-gradient(90deg, transparent, var(--info-mark), transparent); animation: studio-run 1400ms linear infinite; }
+[data-run="band"] { background: linear-gradient(90deg, transparent 35%, var(--info-mark) 35% 65%, transparent 65%); animation: studio-run 1600ms var(--ease-standard) infinite; }
+@keyframes studio-run { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+[data-caret] { animation: studio-caret 1000ms steps(1) infinite; }
+@keyframes studio-caret { 50% { opacity: 0; } }
+[data-pulse] { animation: studio-pulse 640ms var(--ease-standard) 3; }
+@keyframes studio-pulse { 0% { box-shadow: 0 0 0 0 transparent; } 40% { transform: scale(1.25); box-shadow: 0 0 0 5px var(--pulse-soft); } 100% { transform: scale(1); box-shadow: 0 0 0 8px transparent; } }
+@media (prefers-reduced-motion: reduce) {
+  [data-run], [data-caret], [data-pulse] { animation: none !important; }
+  [data-run] { transform: translateX(-35%); }
+}

@@ -183,6 +183,7 @@
   --color-ok-mark: var(--ok-mark);
   /* What is drawn ON an ok mark (the setup card's done tick): Neel's token, the card outside it. */
   --color-on-ok-mark: var(--on-ok-mark, var(--card));
+  --color-on-warn-mark: var(--on-warn-mark, var(--ink-foreground));
   --color-warn-mark: var(--warn-mark);
   --color-danger-mark: var(--danger-mark);
   --color-info-mark: var(--info-mark);

@@ -17,6 +17,7 @@ export default function PanelsDemo() {
   const [railed, setRailed] = useState(true)
   const [rightW, setRightW] = useState(200)
   const [tab, setTab] = useState<'design' | 'code' | 'checks'>('design')
+  const [device, setDevice] = useState<'phone' | 'computer'>('phone')
   const base = useId()
   return (
     <Section title="Panels" id="g-panels">
@@ -51,6 +52,9 @@ export default function PanelsDemo() {
           {(['focus', 'device', 'copy', 'external'] as const).map((n) => <button key={n} type="button" aria-label={`Icon ${n}`} className={ICON_BUTTON}><Icon name={n === 'external' ? n : STUDIO_ICONS[n]} className="size-4" /></button>)}
           <button type="button" aria-label="Preview only" aria-pressed="true" className={ICON_BUTTON}><Icon name={STUDIO_ICONS.focus} className="size-4" /></button>
         </div>
+        {/* The Studio screen's one switch (owner 2026-12-02): pages, Phone or Computer, the panel's tabs, the phone's foot. */}
+        <Tabs base={`${base}-sw`} label="Device" variant="switch" controls={null} value={device} onChange={setDevice}
+          tabs={[{ id: 'phone', label: 'Phone' }, { id: 'computer', label: 'Computer' }]} />
       </div>
     </Section>
   )
