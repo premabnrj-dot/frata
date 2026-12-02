@@ -10,12 +10,16 @@ export type StaffNoticeKind = 'staff_added' | 'staff_removed' | 'request_approve
   /** Settings › People (drizzle/0174): to the person invited to a store (`about` the store, `detail` the role) and to a
    *  partner owner a store asked (`about` the store). The store's name is the merchant's text: plain, capped at 60. */
   | 'store_invite' | 'store_partner_invite'
+  /** D·2 (docs/plans/2026-12-02-partner-lifecycle.md): one person each, never also the owner or every admin — each
+   *  gets its own button/footer in staff-notices.ts, never the kind-prefix guess the other partner_* kinds use. */
+  | 'application_approved' | 'application_declined' | 'member_invited' | 'member_removed'
 /** The partner side's kinds (T1b, drizzle/0129): sent to the person and the partner's owner (an owner's own recovery:
  *  every Frrata admin too). The email's button opens the workspace, not Admin. */
 export const isPartnerNotice = (k: StaffNoticeKind) => k.startsWith('partner_') || k === 'store_partner_invite'
 /** A store's invitation to a person: the button opens the console's sign-in. */
 export const isStoreInvite = (k: StaffNoticeKind) => k === 'store_invite'
 const GIVEN_LABEL: Record<string, string> = { admin: 'Manager', staff: 'Staff', accountant: 'Accountant' }
+const PARTNER_GIVEN_LABEL: Record<string, string> = { lead: 'Lead', builder: 'Builder' }
 
 export function staffSecurityWords(n: { kind: StaffNoticeKind; about: string; by: string | null; detail: string | null }): { subject: string; body: string } {
   const by = n.by ?? 'Frrata'
@@ -40,5 +44,14 @@ export function staffSecurityWords(n: { kind: StaffNoticeKind; about: string; by
     case 'store_invite': return { subject: `${n.by ?? 'The owner'} added you to ${n.about}`, body: `Sign in to join as ${GIVEN_LABEL[n.detail ?? ''] ?? 'a member'}. This invitation expires in 14 days.` }
     case 'store_partner_invite': return { subject: `${n.about} wants you as its partner`, body: `${n.by ?? 'The owner'} sent this invitation. It expires in 14 days.` }
     case 'partner_request_approved': return { subject: `A new passkey was allowed for ${n.about}`, body: `${by} allowed a new passkey for ${n.about}. They have 15 minutes to type the code, on the browser that asked.` }
+    // D·2: `about` is the applicant's own studio name (business_name, capped). The applicant already has an
+    // account (it's created at apply time) — no credential travels in this mail.
+    case 'application_approved': return { subject: 'Frrata approved your partner application', body: 'Sign in to set up your Studio.' }
+    // `detail` is always the decline reason — a decline always has one (app_partner_apply/admin_decide_partner).
+    case 'application_declined': return { subject: 'Frrata didn’t approve your partner application', body: n.detail ?? '' }
+    // `about` is the inviting studio's own name; `detail` is the role ('lead'/'builder'). The real sign-in code
+    // still travels only through the separate, unchanged generic OTP mail.
+    case 'member_invited': return { subject: `${n.about} invited you to join as ${PARTNER_GIVEN_LABEL[n.detail ?? ''] ?? 'a member'}`, body: `Sign in to join ${n.about}’s team.` }
+    case 'member_removed': return { subject: `Your access to ${n.about} ended`, body: 'You can no longer sign in to its workspace.' }
   }
 }

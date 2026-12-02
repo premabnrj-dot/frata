@@ -5,11 +5,11 @@
 // here from facts already resolved by the writing definer; never stored twice.
 // =============================================================================
 
-export const PARTNER_NOTICE_KINDS = ['approved', 'declined', 'ended', 'assigned', 'budget_raised'] as const
+export const PARTNER_NOTICE_KINDS = ['approved', 'declined', 'ended', 'assigned', 'budget_raised', 'member_joined'] as const
 export type PartnerNoticeKind = (typeof PARTNER_NOTICE_KINDS)[number]
 
 export const PARTNER_NOTICE_LABEL: Record<PartnerNoticeKind, string> = {
-  approved: 'Approved', declined: 'Declined', ended: 'Clients', assigned: 'Clients', budget_raised: 'Credits',
+  approved: 'Approved', declined: 'Declined', ended: 'Clients', assigned: 'Clients', budget_raised: 'Credits', member_joined: 'Team',
 }
 
 /** Every partner notice today is FYI; kept as a function (not a constant) so a later, genuinely actionable kind
@@ -33,5 +33,7 @@ export function partnerNoticeWords(r: PartnerNoticeRow): PartnerNoticeWords {
     case 'ended': return { title: `${r.client} ended the engagement`, body: '' }
     case 'assigned': return { title: `You were assigned to ${r.client}`, body: 'You can now build and review for this client.' }
     case 'budget_raised': return { title: `${r.client}'s budget is now ${r.detail} credits`, body: '' }
+    // D·2: client holds the joined person's own email (this event has no client store); detail is their role.
+    case 'member_joined': return { title: `${r.client} joined your team`, body: `They're now a ${r.detail === 'builder' ? 'Builder' : 'Lead'} on your team.` }
   }
 }

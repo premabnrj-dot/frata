@@ -8373,4 +8373,93 @@ do $$ declare r text; f text; begin
   end if;
 end $$;
 rollback;
-\echo 'tenancy proof — all checks passed (through § 112, § D1, § 113, § S0, § 113b, § 113c, § 3·6 and § 114)'
+
+-- § 115 · Partner lifecycle mail (D·2, drizzle/0205–0206; plan docs/plans/2026-12-02-partner-lifecycle.md). Three
+-- guarantees security review asked for: an already-decided partner can never be mailed a second time (the old
+-- shape's re-check was circular and replayable); an unaccepted invite being removed never reads as "your access
+-- ended" to someone who never had access; member_joined reaches only the partner's live owner.
+begin;
+insert into auth.users (id, email, email_confirmed_at) values
+  ('11111111-1111-1111-1111-eeeeee000050', 'admin115@frrata.test', now()),
+  ('11111111-1111-1111-1111-eeeeee000051', 'applicant115@studio115.test', now()),
+  ('11111111-1111-1111-1111-eeeeee000052', 'owner115@studio115.test', now()),
+  ('11111111-1111-1111-1111-eeeeee000053', 'lead115@studio115.test', now());
+insert into platform_staff (user_id, email, role) values ('11111111-1111-1111-1111-eeeeee000050', 'admin115@frrata.test', 'admin');
+insert into partners (id, user_id, email, name, business_name, phone, city, services, work_url, brands_now, terms_version, agreed_at) values
+  ('11111111-1111-1111-1111-eeeeee000060', '11111111-1111-1111-1111-eeeeee000051', 'applicant115@studio115.test', 'A', 'Studio 115', '919000000116', 'Pune', '{}', '', '0', 1, now());
+insert into partners (id, user_id, email, name, business_name, phone, city, services, work_url, brands_now, terms_version, agreed_at, approved_at) values
+  ('11111111-1111-1111-1111-eeeeee000061', '11111111-1111-1111-1111-eeeeee000052', 'owner115@studio115.test', 'O', 'Studio 115b', '919000000117', 'Pune', '{}', '', '0', 1, now(), now());
+insert into partner_members (id, partner_id, user_id, email, role, accepted_at) values
+  ('11111111-1111-1111-1111-eeeeee000070', '11111111-1111-1111-1111-eeeeee000061', '11111111-1111-1111-1111-eeeeee000052', 'owner115@studio115.test', 'owner', now());
+insert into platform_switches (key, set_by, reason) values ('passkeys_off', '11111111-1111-1111-1111-eeeeee000052', 'proof 115')
+  on conflict (key) do nothing;
+-- staff_notices reaches no role at all (staff-notices.ts: "the shops' role can neither read nor silence them"), so
+-- every check of it below runs with no role set — the superuser this proof already connects as — never frata_app
+-- or frata_admin; each operation itself still runs under the caller role its definer expects.
+set local role frata_admin;
+do $$ declare v_once boolean; v_twice boolean; begin
+  select admin_decide_partner('11111111-1111-1111-1111-eeeeee000050', '11111111-1111-1111-1111-eeeeee000060', true, null) into v_once;
+  if not v_once then raise exception 'FAIL: 115 the first decision was refused'; end if;
+  select admin_decide_partner('11111111-1111-1111-1111-eeeeee000050', '11111111-1111-1111-1111-eeeeee000060', true, null) into v_twice;
+  if v_twice then raise exception 'FAIL: 115 a decided partner was decided again'; end if;
+end $$;
+reset role;
+do $$ declare v_cnt integer; begin
+  select count(*) into v_cnt from staff_notices where to_email = 'applicant115@studio115.test' and kind = 'application_approved';
+  if v_cnt <> 1 then raise exception 'FAIL: 115 the replayed decision mailed % times, want 1', v_cnt; end if;
+end $$;
+set local role frata_app;
+do $$ declare v_lead uuid; begin
+  select app_partner_invite('11111111-1111-1111-1111-eeeeee000052', gen_random_uuid(), 'x', 'lead115@studio115.test', 'lead', '{}') into v_lead;
+  -- Removed while still just an invite (never accepted): no "your access ended" mail to someone who had none.
+  perform app_partner_remove_member('11111111-1111-1111-1111-eeeeee000052', gen_random_uuid(), 'x', v_lead);
+end $$;
+reset role;
+do $$ declare v_cnt integer; begin
+  select count(*) into v_cnt from staff_notices where to_email = 'lead115@studio115.test' and kind = 'member_invited';
+  if v_cnt <> 1 then raise exception 'FAIL: 115 inviting mailed % times, want 1', v_cnt; end if;
+  select count(*) into v_cnt from staff_notices where to_email = 'lead115@studio115.test' and kind = 'member_removed';
+  if v_cnt <> 0 then raise exception 'FAIL: 115 an unaccepted invite was told its access ended'; end if;
+end $$;
+-- A fresh invite, accepted this time: member_joined reaches the live owner, and only the owner.
+insert into partner_members (id, partner_id, email, role, invited_by, invite_expires_at) values
+  ('11111111-1111-1111-1111-eeeeee000071', '11111111-1111-1111-1111-eeeeee000061', 'lead115@studio115.test', 'lead', '11111111-1111-1111-1111-eeeeee000052', now() + interval '7 days');
+set local role frata_app;
+do $$ declare v_cnt integer; begin
+  perform app_partner_accept('11111111-1111-1111-1111-eeeeee000053', '11111111-1111-1111-1111-eeeeee000071');
+  select count(*) into v_cnt from app_partner_notices('11111111-1111-1111-1111-eeeeee000052') where kind = 'member_joined' and client = 'lead115@studio115.test';
+  if v_cnt <> 1 then raise exception 'FAIL: 115 the owner was told % times a member joined, want 1', v_cnt; end if;
+  -- The joined member themself never reads their own "joined" notice (it is the owner's notice, not theirs).
+  select count(*) into v_cnt from app_partner_notices('11111111-1111-1111-1111-eeeeee000053') where kind = 'member_joined';
+  if v_cnt <> 0 then raise exception 'FAIL: 115 the joined member saw their own member_joined notice'; end if;
+  -- Removed now that they did accept: the "your access ended" mail goes out once, to their own address.
+  perform app_partner_remove_member('11111111-1111-1111-1111-eeeeee000052', gen_random_uuid(), 'x', '11111111-1111-1111-1111-eeeeee000071');
+end $$;
+reset role;
+do $$ declare v_cnt integer; begin
+  select count(*) into v_cnt from staff_notices where to_email = 'lead115@studio115.test' and kind = 'member_removed';
+  if v_cnt <> 1 then raise exception 'FAIL: 115 removing an accepted member mailed % times, want 1', v_cnt; end if;
+end $$;
+do $$ declare r text; begin
+  foreach r in array array['anon', 'authenticated', 'service_role', 'frata_app'] loop
+    if has_function_privilege(r, 'admin_decide_partner(uuid,uuid,boolean,text)', 'execute') then
+      raise exception 'FAIL: 115 % can run admin_decide_partner', r;
+    end if;
+  end loop;
+  if not has_function_privilege('frata_admin', 'admin_decide_partner(uuid,uuid,boolean,text)', 'execute') then
+    raise exception 'FAIL: 115 frata_admin cannot run admin_decide_partner';
+  end if;
+end $$;
+-- frata_admin can no longer decide a partner directly — only admin_decide_partner's own, re-checked UPDATE may.
+savepoint s115;
+set local role frata_admin;
+do $$ begin
+  update partners set approved_at = now(), approved_by = '11111111-1111-1111-1111-eeeeee000050' where id = '11111111-1111-1111-1111-eeeeee000061';
+  raise exception 'FAIL: 115 frata_admin could update a decision column directly';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+rollback to savepoint s115;
+rollback;
+
+\echo 'tenancy proof — all checks passed (through § 112, § D1, § 113, § S0, § 113b, § 113c, § 3·6, § 114 and § 115)'

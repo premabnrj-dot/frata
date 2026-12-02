@@ -3,7 +3,6 @@ import { and, asc, count, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import { adminDb } from '@/lib/db/admin'
 import { partnerAssignments, partnerLinks, partnerMembers, partners } from '@/lib/db/schema-partners'
 import type { StaffOk } from '@/lib/auth/require-staff'
-import { auditStaff } from './audit'
 
 // Admin › Partners: the review queue (docs/specs/2026-11-07-partner-foundations.md, screen 4). frata_admin may
 // select partners and links, and update only the decision columns (drizzle/0023). Every decision is audited.
@@ -34,18 +33,15 @@ export async function listPartners(staff: StaffOk, view: PartnerView): Promise<A
   return rows.map((p) => ({ ...p, stores: by.get(p.id) ?? 0 }))
 }
 
-/** Approve or decline once: a decided partner is not changed again here. */
-export async function decidePartner(staff: StaffOk, id: string, d: { approve: true } | { approve: false; reason: string }): Promise<{ ok: true; email: string } | { ok: false; error: string }> {
-  return adminDb().transaction(async (tx) => {
-    const now = new Date()
-    const [row] = await tx.update(partners)
-      .set(d.approve ? { approvedAt: now, approvedBy: staff.userId } : { declinedAt: now, declinedBy: staff.userId, declineReason: d.reason })
-      .where(and(eq(partners.id, id), isNull(partners.approvedAt), isNull(partners.declinedAt)))
-      .returning({ email: partners.email, name: partners.name })
-    if (!row) return { ok: false as const, error: 'Someone has already decided this application.' }
-    await auditStaff(tx, staff, { action: d.approve ? 'partner.approved' : 'partner.declined', target: id })
-    return { ok: true as const, email: row.email }
-  })
+/** Approve or decline once: a decided partner is not changed again here. The decision and its mail (D·2,
+ *  docs/plans/2026-12-02-partner-lifecycle.md) are one definer — never a plain UPDATE here plus a later queue
+ *  write, which was replayable (the "is it decided" re-check would have read columns frata_admin can write
+ *  itself). Audited inside the definer too, which is why no `auditStaff` call remains here. */
+export async function decidePartner(staff: StaffOk, id: string, d: { approve: true } | { approve: false; reason: string }): Promise<{ ok: true } | { ok: false; error: string }> {
+  const [row] = await adminDb().execute<{ decided: boolean }>(
+    sql`select public.admin_decide_partner(${staff.userId}::uuid, ${id}::uuid, ${d.approve}, ${d.approve ? null : d.reason}) as decided`)
+  if (!row?.decided) return { ok: false as const, error: 'Someone has already decided this application.' }
+  return { ok: true as const }
 }
 
 // ════════ Teams and suspension (T1a; drizzle/0124). frata_admin reads the team; suspend and reinstate only through the

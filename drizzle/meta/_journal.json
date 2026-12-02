@@ -1436,6 +1436,20 @@
       "when": 1796192821827,
       "tag": "0204_partner_notices_access",
       "breakpoints": true
+    },
+    {
+      "idx": 205,
+      "version": "7",
+      "when": 1796203885138,
+      "tag": "0205_lifecycle_kinds",
+      "breakpoints": true
+    },
+    {
+      "idx": 206,
+      "version": "7",
+      "when": 1796203906996,
+      "tag": "0206_partner_lifecycle_mail",
+      "breakpoints": true
     }
   ]
 }
