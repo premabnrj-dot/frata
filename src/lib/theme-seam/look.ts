@@ -1,5 +1,5 @@
 import 'server-only'
-import { displayFamily } from '@/components/shop-preview/fonts'
+import { displayFamily } from '@/components/shop-preview/font-families'
 import { resolveStored, schemeVars } from '@/domains/themes/resolve'
 import { codeSource, type ManifestSource } from '@/domains/themes/source'
 import type { Tx } from '@/lib/db'
