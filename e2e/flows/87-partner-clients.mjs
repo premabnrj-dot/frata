@@ -140,9 +140,10 @@ export default {
     await t.step('Earnings: the partner reads its own client; Admin reads the same figure (plan docs/plans/2026-12-03-partner-referrals.md)', async () => {
       await pia.goto(CONSOLE + '/partner/earnings')
       await pia.getByRole('heading', { name: 'Earnings', level: 1 }).waitFor()
-      await pia.getByText('Kesar Studio').waitFor()
+      const earningsRow = pia.getByRole('region', { name: 'Client commission' })
+      await earningsRow.getByText('Kesar Studio').waitFor()
       // Terms only, same as the Store tab, until SHARE_IN_RUPEES.
-      await pia.getByText(/^20% · ends \d{1,2} [A-Z][a-z]{2}( \d{4})?$/).waitFor()
+      await earningsRow.getByText(/^20% · ends \d{1,2} [A-Z][a-z]{2}( \d{4})?$/).waitFor()
       assert.equal(await pia.getByText('₹4,584').count(), 0, 'the partner sees no rupee figure until SHARE_IN_RUPEES')
       await pia.screenshot({ path: t.out('earnings') })
       const meera = await open('frata', { viewport: { width: 1280, height: 900 } })
