@@ -1,8 +1,10 @@
 import 'server-only'
-import { and, asc, count, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { adminDb } from '@/lib/db/admin'
+import { tenants } from '@/lib/db/schema'
 import { partnerAssignments, partnerLinks, partnerMembers, partners } from '@/lib/db/schema-partners'
 import type { StaffOk } from '@/lib/auth/require-staff'
+import { monthShare, shareTotal, type ShareFigure, type ShareMonth } from '@/domains/partners/share'
 
 // Admin › Partners: the review queue (docs/specs/2026-11-07-partner-foundations.md, screen 4). frata_admin may
 // select partners and links, and update only the decision columns (drizzle/0023). Every decision is audited.
@@ -60,6 +62,26 @@ export async function partnerTeamForAdmin(staff: StaffOk, partnerId: string): Pr
     .where(and(eq(partnerMembers.partnerId, partnerId), isNull(partnerMembers.removedAt)))
     .groupBy(partnerMembers.id).orderBy(asc(partnerMembers.invitedAt)).limit(60)
   return rows.map((r) => ({ ...r, stores: Number(r.stores) }))
+}
+
+export type AdminPartnerEarning = { tenantId: string; tenantName: string; shareBps: number; month: ShareFigure }
+
+/** Last month's commission, one row per active client (drizzle/0210 `admin_partner_earnings`): the same
+ *  window/month rule `/partner/earnings` reads, read across every partner in one statement, filtered to one here. */
+export async function partnerEarningsForAdmin(staff: StaffOk, partnerId: string): Promise<{ total: ReturnType<typeof shareTotal>; rows: AdminPartnerEarning[] }> {
+  void staff
+  const db = adminDb()
+  const raw = (await db.execute(sql`select * from admin_partner_earnings()`)) as unknown as
+    { partner_id: string; link_id: string; tenant_id: string; share_bps: number; issued_at: string | null; has_number: boolean; total: string; paid: string; credited: string; net_taxable: string }[]
+  const mine = raw.filter((r) => r.partner_id === partnerId)
+  if (!mine.length) return { total: shareTotal([]), rows: [] }
+  const names = await db.select({ id: tenants.id, name: tenants.name }).from(tenants).where(inArray(tenants.id, mine.map((r) => r.tenant_id)))
+  const nameOf = new Map(names.map((t) => [t.id, t.name]))
+  const rows = mine.map((r) => {
+    const month: ShareMonth = { issuedAt: r.issued_at ? new Date(r.issued_at) : null, hasNumber: r.has_number, total: Number(r.total), paid: Number(r.paid), credited: Number(r.credited), netTaxable: Number(r.net_taxable) }
+    return { tenantId: r.tenant_id, tenantName: nameOf.get(r.tenant_id) ?? '—', shareBps: r.share_bps, month: monthShare(month, r.share_bps) }
+  })
+  return { total: shareTotal(rows.map((r) => r.month)), rows }
 }
 
 const code = (err: unknown, codes: string[]) => {

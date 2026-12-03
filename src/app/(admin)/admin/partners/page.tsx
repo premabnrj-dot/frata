@@ -8,8 +8,9 @@ import { ViewTabs } from '@/components/ui/view-tabs'
 import { ActionForm, FieldMessage } from '@/components/ui/action-form'
 import { Submit } from '@/components/ui/submit'
 import { FIELD } from '@/components/ui/field'
+import { Money } from '@/components/data/numeric'
 import { BRANDS_NOW, PARTNER_SERVICES } from '@/domains/partners/terms'
-import { listPartners, partnerCounts, partnerTeamForAdmin, type AdminPartner } from '@/lib/admin/partners'
+import { listPartners, partnerCounts, partnerEarningsForAdmin, partnerTeamForAdmin, type AdminPartner } from '@/lib/admin/partners'
 import { ownerPasskeys } from '@/lib/admin/partner-passkeys'
 import { todayItems } from '@/lib/admin/today'
 import { isMasterAdmin } from '@/domains/tenancy/staff-words'
@@ -26,7 +27,7 @@ export const metadata = { title: 'Partners' }
 
 type View = 'needs' | 'approved' | 'declined'
 const VIEWS: [View, string][] = [['needs', 'Needs you'], ['approved', 'Approved'], ['declined', 'Declined']]
-const TABS = [['overview', 'Overview'], ['team', 'Team'], ['passkeys', 'Passkeys']] as const
+const TABS = [['overview', 'Overview'], ['team', 'Team'], ['earnings', 'Earnings'], ['passkeys', 'Passkeys']] as const
 type Tab = (typeof TABS)[number][0]
 const nameOf = (p: AdminPartner) => p.businessName || p.name
 
@@ -51,10 +52,11 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
   const open = rows.find((r) => r.id === sp.id) ?? rows[0]
   const tab: Tab = TABS.find(([k]) => k === sp.tab)?.[0] ?? 'overview'
   const isAdmin = isMasterAdmin(staff.role)
-  const [team, keys] = open?.approvedAt ? await Promise.all([
+  const [team, keys, earnings] = open?.approvedAt ? await Promise.all([
     partnerTeamForAdmin(staff, open.id).catch(() => null),
     staffProof(staff.userId).then((proof) => (proof ? ownerPasskeys(staff, proof, open.id).catch(() => null) : null)),
-  ]) : [null, null]
+    tab === 'earnings' ? partnerEarningsForAdmin(staff, open.id).catch(() => null) : Promise.resolve(null),
+  ]) : [null, null, null]
   const base = (id: string) => `/admin/partners?${view === 'needs' ? '' : `view=${view}&`}id=${id}`
   const chip = (p: AdminPartner) => asking.has(p.id) ? <Badge tone="warn">Passkey</Badge> : !p.approvedAt && !p.declinedAt ? <Badge>To review</Badge>
     : p.suspendedAt ? <Badge tone="warn">Suspended</Badge> : p.approvedAt ? <Badge tone="ok">Approved</Badge> : <Badge>Declined</Badge>
@@ -137,6 +139,27 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
                 ))}
               </div>
             ) : <p className="text-muted-foreground">The team couldn&apos;t be read. Reload to try again.</p>)}
+            {tab === 'earnings' && open.approvedAt && (earnings ? (
+              <div className="divide-y divide-line-soft">
+                {earnings.rows.length === 0 ? <p className="py-2 text-muted-foreground">No commission last month.</p> : <>
+                  <div className="flex items-center justify-between gap-2 py-2">
+                    <span className="text-muted-foreground">Last month, total</span>
+                    <Money paise={earnings.total} className="font-medium" />
+                  </div>
+                  {earnings.rows.map((r) => (
+                    <div key={r.tenantId} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                      <span className="min-w-0 truncate">{r.tenantName}</span>
+                      <span className="flex items-center gap-2">
+                        <span className="font-num text-muted-foreground">{r.shareBps / 100}%</span>
+                        {r.month.kind === 'paid' ? <Money paise={r.month.amount} />
+                          : r.month.kind === 'due' ? <Badge tone="warn">Due</Badge>
+                          : <span className="text-muted-foreground">—</span>}
+                      </span>
+                    </div>
+                  ))}
+                </>}
+              </div>
+            ) : <p className="text-muted-foreground">Earnings couldn&apos;t be read. Reload to try again.</p>)}
             {tab === 'passkeys' && open.approvedAt && (pk.off ? <p className="text-muted-foreground">Passkeys are off</p>
               : keys ? <OwnerPasskeysPanel partnerId={open.id} s={keys} admin={isAdmin} /> : <p className="text-muted-foreground">Confirm it&apos;s you to see passkeys.</p>)}
           </Section>
