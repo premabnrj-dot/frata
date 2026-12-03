@@ -1,4 +1,4 @@
-<title>Partner referrals · Earnings</title>
+<title>Partner earnings</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
 <style>
@@ -48,7 +48,7 @@ table.plain th { background:var(--g50); font-weight:600; color:var(--text-2); fo
 
 /* ---- the screen ---- */
 .screen { border:1px solid var(--line); border-radius:16px; overflow:hidden; background:var(--page); box-shadow:var(--e1); margin-top:14px; position:relative }
-.app { display:grid; grid-template-columns:208px minmax(0,1fr); min-height:600px }
+.app { display:grid; grid-template-columns:208px minmax(0,1fr); min-height:560px }
 .side { background:var(--side); border-right:1px solid var(--line); padding:14px 10px; display:grid; align-content:start; gap:2px; font-size:13px }
 .side .brand { display:flex; align-items:center; gap:7px; padding:6px 8px 14px; font-weight:600 }
 .side .brand i { width:14px; height:2px; background:#D61F69; display:inline-block }
@@ -69,7 +69,7 @@ table.plain th { background:var(--g50); font-weight:600; color:var(--text-2); fo
 .btn.sec { background:var(--g0); color:var(--text); border-color:var(--g300); box-shadow:var(--e1) }
 .btn.sm { height:30px; padding:0 10px; font-size:13px }
 
-.stats { display:grid; grid-template-columns:repeat(3,1fr); gap:10px }
+.stats { display:grid; grid-template-columns:repeat(2,1fr); gap:10px }
 @media (max-width:560px) { .stats { grid-template-columns:1fr } }
 .stat { border:1px solid var(--line); border-radius:12px; background:var(--g0); padding:14px }
 .stat .k { font-size:12px; color:var(--text-2) }
@@ -92,15 +92,6 @@ table.plain th { background:var(--g50); font-weight:600; color:var(--text-2); fo
 .badge.ok { background:var(--ok-bg); color:var(--ok-fg) }
 .badge.info { background:var(--info-bg); color:var(--info-fg) }
 
-.empty { padding:40px 20px; text-align:center; display:grid; gap:8px; justify-items:center }
-.empty .glyph { width:40px; height:40px; border-radius:10px; background:var(--g100); display:grid; place-items:center; color:var(--text-2) }
-.empty .t { font-weight:600 }
-.empty .code { font-family:'JetBrains Mono',monospace; font-size:13px; background:var(--g50); border:1px solid var(--line); border-radius:8px; padding:6px 10px; display:inline-flex; gap:8px; align-items:center }
-
-.tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin:-4px 0 4px }
-.tabs a { padding:8px 4px; color:var(--text-2); text-decoration:none; font-size:13.5px; font-weight:500; border-bottom:2px solid transparent; margin-right:14px }
-.tabs a.on { color:var(--text); border-color:var(--g950) }
-
 .ViewTabs { display:flex; gap:4px; flex-wrap:wrap }
 .ViewTabs a { padding:6px 10px; border-radius:8px; color:var(--text-2); text-decoration:none; font-size:13px; font-weight:500; display:inline-flex; gap:6px; align-items:center }
 .ViewTabs a.on { background:var(--g100); color:var(--text) }
@@ -119,12 +110,12 @@ table.plain th { background:var(--g50); font-weight:600; color:var(--text-2); fo
   </nav></div>
 
   <section class="sec" id="short" style="padding-top:20px">
-    <div class="head"><h1>Partner referrals: Earnings, on both sides</h1></div>
+    <div class="head"><h1>Partner earnings: a page for the partner, a tab for Admin</h1></div>
     <div class="note">
-      <p><b class="lead">Take:</b> a Referrer track (anyone shares a link; ₹2,000 once a referred shop is open 30 days and has 100 delivered orders), a partner Earnings page (referrals + their existing client share), and an Admin Earnings tab to mark bounties paid by hand.</p>
-      <p><b class="lead">Why now:</b> the Builder track (Phase P) is built and earning partners nothing they can see — neither a partner nor Admin has anywhere to read what's owed. The Referrer track itself was researched 2026-11-07 but never built.</p>
-      <p><b class="lead">Cost:</b> ₹2,000 per referred shop that reaches the bounty, paid by hand (no payout automation — Phase 6 ships that). One new table, one new column, two new pages.</p>
-      <p><b class="lead">Needed from you:</b> confirm the merchant-terms disclosure is live before the client-share rupee figure can show on Earnings (§ Your calls) — a legal step, not a build one.</p>
+      <p><b class="lead">Take:</b> a partner Earnings page (their existing client commission, gathered onto one page) and an Admin Earnings tab (the same figure across every partner). No new money math — both read the commission engine that already exists.</p>
+      <p><b class="lead">Why now:</b> the Builder track is built and already earns partners a 20% commission, but neither the partner nor Admin has anywhere to read it in one place.</p>
+      <p><b class="lead">Scope note (2026-12-03):</b> a first draft of this also proposed a Referrer track (anyone shares a link, earns a one-time bounty). Five review agents found it could be gamed cheaply and leaked a referred shop's data to someone outside it. The owner dropped it. This mockup covers commission visibility only.</p>
+      <p><b class="lead">Needed from you:</b> confirm the merchant-terms disclosure is live before the rupee figure can show here — a legal step, not a build one (§ Your calls).</p>
     </div>
   </section>
 
@@ -133,9 +124,8 @@ table.plain th { background:var(--g50); font-weight:600; color:var(--text-2); fo
     <div class="scroll"><table class="plain">
       <thead><tr><th>Screen</th><th>What's there today</th><th>Why it gets in the way</th><th>Proposed</th></tr></thead>
       <tbody>
-        <tr><td><code>/partner/clients</code></td><td>Client stores, stage, share terms as "20% · ends &lt;date&gt;"</td><td>No rupee figure, no referral earnings at all, no running total</td><td>Keep as is; add a separate Earnings page</td></tr>
-        <tr><td><code>admin/partners</code></td><td>Overview / Team / Passkeys tabs</td><td>Nothing shows what a partner has earned or is owed</td><td>Add an Earnings tab</td></tr>
-        <tr><td>Signup (<code>/start</code>)</td><td>No referral code field</td><td>No way for anyone outside the Builder flow to refer a merchant</td><td><code>?ref=</code> param, resolved server-side at shop creation</td></tr>
+        <tr><td><code>/partner/clients</code></td><td>Client stores, stage, share terms as "20% · ends &lt;date&gt;"</td><td>Spread across every client's own page; no one total</td><td>Keep as is; add a separate Earnings page with the total</td></tr>
+        <tr><td><code>admin/partners</code></td><td>Overview / Team / Passkeys tabs</td><td>Nothing shows what a partner earns across their clients</td><td>Add a read-only Earnings tab</td></tr>
       </tbody>
     </table></div>
   </section>
@@ -143,17 +133,15 @@ table.plain th { background:var(--g50); font-weight:600; color:var(--text-2); fo
   <section class="sec" id="take">
     <h2>What to take</h2>
     <div class="cards">
-      <div class="pcard"><h3>Shopify Partners</h3><p>20% recurring, earned only by building and transferring a dev store; one dashboard listing every client.</p><p class="take">Take: already how the Builder track works.</p></div>
-      <div class="pcard"><h3>Shopify's $500 referral bonus (Q4 2026)</h3><p>A flat one-time bounty, paid only on a real signal (a dev-store transfer), not on signup.</p><p class="take">Take: our bounty fires on 100 delivered orders, never on signup.</p></div>
-      <div class="pcard"><h3>Wix Studio Partner Program</h3><p>One workspace lists every client site and its terms.</p><p class="take">Take: Earnings sits beside Clients in the same workspace, not a new surface.</p></div>
+      <div class="pcard"><h3>Shopify Partners</h3><p>One dashboard lists every client and what they earn from each.</p><p class="take">Take: already the shape — Earnings sits beside the existing Clients page.</p></div>
+      <div class="pcard"><h3>Wix Studio Partner Program</h3><p>One workspace, one place to see every client site and its terms.</p><p class="take">Take: not a new surface, a new page in the same workspace.</p></div>
     </div>
   </section>
 
   <section class="sec" id="calls">
     <h2>Your calls</h2>
-    <div class="call"><b>1. Bounty amount and condition</b><div>₹2,000 once a referred shop is open ≥ 30 days <i>and</i> has 100 delivered orders.</div><div class="rec">Decided (2026-12-03): ₹2,000 / 100 delivered orders / 30 days open.</div></div>
-    <div class="call"><b>2. Client-share rupee figure on Earnings</b><div>Gated by <code>SHARE_IN_RUPEES</code>, which stays off until the merchant terms carry "Your partner sees what Frrata earns from your store." and the lawyer confirms it — a legal step, not a code change.</div><div class="rec">Needs your confirmation before R2's client-share section ships; the referral section can ship without it.</div></div>
-    <div class="call"><b>3. Who can become a Referrer</b><div>Anyone (not only approved Builder partners) — reuses the same <code>partners</code> table with a lighter application (no services/work samples required).</div><div class="rec">Recommended: same approve/decline flow as Builder, Admin picks the kind.</div></div>
+    <div class="call"><b>1. Referrer / bounty track</b><div>A link-based referral track with a one-time bounty was proposed, then found gameable (fake delivered orders) and privacy-risky (showed a referred shop's live numbers to a non-member).</div><div class="rec">Decided (2026-12-03): dropped. This spec covers commission visibility only.</div></div>
+    <div class="call"><b>2. Rupee figure on Earnings</b><div>Gated by <code>SHARE_IN_RUPEES</code>, which stays off until the merchant terms carry "Your partner sees what Frrata earns from your store." and the lawyer confirms it — a legal step, not a code change.</div><div class="rec">Needs your confirmation before the rupee figure can show; until then both pages show terms only ("20% · ends &lt;date&gt;").</div></div>
   </section>
 
   <section class="sec" id="earnings">
@@ -175,39 +163,23 @@ table.plain th { background:var(--g50); font-weight:600; color:var(--text-2); fo
           <div class="meta">Paid by our team until statements ship</div>
 
           <div class="stats">
-            <div class="stat"><div class="k">Referral bounties paid</div><div class="v num">₹6,000</div></div>
-            <div class="stat"><div class="k">Referral bounties pending</div><div class="v num">₹2,000</div></div>
-            <div class="stat"><div class="k">Client share, last month</div><div class="v num">₹876</div></div>
+            <div class="stat"><div class="k">This month, so far</div><div class="v num">₹1,942</div></div>
+            <div class="stat"><div class="k">Last month, paid</div><div class="v num">₹876</div></div>
           </div>
 
           <div class="card">
-            <div class="cardhead">Your referral link <span class="badge neu">3 referrals</span></div>
-            <div class="row" style="grid-template-columns:1fr">
-              <div class="code mono" style="justify-self:start">frrata.shop/start?ref=RIA-7F2K <button class="btn sec sm" style="margin-left:10px">Copy</button></div>
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="cardhead">Referrals</div>
-            <div class="row">
-              <div><div class="name">Lumen Studio</div><div class="sub">Open 41 days · 132 delivered orders</div></div>
-              <div class="right"><span class="badge ok">Paid · 18 Nov</span><span class="num">₹2,000</span></div>
-            </div>
-            <div class="row">
-              <div><div class="name">Haat &amp; Home</div><div class="sub">Open 34 days · 108 delivered orders</div></div>
-              <div class="right"><span class="badge warn">Eligible</span><span class="num">₹2,000</span></div>
-            </div>
-            <div class="row">
-              <div><div class="name">Sanchari Wovens</div><div class="sub">Open 12 days · 46 delivered orders</div></div>
-              <div class="right"><span class="badge neu">Building</span><span class="num">₹2,000</span></div>
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="cardhead">Client share</div>
+            <div class="cardhead">Client commission</div>
             <div class="row">
               <div><div class="name">Verve Atelier</div><div class="sub">20% · 24 months · ends 12 Apr 2028</div></div>
               <div class="right"><span class="num">₹876</span><span class="sub">last month</span></div>
+            </div>
+            <div class="row">
+              <div><div class="name">Lumen Studio</div><div class="sub">20% · 24 months · ends 3 Jun 2028</div></div>
+              <div class="right"><span class="num">₹1,066</span><span class="sub">last month</span></div>
+            </div>
+            <div class="row">
+              <div><div class="name">Haat &amp; Home</div><div class="sub">20% · from opening</div></div>
+              <div class="right"><span class="badge neu">Not open yet</span></div>
             </div>
           </div>
         </main>
@@ -233,18 +205,11 @@ table.plain th { background:var(--g50); font-weight:600; color:var(--text-2); fo
           <div class="ph"><h2>How earnings work</h2></div>
 
           <div class="card">
-            <div class="cardhead">Referral bounty</div>
-            <div class="row"><div class="name">Per referred shop</div><div class="right"><span class="num">₹2,000</span></div></div>
-            <div class="row"><div class="name">Shop must be open</div><div class="right"><span class="num">30 days</span></div></div>
-            <div class="row"><div class="name">And have delivered</div><div class="right"><span class="num">100 orders</span></div></div>
-            <div class="row"><div class="name">Paid</div><div class="right">by our team, by hand</div></div>
-          </div>
-
-          <div class="card">
             <div class="cardhead">Client commission</div>
             <div class="row"><div class="name">Share of what Frrata collects</div><div class="right"><span class="num">20%</span></div></div>
             <div class="row"><div><div class="name">Runs for</div><div class="sub">from the shop's first opening</div></div><div class="right"><span class="num">24 months</span></div></div>
             <div class="row"><div><div class="name">If the merchant removes you</div><div class="sub">then stops</div></div><div class="right"><span class="num">90 days</span></div></div>
+            <div class="row"><div class="name">Paid</div><div class="right">by our team, by hand</div></div>
           </div>
         </main>
       </div>
@@ -270,32 +235,23 @@ table.plain th { background:var(--g50); font-weight:600; color:var(--text-2); fo
           </div>
 
           <div class="stats">
-            <div class="stat"><div class="k">Owed now</div><div class="v num">₹2,876</div></div>
-            <div class="stat"><div class="k">Paid to date</div><div class="v num">₹6,000</div></div>
-            <div class="stat"><div class="k">Referrals</div><div class="v num">3</div></div>
+            <div class="stat"><div class="k">This month, so far</div><div class="v num">₹1,942</div></div>
+            <div class="stat"><div class="k">Last month, paid</div><div class="v num">₹876</div></div>
           </div>
 
           <div class="card">
-            <div class="cardhead">Referral bounties</div>
-            <div class="row">
-              <div><div class="name">Haat &amp; Home</div><div class="sub">Open 34 days · 108 delivered orders</div></div>
-              <div class="right"><span class="num">₹2,000</span><button class="btn sec sm">Mark paid</button></div>
-            </div>
-            <div class="row">
-              <div><div class="name">Lumen Studio</div><div class="sub">Paid 18 Nov by Admin</div></div>
-              <div class="right"><span class="badge ok">Paid</span><span class="num">₹2,000</span></div>
-            </div>
-            <div class="row">
-              <div><div class="name">Sanchari Wovens</div><div class="sub">Open 12 days · 46 delivered orders</div></div>
-              <div class="right"><span class="badge neu">Building</span><span class="num">₹2,000</span></div>
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="cardhead">Client share</div>
+            <div class="cardhead">Client commission</div>
             <div class="row">
               <div><div class="name">Verve Atelier</div><div class="sub">20% · 24 months · ends 12 Apr 2028</div></div>
               <div class="right"><span class="num">₹876</span><span class="sub">last month</span></div>
+            </div>
+            <div class="row">
+              <div><div class="name">Lumen Studio</div><div class="sub">20% · 24 months · ends 3 Jun 2028</div></div>
+              <div class="right"><span class="num">₹1,066</span><span class="sub">last month</span></div>
+            </div>
+            <div class="row">
+              <div><div class="name">Haat &amp; Home</div><div class="sub">20% · from opening</div></div>
+              <div class="right"><span class="badge neu">Not open yet</span></div>
             </div>
           </div>
         </main>
