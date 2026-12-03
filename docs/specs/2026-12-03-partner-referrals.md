@@ -1,6 +1,6 @@
 # Partner referrals: the Referrer track, partner earnings, Admin commissions
 
-Status: draft · Date: 2026-12-03 · Mockup: https://claude.ai/artifact/PoWLbdT71tXxzm3jgwSDxa (`docs/mockups/2026-12-03-partner-referrals.html`) · Approved: pending
+Status: active · Date: 2026-12-03 · Mockup: https://claude.ai/artifact/PoWLbdT71tXxzm3jgwSDxa (`docs/mockups/2026-12-03-partner-referrals.html`) · Approved: owner, 2026-12-03 ("approved as drawn")
 Research: `docs/research/2026-11-07-partner-program.md` (checked 2026-11-07, within 12 months)
 
 ## Goal
