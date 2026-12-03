@@ -75,7 +75,7 @@ const DEFINERS = {
   app_studio_cleanup_of: ['src/lib/studio/cron.ts'],
   app_studio_delete_of: ['src/lib/studio/cron.ts'],
   app_studio_mark: ['src/lib/studio/cron.ts'],
-  // V2a sites (drizzle/0205; review fixes 2026-12-01): each definer to its one caller. Files not built yet are the plan's
+  // V2a sites (drizzle/0209; review fixes 2026-12-01): each definer to its one caller. Files not built yet are the plan's
   // paths (docs/plans/2026-11-24-v2a-builds-and-previews.md § Pilot re-cut). The bound person's two, from the preview_build
   // tool executor only (the bind carries no turn id, so no other file may request while a turn is open):
   app_site_create: ['src/lib/studio/tools/preview-build.ts'],

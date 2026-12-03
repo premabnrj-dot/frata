@@ -2,11 +2,11 @@
 // FILE: src/domains/sites/team.ts — THE ONE frrata-sites TEAM SLUG AND THE ONE PREVIEW-HOST RULE (V2a 1·9, 1·10; security
 // review of V2a·6–10 LOW-3, 2026-12-01). The gate (./gate.ts, src/lib/sites/gate.ts) reads only this origin and sends the
 // bypass secret nowhere else; Studio's card (./preview.ts) opens only this origin; the e2e flows read the slug from this
-// file. drizzle/0205's app_sites_team_slug() holds the same value (pinned by __tests__/gate.test.ts). Pure.
+// file. drizzle/0209's app_sites_team_slug() holds the same value (pinned by __tests__/gate.test.ts). Pure.
 // =============================================================================
 
-/** frrata-sites' team slug: the same constant as app_sites_team_slug() in drizzle/0205 (pinned by gate.test.ts).
- *  CONFIRM AT 1·0: the owner sends the slug; this line and 0205's change together. */
+/** frrata-sites' team slug: the same constant as app_sites_team_slug() in drizzle/0209 (pinned by gate.test.ts).
+ *  CONFIRM AT 1·0: the owner sends the slug; this line and 0209's change together. */
 export const SITES_TEAM_SLUG = 'confirm-at-1-0'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/

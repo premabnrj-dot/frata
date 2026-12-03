@@ -67,7 +67,7 @@ export function builderStoreFacts(actor: BuilderActor) {
 
 /** Studio's preview card for a Builder, and the preview_build tool's read for anyone (V2a 1·2, K7: `ctx.reads` is a
  *  Builder Actor whatever the person's role): the store's open site and its newest deployments, through the app's own
- *  SQL (sitePreviewWith), as frata_builder's grant on `sites` and `site_deployments` allows (drizzle/0205). Never the
+ *  SQL (sitePreviewWith), as frata_builder's grant on `sites` and `site_deployments` allows (drizzle/0209). Never the
  *  repository or project ids, who made it, or `checks`; read-only. */
 export function builderSitePreview(actor: BuilderActor, now: Date) {
   return withActor(actor, 'preview.read', (tx, tenantId) => sitePreviewWith(tx, tenantId, now))

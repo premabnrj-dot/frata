@@ -97,11 +97,15 @@ export default {
         await nav.getByRole('link', { name: /Notices/ }).click()
         await owner.p.getByText('We changed how support visits work').waitFor()
         await owner.p.screenshot({ path: t.out('notices'), fullPage: true })
-        // Opening the list marks it read (an action after render): back on Home, no pill.
+        // D·1 (docs/plans/2026-12-02-partner-notices.md): the list no longer marks itself read on render — opening
+        // the row's drawer does, so the Unread filter means something. Click it, then close the drawer.
+        await owner.p.getByText('We changed how support visits work').click()
+        await owner.p.getByRole('dialog', { name: 'We changed how support visits work' }).waitFor()
+        await owner.p.keyboard.press('Escape')
         await owner.p.waitForTimeout(800)
         await owner.p.goto(CONSOLE + '/console')
         await owner.p.waitForTimeout(800)
-        assert.equal((await bell.innerText()).trim(), 'Notices', 'no unread pill once read')
+        assert.equal((await bell.innerText()).trim(), 'Notices', 'no unread pill once its drawer opened')
       } finally { await owner.ctx.close() }
       // The required notice's email goes at once: the 5-minute drain sends it.
       const r = await fetch(`${CONSOLE}/api/cron/drain`, { headers: { authorization: 'Bearer e2e-cron' } })

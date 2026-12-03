@@ -25,11 +25,12 @@ import type { Paise } from '@/domains/money/paise'
 type Tx = Parameters<Parameters<typeof withTenant>[1]>[0]
 export type NoticeRow = typeof notices.$inferSelect
 export type ShownNotice = { id: string; type: NoticeType; title: string; body: string; href: string | null; required: boolean; at: Date; read: boolean
-  /** A partner's waiting brand change (one-address P1): its id and where it stands, for Approve change and Decline. */
-  brand?: { id: string; state: BrandNoticeState; kind: 'brand' | 'checkout' } }
+  /** A partner's waiting brand change (one-address P1): its id and where it stands, for Approve change and Decline,
+   *  and the drawer's facts (D·1 mockup § drawer): who proposed it and when it was decided. */
+  brand?: { id: string; state: BrandNoticeState; kind: 'brand' | 'checkout'; decidedAt: Date | null } }
 
 /** The words for a set of notices, reading their sources in two queries (billing notices, support visits). */
-export async function wordNotices(tx: Tx, rows: NoticeRow[], shopName: string, brandChanges?: Map<string, { summary: string; state: BrandNoticeState; kind: string }>): Promise<Map<string, { title: string; body: string }>> {
+export async function wordNotices(tx: Tx, rows: NoticeRow[], shopName: string, brandChanges?: Map<string, { summary: string; state: BrandNoticeState; kind: string; decidedAt: Date | null }>): Promise<Map<string, { title: string; body: string }>> {
   const billIds = rows.filter((n) => n.sourceKind === 'billing_notice' && n.sourceId).map((n) => n.sourceId!)
   const visitIds = rows.filter((n) => n.sourceKind === 'support_session' && n.sourceId).map((n) => n.sourceId!)
   const trialIds = rows.filter((n) => n.sourceKind === 'addon_trial' && n.sourceId).map((n) => n.sourceId!)
@@ -84,13 +85,17 @@ export async function wordNotices(tx: Tx, rows: NoticeRow[], shopName: string, b
   return out
 }
 
-/** Each `brand` notice's change: its line and where it stands now (Needs you, Approved, Declined; replaced by a newer one). */
-async function brandChangesIn(tx: Tx, rows: NoticeRow[]): Promise<Map<string, { summary: string; state: BrandNoticeState; kind: string }>> {
+/** Each `brand` notice's change: its line, where it stands (Needs you, Approved, Declined, replaced) and when it
+ *  was decided (a drawer fact, mockup § drawer). Not the partner's name: `partners`/`partner_members` are platform
+ *  scope with no grant to `frata_app` (CLAUDE.md) — reading through them here would need a definer of its own,
+ *  which this drawer fact alone doesn't justify; the drawer names the summary and the state instead. */
+async function brandChangesIn(tx: Tx, rows: NoticeRow[]): Promise<Map<string, { summary: string; state: BrandNoticeState; kind: string; decidedAt: Date | null }>> {
   const ids = rows.filter((n) => n.sourceKind === 'brand' && n.sourceId).map((n) => n.sourceId!)
   if (!ids.length) return new Map()
-  const got = await tx.select({ id: brandProposals.id, kind: brandProposals.kind, summary: brandProposals.summary, decision: brandProposals.decision }).from(brandProposals)
+  const got = await tx.select({ id: brandProposals.id, kind: brandProposals.kind, summary: brandProposals.summary, decision: brandProposals.decision,
+    decidedAt: brandProposals.decidedAt }).from(brandProposals)
     .where(and(eq(brandProposals.tenantId, rows[0]!.tenantId), inArray(brandProposals.id, ids)))
-  return new Map(got.map((p) => [p.id, { summary: p.summary, kind: p.kind, state: (p.decision ?? 'open') as BrandNoticeState }]))
+  return new Map(got.map((p) => [p.id, { summary: p.summary, kind: p.kind, state: (p.decision ?? 'open') as BrandNoticeState, decidedAt: p.decidedAt }]))
 }
 export type BrandNoticeState = 'open' | 'approved' | 'declined' | 'replaced'
 
@@ -114,7 +119,8 @@ export async function listNotices(tenantId: string, userId: string, role: string
     const read = new Set(reads.map((r) => r.id))
     return rows.map((n) => {
       const b = n.sourceKind === 'brand' && n.sourceId ? brand.get(n.sourceId) : undefined
-      return { id: n.id, type: n.type as NoticeType, ...words.get(n.id)!, href: n.href, required: n.required, at: n.createdAt, read: read.has(n.id), ...(b ? { brand: { id: n.sourceId!, state: b.state, kind: b.kind === 'checkout' ? 'checkout' as const : 'brand' as const } } : {}) }
+      return { id: n.id, type: n.type as NoticeType, ...words.get(n.id)!, href: n.href, required: n.required, at: n.createdAt, read: read.has(n.id),
+        ...(b ? { brand: { id: n.sourceId!, state: b.state, kind: b.kind === 'checkout' ? 'checkout' as const : 'brand' as const, decidedAt: b.decidedAt } } : {}) }
     })
   })
 }
@@ -149,4 +155,16 @@ export async function noticePrefsFor(tenantId: string, userId: string): Promise<
 export async function setNoticePref(tx: Tx, tenantId: string, userId: string, type: OptionalType, email: boolean): Promise<void> {
   await tx.insert(noticePrefs).values({ tenantId, userId, type, email })
     .onConflictDoUpdate({ target: [noticePrefs.tenantId, noticePrefs.userId, noticePrefs.type], set: { email } })
+}
+
+/** The needs-you popup's own content (D·1 mockup § "Needs you" popup) — read only once the popup actually has
+ *  something to show (navCounts' own check stays id+kind only, so every other page load pays nothing for this);
+ *  null if the proposal has since been decided or replaced (a stale popup closes itself rather than show it). */
+export async function brandWaitingDetail(tenantId: string, id: string): Promise<{ title: string; summary: string } | null> {
+  return withTenant(tenantId, async (tx) => {
+    const [p] = await tx.select({ kind: brandProposals.kind, summary: brandProposals.summary }).from(brandProposals)
+      .where(and(eq(brandProposals.tenantId, tenantId), eq(brandProposals.id, id), isNull(brandProposals.decidedAt)))
+    if (!p) return null
+    return { title: 'Your partner added a change for review', summary: p.summary }
+  })
 }

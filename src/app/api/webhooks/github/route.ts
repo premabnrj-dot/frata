@@ -14,7 +14,7 @@ export const maxDuration = 60
 // ENTRY POINT credential: GitHub's X-Hub-Signature-256, an HMAC of the raw body with the Frrata fleet App's webhook secret
 // (scripts/check-actions.mjs). V2a 1·8 (plan docs/plans/2026-11-24-v2a-builds-and-previews.md § Pilot re-cut, the 1·8
 // constraints): the body read under a running cap, then the signature; `deployment_status` only; a repository of
-// `FrrataGit` only. Stored through app_site_event_store as frata_studio_cron (drizzle/0205: it pins the installation,
+// `FrrataGit` only. Stored through app_site_event_store as frata_studio_cron (drizzle/0209: it pins the installation,
 // Vercel's bot and a Preview environment, trims, keys on `deployment_status.id`, and takes the store from the OPEN site
 // that holds the repository; frata_app stores no `github` row). Answered at once (GitHub waits 10 s and never retries by
 // itself); the row is filled in after() and by /api/cron/drain (src/lib/sites/deployment-events.ts). The body and the

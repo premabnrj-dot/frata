@@ -268,7 +268,7 @@ Nothing here is built yet; these bind every spec and plan for Sites, Studio and 
 - **Agents never approve** a release, a policy, a takedown or a publish.
 - **Checkout stays home.** Checkout, sign-in and order pages stay on Frrata's own host in Mumbai; a site's router
   carries page requests only.
-- **The tables (V2a phase 0, drizzle/0204–0205, proof § 90, `check:tenant` § 7c).** `sites`, `site_deployments` and
+- **The tables (V2a phase 0, drizzle/0208–0209, proof § 90, `check:tenant` § 7c).** `sites`, `site_deployments` and
   `site_selections` are written only by the `app_site_*` definers: frata_app holds SELECT and nothing else; the person
   comes from Studio's bind (never an argument), the store from the transaction. A deployment's state is derived from its
   timestamps (`src/domains/sites/state.ts`, SQL mirror `app_site_deployment_state`, parity test); the shown version is

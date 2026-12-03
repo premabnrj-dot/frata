@@ -11,7 +11,7 @@
 //     the path policy's (1·7), not this file's.
 // =============================================================================
 
-/** The pattern `site_deployments.branch` checks (drizzle/0204_sites.sql), pinned equal by refs.test.ts. */
+/** The pattern `site_deployments.branch` checks (drizzle/0208_sites.sql), pinned equal by refs.test.ts. */
 export const STUDIO_BRANCH_SQL = '^studio/[a-z0-9-]{1,64}$'
 const STUDIO_BRANCH = new RegExp(STUDIO_BRANCH_SQL)
 

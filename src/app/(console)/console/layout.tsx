@@ -29,6 +29,8 @@ import { BUILDER_LABEL, CONSOLE_ROLES, ROLE_LABEL } from '@/domains/tenancy/role
 import { partnerCan } from '@/domains/partners/team'
 import { requireCapability } from '@/lib/auth/require-capability'
 import { BuilderShell } from './_builder/shell'
+import { decidesBrand } from '@/domains/brand/who'
+import { NeedsYouMount } from './needs-you-mount'
 
 export const dynamic = 'force-dynamic'
 
@@ -46,6 +48,14 @@ async function NavCount({ tenantId, userId, role, which }: { tenantId: string; u
   if (which === 'address') return c?.address ?? null
   const n = c?.[which] ?? 0
   return which === 'toConfirm' ? <NavPill n={n} label="to confirm" /> : <NavPill n={n} label="unread notices" max={9} />
+}
+
+/** The needs-you popup's gate (D·1): the same cached navCounts read, so this adds no statement of its own. Never
+ *  during a support visit — a visit only ever previews. */
+async function NeedsYouGate({ tenantId, userId, role }: { tenantId: string; userId: string; role: string }) {
+  const c = await navCounts(tenantId, userId, role).catch(() => null)
+  if (!c?.needsYou) return null
+  return <NeedsYouMount id={c.needsYou.id} kind={c.needsYou.kind} />
 }
 
 /**
@@ -173,6 +183,8 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
       {!supportSessionId && (role === 'owner' || role === 'admin') && <Suspense fallback={null}><BillingBanner membership={auth.membership} /></Suspense>}
       {/* Own domains: a main domain failing for 24 h (design rule 76). */}
       {!supportSessionId && (role === 'owner' || role === 'admin') && <Suspense fallback={null}><DomainBanner membership={auth.membership} /></Suspense>}
+      {/* The needs-you popup (D·1): a partner's waiting brand or checkout change, for whoever may decide it. */}
+      {decidesBrand(role, supportSessionId) && <Suspense fallback={null}><NeedsYouGate tenantId={tenantId} userId={auth.userId} role={role} /></Suspense>}
       {children}
     </AppShell>
   )

@@ -20,6 +20,20 @@ export const TYPE_LABEL: Record<NoticeType, string> = {
   billing: 'Billing', security: 'Security', frrata_action: 'Frrata acted on your store', needs_you: 'Needs you', product_update: 'Frrata update',
 }
 
+/** Colour by kind (D·1, docs/plans/2026-12-02-partner-notices.md), one source read by the badge and the unread dot.
+ *  `needs_you` reads warn, not an invented sixth tone — `console/brand/_components/review-card.tsx` already colours
+ *  the same label that way; built as drawn would have forked the design system for no reason (a deviation from the
+ *  mockup's own invented "action colour", caught only once the existing component was read, not before). */
+export function noticeTone(type: NoticeType): 'ok' | 'warn' | 'danger' | 'info' | 'neutral' {
+  switch (type) {
+    case 'billing': return 'warn'
+    case 'security': return 'danger'
+    case 'frrata_action': return 'info'
+    case 'needs_you': return 'warn'
+    case 'product_update': return 'neutral'
+  }
+}
+
 export type NoticeSource =
   | { kind: 'billing_notice'; billingKind: string; amount: string; debitAt: string | null; invoiceNumber: string | null }
   | { kind: 'support_session'; reason: string; minutes: number | null }
@@ -34,6 +48,22 @@ export type NoticeSource =
   | { kind: 'brand'; summary: string; area?: 'checkout' }
 
 export type NoticeWords = { title: string; body: string }
+
+/** The drawer's one footer link, worded by where it actually goes (words rule 5: a verb and a thing) — never a
+ *  fixed "See Brand" for every notice (e2e 93-owner-only caught this: an `ask_owner` notice's link pointed at
+ *  Settings but read "See Brand"). Checked by prefix, most specific first. */
+export function noticeLinkLabel(href: string): string {
+  if (href.startsWith('/console/brand/checkout')) return 'See checkout'
+  if (href.startsWith('/console/brand')) return 'See Brand'
+  if (href.startsWith('/console/settings/billing')) return 'See billing'
+  if (href.startsWith('/console/settings/people')) return 'See people'
+  if (href.startsWith('/console/settings/')) return 'See settings'
+  if (href.startsWith('/console/activity')) return 'See activity'
+  if (href.startsWith('/console/apps')) return 'See the app'
+  if (href.startsWith('/console/orders/')) return 'See the order'
+  if (href.startsWith('/console/content')) return 'See content'
+  return 'Open'
+}
 
 /** What a partner's ask names (PP1 mockup § Words; the invoice line is ours, the mockup drew three). */
 const ASKED: Record<AskPage, string> = { contact: 'the grievance officer', policies: 'your policies', business: 'Business and GST', invoices: 'your invoice details', store: 'what you sell' }

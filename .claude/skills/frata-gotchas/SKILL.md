@@ -2,9 +2,9 @@
 name: frata-gotchas
 description: Use when something in Frata fails in a way that makes no sense - a PDF download that saves as pdf.txt, MODULE_NOT_FOUND in production only, a page that runs behind a layout that refused, npm "Cannot read properties of null (reading 'edgesOut')", "invariant expected layout router to be mounted", a forged session accepted, rows missing or visible across tenants, a migration that drizzle skips, Meta CAPI rejecting a whole batch, a Razorpay signature that never matches, a Tailwind duration class that does nothing, a test that cannot import server-only.
 metadata:
-  version: 1.30.0
+  version: 1.30.1
   owner: owner
-  verified: 2026-12-01
+  verified: 2026-12-02
 ---
 
 # Frata gotchas
@@ -121,6 +121,12 @@ writes, so the first queries after waking land on dead connections.
 `idleWatch` in `src/lib/db/one-per-connection.ts`, logged `[db] pool silent N s`. Proof: a proxy that freezes the
 sockets (`src/lib/db/__tests__/idle-pool.int.test.ts`) hangs a query without the guard. Do not shorten the busy bar
 under the roles' timeouts (20 s statement, 30 s idle in transaction).
+**Second half (2026-12-02).** The guard cannot save work already queued when the instance paused: a shop home starts
+about ten background refreshes of its cached reads, they queue for the pool's slots, and `attachDatabasePool` held the
+function only 20 s past the last query SENT. They woke hours later, errors logged under the next request ("revalidating
+cache with key", a statement timeout on `set_config`). `onePerConnection`'s `keepAlive` hands each query's and
+transaction's whole life, its wait for a slot included, to Vercel's `waitUntil` (`keepAlive` in src/lib/db/index.ts),
+capped at 25 s (`HOLD_CAP_MS`) so a query lost on a dead socket cannot keep an instance billed to maxDuration.
 
 ## Admin pages hang until Vercel's 60 s limit, "sometimes it works" (root cause 2026-11-11)
 **Symptom.** Admin pages (Merchants, Themes, Plans, Partners, Infrastructure) time out with "Task timed out after 60

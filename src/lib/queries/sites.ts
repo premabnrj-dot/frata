@@ -9,7 +9,7 @@ import { deploymentState, type DeploymentCause, type DeploymentState } from '@/d
 // FILE: src/lib/queries/sites.ts — A STORE'S SITE AND ITS LATEST DEPLOYMENTS (V2a 1·2; plan
 // docs/plans/2026-11-24-v2a-builds-and-previews.md § Phase 1, § Pilot re-cut). Studio's preview card and the
 // preview_build tool read these. One short read; it closes before any outward call (the gate, GitHub). The columns are
-// the ones a Builder's grant names (drizzle/0205_sites_access.sql), so `sitePreviewWith` is the one SQL both logins run:
+// the ones a Builder's grant names (drizzle/0209_sites_access.sql), so `sitePreviewWith` is the one SQL both logins run:
 // a Builder through src/lib/queries/builder.ts (frata_builder), everyone else here (withTenant). Lists never select
 // `checks` (a 64 kB jsonb a row): the card reads the shown row's verdict alone, the app's login only (`sitePreview`; a
 // Builder's grant has no `checks`, proof § 90). A deployment's state is derived (src/domains/sites/state.ts), never stored;

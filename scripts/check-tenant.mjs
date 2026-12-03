@@ -375,12 +375,12 @@ const BUILDER_COLUMNS = {
   // Checkout design (one-address P2·1, drizzle/*_checkout_design.sql): the live design a Builder previews beside the
   // record. Never `previous` or `updated_by`.
   checkout_design: 'tenant_id header back_link policy_rows trust heading thanks'
-    // + S5a·1 (2026-11-29, drizzle/0203_checkout_slots.sql): the links flag, the order-placed photo's media id and the
+    // + S5a·1 (2026-11-29, drizzle/0207_checkout_slots.sql): the links flag, the order-placed photo's media id and the
     // menus the owner approved (labels and store paths the live pages already show).
     + ' site_links placed_photo site_links_approved',
   // + one-address P2·6: the public delivery, returns and Pay on delivery facts a checkout preview's trust blocks name.
   shop_settings: 'tenant_id logo_url dispatch_days metro_days rest_days return_kind return_days cod_on cod_max'
-    // + S5a·1 (2026-11-29, drizzle/0203_checkout_slots.sql): the store's refund time, which the policy, the returns block
+    // + S5a·1 (2026-11-29, drizzle/0207_checkout_slots.sql): the store's refund time, which the policy, the returns block
     // and the trust line state. Never a ship_cost_* column (ADR-0003, ADR-0015).
     + ' refund_days_min refund_days_max',
   // + V3b K7 (owner 2026-11-29, "builders yes"; drizzle/*_studio_builders.sql): what became of a Studio card's waiting
@@ -393,7 +393,7 @@ const BUILDER_COLUMNS = {
   studio_messages: 'seq id tenant_id partner_id session_id kind text proposal_id',
   studio_proposals: 'id tenant_id partner_id session_id kind value applied_at refused_at refused_reason dismissed_at brand_proposal_id',
   studio_tool_calls: 'tenant_id partner_id turn_id name executed_at created_at',
-  // + V2a phase 0 (owner 2026-12-01; drizzle/0205_sites_access.sql): a store's site and its deployments, for Studio's
+  // + V2a phase 0 (owner 2026-12-01; drizzle/0209_sites_access.sql): a store's site and its deployments, for Studio's
   // preview card read-only (K7). Never created_by, built_by_partner_id, repository_id, host_project_id, host_team_id,
   // GitHub's or Vercel's deployment ids, checks_version or `checks`; nothing of site_selections or host_teams.
   sites: 'id tenant_id created_at closed_at',
@@ -417,9 +417,9 @@ for (const f of readdirSync('drizzle').filter(f => f.endsWith('.sql'))) {
     const what = m[1].trim()
     const ok = (f === '0187_studio_builders.sql' && (BUILDER_STUDIO.some((r) => r.test(what)) || builderSelectOk(what)))
       // S5a·1 (2026-11-29): its own file by its exact name, never a looser pattern (tenancy review HIGH).
-      || (f === '0203_checkout_slots.sql' && builderSelectOk(what))
+      || (f === '0207_checkout_slots.sql' && builderSelectOk(what))
       // V2a phase 0: its own file by its exact name, its two tables' named columns only.
-      || (f === '0205_sites_access.sql' && /^select \([^)]*\) on (sites|site_deployments)$/.test(what) && builderSelectOk(what))
+      || (f === '0209_sites_access.sql' && /^select \([^)]*\) on (sites|site_deployments)$/.test(what) && builderSelectOk(what))
       || /_builders_access\.sql$|_brand_record\.sql$|_checkout_design\.sql$/.test(f) && (
       /^usage on schema public$/.test(what)
       || /^execute on function (app_member_role\(\)|app_current_tenant\(\))$/.test(what)
@@ -430,7 +430,7 @@ for (const f of readdirSync('drizzle').filter(f => f.endsWith('.sql'))) {
     if (!['builder_rows', 'builder_only'].includes(m[1])) failures.push(`${f}  policy ${m[1]} for frata_builder — only builder_rows and builder_only (ADR-0015)`)
   }
 }
-// 7c. Sites (V2a phase 0, drizzle/0205_sites_access.sql; plan docs/plans/2026-11-24-v2a-builds-and-previews.md § Phase 0):
+// 7c. Sites (V2a phase 0, drizzle/0209_sites_access.sql; plan docs/plans/2026-11-24-v2a-builds-and-previews.md § Phase 0):
 // every write is a definer. A store's site tables get exactly `grant select on <table> to frata_app` and a Builder's
 // named columns (§ 7b); host_teams gets no grant at all. Any other grant naming one, in any migration, fails.
 const SITE_TABLES = ['sites', 'site_deployments', 'site_selections']

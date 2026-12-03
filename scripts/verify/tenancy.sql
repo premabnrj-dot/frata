@@ -7042,7 +7042,7 @@ do $$ declare fn text; r text; begin
   if (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and (p.proname like 'app\_%' or p.proname like 'admin\_%') and has_function_privilege('frata_studio_cron', p.oid, 'execute')
         and not p.proname in ('app_studio_due', 'app_studio_session_facts', 'app_studio_cleanup_of', 'app_studio_delete_of', 'app_studio_mark', 'app_studio_sweep_binds',
           'app_studio_end_unbound', 'app_studio_settle_ended_unbound',
-          -- V2a's background steps (drizzle/0205, review fixes 2026-12-01; § 90 pins them): the sender, the webhook, the gate.
+          -- V2a's background steps (drizzle/0209, review fixes 2026-12-01; § 90 pins them): the sender, the webhook, the gate.
           'app_site_push_result', 'app_site_event_store', 'app_site_deployment_seen', 'app_site_checks', 'app_site_to_check')) > 0 then raise exception 'FAIL: 109 the runner runs a function that is not the cron''s'; end if;
   foreach fn in array array['app_studio_due(integer)', 'app_studio_session_facts(uuid)', 'app_studio_cleanup_of(uuid)', 'app_studio_delete_of(uuid)',
     'app_studio_mark(uuid, text)', 'app_studio_sweep_binds()', 'app_studio_end_unbound(uuid, text, bigint)', 'app_studio_settle_ended_unbound(uuid, bigint)'] loop
@@ -8300,8 +8300,173 @@ do $$ declare who text[]; begin
   if who is distinct from array['frata_app']::text[] then raise exception 'FAIL: 3·6 app_prune_done is executable by %', who; end if;
 end $$;
 rollback;
+-- § 114 · Partner notices (D·1, drizzle/0203–0204; plan docs/plans/2026-12-02-partner-notices.md). Platform scope,
+-- no tenant_id as an access key: no role reaches partner_notices directly; every read and write goes through a
+-- definer keyed on the caller's own live partner_member_id (app_pm_live), never a partner id or tenant id taken
+-- from a form. An unassigned person, a different partner and a removed member each get nothing; a no-op re-assign
+-- or a repeated budget raises nothing new; "ended" notifies the owner once, never the Lead; a notice queued while
+-- the recipient was live still shows no email once they are removed before the mail drain claims it (security S5).
+begin;
+insert into auth.users (id, email, email_confirmed_at) values
+  ('11111111-1111-1111-1111-eeeeee000001', 'owner114@studio114.test', now()),
+  ('11111111-1111-1111-1111-eeeeee000002', 'lead114@studio114.test', now()),
+  ('11111111-1111-1111-1111-eeeeee000003', 'owner114b@other114.test', now()),
+  ('11111111-1111-1111-1111-eeeeee000004', 'merchant114@shop114.test', now());
+insert into tenants (id, slug, name) values ('11111111-1111-1111-1111-eeeeee000010', 'shop114', 'Shop 114');
+insert into partners (id, user_id, email, name, business_name, phone, city, services, work_url, brands_now, terms_version, agreed_at, approved_at) values
+  ('11111111-1111-1111-1111-eeeeee000020', '11111111-1111-1111-1111-eeeeee000001', 'owner114@studio114.test', 'O', 'Studio 114', '919000000114', 'Pune', '{}', '', '0', 1, now(), now()),
+  ('11111111-1111-1111-1111-eeeeee000021', '11111111-1111-1111-1111-eeeeee000003', 'owner114b@other114.test', 'O2', 'Other 114', '919000000115', 'Pune', '{}', '', '0', 1, now(), now());
+insert into partner_members (id, partner_id, user_id, email, role, accepted_at) values
+  ('11111111-1111-1111-1111-eeeeee000030', '11111111-1111-1111-1111-eeeeee000020', '11111111-1111-1111-1111-eeeeee000001', 'owner114@studio114.test', 'owner', now()),
+  ('11111111-1111-1111-1111-eeeeee000031', '11111111-1111-1111-1111-eeeeee000020', '11111111-1111-1111-1111-eeeeee000002', 'lead114@studio114.test', 'lead', now()),
+  ('11111111-1111-1111-1111-eeeeee000032', '11111111-1111-1111-1111-eeeeee000021', '11111111-1111-1111-1111-eeeeee000003', 'owner114b@other114.test', 'owner', now());
+insert into members (tenant_id, user_id, role) values ('11111111-1111-1111-1111-eeeeee000010', '11111111-1111-1111-1111-eeeeee000004', 'owner');
+insert into partner_links (id, tenant_id, partner_id, share_bps, share_months, notice_days) values
+  ('11111111-1111-1111-1111-eeeeee000040', '11111111-1111-1111-1111-eeeeee000010', '11111111-1111-1111-1111-eeeeee000020', 500, 6, 30);
+insert into platform_switches (key, set_by, reason) values ('passkeys_off', '11111111-1111-1111-1111-eeeeee000001', 'proof 114')
+  on conflict (key) do nothing;
+set local role frata_app;
+do $$ declare v_cnt integer; begin
+  -- A no-op re-assign raises nothing new; only the first, real change does.
+  perform app_partner_assign('11111111-1111-1111-1111-eeeeee000001', gen_random_uuid(), 'x', '11111111-1111-1111-1111-eeeeee000031', '11111111-1111-1111-1111-eeeeee000010', true);
+  perform app_partner_assign('11111111-1111-1111-1111-eeeeee000001', gen_random_uuid(), 'x', '11111111-1111-1111-1111-eeeeee000031', '11111111-1111-1111-1111-eeeeee000010', true);
+  select count(*) into v_cnt from app_partner_notices('11111111-1111-1111-1111-eeeeee000002');
+  if v_cnt <> 1 then raise exception 'FAIL: 114 a no-op re-assign raised % notices, want 1', v_cnt; end if;
+  -- A different partner, with no link to this tenant at all, sees nothing.
+  select count(*) into v_cnt from app_partner_notices('11111111-1111-1111-1111-eeeeee000003');
+  if v_cnt <> 0 then raise exception 'FAIL: 114 an unrelated partner saw % notices', v_cnt; end if;
+  -- Ending the engagement notifies the owner once, never the Lead who was assigned.
+  perform app_remove_partner('11111111-1111-1111-1111-eeeeee000010', '11111111-1111-1111-1111-eeeeee000004');
+  select count(*) into v_cnt from app_partner_notices('11111111-1111-1111-1111-eeeeee000001') where kind = 'ended';
+  if v_cnt <> 1 then raise exception 'FAIL: 114 ending the engagement told the owner % times, want 1', v_cnt; end if;
+  select count(*) into v_cnt from app_partner_notices('11111111-1111-1111-1111-eeeeee000002') where kind = 'ended';
+  if v_cnt <> 0 then raise exception 'FAIL: 114 the Lead was told the engagement ended'; end if;
+end $$;
+reset role;
+update partner_members set removed_at = now() where id = '11111111-1111-1111-1111-eeeeee000031';
+set local role frata_app;
+do $$ declare v_email text; begin
+  select email into v_email from partner_notices_claim(50, '{}') where kind = 'assigned' and client = 'Shop 114';
+  if v_email is not null then raise exception 'FAIL: 114 a removed member still has a mail address at claim time: %', v_email; end if;
+end $$;
+do $$ declare r text; begin
+  foreach r in array array['anon', 'authenticated', 'service_role', 'frata_app', 'frata_admin', 'frata_builder'] loop
+    if has_table_privilege(r, 'partner_notices', 'select') or has_table_privilege(r, 'partner_notices', 'insert')
+       or has_table_privilege(r, 'partner_notices', 'update') or has_table_privilege(r, 'partner_notices', 'delete') then
+      raise exception 'FAIL: 114 % reaches partner_notices', r;
+    end if;
+  end loop;
+end $$;
+reset role;
+do $$ declare r text; f text; begin
+  -- Purely internal (no grant at all, called only from inside another definer that already resolved its own facts).
+  foreach f in array array['partner_notice_write(uuid,uuid,text,uuid,text,text,text,text)',
+    'partner_notice_from_removal(uuid,uuid)', 'partner_notice_from_assign(uuid,uuid)', 'partner_notice_from_budget(uuid,uuid,integer)'] loop
+    foreach r in array array['anon', 'authenticated', 'service_role', 'frata_builder', 'frata_admin', 'frata_app'] loop
+      if has_function_privilege(r, f, 'execute') then raise exception 'FAIL: 114 % can run the internal %', r, f; end if;
+    end loop;
+  end loop;
+  -- The one entry point a server action calls directly (decideBrand's frata_app transaction): frata_app only.
+  foreach r in array array['anon', 'authenticated', 'service_role', 'frata_builder', 'frata_admin'] loop
+    if has_function_privilege(r, 'partner_notice_from_brand(uuid,uuid,uuid,text,text)', 'execute') then
+      raise exception 'FAIL: 114 % can run partner_notice_from_brand', r;
+    end if;
+  end loop;
+  if not has_function_privilege('frata_app', 'partner_notice_from_brand(uuid,uuid,uuid,text,text)', 'execute') then
+    raise exception 'FAIL: 114 frata_app cannot run partner_notice_from_brand';
+  end if;
+end $$;
+rollback;
 
--- § 114 · S5a·1 (drizzle/0203_checkout_slots.sql; docs/plans/2026-11-29-s5a-policies-and-checkout.md § S5a·1, tenancy
+-- § 115 · Partner lifecycle mail (D·2, drizzle/0205–0206; plan docs/plans/2026-12-02-partner-lifecycle.md). Three
+-- guarantees security review asked for: an already-decided partner can never be mailed a second time (the old
+-- shape's re-check was circular and replayable); an unaccepted invite being removed never reads as "your access
+-- ended" to someone who never had access; member_joined reaches only the partner's live owner.
+begin;
+insert into auth.users (id, email, email_confirmed_at) values
+  ('11111111-1111-1111-1111-eeeeee000050', 'admin115@frrata.test', now()),
+  ('11111111-1111-1111-1111-eeeeee000051', 'applicant115@studio115.test', now()),
+  ('11111111-1111-1111-1111-eeeeee000052', 'owner115@studio115.test', now()),
+  ('11111111-1111-1111-1111-eeeeee000053', 'lead115@studio115.test', now());
+insert into platform_staff (user_id, email, role) values ('11111111-1111-1111-1111-eeeeee000050', 'admin115@frrata.test', 'admin');
+insert into partners (id, user_id, email, name, business_name, phone, city, services, work_url, brands_now, terms_version, agreed_at) values
+  ('11111111-1111-1111-1111-eeeeee000060', '11111111-1111-1111-1111-eeeeee000051', 'applicant115@studio115.test', 'A', 'Studio 115', '919000000116', 'Pune', '{}', '', '0', 1, now());
+insert into partners (id, user_id, email, name, business_name, phone, city, services, work_url, brands_now, terms_version, agreed_at, approved_at) values
+  ('11111111-1111-1111-1111-eeeeee000061', '11111111-1111-1111-1111-eeeeee000052', 'owner115@studio115.test', 'O', 'Studio 115b', '919000000117', 'Pune', '{}', '', '0', 1, now(), now());
+insert into partner_members (id, partner_id, user_id, email, role, accepted_at) values
+  ('11111111-1111-1111-1111-eeeeee000070', '11111111-1111-1111-1111-eeeeee000061', '11111111-1111-1111-1111-eeeeee000052', 'owner115@studio115.test', 'owner', now());
+insert into platform_switches (key, set_by, reason) values ('passkeys_off', '11111111-1111-1111-1111-eeeeee000052', 'proof 115')
+  on conflict (key) do nothing;
+-- staff_notices reaches no role at all (staff-notices.ts: "the shops' role can neither read nor silence them"), so
+-- every check of it below runs with no role set — the superuser this proof already connects as — never frata_app
+-- or frata_admin; each operation itself still runs under the caller role its definer expects.
+set local role frata_admin;
+do $$ declare v_once boolean; v_twice boolean; begin
+  select admin_decide_partner('11111111-1111-1111-1111-eeeeee000050', '11111111-1111-1111-1111-eeeeee000060', true, null) into v_once;
+  if not v_once then raise exception 'FAIL: 115 the first decision was refused'; end if;
+  select admin_decide_partner('11111111-1111-1111-1111-eeeeee000050', '11111111-1111-1111-1111-eeeeee000060', true, null) into v_twice;
+  if v_twice then raise exception 'FAIL: 115 a decided partner was decided again'; end if;
+end $$;
+reset role;
+do $$ declare v_cnt integer; begin
+  select count(*) into v_cnt from staff_notices where to_email = 'applicant115@studio115.test' and kind = 'application_approved';
+  if v_cnt <> 1 then raise exception 'FAIL: 115 the replayed decision mailed % times, want 1', v_cnt; end if;
+end $$;
+set local role frata_app;
+do $$ declare v_lead uuid; begin
+  select app_partner_invite('11111111-1111-1111-1111-eeeeee000052', gen_random_uuid(), 'x', 'lead115@studio115.test', 'lead', '{}') into v_lead;
+  -- Removed while still just an invite (never accepted): no "your access ended" mail to someone who had none.
+  perform app_partner_remove_member('11111111-1111-1111-1111-eeeeee000052', gen_random_uuid(), 'x', v_lead);
+end $$;
+reset role;
+do $$ declare v_cnt integer; begin
+  select count(*) into v_cnt from staff_notices where to_email = 'lead115@studio115.test' and kind = 'member_invited';
+  if v_cnt <> 1 then raise exception 'FAIL: 115 inviting mailed % times, want 1', v_cnt; end if;
+  select count(*) into v_cnt from staff_notices where to_email = 'lead115@studio115.test' and kind = 'member_removed';
+  if v_cnt <> 0 then raise exception 'FAIL: 115 an unaccepted invite was told its access ended'; end if;
+end $$;
+-- A fresh invite, accepted this time: member_joined reaches the live owner, and only the owner.
+insert into partner_members (id, partner_id, email, role, invited_by, invite_expires_at) values
+  ('11111111-1111-1111-1111-eeeeee000071', '11111111-1111-1111-1111-eeeeee000061', 'lead115@studio115.test', 'lead', '11111111-1111-1111-1111-eeeeee000052', now() + interval '7 days');
+set local role frata_app;
+do $$ declare v_cnt integer; begin
+  perform app_partner_accept('11111111-1111-1111-1111-eeeeee000053', '11111111-1111-1111-1111-eeeeee000071');
+  select count(*) into v_cnt from app_partner_notices('11111111-1111-1111-1111-eeeeee000052') where kind = 'member_joined' and client = 'lead115@studio115.test';
+  if v_cnt <> 1 then raise exception 'FAIL: 115 the owner was told % times a member joined, want 1', v_cnt; end if;
+  -- The joined member themself never reads their own "joined" notice (it is the owner's notice, not theirs).
+  select count(*) into v_cnt from app_partner_notices('11111111-1111-1111-1111-eeeeee000053') where kind = 'member_joined';
+  if v_cnt <> 0 then raise exception 'FAIL: 115 the joined member saw their own member_joined notice'; end if;
+  -- Removed now that they did accept: the "your access ended" mail goes out once, to their own address.
+  perform app_partner_remove_member('11111111-1111-1111-1111-eeeeee000052', gen_random_uuid(), 'x', '11111111-1111-1111-1111-eeeeee000071');
+end $$;
+reset role;
+do $$ declare v_cnt integer; begin
+  select count(*) into v_cnt from staff_notices where to_email = 'lead115@studio115.test' and kind = 'member_removed';
+  if v_cnt <> 1 then raise exception 'FAIL: 115 removing an accepted member mailed % times, want 1', v_cnt; end if;
+end $$;
+do $$ declare r text; begin
+  foreach r in array array['anon', 'authenticated', 'service_role', 'frata_app'] loop
+    if has_function_privilege(r, 'admin_decide_partner(uuid,uuid,boolean,text)', 'execute') then
+      raise exception 'FAIL: 115 % can run admin_decide_partner', r;
+    end if;
+  end loop;
+  if not has_function_privilege('frata_admin', 'admin_decide_partner(uuid,uuid,boolean,text)', 'execute') then
+    raise exception 'FAIL: 115 frata_admin cannot run admin_decide_partner';
+  end if;
+end $$;
+-- frata_admin can no longer decide a partner directly — only admin_decide_partner's own, re-checked UPDATE may.
+savepoint s115;
+set local role frata_admin;
+do $$ begin
+  update partners set approved_at = now(), approved_by = '11111111-1111-1111-1111-eeeeee000050' where id = '11111111-1111-1111-1111-eeeeee000061';
+  raise exception 'FAIL: 115 frata_admin could update a decision column directly';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+rollback to savepoint s115;
+rollback;
+
+-- § 116 · S5a·1 (drizzle/0207_checkout_slots.sql; docs/plans/2026-11-29-s5a-policies-and-checkout.md § S5a·1, tenancy
 -- review 2026-11-29). The store's refund time is a setting (1 ≤ min ≤ max ≤ 30) a Builder reads only in its own store and
 -- Admin reads under its table read; checkout_design's links flag, order-placed photo and approved menus are written by
 -- frata_app only (in its own store), read by a Builder only in its own store, never by Admin; the trust set takes
@@ -8410,7 +8575,7 @@ do $$ declare r text; c text; begin
     end loop;
   end loop;
 end $$;
--- § 90 · V2a phase 0, sites (drizzle/0204_sites.sql, 0205_sites_access.sql; docs/plans/2026-11-24-v2a-builds-and-previews.md
+-- § 90 · V2a phase 0, sites (drizzle/0208_sites.sql, 0209_sites_access.sql; docs/plans/2026-11-24-v2a-builds-and-previews.md
 -- § Phase 0 and § Pilot re-cut, owner 2026-12-01; the tenancy and security review fixes of 2026-12-01, V2a·1b). Two stores, a
 -- site each. frata_app only reads its own store's rows and writes none by hand; every write is a definer that takes the
 -- store from the transaction and, for a person, the person from Studio's bind. Sites: one open a store (a closed one allows
@@ -8427,7 +8592,7 @@ end $$;
 -- minutes; the gate's verdict once on a ready row. A selection points only at its own site's deployment. A Builder reads
 -- named columns of its own store's site and deployments, never a repository or project id, the creator or `checks`, and
 -- nothing without its role set. host_teams: nobody. About 10k deployments: latest() and the webhook's match use an index.
--- The team slug is a test one here (proof90-team): 0205's is the placeholder the owner replaces at 1·0.
+-- The team slug is a test one here (proof90-team): 0209's is the placeholder the owner replaces at 1·0.
 begin;
 insert into tenants (id, slug, name) values
   ('c9000000-0000-0000-0000-000000000001', 'proof-90-a', 'Proof 90 A'), ('c9000000-0000-0000-0000-000000000002', 'proof-90-b', 'Proof 90 B'),
@@ -8460,7 +8625,7 @@ insert into partner_stepups (partner_member_id, user_id, session_id, passkey_id,
   select k.partner_member_id, k.user_id, 'c9000000-0000-0000-0000-00000000ee01', k.id, 'ph90-' || k.user_id, now() + interval '1 hour' from partner_passkeys k where k.credential_id like 'proof90p-%';
 insert into auth.sessions (id, user_id) select 'c9000000-0000-0000-0000-00000000ee01', u from unnest(array[
   'a9000000-0000-0000-0000-000000000001', 'a9000000-0000-0000-0000-000000000002', 'a9000000-0000-0000-0000-000000000003']::uuid[]) u;
--- The seeded frrata-sites row and slug are 0205's placeholders (CONFIRM AT 1·0): this transaction removes the row and uses
+-- The seeded frrata-sites row and slug are 0209's placeholders (CONFIRM AT 1·0): this transaction removes the row and uses
 -- a test slug, so no check here rests on the real values.
 delete from host_teams where role = 'sites';
 create or replace function app_sites_team_slug() returns text language sql immutable set search_path = '' as $$ select 'proof90-team'::text $$;
@@ -9014,4 +9179,4 @@ do $$ declare r text; tb text; fn text; begin
      or (select count(*) from pg_policies where tablename = 'webhook_events' and 'frata_app' = any(roles)) <> 3
     then raise exception 'FAIL: 90 the webhook policies'; end if;
 end $$;
-\echo 'tenancy proof — all checks passed (through § 112, § D1, § 113, § S0, § 113b, § 113c, § 3·6, § 114 and § 90)'
+\echo 'tenancy proof — all checks passed (through § 112, § D1, § 113, § S0, § 113b, § 113c, § 3·6, § 114, § 115, § 116 and § 90)'

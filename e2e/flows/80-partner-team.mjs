@@ -43,6 +43,10 @@ export default {
       await pia.getByRole('listitem').filter({ hasText: L.email }).getByRole('button', { name: 'Send invite again' }).click()
       await expectToast(pia, `Sent again to ${L.email}.`, 'ok')
       assert.equal(await asked(), 2, 'Send again emails it again')
+      // D·2: a second, separate mail says who invited them to what — a static button, never the real sign-in link.
+      const [mail] = await db`select about, detail from staff_notices where to_email = ${L.email} and kind = 'member_invited'`
+      assert.equal(mail?.about, partnerName)
+      assert.equal(mail?.detail, 'lead')
       await pia.screenshot({ path: t.out('team-invited') })
     })
 
@@ -61,6 +65,15 @@ export default {
       await lead.getByRole('list', { name: 'Steps' }).getByText('Passkey').waitFor()
       const [m] = await db`select count(*)::int as n from members where user_id = ${L.id} and role = 'partner' and partner_member_id is not null`
       assert.equal(m.n, 1)
+      // D·2: in-app only (D·1's own drain already mails every partner_notices row) — the owner is told, the
+      // joined Lead themself is not (it's the owner's notice, not theirs).
+      const [owned] = await db`select client, detail from partner_notices n join partner_members pm on pm.id = n.partner_member_id
+        where pm.user_id = ${P.id} and n.kind = 'member_joined'`
+      assert.equal(owned?.client, L.email)
+      assert.equal(owned?.detail, 'lead')
+      const [{ n: ownN }] = await db`select count(*)::int as n from partner_notices n join partner_members pm on pm.id = n.partner_member_id
+        where pm.user_id = ${L.id} and n.kind = 'member_joined'`
+      assert.equal(ownN, 0, 'the joined Lead does not see their own member_joined notice')
       const [acc] = await db`select app_access_for_v2(${L.id}::uuid, ${lead.context().frrataSession}::uuid, null, null) as a`
       assert.equal(acc.a.memberships.length, 0, 'no store opens before a passkey')
       assert.equal(acc.a.partnerHeld.length, 1, 'the store waits for the check')
@@ -157,6 +170,9 @@ export default {
       await lead.getByText('This email is not a Frrata partner').waitFor()
       const [m] = await db`select count(*)::int as n from members where user_id = ${L.id}`
       assert.equal(m.n, 0, 'a removed lead keeps no store')
+      // D·2: "your access ended", to the removed person's own address, only because they had actually accepted.
+      const [mail] = await db`select about from staff_notices where to_email = ${L.email} and kind = 'member_removed'`
+      assert.equal(mail?.about, partnerName)
     })
 
     await t.step('Frrata suspends the partner, then reinstates it', async () => {

@@ -3,11 +3,11 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { CHECKS_MAX_BYTES, DAILY_CAP, DEPLOYMENT_CAUSES, HOST_TEAM_ROLES, SELECTION_KINDS, STALE_AFTER_MINUTES } from '../state'
 
-// The sites definers (drizzle/0205_sites_access.sql) restate the pure rules in SQL, and the generated tables
-// (drizzle/0204_sites.sql) their lists; these pin that each number and list is the same one. A change to state.ts fails
+// The sites definers (drizzle/0209_sites_access.sql) restate the pure rules in SQL, and the generated tables
+// (drizzle/0208_sites.sql) their lists; these pin that each number and list is the same one. A change to state.ts fails
 // here until a migration follows.
-const access = readFileSync(join(process.cwd(), 'drizzle/0205_sites_access.sql'), 'utf8')
-const tables = readFileSync(join(process.cwd(), 'drizzle/0204_sites.sql'), 'utf8')
+const access = readFileSync(join(process.cwd(), 'drizzle/0209_sites_access.sql'), 'utf8')
+const tables = readFileSync(join(process.cwd(), 'drizzle/0208_sites.sql'), 'utf8')
 const engine = readFileSync(join(process.cwd(), 'src/domains/sites/state.ts'), 'utf8')
 const list = (xs: readonly string[]) => `(${xs.map((x) => `'${x}'`).join(',')})`
 

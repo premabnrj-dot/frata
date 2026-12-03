@@ -113,6 +113,21 @@
 [data-neel] [data-dialog-body] { padding: 18px; gap: 10px; }
 @media (max-width: 767px) { [data-neel] dialog[data-dialog] { border-radius: 20px 20px 0 0; } }
 
+/* The drawer variant (D·1, docs/plans/2026-12-02-partner-notices.md): anchored right on a wide screen, the bag's
+   own `[data-store-drawer]` pattern (base.css) brought to Neel rather than a new primitive — Dialog's focus trap,
+   Esc and phone sheet (above) are unchanged. Desktop only: under 768px the usual phone-sheet rule already applies,
+   since it targets every `dialog[data-dialog]` regardless of its value. */
+@media (min-width: 768px) {
+  [data-neel] dialog[data-dialog="drawer"] {
+    position: fixed; inset: 0 0 0 auto; margin: 0; height: 100dvh; max-height: 100dvh; width: 400px; max-width: 92vw;
+    border-radius: 0; border: 0; border-left: 1px solid var(--border); box-shadow: var(--sh-3);
+    transform: translateX(100%);
+    transition: transform var(--transition-duration-base) var(--ease-exit), overlay var(--transition-duration-base) allow-discrete, display var(--transition-duration-base) allow-discrete;
+  }
+  [data-neel] dialog[data-dialog="drawer"][open] { transform: none; transition-duration: var(--transition-duration-slow); transition-timing-function: var(--ease-spring); }
+  @starting-style { [data-neel] dialog[data-dialog="drawer"][open] { transform: translateX(100%); } }
+}
+
 /* Focus (Neel § Access): 2 px neel 500 at a 2 px gap, white on the bar; the same in the look editor, which has no shell. */
 @layer base {
   [data-neel] :focus-visible:not([data-store-theme] *) { outline: 2px solid var(--ring); outline-offset: 2px; }

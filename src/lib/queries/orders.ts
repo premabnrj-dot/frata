@@ -6,6 +6,7 @@ import { orderEvents, orderLines, orders, shipments } from '@/lib/db/schema-orde
 import type { Tx } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant'
 import { shopSettings, tenants } from '@/lib/db/schema'
+import { brandProposals } from '@/lib/db/schema-brand'
 import { orderPrefix } from '@/domains/signup/slug'
 import { filterSql, paymentKindSql, inFlightSql, inTabSql, momentColumns, openShipmentProviderSql, openSql, placedSql, orderItemsSql } from '@/lib/db/order-predicates'
 import { QUEUE_TABS, SHIP_TABS, type QueueTab } from '@/domains/orders/order-state'
@@ -141,16 +142,21 @@ async function queueShopWith(tx: Tx, tenantId: string): Promise<{ prefix: string
  *  Frrata notices (capped at 10: the pill shows 9+). Per request, shared by both pills. */
 /** What the shell shows on every page: the counts on Orders and Notices, and the store's address under its name (Neel
  * N1: the sidebar draws it; read here, in the same transaction, so the shell adds no request of its own). */
-export const navCounts = cache(async (tenantId: string, userId: string, role: string): Promise<{ toConfirm: number; unread: number; address: string | null }> => {
+export const navCounts = cache(async (tenantId: string, userId: string, role: string): Promise<{ toConfirm: number; unread: number; address: string | null; needsYou: { id: string; kind: 'brand' | 'checkout' } | null }> => {
   const now = new Date()
   return withTenant(tenantId, async (tx) => {
-    const [[r], unread, [shop], domain] = await Promise.all([
+    const [[r], unread, [shop], domain, [waiting]] = await Promise.all([
       tx.select({ n: sql<number>`count(*)::int` }).from(orders).where(and(eq(orders.tenantId, tenantId), inTabSql('to_confirm', now))),
       unreadNotices(tx, tenantId, userId, role),
       tx.select({ slug: tenants.slug }).from(tenants).where(eq(tenants.id, tenantId)).limit(1),
       mainDomainIn(tx, tenantId),
+      // The needs-you popup's "is anything waiting" check (D·1, speed review P1): the source itself, not a scan of
+      // notices — folded into this one call so the page pays no second statement or round trip for it.
+      tx.select({ id: brandProposals.id, kind: brandProposals.kind }).from(brandProposals)
+        .where(and(eq(brandProposals.tenantId, tenantId), isNull(brandProposals.decidedAt))).limit(1),
     ])
-    return { toConfirm: Number(r?.n ?? 0), unread, address: shop ? mainAddress(shopHost(shop.slug), domain) : null }
+    return { toConfirm: Number(r?.n ?? 0), unread, address: shop ? mainAddress(shopHost(shop.slug), domain) : null,
+      needsYou: waiting ? { id: waiting.id, kind: waiting.kind === 'checkout' ? 'checkout' : 'brand' } : null }
   })
 })
 

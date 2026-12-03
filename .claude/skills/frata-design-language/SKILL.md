@@ -2,7 +2,7 @@
 name: frata-design-language
 description: Use when building or changing any Frata UI - a console page, table, filter, form, dialog, badge, empty or error state, the storefront, a theme - or when choosing a colour, font, spacing or motion, or how to show money, an order number, a date, a status or COD risk.
 metadata:
-  version: 10.11.1
+  version: 10.11.2
   owner: owner
   verified: 2026-11-23
   covers: ["src/app/base.css", "src/app/globals.css", "src/app/shop.css", "src/app/site.css", "src/components/brand/site-home.tsx"]
@@ -298,6 +298,13 @@ values, keyboard and axe at phone and desktop. A new primitive or state joins th
   A closed panel's button carries what needs the person (a count, or a dot for a failure, words in its name), pulses
   three times once an event (never on a reload), and opens on the tab that needs them. Working is the info blue.
 - **Dialog**: 16 px, e3, its body `[data-dialog-body]` 18 in; a sheet on a phone. **Menu**: 12 px, e2, 220 wide.
+  **`variant="drawer"`** (D·1, 2026-12-02, `docs/plans/2026-12-02-partner-notices.md`): a detail panel, anchored to
+  the right on a wide screen (`[data-dialog="drawer"]`, neel.css, the bag's own `data-store-drawer` pattern brought
+  to Neel), the same phone sheet as every other dialog below 768 px — not a new primitive, one prop on the
+  existing one. Use it for reading a record's full detail from a list (a notice), never for a decision — that
+  stays the centred dialog. A dialog shown automatically on page load (not a click) is still the same component;
+  it needs no new design-language rule, only a reason the trigger is safe (never during a support visit, never
+  stacked, focus never on the action that changes something).
 - **DataTable**: 36 px sunk header, 48 px rows from md (a phone reflows), `selected` rows in neel 50.
 - **Section**: 12 px, 20 in (16 on a phone). **Fields**: `FIELD` / `FIELD_BOX`; a mistake is `fieldProps` +
   `FieldError` (13/18), its edge and halo drawn by neel.css.

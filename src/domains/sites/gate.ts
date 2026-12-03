@@ -3,7 +3,7 @@
 // of V2a·6; plan docs/plans/2026-11-24-v2a-builds-and-previews.md § Pilot re-cut, the 1·9 constraints, Q4 and Q9). Pure:
 // src/lib/sites/gate.ts fetches the pages and hands their text here; this file decides.
 //   - Where: only the row's own preview host, `site-<first 8 of the site id>-…-<frrata-sites slug>.vercel.app` over https,
-//     which is also app_site_url_ok's rule (drizzle/0205). The bypass secret goes to that origin and nowhere else.
+//     which is also app_site_url_ok's rule (drizzle/0209). The bypass secret goes to that origin and nowhere else.
 //   - What (the plan's list, no more): home, a product and a collection page each answer 200 with HTML; no script from
 //     another origin; the product page's first-load script ≤ 120 kB gzipped (the shop's budget, speed L10); no merchant
 //     cost field (ADR-0003) and no storefront-key-shaped string in any page or script; for the pilot (Q9), every page

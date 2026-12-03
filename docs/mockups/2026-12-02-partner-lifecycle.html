@@ -1,0 +1,242 @@
+<title>Partner lifecycle mail · D·2</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+:root {
+  --g0:#FFFFFF; --g25:#FBFAF9; --g50:#F6F5F3; --g100:#EEEDEA; --g200:#E3E1DD; --g300:#CFCCC7; --g500:#8F8A84; --g600:#67625C; --g700:#4D4944; --g900:#22201E; --g950:#171615;
+  --n50:#EEF0FD; --n100:#E0E3FB; --n200:#C3C9F6; --n500:#4C57D6; --n600:#3A44C2; --n700:#2F37A3;
+  --ok-bg:#E7F5EC; --ok-fg:#1A6B43; --warn-bg:#FDF3DC; --warn-fg:#85500B; --bad-bg:#FDECEC; --bad-fg:#A82828; --info-bg:#E8F1FD; --info-fg:#1F5BA8; --neu-bg:#F1F0EE; --neu-fg:#57524D;
+  --page:var(--g0); --side:var(--g25); --sunk:var(--g50); --line:var(--g200); --line-soft:var(--g100); --text:var(--g950); --text-2:var(--g600); --text-3:var(--g500);
+  --action:var(--n600); --action-text:#fff; --link:var(--n700); --focus:var(--n500);
+  --e1:0 1px 2px rgba(23,22,21,.06); --e3:0 24px 48px -12px rgba(23,22,21,.28);
+  --font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --g0:#141312; --g25:#191817; --g50:#1F1E1C; --g100:#272523; --g200:#302E2B; --g300:#3D3A37; --g500:#7A756F; --g600:#A39E98; --g700:#C2BDB7; --g900:#E8E5E1; --g950:#F3F1EE;
+  --n50:#1C1F3D; --n100:#232854; --n200:#3A3F7A; --n500:#8A93F0; --n600:#7C86EE; --n700:#A3ABF5;
+  --ok-bg:#12291C; --ok-fg:#7FD3A6; --warn-bg:#33270B; --warn-fg:#F2C14E; --bad-bg:#3A1617; --bad-fg:#F59A9C; --info-bg:#132341; --info-fg:#9DC0F7; --neu-bg:#272523; --neu-fg:#C2BDB7;
+  --action-text:#0E0F24; color-scheme:dark } }
+* { box-sizing:border-box } [hidden] { display:none !important }
+html { scroll-padding-top:56px; scroll-behavior:smooth }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior:auto } * { transition:none !important } }
+body { background:var(--sunk); color:var(--text); font:400 14px/20px var(--font); margin:0; padding-block:0 64px; padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px)) }
+h1,h2,h3,p { margin:0 } h1,h2,h3 { text-wrap:balance }
+button { font:inherit; color:inherit; cursor:pointer; background:none; border:0 }
+:focus-visible { outline:2px solid var(--focus); outline-offset:2px }
+.doc { max-width:1180px; margin:0 auto }
+.top { position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:var(--sunk); border-bottom:1px solid var(--line); margin:0 -16px; padding:0 16px }
+.top nav { max-width:1180px; margin:0 auto; display:flex; gap:4px; overflow-x:auto; padding:8px 0; scrollbar-width:none }
+.top nav a { color:var(--text-2); text-decoration:none; padding:6px 10px; border-radius:8px; white-space:nowrap; font-weight:500; font-size:13px }
+.top nav a:hover { background:var(--g100) }
+.top nav a[aria-current="page"] { background:var(--g950); color:var(--g0) }
+.head { padding:24px 0 6px } .head h1 { font:600 24px/30px var(--font) }
+.sec { padding:28px 0 0 } .sec > h2 { font:600 17px/24px var(--font); margin-bottom:10px }
+.note { background:var(--g0); border:1px solid var(--line); border-radius:12px; padding:16px 18px; display:grid; gap:8px; max-width:760px }
+.note p,.note li { font-size:13.5px; color:var(--text-2) }
+.note b.lead { color:var(--text); font-size:14px }
+.note ul { margin:0; padding-left:18px; display:grid; gap:4px }
+table.plain { border-collapse:collapse; width:100%; font-size:13px } table.plain th,table.plain td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line-soft); vertical-align:top }
+table.plain th { background:var(--g50); font-weight:600; color:var(--text-2); font-size:12px }
+.scroll { overflow-x:auto; border:1px solid var(--line); border-radius:12px }
+.scroll table.plain { min-width:640px }
+.call { border:1px solid var(--line); border-radius:12px; padding:12px 14px; display:grid; gap:3px; margin-bottom:8px; background:var(--g0) }
+.call b { font-weight:600; font-size:13.5px } .rec { color:var(--ok-fg); font-weight:500; font-size:13px }
+mono, .mono { font-family:'JetBrains Mono',monospace; font-size:12.5px }
+
+/* ---- mail grid ---- */
+.mailgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr)); gap:18px; margin-top:12px }
+.mailcard { border:1px solid var(--line); border-radius:14px; background:var(--g0); overflow:hidden; box-shadow:var(--e1); min-width:0 }
+.mailcard .who { display:flex; align-items:center; gap:8px; padding:10px 14px; border-bottom:1px solid var(--line-soft); font-size:12px; color:var(--text-3) }
+.mailcard .who b { color:var(--text-2); font-weight:600 }
+.mailcard .subj { padding:12px 14px 2px; font-size:13.5px; font-weight:700; color:var(--text) }
+.mailcard .prev { padding:0 14px 12px; font-size:12.5px; color:var(--text-3); border-bottom:1px solid var(--line-soft) }
+.mailbody { padding:14px; background:var(--sunk) }
+.mailbody .shell { max-width:420px; margin:0 auto; background:#ffffff; border-radius:8px; font-family:Inter,system-ui,sans-serif; color:#1C1917; overflow:hidden }
+.mailbody .thread { padding:16px 22px 11px; border-bottom:2px solid #D61F69; font-size:17px; font-weight:700; letter-spacing:-.01em }
+.mailbody .thread b { color:#D61F69 }
+.mailbody .heading { padding:16px 22px 5px; font-size:15.5px; font-weight:600; line-height:1.3; color:#1C1917 }
+.mailbody .msg { padding:3px 22px 13px; font-size:13.5px; line-height:1.55; color:#1C1917 }
+.mailbody .msg + .msg { padding-top:0 }
+.mailbody .cta { padding:3px 22px 18px }
+.mailbody .cta a { display:inline-block; background:#1C1917; color:#ffffff; text-decoration:none; font-weight:600; font-size:13px; padding:9px 14px; border-radius:6px }
+.mailbody .ft { padding:10px 22px 14px; border-top:1px solid #E7E4E0; font-size:11px; color:#5F5A55 }
+.tag { display:inline-flex; align-items:center; gap:5px; border-radius:999px; padding:0 8px; line-height:19px; font-size:11px; font-weight:600; white-space:nowrap }
+.tag::before { content:""; width:6px; height:6px; border-radius:50% }
+.t-ok{background:var(--ok-bg);color:var(--ok-fg)} .t-ok::before{background:var(--ok-fg)}
+.t-bad{background:var(--bad-bg);color:var(--bad-fg)} .t-bad::before{background:var(--bad-fg)}
+.t-info{background:var(--info-bg);color:var(--info-fg)} .t-info::before{background:var(--info-fg)}
+.t-neu{background:var(--neu-bg);color:var(--neu-fg)} .t-neu::before{background:var(--neu-fg)}
+.t-warn{background:var(--warn-bg);color:var(--warn-fg)} .t-warn::before{background:var(--warn-fg)}
+.t-action{background:var(--n50);color:var(--n700)} .t-action::before{background:var(--n700)}
+.mailmeta { display:flex; gap:8px; align-items:center; padding:10px 14px; border-top:1px solid var(--line-soft) }
+.mailmeta .path { margin-left:auto; font-size:11.5px; color:var(--text-3) }
+.mailmeta .path code { font-family:'JetBrains Mono',monospace }
+
+/* ---- in-app addition ---- */
+.screen { border:1px solid var(--line); border-radius:16px; overflow:hidden; background:var(--page); box-shadow:var(--e1); margin-top:14px; max-width:440px }
+.card { border-top:0; background:var(--g0) }
+.daygroup { padding:7px 16px; background:var(--sunk); color:var(--text-2); font-size:11.5px; font-weight:600; letter-spacing:.03em; text-transform:uppercase; border-bottom:1px solid var(--line-soft) }
+.row { display:grid; grid-template-columns:20px minmax(0,1fr) auto; gap:12px; align-items:flex-start; padding:12px 16px; border-bottom:1px solid var(--line-soft) }
+.row .dot { width:8px; height:8px; border-radius:50%; margin-top:6px; background:currentColor }
+.dot.k-neu { color:var(--neu-fg) } .dot.k-action { color:var(--n600) }
+.row .body { min-width:0; display:grid; gap:3px }
+.row .t { font-size:14px; font-weight:600 }
+.row .b { font-size:13px; color:var(--text-2) }
+.row .when { text-align:right; font-size:12px; color:var(--text-3); white-space:nowrap; padding-top:2px }
+
+.modal { position:relative; display:grid; place-items:center; padding:28px 16px; background:var(--sunk) }
+.modal .box { width:360px; max-width:100%; background:var(--g0); border-radius:16px; box-shadow:var(--e3); padding:20px; display:grid; gap:4px; text-align:left; border:1px solid var(--line) }
+.modal .picto { width:44px; height:44px; border-radius:10px; background:var(--n50); color:var(--n700); display:grid; place-items:center; margin-bottom:10px }
+.modal h3 { font:600 17px/23px var(--font); margin-bottom:6px }
+.modal p { color:var(--text-2); font-size:13.5px }
+.modal .acts { display:flex; align-items:center; gap:8px; margin-top:14px }
+.modal .later { margin-left:auto; color:var(--text-3); font-size:13px; text-decoration:underline; text-underline-offset:3px }
+.btn { display:inline-flex; align-items:center; gap:6px; border-radius:8px; border:1px solid transparent; padding:0 13px; height:34px; font-weight:500; font-size:13.5px; white-space:nowrap }
+.btn.pri { background:var(--g950); color:var(--g0) }
+.btn.sec { background:var(--g0); color:var(--text); border-color:var(--g300) }
+svg.i { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; flex:none }
+</style>
+
+<div class="top"><nav>
+  <a href="#in-short" aria-current="page">In short</a>
+  <a href="#audit">Audit</a>
+  <a href="#application">Application</a>
+  <a href="#membership">Membership</a>
+  <a href="#inapp">Member accepted · in-app</a>
+  <a href="#dropped">Dropped after review</a>
+  <a href="#calls">Your calls</a>
+</nav></div>
+
+<div class="doc">
+
+<section class="head" id="in-short">
+  <h1>D·2 — the mail Frrata itself owes a partner</h1>
+</section>
+
+<section class="sec">
+  <div class="note">
+    <p><b class="lead">What this is.</b> Five moments in a partner's life with Frrata — joining, being let in, leaving — currently either silent or riding a generic sign-in email that says nothing about what happened. D·2 gives each its own line. (A sixth, passkey request, turned out to already have a mail — see § Dropped.)</p>
+    <p><b class="lead">Why now.</b> Two of the five (member accepted, member removed) have <b>no notice at all</b> today — not email, not in-app. An owner finds out someone joined by opening Team; a removed person finds out by their next failed sign-in.</p>
+    <p><b class="lead">What it costs.</b> No new table, no new sender module. Three small additions: one <span class="mono">frata_admin</span>-only definer for the two application mails, one write apiece inside the existing <span class="mono">app_partner_invite</span> and <span class="mono">app_partner_remove_member</span> definers, and one new <span class="mono">partner_notices</span> kind for the one in-app case.</p>
+    <p><b class="lead">What's needed from you.</b> Sign off the five mails' words below.</p>
+  </div>
+</section>
+
+<section class="sec" id="audit">
+  <h2>Audit — the five moments, as they stand today</h2>
+  <div class="scroll"><table class="plain">
+    <tr><th>Moment</th><th>Who needs to know</th><th>Today</th><th>D·2</th></tr>
+    <tr><td>Application approved</td><td>The applicant</td><td>A generic sign-in link, no wording of its own</td><td>Its own mail, static button, the old sign-in-link send dropped</td></tr>
+    <tr><td>Application declined</td><td>The applicant</td><td>Nothing</td><td>Its own mail, body is the decline reason</td></tr>
+    <tr><td>Member invited</td><td>The invitee</td><td>A generic sign-in link, no "invited to X" framing</td><td>A second, new mail with a static button; the sign-in mail stays as it is</td></tr>
+    <tr><td>Member accepted</td><td>The owner</td><td>Nothing — found only by opening Team</td><td>In-app only (§ Member accepted) — no separate mail</td></tr>
+    <tr><td>Member removed</td><td>The removed person</td><td>Nothing — found out by a failed sign-in</td><td>Its own mail, only once accepted</td></tr>
+  </table></div>
+</section>
+
+<section class="sec" id="application">
+  <h2>Application approved / declined</h2>
+  <div class="mailgrid">
+    <div class="mailcard">
+      <div class="who">To <b>the applicant</b> · from Frrata</div>
+      <div class="subj">Frrata approved your partner application</div>
+      <div class="prev">Sign in to set up your Studio.</div>
+      <div class="mailbody"><div class="shell">
+        <div class="thread">frrata<b>.</b></div>
+        <div class="heading">Frrata approved your partner application</div>
+        <div class="msg">Sign in to set up your Studio.</div>
+        <div class="cta"><a href="#">Sign in</a></div>
+        <div class="ft">You're receiving this because you applied to become a Frrata partner.</div>
+      </div></div>
+      <div class="mailmeta"><span class="tag t-ok">Approved</span><span class="path">button → a static <code>/partner</code>, no credential; the old post-approval sign-in mail is dropped, not replaced</span></div>
+    </div>
+    <div class="mailcard">
+      <div class="who">To <b>the applicant</b> · from Frrata</div>
+      <div class="subj">Frrata didn't approve your partner application</div>
+      <div class="prev">Your work doesn't yet show client sites you led end to end.</div>
+      <div class="mailbody"><div class="shell">
+        <div class="thread">frrata<b>.</b></div>
+        <div class="heading">Frrata didn't approve your partner application</div>
+        <div class="msg">Your work doesn't yet show client sites you led end to end.</div>
+        <div class="ft">You're receiving this because you applied to become a Frrata partner.</div>
+      </div></div>
+      <div class="mailmeta"><span class="tag t-bad">Declined</span><span class="path">no button · body is always the decline reason (a decline always has one)</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="membership">
+  <h2>Member invited / accepted / removed</h2>
+  <div class="mailgrid">
+    <div class="mailcard">
+      <div class="who">To <b>the invitee</b> · from Frrata</div>
+      <div class="subj">Vibe Studio invited you to join as Lead</div>
+      <div class="prev">Sign in to join Vibe Studio's team.</div>
+      <div class="mailbody"><div class="shell">
+        <div class="thread">frrata<b>.</b></div>
+        <div class="heading">Vibe Studio invited you to join as Lead</div>
+        <div class="msg">Sign in to join Vibe Studio's team.</div>
+        <div class="cta"><a href="#">Sign in</a></div>
+        <div class="ft">You're receiving this because Vibe Studio invited you to Frrata.</div>
+      </div></div>
+      <div class="mailmeta"><span class="tag t-info">Invited</span><span class="path">button → a static <code>/partner</code>; a second, unchanged generic sign-in mail still carries the real code</span></div>
+    </div>
+    <div class="mailcard">
+      <div class="who">To <b>the owner & inviter</b> · from Frrata</div>
+      <div class="subj">Arjun Mehta joined Vibe Studio</div>
+      <div class="prev">They're now a Lead on your team.</div>
+      <div class="mailbody"><div class="shell">
+        <div class="thread">frrata<b>.</b></div>
+        <div class="heading">Arjun Mehta joined Vibe Studio</div>
+        <div class="msg">They're now a Lead on your team.</div>
+        <div class="cta"><a href="#">Open team</a></div>
+        <div class="ft">You're receiving this because you manage Vibe Studio's team on Frrata.</div>
+      </div></div>
+      <div class="mailmeta"><span class="tag t-ok">Accepted</span><span class="path"><code>/partner/team</code></span></div>
+    </div>
+    <div class="mailcard">
+      <div class="who">To <b>the removed person</b> · from Frrata</div>
+      <div class="subj">Your access to Vibe Studio ended</div>
+      <div class="prev">You can no longer sign in to its workspace.</div>
+      <div class="mailbody"><div class="shell">
+        <div class="thread">frrata<b>.</b></div>
+        <div class="heading">Your access to Vibe Studio ended</div>
+        <div class="msg">You can no longer sign in to its workspace.</div>
+        <div class="ft">You're receiving this because you were a member of Vibe Studio on Frrata.</div>
+      </div></div>
+      <div class="mailmeta"><span class="tag t-neu">Removed</span><span class="path">no button</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="inapp">
+  <h2>Member accepted — the one in-app addition</h2>
+  <div class="note">
+    <p>Four of the six have nobody to show it to in-app at the moment they fire: an applicant and an invitee have no partner membership yet, and a removed person's membership just stopped being live — exactly the access rule <span class="mono">partner_notices</span> already enforces ("a live partner membership"). Those four stay mail-only.</p>
+    <p>One has a live reader at that moment, and nowhere to show it otherwise. Drawn here using D·1's own colours, unchanged — no new component, no new tone, and <b>no separate mail</b>: D·1's own drain already mails every <span class="mono">partner_notices</span> row, so this row is the mail.</p>
+  </div>
+  <div class="screen">
+    <div class="card">
+      <div class="daygroup">Today</div>
+      <div class="row"><span class="dot k-neu"></span><div class="body"><span class="t">Arjun Mehta joined Vibe Studio</span><span class="b">They're now a Lead on your team.</span></div><span class="when">10:06 pm</span></div>
+    </div>
+  </div>
+  <p style="margin-top:6px;font-size:12.5px;color:var(--text-3)">FYI, tone <span class="mono">neutral</span> — one new kind (<span class="mono">member_joined</span>, distinct from the table's existing <span class="mono">approved</span>/<span class="mono">declined</span>), written inside <span class="mono">app_partner_accept</span>.</p>
+</section>
+
+<section class="sec" id="dropped">
+  <h2>Dropped after review</h2>
+  <div class="note">
+    <p><b class="lead">Passkey request already has a mail.</b> <span class="mono">app_partner_pk_request</span> (drizzle/0190) already calls <span class="mono">app_partner_notify('partner_request_made', ...)</span> — it mails the requester, their owner, and, for an owner's own request, every master admin. Admin › Today already lists an owner's open request. D·2 would have built a duplicate mail and an in-app row that mechanically cannot exist for the owner's-own case — <span class="mono">partner_notices</span> is keyed to a partner's own live membership, and a master admin has none.</p>
+    <p><b class="lead">The "real sign-in link in the button" idea doesn't work.</b> That link is minted once, only inside Supabase's own Send Email Hook — there is no service-role key (deliberately), so nothing else in the app can mint one, and storing it in a mail row would put a live credential where mail, not auth, is meant to live. Fixed above: a static <code>/partner</code> button with no credential, same shape as the existing <span class="mono">store_invite</span> mail.</p>
+  </div>
+</section>
+
+<section class="sec" id="calls">
+  <h2>Confirmed</h2>
+  <div class="call"><b>1. Member accepted shows in-app (passkey request does not — it already does, see § Dropped).</b><div class="rec">Confirmed.</div></div>
+  <div class="call"><b>2. The approved/invited mails carry a static button, not a real credential (the real link travels only through the unchanged, separate sign-in mail).</b><div class="rec">Confirmed.</div></div>
+  <div class="call"><b>3. Declined / removed mails carry no button at all.</b><div class="rec">Confirmed.</div></div>
+</section>
+
+</div>

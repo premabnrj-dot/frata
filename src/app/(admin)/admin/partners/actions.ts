@@ -4,7 +4,6 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { decidePartner, reinstatePartner, suspendPartner } from '@/lib/admin/partners'
 import { ADMIN_ONLY, confirmedRecently, requireStaff } from '@/lib/auth/require-staff'
-import { sendSignInLink } from '@/lib/auth/send-link'
 import { staffProof } from '@/lib/auth/session'
 import { allowOwnerRequest, stopOwnerRequest, deleteOwnerPasskeys } from '@/lib/admin/partner-passkeys'
 import type { ActionResult } from '@/components/ui/action-form'
@@ -20,11 +19,10 @@ export async function decidePartnerAction(form: FormData): Promise<ActionResult>
   if (p.data.decision === 'decline' && !p.data.reason) return { fields: { reason: 'Give a reason to decline.' } }
   const r = await decidePartner(staff, p.data.id, p.data.decision === 'approve' ? { approve: true } : { approve: false, reason: p.data.reason! })
   if (!r.ok) return { error: r.error }
-  // Approved: their usual sign-in email, which opens the workspace. The approval stands without it.
-  const mail = p.data.decision === 'approve' ? await sendSignInLink(r.email).catch(() => ({ sent: false as const })) : null
+  // The decision's own mail is queued inside the definer (D·2) — the applicant already has an account and signs
+  // in the normal way; there is no separate sign-in link to send here.
   revalidatePath('/admin/partners')
-  const said = !mail ? 'Declined.' : mail.sent ? `Approved. Sign-in link sent to ${r.email}.` : `Approved. The sign-in email did not send: ${r.email} can sign in at /login.`
-  return { ok: said }
+  return { ok: p.data.decision === 'approve' ? 'Approved.' : 'Declined.' }
 }
 
 // Suspend or reinstate a partner (T1a; security review 2026-11-12): admins only, a passkey check in the last 5 minutes,

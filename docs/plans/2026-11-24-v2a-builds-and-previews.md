@@ -157,8 +157,8 @@ through `app_admin_credit_lot`). Cut from phase 1: the fleet, the preview domain
 preview key kind, share links and the Safari frame spike, Admin › Sites. Read from main at bb6628a4 and this branch.
 
 ### What changed on main since 2026-11-24
-- **Migrations:** main ends at `0202_outbox_prune`; `0203_checkout_slots` rides along (already applied). V2a takes
-  **`0204_sites`** (generated; the name holds `_sites` for `check:tenant` § 7b) and **`0205_sites_access`** (custom:
+- **Migrations:** main ends at `0202_outbox_prune`; `0207_checkout_slots` rides along (already applied). V2a takes
+  **`0204_sites`** (generated; the name holds `_sites` for `check:tenant` § 7b) and **`0209_sites_access`** (custom:
   grants, RLS, policies, definers). Proof **§ 90** is still free.
 - **K7, a Builder in Studio** (drizzle/0187, `withStudioActor`): a Builder's Studio reads as `frata_builder`, so the
   `frata_builder` column grants on `sites` and `site_deployments` have a live caller. 1·2 adds the Builder read in
@@ -196,7 +196,7 @@ read 2026-12-01). So:
 | # | Task | When | Model | Reviews |
 |---|---|---|---|---|
 | 1·0 | Spike, cut: items 2, 4, 9, 14; Vercel building a bot-authored commit; one real `deployment_status` from the Fleet App's Recent deliveries; NEW the `/mnt/session/outputs` tarball download (size, time); NEW "Promote to Production" of a protected preview rebuilds with Production env and leaves the alias public; NEW (security MED-1) the bypass echo test, below § 1·9. Spikes 8 and 15 move to 1b | accounts: GitHub Team (14), Session App key (2, 4), Fleet App webhook (payload), frrata-sites (build, promote) | Opus | integration-researcher |
-| 1·1 | Phase 0 migrations `0204_sites` + `0205_sites_access`, `src/domains/sites/state.ts` with its SQL mirror and parity test, proof § 90, `check:tenant` § 7b | now (draft); held from production until 1·0 confirms the payload | Opus | architecture, tenancy-auditor, security, speed, impact |
+| 1·1 | Phase 0 migrations `0204_sites` + `0209_sites_access`, `src/domains/sites/state.ts` with its SQL mirror and parity test, proof § 90, `check:tenant` § 7b | now (draft); held from production until 1·0 confirms the payload | Opus | architecture, tenancy-auditor, security, speed, impact |
 | 1·2 | `src/lib/queries/sites.ts` (withTenant; lists never select `checks`) and the Builder read in `src/lib/queries/builder.ts` | now, after 1·1 | Sonnet | tenancy-auditor, speed, impact |
 | 1·3 | By hand, once: `FrrataGit/site-<8>` seeded from `kit/starter` at a pinned SHA before the ruleset closes `main` (Q7); the three Apps installed on it only; ruleset; frrata-sites project (bom1, Ignored Build Step allowing `studio/*` only, a Preview-only Sensitive test key); ids registered (Q2); `docs/setup-studio-hosting.md` § 8 | accounts + 1·1 applied | owner + orchestrator (Sonnet writes § 8) | security (checklist) |
 | 1·4 | Preview key: **cut** (Q3); a test key, Preview env only, rotated by day 30 | — | — | — |
@@ -213,7 +213,7 @@ Order: 1·1 (draft), 1·2, 1·5, 1·7, 1·8, 1·9, 1·10 now; then, as accounts 
 1·6, the real end-to-end run; then the hand go-live. `impact-reviewer` on every diff; `release-agent` at release.
 
 ### 1·1 as built (2026-12-01; held from production until spike 1·0)
-`drizzle/0204_sites.sql` (generated) and `drizzle/0205_sites_access.sql` (custom), proof § 90, `check:tenant` § 7b/§ 7c.
+`drizzle/0208_sites.sql` (generated) and `drizzle/0209_sites_access.sql` (custom), proof § 90, `check:tenant` § 7b/§ 7c.
 Where it differs from § Phase 0, with why:
 - **`app_site_push_result(outbox, sha, failed_code)`** (the claimed row since 1·1b), a sixth definer: the 1·7 design fix commits on the server, so
   the SHA is known only after the push; the sender records it (or why it pushed nothing) before the webhook can match
@@ -229,11 +229,11 @@ Where it differs from § Phase 0, with why:
 - **CONFIRM AT 1·0:** the payload paths `app_site_deployment_seen` reads (`deployment_status.state`,
   `deployment.{id, sha, ref}`, `repository.id`, `deployment_status.environment_url`); whether a `dpl_` id is carried
   (`host_deployment_id` stays unwritten); how a canceled Vercel build reports. The `host_teams` row for frrata-sites
-  (role `sites`) is added to 0205 before it is applied, once its team id is sent; the console's
+  (role `sites`) is added to 0209 before it is applied, once its team id is sent; the console's
   (`team_bqC0of2bJVsfNi2b8fKOPaEx`) is seeded.
 
 ### 1·1b review fixes (2026-12-01; tenancy and security reviews of V2a·1–2, still held from production)
-0204 and 0205 were edited in place (applied nowhere); proof § 90 covers each fix, with a planted fault for each.
+0208 and 0209 were edited in place (applied nowhere); proof § 90 covers each fix, with a planted fault for each.
 - **ADR-0017 rule 3 from both sides:** a trigger on `partner_links` (insert, and an update putting `removed_at` back to
   null) refuses a live link while the store's open site is in the console's team (`console_site`); `app_site_request`
   and `app_site_push_result` refuse a site outside the `sites` team (`wrong_team`). The console triggers lock the
@@ -250,7 +250,7 @@ Where it differs from § Phase 0, with why:
   checks the pins again and marks the event processed itself (our code as `last_error`; `no_deployment` waits 15 min).
 - **Preview URLs:** kept only on `*-<slug>.vercel.app` of frrata-sites' team (`app_site_url_ok`, also the CHECK), the
   slug the one constant `app_sites_team_slug()`; the `host_teams` `sites` row is seeded from it. **CONFIRM AT 1·0:** the
-  owner sends the team slug and team id; both placeholders (`confirm-at-1-0`, `team_CONFIRMAT10`) are replaced in 0205
+  owner sends the team slug and team id; both placeholders (`confirm-at-1-0`, `team_CONFIRMAT10`) are replaced in 0209
   before it is applied. Also CONFIRM AT 1·0: the pinned paths in `app_site_event_refused` (installation 185265402,
   `deployment.creator.login` `vercel[bot]`, `deployment.environment` "Preview" or "Preview – <project>").
 - **Stale** is measured from the build's start, else the push, else the request, in `state.ts`, its mirror
@@ -328,7 +328,7 @@ Each task's reviewers tick its list before the task closes.
 - [x] Processing runs `app_site_deployment_seen` as `frata_studio_cron` in `after()` and from `/api/cron/drain`; the event ids come from an ids-only list (`app_pending_event_shops('github')` gives the stores; a definer for the ids, or frata_app's own read of its store's rows); `no_deployment` stays retryable for 15 minutes (the definer marks it after).
 - [x] The body and the signature are never logged.
 - [x] `src/lib/db/studio-cron` is imported by these files only (`check:studio` IMPORTERS already names them).
-- As built (2026-12-01; held from production with 0204/0205): `src/lib/sites/webhook.ts` (cap 64 kB, signature, the fields the definer
+- As built (2026-12-01; held from production with 0208/0209): `src/lib/sites/webhook.ts` (cap 64 kB, signature, the fields the definer
   reads, ids that JavaScript holds exactly, `FrrataGit` only), the route (503 while `GITHUB_WEBHOOK_SECRET` or the runner's login is unset;
   `ping` and other events 200 and dropped; our code in the answer), `src/lib/sites/deployment-events.ts` (frata_app lists its store's
   pending `github` ids, then `app_site_deployment_seen` per id through `withCronTenant`), the drain's GitHub pass (15 s budget, two stores
@@ -352,9 +352,9 @@ Each task's reviewers tick its list before the task closes.
   shared, short or a key isn't a project id; `app_site_to_check` answers the site's `host_project_id` and the gate sends that
   project's own secret only (none for it: the row is left unchecked). Rotated at go-live.
 - [ ] **At 1·0:** whether Vercel exposes `VERCEL_AUTOMATION_BYPASS_SECRET` to the deployment's own code (unconfirmed). "Automatically expose System Environment Variables" is **off** on frrata-sites; one project per site. Vercel's docs (read 2026-12-01, `frata-integrations` platform.md) call it a system variable "available at both build and runtime", and the bypass API takes an `isEnvVar` flag: the spike reads a deployment's env with both settings off.
-- As built (2026-12-01; held from production with 0204/0205): `src/domains/sites/gate.ts` (pure: the host rule, the page reads by regular
+- As built (2026-12-01; held from production with 0208/0209): `src/domains/sites/gate.ts` (pure: the host rule, the page reads by regular
   expression, the verdict) and `src/lib/sites/gate.ts` (the fetches, the list, the write). **The row is the request's row** (ADR-0006): a
-  ready deployment with no verdict is the work; `app_site_to_check(limit)` (new, 0205, frata_studio_cron only, pinned to gate.ts in
+  ready deployment with no verdict is the work; `app_site_to_check(limit)` (new, 0209, frata_studio_cron only, pinned to gate.ts in
   `check:studio`, § 7d in `check:tenant`, proof § 90) lists ids and the kept URL of open sites in the `sites` team, ready within a day, one
   store's when a store is set, every store's when not. Run in the GitHub webhook's after() once `app_site_deployment_seen` answers `seen`
   (that store, its transaction closed) and by `/api/cron/drain` after its events window, beside the sweeps, one preview a run, awaited
@@ -376,7 +376,7 @@ Each task's reviewers tick its list before the task closes.
 **Go-live (the hand step)**
 - [ ] The promote rebuilds with the **Production** environment: the checks ran on a different build, so the promoted build is fetched and checked again before the alias is shared.
 - [ ] The bypass secret stays Production-only and Sensitive in `frata` (S1).
-- [ ] 0204 and 0205 are applied in one release step, after both placeholders are replaced.
+- [ ] 0208 and 0209 are applied in one release step, after both placeholders are replaced.
 ### 1·10 as built (2026-12-01; V2a·10b, the same day, after the parity, design, words and security reviews)
 - **The bar draws what the mockup's `.cbar` draws:** the "Preview · v7" tag, the open icon, and a grey "Building" chip (no
   time) while a build is queued or running. Nothing else: a build that failed, went quiet or was cancelled is the chat's

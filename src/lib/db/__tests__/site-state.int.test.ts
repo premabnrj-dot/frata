@@ -1,4 +1,4 @@
-// THE PARITY TEST: app_site_deployment_state (drizzle/0205_sites_access.sql) against deploymentState()
+// THE PARITY TEST: app_site_deployment_state (drizzle/0209_sites_access.sql) against deploymentState()
 // (src/domains/sites/state.ts) on the same generated times, on a real Postgres migrated by scripts/verify/tenancy.sh.
 // Skipped unless INT_DB_HOST is set (CI sets it). It reads no table.
 import { describe, expect, it } from 'vitest'

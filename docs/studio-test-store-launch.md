@@ -30,7 +30,7 @@ it. Anything that does not stop that waits. Read from `main` and production on 2
   the domains plan's seven questions.
 - **Policies and checkout (S5a·7–14), theme retirement close (S7a·12, ·19), categories (C1d, C2a, C2b, C3).** Paused.
   S5a·0–6 and S7a·0–18 are finished and reviewed; they ride along with the first Studio release (one merge of `main`;
-  migration 0192_checkout_slots becomes 0203, already applied in production).
+  migration 0192_checkout_slots became 0203, then 0207 after main's 0203–0206 (release 2026-12-03); already applied in production).
 
 ## Owner decisions, 2026-12-01
 - Approved: V2a phases 0 and 1 (pilot cut) for one staff-run test store, and turning that one site's production build
@@ -62,6 +62,6 @@ it. Anything that does not stop that waits. Read from `main` and production on 2
 - Studio's runner login (`DATABASE_URL_STUDIO_CRON`), the Studio agent and its key, `STUDIO_OPEN` for staff.
 
 ## Held production step (orchestrator, 2026-12-01)
-After `main`'s 0201 is applied by hand, run once, so production's record matches the renumbered 0203_checkout_slots:
-`update drizzle.__drizzle_migrations set created_at = 1796145002918 where hash = '2481effd9ca255ce9f50e04ca26186595c231cd06cf2e67479618a07d4a2f48d' and created_at = 1795959431649;`
-Not before: a later created_at would make `drizzle-kit migrate` treat 0201 as applied.
+After `main`'s 0201–0206 are all applied by hand, run once, so production's record matches the renumbered 0207_checkout_slots:
+`update drizzle.__drizzle_migrations set created_at = 1796270700008 where hash = '2481effd9ca255ce9f50e04ca26186595c231cd06cf2e67479618a07d4a2f48d' and created_at = 1795959431649;`
+Not before: a later created_at would make `drizzle-kit migrate` treat every migration before it (0201–0206) as applied.

@@ -3,7 +3,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 // =============================================================================
 // FILE: src/lib/sites/webhook.ts — GITHUB'S `deployment_status` DELIVERY, BEFORE ANYTHING IS STORED (V2a 1·8; plan
 // docs/plans/2026-11-24-v2a-builds-and-previews.md § Pilot re-cut, the 1·8 constraints). Pure, so it is tested without
-// GitHub: the signature on the raw body, and the few fields the store definer reads (drizzle/0205
+// GitHub: the signature on the raw body, and the few fields the store definer reads (drizzle/0209
 // app_site_event_store, which checks the shape and the pins again and keys on `deployment_status.id`).
 // The pins live in the definer (installation, creator, environment); the route adds the one it alone can see cheaply,
 // the repository's owner (`FrrataGit`, ADR-0016 as amended).

@@ -42,7 +42,7 @@ describe('the preview host the gate may read', () => {
     expect(previewOrigin(ORIGIN, 'not-a-site')).toBeNull()
   })
   it('the slug is app_sites_team_slug()\'s, and the URL rule the CHECK\'s', () => {
-    const sql = readFileSync(join(process.cwd(), 'drizzle/0205_sites_access.sql'), 'utf8')
+    const sql = readFileSync(join(process.cwd(), 'drizzle/0209_sites_access.sql'), 'utf8')
     expect(sql).toContain(`as $$ select '${SITES_TEAM_SLUG}'::text $$`)
     expect(sql).toContain(`'^https://[a-z0-9][a-z0-9-]{0,62}-' || public.app_sites_team_slug() || '\\.vercel\\.app$'`)
   })

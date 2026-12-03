@@ -1,7 +1,7 @@
 // =============================================================================
 // FILE: src/domains/sites/state.ts — A SITE DEPLOYMENT'S STATE, FROM TIMESTAMPS (V2a phase 0, plan
 // docs/plans/2026-11-24-v2a-builds-and-previews.md § Phase 0 and § Pilot re-cut). There is no status column: a row of
-// `site_deployments` is what its times say. The SQL mirror is `app_site_deployment_state` (drizzle/0205_sites_access.sql),
+// `site_deployments` is what its times say. The SQL mirror is `app_site_deployment_state` (drizzle/0209_sites_access.sql),
 // held equal by src/lib/db/__tests__/site-state.int.test.ts on a real Postgres and by sql-drift.test.ts on its numbers.
 // Pure: no I/O, `now` always passed in.
 // =============================================================================

@@ -33,14 +33,22 @@ export async function sendStaffNotices(limit = 20): Promise<number> {
     const mail = frrataEmail({ preview: w.subject, heading: w.subject, message: w.body,
       // A request (passkeys, simpler P2b): the person, their owner and (an owner's) every master admin; its button opens
       // where the approver allows it. A closed request: the person, to ask again.
+      // D·2 kinds (application_approved/declined, member_invited/removed) are named explicitly, never by the
+      // kind-prefix guess below — that guess would otherwise hand an applicant an "Open Frrata Admin" button
+      // (security review FIX BEFORE MERGE).
       button: r.kind === 'store_invite' ? { label: `Sign in to ${r.about}`.slice(0, 80), href: `https://${CONSOLE_HOST}/login` }
         : r.kind === 'store_partner_invite' ? { label: 'Open invitation', href: `https://${CONSOLE_HOST}/partner` }
         : r.kind === 'partner_request_made' ? { label: 'Review request', href: r.detail === 'owner' ? `https://${CONSOLE_HOST}/admin/partners?view=approved` : `https://${CONSOLE_HOST}/partner/team` }
         : r.kind === 'passkey_request_closed' ? { label: 'Sign in', href: `https://${CONSOLE_HOST}/choose` }
+        : r.kind === 'application_approved' || r.kind === 'member_invited' ? { label: 'Sign in', href: `https://${CONSOLE_HOST}/partner` }
+        : r.kind === 'application_declined' || r.kind === 'member_removed' ? null
         : partner ? { label: 'Open the partner workspace', href: `https://${CONSOLE_HOST}/partner` } : { label: 'Open Frrata Admin › Staff', href: `https://${CONSOLE_HOST}/admin/staff` },
       footer: r.kind === 'store_invite' || r.kind === 'store_partner_invite' ? 'Not expecting this? Ignore it. Nothing happens until you sign in and accept.'
         : r.kind === 'partner_request_made' ? 'Sent to the person, their partner owner and, for an owner, every master admin. Not expected? Stop the request.'
         : r.kind === 'passkey_request_closed' ? 'Not expecting this? Ignore it. Nothing changes until you sign in.'
+        : r.kind === 'application_approved' || r.kind === 'application_declined' ? 'You’re receiving this because you applied to become a Frrata partner.'
+        : r.kind === 'member_invited' ? `You’re receiving this because ${r.about} invited you to Frrata.`
+        : r.kind === 'member_removed' ? `You’re receiving this because you were a member of ${r.about} on Frrata.`
         : partner ? 'Sent to you and your partner owner. Not expected? Tell your partner owner or Frrata now.'
         : 'Security emails about Frrata staff always reach every master admin. Not expected? Check Frrata Admin › Staff now.' })
     const s = await sendEmail({ from: EMAIL_NOTICES_FROM, to: r.to_email, replyTo: null, subject: w.subject.slice(0, 150), html: mail.html, text: mail.text,

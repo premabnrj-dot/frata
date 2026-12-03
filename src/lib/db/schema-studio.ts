@@ -54,7 +54,7 @@ export const studioSessions = pgTable('studio_sessions', {
   deletedAt: at('deleted_at'),
 }, (t) => [
   unique('studio_sessions_scope').on(t.tenantId, t.partnerId, t.id),
-  // V2a (drizzle/0204_sites.sql): a site deployment names its session on the same store.
+  // V2a (drizzle/0208_sites.sql): a site deployment names its session on the same store.
   unique('studio_sessions_tenant_scope').on(t.tenantId, t.id),
   uniqueIndex('studio_sessions_runtime').on(t.runtimeId),
   uniqueIndex('studio_sessions_one_open').on(t.tenantId, t.userId).where(sql`${t.endedAt} is null`),

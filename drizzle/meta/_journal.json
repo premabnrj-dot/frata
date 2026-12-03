@@ -1426,22 +1426,50 @@
     {
       "idx": 203,
       "version": "7",
-      "when": 1796145002918,
-      "tag": "0203_checkout_slots",
+      "when": 1796192816370,
+      "tag": "0203_wakeful_runaways",
       "breakpoints": true
     },
     {
       "idx": 204,
       "version": "7",
-      "when": 1796147993640,
-      "tag": "0204_sites",
+      "when": 1796192821827,
+      "tag": "0204_partner_notices_access",
       "breakpoints": true
     },
     {
       "idx": 205,
       "version": "7",
-      "when": 1796147997881,
-      "tag": "0205_sites_access",
+      "when": 1796203885138,
+      "tag": "0205_lifecycle_kinds",
+      "breakpoints": true
+    },
+    {
+      "idx": 206,
+      "version": "7",
+      "when": 1796203906996,
+      "tag": "0206_partner_lifecycle_mail",
+      "breakpoints": true
+    },
+    {
+      "idx": 207,
+      "version": "7",
+      "when": 1796270700008,
+      "tag": "0207_checkout_slots",
+      "breakpoints": true
+    },
+    {
+      "idx": 208,
+      "version": "7",
+      "when": 1796270703008,
+      "tag": "0208_sites",
+      "breakpoints": true
+    },
+    {
+      "idx": 209,
+      "version": "7",
+      "when": 1796270706008,
+      "tag": "0209_sites_access",
       "breakpoints": true
     }
   ]

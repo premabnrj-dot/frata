@@ -1,5 +1,5 @@
 {
-  "id": "afef00ae-8715-469b-991a-1d7614deab82",
+  "id": "b8d56ada-b3b2-43e8-bbe9-58857eacb373",
   "prevId": "9e56e364-d7d2-4642-b1f5-a0733c89a172",
   "version": "7",
   "dialect": "postgresql",
@@ -1192,20 +1192,6 @@
           "notNull": true,
           "default": "'exchange_or_refund'"
         },
-        "refund_days_min": {
-          "name": "refund_days_min",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 5
-        },
-        "refund_days_max": {
-          "name": "refund_days_max",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 7
-        },
         "cod_on": {
           "name": "cod_on",
           "type": "boolean",
@@ -1523,10 +1509,6 @@
         "shop_settings_days": {
           "name": "shop_settings_days",
           "value": "\"shop_settings\".\"return_days\" between 0 and 60 and \"shop_settings\".\"dispatch_days\" between 0 and 30 and \"shop_settings\".\"metro_days\" between 0 and 30 and \"shop_settings\".\"rest_days\" between 0 and 30"
-        },
-        "shop_settings_refund_days": {
-          "name": "shop_settings_refund_days",
-          "value": "1 <= \"shop_settings\".\"refund_days_min\" and \"shop_settings\".\"refund_days_min\" <= \"shop_settings\".\"refund_days_max\" and \"shop_settings\".\"refund_days_max\" <= 30"
         },
         "shop_settings_gstin": {
           "name": "shop_settings_gstin",
@@ -3974,218 +3956,6 @@
         "variants_cap": {
           "name": "variants_cap",
           "value": "\"variants\".\"preorder_cap\" is null or \"variants\".\"preorder_cap\" >= 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.videos": {
-      "name": "videos",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "mux_env": {
-          "name": "mux_env",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "upload_id": {
-          "name": "upload_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "asset_id": {
-          "name": "asset_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "playback_id": {
-          "name": "playback_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "duration_ms": {
-          "name": "duration_ms",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "width": {
-          "name": "width",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "height": {
-          "name": "height",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ready_at": {
-          "name": "ready_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "mp4_ready_at": {
-          "name": "mp4_ready_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "errored_at": {
-          "name": "errored_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "error": {
-          "name": "error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "removed_at": {
-          "name": "removed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "use": {
-          "name": "use",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'loop'"
-        },
-        "mp4": {
-          "name": "mp4",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "videos_shop": {
-          "name": "videos_shop",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "videos_tenant_id_tenants_id_fk": {
-          "name": "videos_tenant_id_tenants_id_fk",
-          "tableFrom": "videos",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "videos_upload_id_unique": {
-          "name": "videos_upload_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "upload_id"
-          ]
-        },
-        "videos_asset_id_unique": {
-          "name": "videos_asset_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "asset_id"
-          ]
-        },
-        "videos_tenant_id_key": {
-          "name": "videos_tenant_id_key",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "videos_use": {
-          "name": "videos_use",
-          "value": "\"videos\".\"use\" in ('loop', 'product')"
-        },
-        "videos_mp4": {
-          "name": "videos_mp4",
-          "value": "\"videos\".\"mp4\" is null or \"videos\".\"mp4\" ~ '^(720|540|480|360|270)p$'"
-        },
-        "videos_env": {
-          "name": "videos_env",
-          "value": "\"videos\".\"mux_env\" ~ '^[A-Za-z0-9_-]{1,40}$'"
-        },
-        "videos_ids": {
-          "name": "videos_ids",
-          "value": "(\"videos\".\"upload_id\" is null or \"videos\".\"upload_id\" ~ '^[A-Za-z0-9]{1,128}$') and (\"videos\".\"asset_id\" is null or \"videos\".\"asset_id\" ~ '^[A-Za-z0-9]{1,128}$') and (\"videos\".\"playback_id\" is null or \"videos\".\"playback_id\" ~ '^[A-Za-z0-9]{1,64}$')"
-        },
-        "videos_error": {
-          "name": "videos_error",
-          "value": "(\"videos\".\"errored_at\" is null) = (\"videos\".\"error\" is null) and (\"videos\".\"error\" is null or length(\"videos\".\"error\") <= 40)"
-        },
-        "videos_size": {
-          "name": "videos_size",
-          "value": "(\"videos\".\"width\" is null or \"videos\".\"width\" between 1 and 8192) and (\"videos\".\"height\" is null or \"videos\".\"height\" between 1 and 8192) and (\"videos\".\"duration_ms\" is null or \"videos\".\"duration_ms\" between 0 and 43200000)"
-        },
-        "videos_playable": {
-          "name": "videos_playable",
-          "value": "\"videos\".\"mp4_ready_at\" is null or (\"videos\".\"ready_at\" is not null and \"videos\".\"playback_id\" is not null)"
         }
       },
       "isRLSEnabled": false
@@ -10957,6 +10727,151 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.shop_pages": {
+      "name": "shop_pages",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "template": {
+          "name": "template",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "draft": {
+          "name": "draft",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "live": {
+          "name": "live",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "previous": {
+          "name": "previous",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "removed_at": {
+          "name": "removed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "shop_pages_tenant": {
+          "name": "shop_pages_tenant",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "shop_pages_tenant_id_tenants_id_fk": {
+          "name": "shop_pages_tenant_id_tenants_id_fk",
+          "tableFrom": "shop_pages",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "shop_pages_tenant_id": {
+          "name": "shop_pages_tenant_id",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "shop_pages_template": {
+          "name": "shop_pages_template",
+          "value": "\"shop_pages\".\"template\" in ('about','faq')"
+        },
+        "shop_pages_draft_size": {
+          "name": "shop_pages_draft_size",
+          "value": "octet_length(\"shop_pages\".\"draft\"::text) <= 32768"
+        },
+        "shop_pages_live_size": {
+          "name": "shop_pages_live_size",
+          "value": "\"shop_pages\".\"live\" is null or octet_length(\"shop_pages\".\"live\"::text) <= 32768"
+        },
+        "shop_pages_previous_size": {
+          "name": "shop_pages_previous_size",
+          "value": "\"shop_pages\".\"previous\" is null or octet_length(\"shop_pages\".\"previous\"::text) <= 32768"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.shop_theme_publishes": {
       "name": "shop_theme_publishes",
       "schema": "",
@@ -11446,6 +11361,218 @@
         "theme_versions_reasons": {
           "name": "theme_versions_reasons",
           "value": "(\"theme_versions\".\"recalled_at\" is null or length(\"theme_versions\".\"recalled_reason\") between 3 and 300) and (\"theme_versions\".\"withdrawn_at\" is null or length(\"theme_versions\".\"withdrawn_reason\") between 3 and 300)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.videos": {
+      "name": "videos",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mux_env": {
+          "name": "mux_env",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "upload_id": {
+          "name": "upload_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "asset_id": {
+          "name": "asset_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "playback_id": {
+          "name": "playback_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "duration_ms": {
+          "name": "duration_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "width": {
+          "name": "width",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "height": {
+          "name": "height",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ready_at": {
+          "name": "ready_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mp4_ready_at": {
+          "name": "mp4_ready_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "errored_at": {
+          "name": "errored_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error": {
+          "name": "error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "removed_at": {
+          "name": "removed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "use": {
+          "name": "use",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'loop'"
+        },
+        "mp4": {
+          "name": "mp4",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "videos_shop": {
+          "name": "videos_shop",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "videos_tenant_id_tenants_id_fk": {
+          "name": "videos_tenant_id_tenants_id_fk",
+          "tableFrom": "videos",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "videos_upload_id_unique": {
+          "name": "videos_upload_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "upload_id"
+          ]
+        },
+        "videos_asset_id_unique": {
+          "name": "videos_asset_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "asset_id"
+          ]
+        },
+        "videos_tenant_id_key": {
+          "name": "videos_tenant_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "videos_use": {
+          "name": "videos_use",
+          "value": "\"videos\".\"use\" in ('loop', 'product')"
+        },
+        "videos_mp4": {
+          "name": "videos_mp4",
+          "value": "\"videos\".\"mp4\" is null or \"videos\".\"mp4\" ~ '^(720|540|480|360|270)p$'"
+        },
+        "videos_env": {
+          "name": "videos_env",
+          "value": "\"videos\".\"mux_env\" ~ '^[A-Za-z0-9_-]{1,40}$'"
+        },
+        "videos_ids": {
+          "name": "videos_ids",
+          "value": "(\"videos\".\"upload_id\" is null or \"videos\".\"upload_id\" ~ '^[A-Za-z0-9]{1,128}$') and (\"videos\".\"asset_id\" is null or \"videos\".\"asset_id\" ~ '^[A-Za-z0-9]{1,128}$') and (\"videos\".\"playback_id\" is null or \"videos\".\"playback_id\" ~ '^[A-Za-z0-9]{1,64}$')"
+        },
+        "videos_error": {
+          "name": "videos_error",
+          "value": "(\"videos\".\"errored_at\" is null) = (\"videos\".\"error\" is null) and (\"videos\".\"error\" is null or length(\"videos\".\"error\") <= 40)"
+        },
+        "videos_size": {
+          "name": "videos_size",
+          "value": "(\"videos\".\"width\" is null or \"videos\".\"width\" between 1 and 8192) and (\"videos\".\"height\" is null or \"videos\".\"height\" between 1 and 8192) and (\"videos\".\"duration_ms\" is null or \"videos\".\"duration_ms\" between 0 and 43200000)"
+        },
+        "videos_playable": {
+          "name": "videos_playable",
+          "value": "\"videos\".\"mp4_ready_at\" is null or (\"videos\".\"ready_at\" is not null and \"videos\".\"playback_id\" is not null)"
         }
       },
       "isRLSEnabled": false
@@ -19264,151 +19391,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.shop_pages": {
-      "name": "shop_pages",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "template": {
-          "name": "template",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "draft": {
-          "name": "draft",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "live": {
-          "name": "live",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "previous": {
-          "name": "previous",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "removed_at": {
-          "name": "removed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "shop_pages_tenant": {
-          "name": "shop_pages_tenant",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "shop_pages_tenant_id_tenants_id_fk": {
-          "name": "shop_pages_tenant_id_tenants_id_fk",
-          "tableFrom": "shop_pages",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "shop_pages_tenant_id": {
-          "name": "shop_pages_tenant_id",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "shop_pages_template": {
-          "name": "shop_pages_template",
-          "value": "\"shop_pages\".\"template\" in ('about','faq')"
-        },
-        "shop_pages_draft_size": {
-          "name": "shop_pages_draft_size",
-          "value": "octet_length(\"shop_pages\".\"draft\"::text) <= 32768"
-        },
-        "shop_pages_live_size": {
-          "name": "shop_pages_live_size",
-          "value": "\"shop_pages\".\"live\" is null or octet_length(\"shop_pages\".\"live\"::text) <= 32768"
-        },
-        "shop_pages_previous_size": {
-          "name": "shop_pages_previous_size",
-          "value": "\"shop_pages\".\"previous\" is null or octet_length(\"shop_pages\".\"previous\"::text) <= 32768"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.site_content": {
       "name": "site_content",
       "schema": "",
@@ -20073,7 +20055,7 @@
       "checkConstraints": {
         "brand_proposals_kind": {
           "name": "brand_proposals_kind",
-          "value": "\"brand_proposals\".\"kind\" in ('brand','checkout','menus')"
+          "value": "\"brand_proposals\".\"kind\" in ('brand','checkout')"
         },
         "brand_proposals_record_size": {
           "name": "brand_proposals_record_size",
@@ -20535,25 +20517,6 @@
           "notNull": true,
           "default": "''"
         },
-        "site_links": {
-          "name": "site_links",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "placed_photo": {
-          "name": "placed_photo",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "site_links_approved": {
-          "name": "site_links_approved",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "previous": {
           "name": "previous",
           "type": "jsonb",
@@ -20616,10 +20579,6 @@
       },
       "policies": {},
       "checkConstraints": {
-        "checkout_design_links_approved": {
-          "name": "checkout_design_links_approved",
-          "value": "\"checkout_design\".\"site_links_approved\" is null or (jsonb_typeof(\"checkout_design\".\"site_links_approved\") = 'object' and octet_length(\"checkout_design\".\"site_links_approved\"::text) <= 4096)"
-        },
         "checkout_design_header": {
           "name": "checkout_design_header",
           "value": "\"checkout_design\".\"header\" in ('left','centre')"
@@ -20630,7 +20589,7 @@
         },
         "checkout_design_trust": {
           "name": "checkout_design_trust",
-          "value": "cardinality(\"checkout_design\".\"trust\") <= 4 and \"checkout_design\".\"trust\" <@ array['delivery','returns','cod','secure','gst','freeship']::text[] and array_position(\"checkout_design\".\"trust\", null) is null"
+          "value": "cardinality(\"checkout_design\".\"trust\") <= 4 and \"checkout_design\".\"trust\" <@ array['delivery','returns','cod','secure','gst']::text[] and array_position(\"checkout_design\".\"trust\", null) is null"
         },
         "checkout_design_lines": {
           "name": "checkout_design_lines",
@@ -24212,6 +24171,230 @@
         "partner_seats_method": {
           "name": "partner_seats_method",
           "value": "\"partner_seats\".\"method\" in ('upi','card')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.partner_notices": {
+      "name": "partner_notices",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "partner_id": {
+          "name": "partner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "partner_member_id": {
+          "name": "partner_member_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "client": {
+          "name": "client",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "detail": {
+          "name": "detail",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "href": {
+          "name": "href",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "dedupe": {
+          "name": "dedupe",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "read_at": {
+          "name": "read_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mail_sent_at": {
+          "name": "mail_sent_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mail_tries": {
+          "name": "mail_tries",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "mail_failed_at": {
+          "name": "mail_failed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mail_error": {
+          "name": "mail_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "partner_notices_dedupe": {
+          "name": "partner_notices_dedupe",
+          "columns": [
+            {
+              "expression": "dedupe",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "partner_notices_member": {
+          "name": "partner_notices_member",
+          "columns": [
+            {
+              "expression": "partner_member_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "partner_notices_unread": {
+          "name": "partner_notices_unread",
+          "columns": [
+            {
+              "expression": "partner_member_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"partner_notices\".\"read_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "partner_notices_mail_due": {
+          "name": "partner_notices_mail_due",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"partner_notices\".\"mail_sent_at\" is null and \"partner_notices\".\"mail_failed_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "partner_notices_partner_id_partners_id_fk": {
+          "name": "partner_notices_partner_id_partners_id_fk",
+          "tableFrom": "partner_notices",
+          "tableTo": "partners",
+          "columnsFrom": [
+            "partner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "partner_notices_partner_member_id_partner_members_id_fk": {
+          "name": "partner_notices_partner_member_id_partner_members_id_fk",
+          "tableFrom": "partner_notices",
+          "tableTo": "partner_members",
+          "columnsFrom": [
+            "partner_member_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "partner_notices_kind": {
+          "name": "partner_notices_kind",
+          "value": "\"partner_notices\".\"kind\" in ('approved','declined','ended','assigned','budget_raised')"
+        },
+        "partner_notices_client": {
+          "name": "partner_notices_client",
+          "value": "char_length(\"partner_notices\".\"client\") between 1 and 80"
+        },
+        "partner_notices_detail": {
+          "name": "partner_notices_detail",
+          "value": "char_length(\"partner_notices\".\"detail\") <= 160"
+        },
+        "partner_notices_href": {
+          "name": "partner_notices_href",
+          "value": "\"partner_notices\".\"href\" is null or \"partner_notices\".\"href\" ~ '^/partner/[a-z0-9/_-]*$'"
+        },
+        "partner_notices_mail_error": {
+          "name": "partner_notices_mail_error",
+          "value": "\"partner_notices\".\"mail_error\" is null or length(\"partner_notices\".\"mail_error\") <= 40"
         }
       },
       "isRLSEnabled": false

@@ -31,8 +31,8 @@ describe('the branches Frrata moves', () => {
     for (const b of ['master', 'gh-pages', 'studio/../x', 'refs/heads/main', 'main/x']) expect(isReadableBranch(b)).toBe(false)
   })
 
-  it('the pattern is the same one site_deployments.branch checks (drizzle/0204_sites.sql)', () => {
-    const tables = readFileSync(join(process.cwd(), 'drizzle/0204_sites.sql'), 'utf8')
+  it('the pattern is the same one site_deployments.branch checks (drizzle/0208_sites.sql)', () => {
+    const tables = readFileSync(join(process.cwd(), 'drizzle/0208_sites.sql'), 'utf8')
     expect(tables).toContain(`CHECK ("site_deployments"."branch" ~ '${STUDIO_BRANCH_SQL}')`)
   })
 })

@@ -13,7 +13,7 @@ import assert from 'node:assert/strict'
 
 /** Playwright as installed on the machine (cloud sessions pre-install it; CI installs it): not a dependency of the app. */
 export const playwright = createRequire(import.meta.url)('playwright')
-/** frrata-sites' team slug: the one constant in src/domains/sites/team.ts (pinned there to drizzle/0205), read, never copied. */
+/** frrata-sites' team slug: the one constant in src/domains/sites/team.ts (pinned there to drizzle/0209), read, never copied. */
 export const SITES_TEAM_SLUG = /^export const SITES_TEAM_SLUG = '([a-z0-9-]+)'$/m.exec(readFileSync(new URL('../src/domains/sites/team.ts', import.meta.url), 'utf8'))[1]
 
 export * from './constants.mjs'

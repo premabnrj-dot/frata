@@ -1,7 +1,7 @@
 // =============================================================================
 // FILE: src/lib/db/schema-sites.ts — SHOP WEBSITES AS CODE: THE HOST TEAMS, A STORE'S SITE, ITS DEPLOYMENTS AND WHICH
 // ONE IS SHOWN (V2a phase 0; plan docs/plans/2026-11-24-v2a-builds-and-previews.md § Phase 0 and § Pilot re-cut;
-// ADR-0017, ADR-0016 as amended, ADR-0020). Access, policies and every writer: drizzle/0205_sites_access.sql.
+// ADR-0017, ADR-0016 as amended, ADR-0020). Access, policies and every writer: drizzle/0209_sites_access.sql.
 // - `host_teams` is platform scope: no role holds a grant; definers read it. The console's team is a row, so the
 //   create-site rules can refuse it (ADR-0017 rule 3).
 // - `sites`, `site_deployments`, `site_selections` are the store's: frata_app may only SELECT (definers write), a
@@ -75,7 +75,7 @@ export const siteDeployments = pgTable('site_deployments', {
    *  draws it nullable and unique; nothing writes it until the payload is read). */
   hostDeploymentId: text('host_deployment_id'),
   /** The preview's address, host only: https on `*-<frrata-sites team slug>.vercel.app` (or the preview domain, 1b). Its
-   *  CHECK (`site_deployments_url`) is in drizzle/0205_sites_access.sql, built on the one slug constant
+   *  CHECK (`site_deployments_url`) is in drizzle/0209_sites_access.sql, built on the one slug constant
    *  `app_sites_team_slug()` there (CONFIRM AT 1·0), so drizzle-kit does not own it. */
   url: text('url'),
   buildingAt: at('building_at'),

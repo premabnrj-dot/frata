@@ -3,7 +3,7 @@
 --     owner 2026-12-01; the architecture, security and tenancy reviews of 2026-11-24 and 2026-12-01 folded in) ══════════
 -- HELD: written and proved (tenancy.sql § 90) but NOT applied to production until spike 1·0 reads one real
 -- `deployment_status` delivery. The lines that rest on that payload, or on an id the owner sends, are marked
--- CONFIRM AT 1·0. Apply 0204 and 0205 in one release step (0204 alone leaves four tables without RLS; tenancy LOW).
+-- CONFIRM AT 1·0. Apply 0208 and 0209 in one release step (0208 alone leaves four tables without RLS; tenancy LOW).
 --
 -- host_teams: platform scope. No role holds a grant; RLS on; a restrictive deny-all policy; definers read it. Seeded with
 --   the console's team (ADR-0017 rule 3) and frrata-sites' (role `sites`; its slug is app_sites_team_slug() below, its
@@ -33,7 +33,7 @@
 -- ── The one frrata-sites team slug (security MED-1): every preview URL kept must be `<…>-<slug>.vercel.app`, the shape
 --    of that team's deployments, so a row never holds another Vercel account's host (Studio would open it; 1·9 would
 --    send it the Protection Bypass secret). CONFIRM AT 1·0: the owner sends frrata-sites' team slug; it replaces the
---    placeholder here, once, before 0205 is applied. Proof § 90 swaps in a test slug inside its own transaction. ──
+--    placeholder here, once, before 0209 is applied. Proof § 90 swaps in a test slug inside its own transaction. ──
 create function app_sites_team_slug() returns text
   language sql immutable set search_path = '' as $$ select 'confirm-at-1-0'::text $$;--> statement-breakpoint
 revoke all on function app_sites_team_slug() from public, anon, authenticated, service_role, frata_app, frata_admin, frata_builder, frata_studio_cron;--> statement-breakpoint

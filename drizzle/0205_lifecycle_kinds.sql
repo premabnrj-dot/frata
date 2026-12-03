@@ -1,0 +1,4 @@
+ALTER TABLE "staff_notices" DROP CONSTRAINT "staff_notices_kind";--> statement-breakpoint
+ALTER TABLE "partner_notices" DROP CONSTRAINT "partner_notices_kind";--> statement-breakpoint
+ALTER TABLE "staff_notices" ADD CONSTRAINT "staff_notices_kind" CHECK ("staff_notices"."kind" in ('staff_added','staff_removed','request_approved','passkey_added','passkey_removed','partner_passkey_added','partner_passkey_removed','partner_request_made','partner_request_approved','partner_role_changed','passkeys_off','passkeys_on','store_invite','store_partner_invite','passkey_request_closed','application_approved','application_declined','member_invited','member_removed'));--> statement-breakpoint
+ALTER TABLE "partner_notices" ADD CONSTRAINT "partner_notices_kind" CHECK ("partner_notices"."kind" in ('approved','declined','ended','assigned','budget_raised','member_joined'));
