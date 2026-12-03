@@ -74,6 +74,13 @@ Three phases, each usable alone.
 - Referral bounty amounts are Frrata's own payment to the partner, not a merchant disclosure, so they
   are not gated by `SHARE_IN_RUPEES` — but the words still need a legal/words-reviewer pass before
   publishing a page that says "we owe you ₹X."
+- **"How earnings work"** (`/partner/earnings/about`, linked from Earnings): two facts, not a slab
+  table — the "slab" (Partner/Silver/Gold tiers by client count) in the 2026-11-07 research was a
+  **hypothesis**, never an owner decision; only a flat rate is built (`PARTNER_TERMS.shareBps = 2000`,
+  24 months). The page states what is actually live: the referral bounty rule (₹2,000, 100 delivered
+  orders, shop open 30 days) and the commission rule (20% of what Frrata collects from the client, for
+  24 months from the shop's first opening, 90 days after removal). No invented tiers. If the owner later
+  approves real tiers, this page is where they'd show — flagged in § Out of scope.
 
 ### R3 — Admin commissions view (`admin/partners`, new tab "Earnings")
 - Per partner: every active `partnerLinks` row's derived share this month (Admin already sees costs,
@@ -152,8 +159,10 @@ Three phases, each usable alone.
 
 ## Out of scope (signal to revisit)
 - Automated RazorpayX payouts, monthly statements — Phase 6 billing ships.
-- Tiered/rising bounty amounts, multiple codes, click tracking — a design partner asks, or fraud
-  disputes need the data.
+- Tiered commission slab (Partner/Silver/Gold by active client count, researched 2026-11-07 but never
+  an owner decision) and tiered/rising bounty amounts — the owner approves real tiers and rates.
+- Multiple referral codes, click tracking before signup — a design partner asks, or fraud disputes
+  need the data.
 - "Hire a partner" directory — a later Builder-retention phase (research § 3.4).
 - Self-serve payout requests by the partner — after Phase 6 makes payouts real.
 
