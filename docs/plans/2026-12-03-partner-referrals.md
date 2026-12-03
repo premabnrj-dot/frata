@@ -1,13 +1,16 @@
 # Plan: partner earnings (a page for the partner, a tab for Admin)
 
-Spec: `docs/specs/2026-12-03-partner-referrals.md` · Status: in progress
+Spec: `docs/specs/2026-12-03-partner-referrals.md` · Status: done
 **Mockup:** https://claude.ai/artifact/PoWLbdT71tXxzm3jgwSDxa (`docs/mockups/2026-12-03-partner-referrals.html`)
 **Approved:** owner, 2026-12-03 ("approved as drawn"; scope narrowed same day after review — Referrer/bounty
 track dropped, commission-visibility only)
 **Review:** architecture-reviewer 3 findings fixed (scope dropped the rest), 2026-12-03 · tenancy-auditor 1 critical
 fixed (scope dropped the rest), 2026-12-03 · security-reviewer 1 high fixed (scope dropped the rest), 2026-12-03 ·
 unit-economics-reviewer n/a — no pricing change in the narrowed scope, 2026-12-03 · speed-reviewer 1 high fixed
-(N+1 avoided), 2026-12-03
+(N+1 avoided), 2026-12-03 · impact-reviewer (close, task 7) 1 high fixed (`distinct on` collapsed two partners'
+overlapping windows on one tenant to one row — now keyed on tenant+partner, proved in `verify:tenancy`), 1 high
+fixed (added the promised e2e step), 1 medium fixed (spec's `SHARE_IN_RUPEES` contradiction reconciled), 1 low
+noted (comment on the deliberate full-table admin read), 2026-12-03
 
 ## Why the plan is this small
 
