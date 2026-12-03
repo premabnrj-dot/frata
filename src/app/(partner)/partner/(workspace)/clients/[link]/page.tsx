@@ -13,7 +13,6 @@ import { Money } from '@/components/data/numeric'
 import { billState } from '@/domains/partners/bills'
 import { STAGE_LABEL } from '@/domains/partners/stage'
 import { partnerCan } from '@/domains/partners/team'
-import { PARTNER_TERMS } from '@/domains/partners/terms'
 import { SHARE_IN_RUPEES } from '@/domains/partners/share'
 import { istDayKey } from '@/domains/time/day'
 import { switchStoreAction } from '@/app/choose/actions'
@@ -27,7 +26,7 @@ import { formatInr } from '@/lib/format'
 import { shopHost } from '@/lib/public-env'
 import { toRupees, type Paise } from '@/domains/money/paise'
 import { HandOver } from '../../hand-over'
-import { buildClients, dayWords, failed, nextWords, remindHref, shareMonthLabel, signer, STAGE_TONE } from '../../_components/clients'
+import { buildClients, dayWords, failed, nextWords, remindHref, shareMonthLabel, shareWords, signer, STAGE_TONE } from '../../_components/clients'
 import { BillMore, ChangeBilling, MarkPaid, RecordBill, StoreMore } from '../../_components/bills'
 
 export const metadata = { title: 'Client' }
@@ -133,13 +132,4 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
       )}
     </>
   )
-}
-
-function shareWords(c: ReturnType<typeof buildClients>[number], lastMonth: string, ends: string | null): React.ReactNode {
-  // A store whose owner added this partner carries no share (owner 2026-11-23): say so, never PARTNER_TERMS' 20%.
-  if (c.shareBps === 0) return 'No share'
-  const pct = `${(c.shareBps ?? PARTNER_TERMS.shareBps) / 100}%`
-  if (!c.shareStarted) return `${pct} from opening`
-  if (c.share?.kind === 'paid') return <>{pct} · <Money paise={c.share.amount} decimals={c.share.amount % 100 !== 0} /> in {lastMonth}</>
-  return !SHARE_IN_RUPEES && ends ? `${pct} · ends ${ends}` : pct
 }

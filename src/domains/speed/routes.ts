@@ -25,7 +25,8 @@ export const APP_ROUTES = [
   '/console/settings/emails/[kind]', '/console/settings/notifications', '/console/settings/online-payments', '/console/settings/people',
   '/console/settings/shipping-costs', '/console/settings/web-address', '/console/settings/website', '/console/setup',
   '/console/studio-preview/[[...path]]', '/console/theme-preview/[revision]/[[...path]]',
-  '/partner', '/partner/clients/[link]', '/partner/credits', '/partner/details', '/partner/developer', '/partner/fixtures/studio',
+  '/partner', '/partner/clients/[link]', '/partner/credits', '/partner/details', '/partner/developer', '/partner/earnings', '/partner/earnings/about',
+  '/partner/fixtures/studio',
   '/partner/new', '/partner/notices', '/partner/passkeys', '/partner/sign-in', '/partner/studio', '/partner/team',
 ] as const
 

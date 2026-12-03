@@ -15,6 +15,8 @@ import { monthStartIST } from '@/domains/time/month'
 import { monthShortIN } from '@/lib/format-date'
 import type { MyPartner } from '@/lib/db/partners'
 import { dayIN, dayMonthIN } from '@/lib/format-date'
+import { Money } from '@/components/data/numeric'
+import { PARTNER_TERMS } from '@/domains/partners/terms'
 
 // =============================================================================
 // FILE: _components/clients.ts — one client as Clients and its page show it (P2; plan docs/plans/2026-11-16-p2-clients.md).
@@ -105,3 +107,13 @@ export const signer = (p: MyPartner) => ({ person: p.name.split(' ')[0] || p.nam
 
 /** "Oct": the share's month, the IST month before `now`. */
 export const shareMonthLabel = (now: Date) => monthShortIN(new Date(monthStartIST(now).getTime() - 86_400_000))
+
+/** A client's share, in words: the Client page and Earnings' per-client row both read this one rule. */
+export function shareWords(c: Client, lastMonth: string, ends: string | null): React.ReactNode {
+  // A store whose owner added this partner carries no share (owner 2026-11-23): say so, never PARTNER_TERMS' 20%.
+  if (c.shareBps === 0) return 'No share'
+  const pct = `${(c.shareBps ?? PARTNER_TERMS.shareBps) / 100}%`
+  if (!c.shareStarted) return `${pct} from opening`
+  if (c.share?.kind === 'paid') return <>{pct} · <Money paise={c.share.amount} decimals={c.share.amount % 100 !== 0} /> in {lastMonth}</>
+  return !SHARE_IN_RUPEES && ends ? `${pct} · ends ${ends}` : pct
+}

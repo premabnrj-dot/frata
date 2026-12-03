@@ -83,6 +83,8 @@ export default async function PartnerLayout({ children }: { children: React.Reac
     ...access.builds.map((b) => ({ href: '/console', name: b.tenantName, role: BUILDER_LABEL, current: false, tenantId: b.tenantId })),
   ]
   const clients: NavItem = { href: '/partner', label: 'Clients', icon: 'merchants', exact: true }
+  // Earnings (plan docs/plans/2026-12-03-partner-referrals.md): the owner's own client commission, gathered on one page.
+  const earnings: NavItem = { href: '/partner/earnings', label: 'Earnings', icon: 'payments' }
   const details: NavItem = { href: '/partner/details', label: 'Your details', icon: 'details' }
   // The team is the owner's (T1a); a lead sees Clients and their details only.
   const team: NavItem = { href: '/partner/team', label: 'Team', icon: 'staff' }
@@ -96,7 +98,7 @@ export default async function PartnerLayout({ children }: { children: React.Reac
   const developer: NavItem = { href: '/partner/developer', label: 'Developer', icon: 'code' }
   // D·1: a person's own notices (client approved/declined a change, ended the engagement, assigned, budget raised).
   const notices: NavItem = { href: '/partner/notices', label: 'Notices', icon: 'bell', badge: <Suspense fallback={null}><PartnerBell userId={auth.userId} /></Suspense> }
-  const items = [clients, notices, ...(can('budgets') ? [credits] : []), ...(can('manageTeam') ? [team] : []), passkeys, developer, ...(can('seeDetails') ? [details] : [])]
+  const items = [clients, ...(can('billing') ? [earnings] : []), notices, ...(can('budgets') ? [credits] : []), ...(can('manageTeam') ? [team] : []), passkeys, developer, ...(can('seeDetails') ? [details] : [])]
   const bar = items.filter((i) => i !== developer)
   const name = auth.partner.businessName || auth.partner.name
   return (
