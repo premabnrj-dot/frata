@@ -67,7 +67,9 @@ export async function partnerTeamForAdmin(staff: StaffOk, partnerId: string): Pr
 export type AdminPartnerEarning = { tenantId: string; tenantName: string; shareBps: number; month: ShareFigure }
 
 /** Last month's commission, one row per active client (drizzle/0210 `admin_partner_earnings`): the same
- *  window/month rule `/partner/earnings` reads, read across every partner in one statement, filtered to one here. */
+ *  window/month rule `/partner/earnings` reads, read across every partner in one statement, filtered to one here.
+ *  The function has no partner-id argument on purpose (speed review F16's N+1 finding): filtering in SQL instead
+ *  would need its own migration for a table this small, one page's worth of rows read once per Earnings-tab visit. */
 export async function partnerEarningsForAdmin(staff: StaffOk, partnerId: string): Promise<{ total: ReturnType<typeof shareTotal>; rows: AdminPartnerEarning[] }> {
   void staff
   const db = adminDb()

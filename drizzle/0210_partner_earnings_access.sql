@@ -9,14 +9,18 @@
 -- Proof: scripts/verify/tenancy.sql § 85 (cont.).
 -- =============================================================================
 
--- ── Every active link's share month, for one partner (p_partner_id) or every partner (null). Unchanged from
---    0147's inline query: the latest-opened link per tenant, within its own window, for an issued, non-test,
---    unrolled invoice in the given IST month. ──
+-- ── Every active link's share month, for one partner (p_partner_id) or every partner (null). The latest-opened
+--    link per tenant *per partner*, within its own window, for an issued, non-test, unrolled invoice in the given
+--    IST month. `distinct on (tenant_id)` alone (0147's own shape) is only safe because 0147's caller always passes
+--    its own partner_id, so one tenant can match at most one partner there; this function is also called with
+--    p_partner_id = null (admin_partner_earnings, across every partner), where a tenant whose old and new partner's
+--    windows briefly overlap in one invoice month would otherwise collapse to one row and silently drop the other
+--    partner's earned month. Keyed on (tenant_id, partner_id) so each partner keeps its own row regardless. ──
 create or replace function partner_link_shares_for(p_partner_id uuid, v_month timestamptz) returns table (
   partner_id uuid, link_id uuid, tenant_id uuid, share_bps integer, issued_at timestamptz, has_number boolean,
   total bigint, paid bigint, credited bigint, net_taxable bigint)
   language sql stable set search_path = '' as $$
-  select distinct on (l.tenant_id) l.partner_id, l.id, l.tenant_id, l.share_bps, f.issued_at, f.number is not null, f.total,
+  select distinct on (l.tenant_id, l.partner_id) l.partner_id, l.id, l.tenant_id, l.share_bps, f.issued_at, f.number is not null, f.total,
     coalesce((select sum(p.amount) from public.frrata_payments p where p.tenant_id = f.tenant_id and p.invoice_id = f.id and p.captured_at is not null), 0)::bigint,
     coalesce((select sum(c.total) from public.frrata_credit_notes c where c.tenant_id = f.tenant_id and c.invoice_id = f.id and not c.test_mode), 0)::bigint,
     (f.taxable - coalesce((select sum(c.taxable) from public.frrata_credit_notes c where c.tenant_id = f.tenant_id and c.invoice_id = f.id and not c.test_mode), 0))::bigint
@@ -29,7 +33,7 @@ create or replace function partner_link_shares_for(p_partner_id uuid, v_month ti
     and l.share_starts_at is not null and (l.removed_at is null or l.removed_at >= l.share_starts_at)
     and f.period_end > w.starts_at and f.period_start < w.ends_at
     and f.issued_at is not null and not f.test_mode and not f.rolled
-  order by l.tenant_id, l.share_starts_at desc
+  order by l.tenant_id, l.partner_id, l.share_starts_at desc
 $$;
 --> statement-breakpoint
 

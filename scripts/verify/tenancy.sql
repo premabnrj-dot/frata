@@ -4305,6 +4305,41 @@ do $$ declare G uuid := 'aaaaaaaa-0000-0000-0000-000000000092'; Y uuid := 'aaaaa
   then raise exception 'FAIL: a removed link still gives the owner''s join'; end if;
 end $$;
 reset role;
+-- § 85 (cont., overlap) · impact review 2026-12-03: a third Nook store (n3), relinked to Yarn the same way n2 was
+-- (above) but with its notice window reaching into the same invoice month Yarn's new link also covers — the
+-- `partner_links_one_active` constraint allows this (Nook's link is removed, Yarn's is the only *active* one; only
+-- one active link per tenant is ever allowed). admin_partner_earnings's `distinct on (tenant_id, partner_id)` must
+-- keep both partners' rows for n3 — `distinct on (tenant_id)` alone (its pre-fix shape, correct only for a
+-- single-partner caller already filtered to its own partner_id) would silently drop whichever started earlier.
+set local role frata_app;
+do $$ declare G uuid := 'aaaaaaaa-0000-0000-0000-000000000092'; n3 uuid; begin
+  n3 := app_partner_create_shop_v2(G, proof.sess(G), proof.h(G), 'Nook Three', 'proof-nook-3', 2000, 24, 90, 10);
+  perform set_config('proof.nook3', n3::text, false);
+end $$;
+reset role;
+do $$ declare m timestamptz := current_setting('proof.m85')::timestamptz; n3 uuid := current_setting('proof.nook3')::uuid; f uuid;
+  yp uuid := (select partner_id from partner_members where user_id = 'aaaaaaaa-0000-0000-0000-000000000095' and role = 'owner');
+begin
+  -- Nook's link on n3: opened long ago, removed with a 90-day notice that reaches past this invoice's period_start.
+  update partner_links set share_starts_at = m - interval '300 days', removed_at = m - interval '10 days' where tenant_id = n3 and removed_at is null;
+  -- Yarn's new, active link on n3: started inside the same month, same shape as n2's relink above.
+  insert into partner_links (tenant_id, partner_id, share_bps, share_months, notice_days, share_starts_at) values (n3, yp, 1500, 24, 90, m - interval '5 days');
+  insert into frrata_invoices (tenant_id, period_start, period_end, taxable, cgst, sgst, igst, total, number, issued_at)
+    values (n3, m, m + interval '1 month', 1000000, 90000, 90000, 0, 1180000, 'PROOF85-3', now()) returning id into f;
+  insert into frrata_payments (tenant_id, invoice_id, method, amount, captured_at) values (n3, f, 'upi', 1180000, now());
+end $$;
+set local role frata_admin;
+do $$ declare n int; n3 uuid := current_setting('proof.nook3')::uuid;
+  gp uuid := (select partner_id from partner_members where user_id = 'aaaaaaaa-0000-0000-0000-000000000092' and role = 'owner');
+  yp uuid := (select partner_id from partner_members where user_id = 'aaaaaaaa-0000-0000-0000-000000000095' and role = 'owner'); g_bps int; y_bps int;
+begin
+  n := (select count(*) from admin_partner_earnings() where tenant_id = n3);
+  if n <> 2 then raise exception 'FAIL: n3''s two overlapping partners collapsed to % row(s)', n; end if;
+  select share_bps into g_bps from admin_partner_earnings() where tenant_id = n3 and partner_id = gp;
+  select share_bps into y_bps from admin_partner_earnings() where tenant_id = n3 and partner_id = yp;
+  if g_bps <> 2000 or y_bps <> 1500 then raise exception 'FAIL: n3''s overlapping partners'' own rates (G % Y %)', g_bps, y_bps; end if;
+end $$;
+reset role;
 -- a suspended partner and a removed owner are refused
 update partners set suspended_at = now() where user_id = 'aaaaaaaa-0000-0000-0000-000000000095';
 set local role frata_app;

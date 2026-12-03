@@ -17,8 +17,9 @@ export default {
   name: 'partner-clients',
   async run(t) {
     const { db } = t
-    const P = USERS.partner, L = USERS.lead
-    await db`insert into auth.users (id, email, email_confirmed_at) values (${P.id}, ${P.email}, now()), (${L.id}, ${L.email}, now()) on conflict (id) do nothing`
+    const P = USERS.partner, L = USERS.lead, F = USERS.frata
+    await db`insert into auth.users (id, email, email_confirmed_at) values (${P.id}, ${P.email}, now()), (${L.id}, ${L.email}, now()), (${F.id}, ${F.email}, now()) on conflict (id) do nothing`
+    await db`insert into platform_staff (user_id, email, role) values (${F.id}, ${F.email}, 'admin') on conflict (user_id) do nothing`
     await partnerOn(db, KESAR, P)
     // Opened in January: the stage is Open and the share's window runs.
     await db`update partner_links set share_starts_at = '2026-01-12' where tenant_id = ${KESAR} and removed_at is null`
@@ -134,6 +135,24 @@ export default {
       await lead.goto(CONSOLE + '/partner/clients/00000000-0000-4000-8000-000000000087')
       await lead.getByText('This client isn’t in your list').waitFor()
       await lead.context().close()
+    })
+
+    await t.step('Earnings: the partner reads its own client; Admin reads the same figure (plan docs/plans/2026-12-03-partner-referrals.md)', async () => {
+      await pia.goto(CONSOLE + '/partner/earnings')
+      await pia.getByRole('heading', { name: 'Earnings', level: 1 }).waitFor()
+      await pia.getByText('Kesar Studio').waitFor()
+      // Terms only, same as the Store tab, until SHARE_IN_RUPEES.
+      await pia.getByText(/^20% · ends \d{1,2} [A-Z][a-z]{2}( \d{4})?$/).waitFor()
+      assert.equal(await pia.getByText('₹4,584').count(), 0, 'the partner sees no rupee figure until SHARE_IN_RUPEES')
+      await pia.screenshot({ path: t.out('earnings') })
+      const meera = await open('frata', { viewport: { width: 1280, height: 900 } })
+      await meera.goto(CONSOLE + `/admin/partners?view=approved&id=${link.partner_id}&tab=earnings`)
+      await meera.getByRole('link', { name: 'Earnings', exact: true }).waitFor()
+      await meera.getByText('Kesar Studio').waitFor()
+      // Admin already sees costs (ADR-0007): the same 20% of last month's net taxable, in rupees, unguarded.
+      await meera.getByText('₹4,584').waitFor()
+      await meera.screenshot({ path: t.out('admin-earnings') })
+      await meera.context().close()
     })
 
     await t.step('phone: rows open the client; the page carries the action', async () => {

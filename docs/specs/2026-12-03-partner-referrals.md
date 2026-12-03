@@ -72,14 +72,16 @@ One phase.
   none), and a total across their clients. Read-only — no "mark paid" action, because a commission
   isn't a one-time bounty; it's paid the same by-hand/sheet process the 2026-11-07 spec already
   describes, and this tab is Admin's visibility into that sheet, not a payout tool.
-- Admin already sees costs (ADR-0007), so no `SHARE_IN_RUPEES` gate here.
+- Admin already sees costs (ADR-0007), so no `SHARE_IN_RUPEES` gate here — this is the rule that shipped;
+  the stress-test row below is corrected to match it (impact review, 2026-12-03).
 - Reads batched per the speed review below — **not** one query per partner.
 
 ## Design review
 
 - **UI/UX** — partner reads Earnings (own data only, owner role, read-only). Admin reads the new
   Earnings tab (cross-partner, staff only, ADR-0007, read-only). States: empty ("No clients yet"),
-  one client, many, `SHARE_IN_RUPEES` off (terms only, no rupees), error, phone. No primary action on
+  one client, many, `SHARE_IN_RUPEES` off on the partner's own page only (terms only, no rupees — Admin's
+  tab is unguarded, see Tenancy above), error, phone. No primary action on
   either page — this is a read surface, which is itself the simplification: no new write path, no
   new failure mode to design for.
 - **Tenancy** — no new table, no new grant, no new definer input. The partner's read is the existing
@@ -130,7 +132,7 @@ One phase.
 ### Stress test
 | Severity | What | File | Fix |
 |---|---|---|---|
-| High | `SHARE_IN_RUPEES` is a legal gate — Earnings and Admin's tab must not show a rupee figure before the owner confirms the merchant-terms disclosure is live | `src/domains/partners/share.ts:16-21` | Both new surfaces call `visibleShare(f, SHARE_IN_RUPEES)` exactly as `/partner/clients` does today; no new flag, no bypass |
+| High | `SHARE_IN_RUPEES` is a legal gate on what a *partner* sees — Earnings must not show a rupee figure before the owner confirms the merchant-terms disclosure is live | `src/domains/partners/share.ts:16-21` | `/partner/earnings` calls `visibleShare(f, SHARE_IN_RUPEES)` exactly as `/partner/clients` does today; no new flag, no bypass. Admin's tab is unguarded by design (Design § Admin tab: ADR-0007, staff already see costs) — shipped that way, not a gap |
 | Med | Admin's new definer must not become a second place the window/month rule is computed, drifting from `0147`'s rule over time | new migration | The new definer calls `0147`'s existing inner SQL function (extracted, not copied) |
 
 ## Out of scope (signal to revisit)
