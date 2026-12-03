@@ -149,9 +149,12 @@ export default {
       const meera = await open('frata', { viewport: { width: 1280, height: 900 } })
       await meera.goto(CONSOLE + `/admin/partners?view=approved&id=${link.partner_id}&tab=earnings`)
       await meera.getByRole('link', { name: 'Earnings', exact: true }).waitFor()
-      await meera.getByText('Kesar Studio').waitFor()
+      // The one client's row: its name and figure sit together, apart from the "Last month, total" line above
+      // (same ₹4,584 here since Pia Studio has one client — scope past it to avoid a strict-mode clash).
+      const clientRow = meera.locator('div').filter({ hasText: 'Kesar Studio' }).last()
+      await clientRow.getByText('Kesar Studio').waitFor()
       // Admin already sees costs (ADR-0007): the same 20% of last month's net taxable, in rupees, unguarded.
-      await meera.getByText('₹4,584').waitFor()
+      await clientRow.getByText('₹4,584').waitFor()
       await meera.screenshot({ path: t.out('admin-earnings') })
       await meera.context().close()
     })
