@@ -67,8 +67,9 @@ One phase.
   approves real tiers, this is where they'd show (§ Out of scope).
 
 ### Admin — Partners, new "Earnings" tab
-- Per partner: every active `partnerLinks` row's derived share (current month and last paid month),
-  and a running total across their clients. Read-only — no "mark paid" action, because a commission
+- Per partner: every active `partnerLinks` row's derived share for last month (the only figure the
+  commission engine computes — there is no in-progress-month estimate to show, and this plan adds
+  none), and a total across their clients. Read-only — no "mark paid" action, because a commission
   isn't a one-time bounty; it's paid the same by-hand/sheet process the 2026-11-07 spec already
   describes, and this tab is Admin's visibility into that sheet, not a payout tool.
 - Admin already sees costs (ADR-0007), so no `SHARE_IN_RUPEES` gate here.

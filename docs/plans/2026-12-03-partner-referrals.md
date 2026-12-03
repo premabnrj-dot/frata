@@ -1,6 +1,6 @@
 # Plan: partner earnings (a page for the partner, a tab for Admin)
 
-Spec: `docs/specs/2026-12-03-partner-referrals.md` · Status: draft
+Spec: `docs/specs/2026-12-03-partner-referrals.md` · Status: in progress
 **Mockup:** https://claude.ai/artifact/PoWLbdT71tXxzm3jgwSDxa (`docs/mockups/2026-12-03-partner-referrals.html`)
 **Approved:** owner, 2026-12-03 ("approved as drawn"; scope narrowed same day after review — Referrer/bounty
 track dropped, commission-visibility only)
@@ -37,7 +37,7 @@ already-correct Builder commission on two new pages — survived review with onl
 | 1 | Migration: extract the window/month SQL already in `app_partner_client_shares` (`drizzle/0147_partner_bills_access.sql:66-85`) into one `partner_link_share_month(...)` SQL function (no caller filter inside it); rewrite `app_partner_client_shares` to call it, filtered by `me.partner_id`. No behaviour change. | `npm run verify:tenancy`; existing `src/lib/db/__tests__/partner-bills.int.test.ts` (or equivalent) stays green |
 | 2 | Same migration: add `admin_partner_earnings()` — `security definer set search_path = ''`, no caller-supplied id, reads every active `partner_links` row via `partner_link_share_month`, scoped the same way `listPartners` already is for `frata_admin`. Grant to `frata_admin` only; revoke from everyone else, same pattern as 0147's grants. | `npm run verify:tenancy`; add the row to `scripts/verify/tenancy.sql` (no role but `frata_admin` may call it; a Lead/Builder session gets nothing) |
 | 3 | `src/lib/admin/partners.ts` (or a new `partner-earnings.ts`): read function calling `admin_partner_earnings()`, grouped by partner — one statement, not one per partner. | `npm run typecheck`; `check:tenant` |
-| 4 | Admin: add `'earnings'` to `admin/partners/page.tsx`'s `TABS` tuple; render the per-partner commission list (this month so far, last paid month, per client) read-only — no action, no "mark paid". | `npm test`; e2e flow touching `admin/partners` |
+| 4 | Admin: add `'earnings'` to `admin/partners/page.tsx`'s `TABS` tuple; render the per-partner commission list (last month's figure per client, and the total — the only figure the engine computes, no in-progress estimate) read-only — no action, no "mark paid". | `npm test`; e2e flow touching `admin/partners` |
 | 5 | Partner workspace: `src/app/(partner)/partner/(workspace)/earnings/page.tsx` — owner-only (same gate `clients/[link]/page.tsx` already uses: `partnerCan(role, 'billing')`), reads `clientShares()` + `monthShare()` + `shareTotal()` (all existing, `src/domains/partners/share.ts` / `src/lib/db/partner-bills.ts`), gated by `SHARE_IN_RUPEES` exactly as `/partner/clients` is today. Add "Earnings" to the workspace side nav. | `npm test`; `npm run typecheck`; e2e |
 | 6 | Partner workspace: `src/app/(partner)/partner/(workspace)/earnings/about/page.tsx` — "How earnings work," one fact card (20%, 24 months, 90-day notice), no slab table, words-reviewer pass on the copy. | `npm test`; `words-reviewer` on the page |
 | 7 | Close: `impact-reviewer` on the full diff; confirm no caller of `share.ts`/`partner-bills.ts` changed behaviour. | `impact-reviewer` |

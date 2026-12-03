@@ -4321,6 +4321,35 @@ do $$ declare G uuid := 'aaaaaaaa-0000-0000-0000-000000000092'; begin
   exception when sqlstate 'P0001' then if sqlerrm <> 'not_owner' then raise; end if; end;
 end $$;
 reset role;
+-- § 85 (cont.) · Admin earnings (0210; plan docs/plans/2026-12-03-partner-referrals.md): the same window/month rule,
+-- read across every partner in one call, through partner_link_shares_for. Nook's n1 and Yarn's relinked n2 (set up
+-- above) both show, each on its own terms; frata_app and the public roles get nothing from either function.
+set local role frata_admin;
+do $$ declare rows record; found_n1 boolean := false; found_n2 boolean := false;
+  n1 uuid := current_setting('proof.nook1')::uuid; n2 uuid := current_setting('proof.nook2')::uuid;
+begin
+  for rows in select * from admin_partner_earnings() loop
+    if rows.tenant_id = n1 then
+      found_n1 := true;
+      if rows.share_bps <> 2000 or rows.net_taxable <> 2092000 or rows.total <> 2704560 or rows.paid <> 2468560 or rows.credited <> 236000
+      then raise exception 'FAIL: admin_partner_earnings n1 figure (%)', rows; end if;
+    end if;
+    if rows.tenant_id = n2 then
+      found_n2 := true;
+      if rows.share_bps <> 1500 or rows.net_taxable <> 1000000 then raise exception 'FAIL: admin_partner_earnings n2 figure (%)', rows; end if;
+    end if;
+  end loop;
+  if not found_n1 or not found_n2 then raise exception 'FAIL: admin_partner_earnings missed a tenant (n1 %, n2 %)', found_n1, found_n2; end if;
+end $$;
+reset role;
+set local role frata_app;
+do $$ begin
+  begin perform 1 from admin_partner_earnings(); raise exception 'FAIL: frata_app ran admin_partner_earnings';
+  exception when insufficient_privilege then null; end;
+  begin perform 1 from partner_link_shares_for(null, now()); raise exception 'FAIL: frata_app ran partner_link_shares_for';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
 rollback;
 begin;
 do $$ declare r text; f text; begin
@@ -4336,6 +4365,11 @@ do $$ declare r text; f text; begin
   if has_function_privilege('frata_app', 'app_partner_bill_owner(uuid, uuid, text, uuid)', 'execute') then raise exception 'FAIL: frata_app can run app_partner_bill_owner'; end if;
   if has_function_privilege('frata_app', 'admin_partner_bill_stats()', 'execute') then raise exception 'FAIL: frata_app can run admin_partner_bill_stats'; end if;
   if not has_function_privilege('frata_admin', 'admin_partner_bill_stats()', 'execute') then raise exception 'FAIL: frata_admin cannot count bills'; end if;
+  foreach r in array array['anon', 'authenticated', 'service_role', 'frata_builder', 'frata_app'] loop
+    if has_function_privilege(r, 'admin_partner_earnings()', 'execute') then raise exception 'FAIL: % can run admin_partner_earnings', r; end if;
+    if has_function_privilege(r, 'partner_link_shares_for(uuid, timestamptz)', 'execute') then raise exception 'FAIL: % can run partner_link_shares_for', r; end if;
+  end loop;
+  if not has_function_privilege('frata_admin', 'admin_partner_earnings()', 'execute') then raise exception 'FAIL: frata_admin cannot read partner earnings'; end if;
   foreach r in array array['frata_app', 'frata_admin', 'frata_builder', 'anon', 'authenticated', 'service_role'] loop
     foreach f in array array['partner_client_bills', 'partner_client_deals', 'partner_bill_tries'] loop
       if has_table_privilege(r, f, 'select') or has_table_privilege(r, f, 'insert') or has_table_privilege(r, f, 'update')
