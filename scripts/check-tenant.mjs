@@ -454,6 +454,8 @@ const SITE_DEFINER_LOGIN = {
   app_site_push_result: 'frata_studio_cron', app_site_event_store: 'frata_studio_cron',
   app_site_deployment_seen: 'frata_studio_cron', app_site_checks: 'frata_studio_cron', app_site_to_check: 'frata_studio_cron',
   app_site_dispatch_store: 'frata_studio_cron',
+  // 1·8c (drizzle/0213): the Studio cron's preview poll.
+  app_site_builds_waiting: 'frata_studio_cron', app_site_build_polled: 'frata_studio_cron',
 }
 for (const m of sql.matchAll(/\bgrant\s+([^;]*?)\bon\s+function\s+([^;]*?)\bto\s+([^;]*);/g)) {
   const fns = [...m[2].matchAll(/\b(app_sites?_[a-z_]+)\s*\(/g)].map((x) => x[1])

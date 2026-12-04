@@ -63,4 +63,13 @@ Read with `SKILL.md` § Studio's agent (the rules) and `docs/plans/2026-11-22-v3
   retries until `ARCHIVE_WAIT_MS` (90 s), then `no_archive`. A first preview with no changes and no branch yet makes
   `studio/<session>` at main's head, recorded as pushed with that SHA. The card and the agent say why a build stopped
   (`stopReason`, `src/domains/sites/preview.ts`).
+- **How a pushed row learns its build (V2a 1·8–1·8c)**: three doors fill the same timestamps (only null ones, the first end
+  wins, the URL only if `app_site_url_ok`): GitHub's `deployment_status` and Vercel's `repository_dispatch` through
+  `/api/webhooks/github` (0209, 0212; neither reached the Fleet App on 2026-12-04), and **the poll** (0213), the one that
+  works today: `runStudioCron` runs `pollPreviewBuilds` (`src/lib/sites/build-poll.ts`, imported by cron.ts only) after its
+  ends, held to 12 s: `app_site_builds_waiting(20)` as frata_studio_cron (ids and facts across stores), then per row Vercel's
+  `/v6/deployments` (`src/lib/sites/vercel-builds.ts`, the one reader of `FRRATA_SITES_VERCEL_TOKEN`; no transaction across
+  it), then `app_site_build_polled` in `withCronTenant` (row locked and re-checked in its store). Stores that went ready get
+  `checkReadyPreviews({ tenantId, limit: 1, deadline })` at the end of the run, so the gate never takes the advances' minute
+  (the drain's gate catches the rest). Token unset: nothing polled.
 - Tests use `e2e/fakes/anthropic.mjs` and `e2e/fakes/github.mjs`, never the live APIs (moved here from SKILL.md § Studio's agent for its line cap).

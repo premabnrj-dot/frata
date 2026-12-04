@@ -247,4 +247,9 @@ export const GITHUB_WEBHOOK_SECRET = secret(process.env.GITHUB_WEBHOOK_SECRET)
  *  Production only, Sensitive, server only; read only by src/lib/sites/gate.ts (check:studio). Never in a browser, a log
  *  or a check result. Unset: no preview is checked (no verdict written). */
 export const FRRATA_SITES_BYPASS_SECRET = secret(process.env.FRRATA_SITES_BYPASS_SECRET)
+/** A Vercel access token scoped to the frrata-sites team (V2a 1·8c, drizzle/0213): the per-minute Studio cron reads a
+ *  pushed preview's state with it (GET /v6/deployments), because neither GitHub's deployment_status nor Vercel's
+ *  repository_dispatch reaches the Fleet App (observed 2026-12-04). Read only by src/lib/sites/vercel-builds.ts.
+ *  Production only, Sensitive; never logged. Unset: nothing is polled. */
+export const FRRATA_SITES_VERCEL_TOKEN = secret(process.env.FRRATA_SITES_VERCEL_TOKEN)
 export const isStudioConfigured = () => STUDIO_ANTHROPIC_KEY !== '' && DATABASE_URL_STUDIO_CRON !== '' && /^agent_\w+$/.test(STUDIO_AGENT_ID) && STUDIO_AGENT_VERSION > 0 && /^env_\w+$/.test(STUDIO_ENVIRONMENT_ID)

@@ -330,3 +330,15 @@ Route: `src/app/api/webhooks/github/route.ts` (the same App, secret, cap and `Fr
   secret; body `{type, id, createdAt, payload: {team.id, project.id, target, deployment {id, url, meta}}}`; 30 s timeout, retried for 24 h)
   [V, vercel.com/docs/webhooks/webhooks-api, 2026-12-04]: the cleaner door, but not available to frrata-sites while its Pro plan is in trial
   (owner, 2026-12-04). Revisit when the trial ends.
+
+### Polling Vercel for a preview's state (V2a 1·8c) — checked 2026-12-04 (observed on frrata-sites; vercel.com/docs/rest-api § List deployments)
+Connector: `src/lib/sites/vercel-builds.ts`; poll `src/lib/sites/build-poll.ts`; definers drizzle/0213.
+- **Observed 2026-12-04** [V, frrata-sites]: after 1·8b's App changes, a pushed `studio/<session>` commit in `FrrataGit/site-d70576bf` built
+  READY in ~30 s, and the Fleet App's Recent Deliveries showed **no `deployment_status` and no `repository_dispatch`** at all. Neither
+  webhook can be relied on for frrata-sites; account webhooks wait for the end of the Pro trial. So Frrata polls.
+- **The read** [S, vercel.com REST docs; recheck against the first real answer]: `GET https://api.vercel.com/v6/deployments?projectId=<prj_…>&teamId=team_UX6jhs3fgQllUYDB5zss13eE&sha=<40 hex>&limit=5`,
+  `Authorization: Bearer <token>` (a token scoped to the frrata-sites team). Answer `{ deployments: [{ uid: 'dpl_…', url: '<host>' (no scheme),
+  state / readyState: QUEUED | INITIALIZING | BUILDING | READY | ERROR | CANCELED (BLOCKED, DELETED also exist), target: null | 'preview' |
+  'production', created (ms), meta: { githubCommitSha, githubCommitRef, … } }] }`. Frrata takes the newest entry with this sha, this branch and a
+  preview target, its `readyState` else `state`; a `url` not a `*.vercel.app` host is dropped. Whether the `sha` filter is honoured server-side
+  is [U]: the meta check makes the answer right either way.

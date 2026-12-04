@@ -8,6 +8,8 @@ import { withTenant } from '@/lib/db/tenant'
 import { studioDue, sweepStudioBinds, type DueRow } from '@/lib/db/studio'
 import { DATABASE_URL_STUDIO_CRON, studioOpen } from '@/lib/env'
 import { errName } from '@/lib/log'
+import { pollPreviewBuilds } from '@/lib/sites/build-poll'
+import { checkReadyPreviews } from '@/lib/sites/gate'
 import type { MicroUsd } from '@/domains/money/usd'
 import { advance } from './advance'
 import { CALL_MS } from './client'
@@ -107,11 +109,15 @@ async function deleteSession(tenantId: string, sessionId: string, rt: StudioRunt
   return withCronTenant(tenantId, async (tx) => one<{ ok: boolean }>(await tx.execute(sql`select app_studio_mark(${sessionId}::uuid, 'deleted') as ok`))?.ok === true)
 }
 
-export type CronReport = { advanced: number; ended: number; cleaned: number; deleted: number; errors: number }
+export type CronReport = { advanced: number; ended: number; cleaned: number; deleted: number; errors: number
+  /** V2a 1·8c (drizzle/0213): pushed previews asked of Vercel, and those that went ready, failed or were canceled. */
+  buildsPolled: number; buildsReady: number; buildsFailed: number; buildsCanceled: number; previewsChecked: number }
 
 /** The most one step of each kind can take once begun (speed review of the phase, MED-2): an end reads the list cost (one
  *  control call); an advance is held to 30 s; a clean checks for room before each of its calls; a delete is one call. */
 const STEP_MS = { end: CALL_MS.control + 5_000, advance: 30_000, clean: CALL_MS.control + 2_000, delete: CALL_MS.control + 2_000 } as const
+/** The preview poll (V2a 1·8c) runs after the ends and before the advances, held to this much (each row ≤ 7 s). */
+const POLL_MS = 12_000
 /** Advances run this many at once (speed review of the phase, MED-1): each holds one connection at a time. */
 const ADVANCE_AT_ONCE = 4
 
@@ -126,7 +132,7 @@ async function pool<T>(items: T[], n: number, work: (t: T) => Promise<void>): Pr
  *  first and the advances four at once, so a slow Anthropic never starves the ends and clean-ups (speed review of the
  *  phase, MED-1); no step starts unless its kind's longest step still ends before the deadline (MED-2). */
 export async function runStudioCron(deadline: number, rt: StudioRuntime = managedRuntime, onlyStore?: string, vendor = true): Promise<CronReport> {
-  const out: CronReport = { advanced: 0, ended: 0, cleaned: 0, deleted: 0, errors: 0 }
+  const out: CronReport = { advanced: 0, ended: 0, cleaned: 0, deleted: 0, errors: 0, buildsPolled: 0, buildsReady: 0, buildsFailed: 0, buildsCanceled: 0, previewsChecked: 0 }
   const room = (ms: number) => Date.now() + ms < deadline
   // The runner's own login (V3b K6): without it nothing is listed, never through the app's login.
   if (!DATABASE_URL_STUDIO_CRON) { console.error('[studio] cron: DATABASE_URL_STUDIO_CRON is not set'); return out }
@@ -161,9 +167,23 @@ export async function runStudioCron(deadline: number, rt: StudioRuntime = manage
   }
   const of = (k: DueRow['kind']) => due.filter((d) => d.kind === k)
   for (const d of of('end')) { if (!room(STEP_MS.end)) break; await step(d) }
+  // Pushed previews: Vercel asked for each (no webhook reaches us, 2026-12-04); the stores whose row went ready are gated
+  // last, so a 20 s gate never takes the advances' minute (the drain's gate catches what this run has no room for).
+  const polled = await pollPreviewBuilds(Math.min(deadline, Date.now() + POLL_MS), { onlyStore })
+    .catch((e: unknown) => { console.error('[studio] poll', errName(e)); return null })
+  if (!polled) out.errors++
+  else {
+    out.buildsPolled = polled.polled; out.buildsReady = polled.ready; out.buildsFailed = polled.failed; out.buildsCanceled = polled.canceled
+    out.errors += polled.errors
+  }
   // Studio unconfigured: an advance row is only the database's end, an end's room.
   await pool(of('advance'), ADVANCE_AT_ONCE, async (d) => { if (room(vendor ? STEP_MS.advance : STEP_MS.end)) await step(d) })
   for (const d of of('clean')) { if (!room(STEP_MS.clean)) break; await step(d) }
   for (const d of of('delete')) { if (!room(STEP_MS.delete)) break; await step(d) }
+  // The gate on each preview this run saw go ready, as the GitHub webhook's after() calls it (it starts only with 20 s left).
+  for (const tenantId of polled?.readyStores ?? []) {
+    out.previewsChecked += await checkReadyPreviews({ tenantId, limit: 1, deadline })
+      .catch((e: unknown) => { out.errors++; console.error('[studio] gate', errName(e)); return 0 })
+  }
   return out
 }

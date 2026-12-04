@@ -8,6 +8,8 @@
 /** frrata-sites' team slug: the same constant as app_sites_team_slug() in drizzle/0211 (pinned by gate.test.ts).
  *  Sent by the owner 2026-12-04 (0211 put it in production). */
 export const SITES_TEAM_SLUG = 'frrata-sites'
+/** frrata-sites' Vercel team id (owner, 2026-12-04): the `teamId` of every read src/lib/sites/vercel-builds.ts makes. */
+export const SITES_TEAM_ID = 'team_UX6jhs3fgQllUYDB5zss13eE'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 

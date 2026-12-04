@@ -7114,7 +7114,9 @@ do $$ declare fn text; r text; begin
           -- V2a's background steps (drizzle/0209, review fixes 2026-12-01; § 90 pins them): the sender, the webhook, the gate.
           'app_site_push_result', 'app_site_event_store', 'app_site_deployment_seen', 'app_site_checks', 'app_site_to_check',
           -- V2a 1·8b (drizzle/0212; § 90b): Vercel's repository_dispatch store.
-          'app_site_dispatch_store')) > 0 then raise exception 'FAIL: 109 the runner runs a function that is not the cron''s'; end if;
+          'app_site_dispatch_store',
+          -- V2a 1·8c (drizzle/0213; § 90c): the Studio cron's preview poll.
+          'app_site_builds_waiting', 'app_site_build_polled')) > 0 then raise exception 'FAIL: 109 the runner runs a function that is not the cron''s'; end if;
   foreach fn in array array['app_studio_due(integer)', 'app_studio_session_facts(uuid)', 'app_studio_cleanup_of(uuid)', 'app_studio_delete_of(uuid)',
     'app_studio_mark(uuid, text)', 'app_studio_sweep_binds()', 'app_studio_end_unbound(uuid, text, bigint)', 'app_studio_settle_ended_unbound(uuid, bigint)'] loop
     if has_function_privilege('frata_app', 'public.' || fn, 'execute') then raise exception 'FAIL: 109 the app''s login can run the cron''s %', fn; end if;
@@ -9198,6 +9200,63 @@ do $$ begin
 end $$;
 delete from webhook_events where event_key like 'dispatch:%';
 delete from site_deployments where id = 'c9000000-0000-0000-0000-0000000000da';
+-- § 90c · Studio's cron asks Vercel (V2a 1·8c, drizzle/0213). The waiting list and the recorded answer run as the runner's
+-- login only (frata_app runs neither); the list is ids and facts of pushed rows with no end, made in the last 30 minutes, of
+-- an open site with a project; an answer is written only in the row's own store (another store's row is not_found and
+-- untouched), its inputs checked, the URL kept only on the team's hosts, a Vercel id another row holds refused, and the
+-- first end wins.
+-- (B's row is building: B's site already has a row in flight; A's is not yet building, so both branches of the list are read.)
+insert into site_deployments (id, tenant_id, site_id, cause, branch, commit_sha, pushed_at, created_at, building_at) values
+  ('c9000000-0000-0000-0000-0000000000db', 'c9000000-0000-0000-0000-000000000002', 'c9000000-0000-0000-0000-0000000000d2', 'agent', 'studio/x', repeat('8', 40), now(), now(), now()),
+  ('c9000000-0000-0000-0000-0000000000dd', 'c9000000-0000-0000-0000-000000000002', 'c9000000-0000-0000-0000-0000000000d2', 'agent', 'studio/x', repeat('7', 40), now() - interval '31 minutes', now() - interval '31 minutes', now() - interval '31 minutes');
+insert into site_deployments (id, tenant_id, site_id, cause, branch, commit_sha, pushed_at) values
+  ('c9000000-0000-0000-0000-0000000000dc', 'c9000000-0000-0000-0000-000000000001', current_setting('proof.site90a')::uuid, 'agent', 'studio/x', repeat('6', 40), now());
+set local role frata_app;
+do $$ begin
+  perform set_config('app.tenant_id', 'c9000000-0000-0000-0000-000000000002', true);
+  begin perform app_site_builds_waiting(5); raise exception 'FAIL: 90c frata_app read the waiting builds'; exception when insufficient_privilege then null; end;
+  begin perform app_site_build_polled('c9000000-0000-0000-0000-0000000000db', 'dpl_proof90c1', 'READY', null); raise exception 'FAIL: 90c frata_app recorded a build';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+set local role frata_studio_cron;
+do $$ declare b constant uuid := 'c9000000-0000-0000-0000-0000000000db'; a constant uuid := 'c9000000-0000-0000-0000-0000000000dc'; begin
+  perform set_config('app.tenant_id', '', true);
+  if not exists (select 1 from app_site_builds_waiting(50) x where x.deployment_id = b and x.tenant_id = 'c9000000-0000-0000-0000-000000000002'
+                   and x.host_project_id = 'prj_proof90b' and x.commit_sha = repeat('8', 40) and x.branch = 'studio/x')
+     or not exists (select 1 from app_site_builds_waiting(50) x where x.deployment_id = a and x.host_project_id = 'prj_proof90a')
+    then raise exception 'FAIL: 90c the waiting list'; end if;
+  if exists (select 1 from app_site_builds_waiting(50) x where x.deployment_id = 'c9000000-0000-0000-0000-0000000000dd') then raise exception 'FAIL: 90c a row older than 30 minutes is waiting'; end if;
+  if (select count(*) from app_site_builds_waiting(1)) > 1 or (select count(*) from app_site_builds_waiting(-1)) > 0 then raise exception 'FAIL: 90c the limit'; end if;
+  if app_site_build_polled(b, 'dpl_proof90c1', 'READY', null) <> 'no_store' then raise exception 'FAIL: 90c an answer with no store'; end if;
+  -- A store never records on another's row
+  perform set_config('app.tenant_id', 'c9000000-0000-0000-0000-000000000001', true);
+  if app_site_build_polled(b, 'dpl_proof90c1', 'READY', 'site-c9000000-abc-proof90-team.vercel.app') <> 'not_found' then raise exception 'FAIL: 90c A recorded on B''s row'; end if;
+  perform set_config('app.tenant_id', 'c9000000-0000-0000-0000-000000000002', true);
+  if app_site_build_polled(b, 'not-a-dpl', 'READY', null) <> 'bad_input' or app_site_build_polled(b, 'dpl_proof90c1', 'PROMOTED', null) <> 'bad_input'
+    then raise exception 'FAIL: 90c the inputs'; end if;
+  if app_site_build_polled(b, 'dpl_proof90c1', 'QUEUED', null) <> 'waiting' then raise exception 'FAIL: 90c queued'; end if;
+  if app_site_build_polled(b, 'dpl_proof90c2', 'BUILDING', null) <> 'other_deployment' then raise exception 'FAIL: 90c another deployment on a tied row'; end if;
+  if app_site_build_polled(b, 'dpl_proof90c1', 'BUILDING', null) <> 'building' then raise exception 'FAIL: 90c building'; end if;
+  if app_site_build_polled(b, 'dpl_proof90c1', 'READY', 'site-c9000000-abc-proof90-team.vercel.app/') <> 'ready' then raise exception 'FAIL: 90c ready'; end if;
+  if app_site_build_polled(b, 'dpl_proof90c1', 'ERROR', null) <> 'already_final' then raise exception 'FAIL: 90c an error after ready'; end if;
+  -- A's row: B's Vercel id is taken; a URL off the team's hosts is not kept
+  perform set_config('app.tenant_id', 'c9000000-0000-0000-0000-000000000001', true);
+  if app_site_build_polled(a, 'dpl_proof90c1', 'READY', null) <> 'taken' then raise exception 'FAIL: 90c a Vercel id another row holds'; end if;
+  if app_site_build_polled(a, 'dpl_proof90c3', 'READY', 'evil.vercel.app') <> 'ready' then raise exception 'FAIL: 90c A ready'; end if;
+  perform set_config('app.tenant_id', '', true);
+  if exists (select 1 from app_site_builds_waiting(50) x where x.deployment_id in (a, b)) then raise exception 'FAIL: 90c a ready row still waiting'; end if;
+end $$;
+reset role;
+do $$ begin
+  if (select (building_at is not null, ready_at is not null, failed_at is null, checked_at is null, host_deployment_id, url) from site_deployments where id = 'c9000000-0000-0000-0000-0000000000db')
+     is distinct from (true, true, true, true, 'dpl_proof90c1'::text, 'https://site-c9000000-abc-proof90-team.vercel.app'::text) then raise exception 'FAIL: 90c B''s row'; end if;
+  if (select (ready_at is not null, host_deployment_id, url) from site_deployments where id = 'c9000000-0000-0000-0000-0000000000dc')
+     is distinct from (true, 'dpl_proof90c3'::text, null::text) then raise exception 'FAIL: 90c A''s row'; end if;
+  if (select (building_at < now() - interval '30 minutes', ready_at, host_deployment_id) from site_deployments where id = 'c9000000-0000-0000-0000-0000000000dd')
+     is distinct from (true, null::timestamptz, null::text) then raise exception 'FAIL: 90c the old row moved'; end if;
+end $$;
+delete from site_deployments where id in ('c9000000-0000-0000-0000-0000000000db', 'c9000000-0000-0000-0000-0000000000dc', 'c9000000-0000-0000-0000-0000000000dd');
 -- A selection points only at its own site's deployment (as postgres: the foreign key, whoever writes).
 do $$ declare a constant uuid := 'c9000000-0000-0000-0000-000000000001'; s constant uuid := current_setting('proof.site90a')::uuid; d constant uuid := current_setting('proof.d90c')::uuid; s2 uuid; begin
   insert into site_selections (tenant_id, site_id, deployment_id, kind) values (a, s, d, 'preview');
@@ -9287,7 +9346,8 @@ do $$ declare r text; tb text; fn text; begin
       'app_site_event_store(jsonb)', 'app_site_deployment_seen(uuid)', 'app_site_checks(uuid, boolean, jsonb, integer)', 'app_site_to_check(integer)', 'app_site_builder_bind()',
       'app_sites_console_rules()', 'app_partner_links_console_site()', 'app_sites_team_slug()', 'app_site_url_ok(text)', 'app_site_event_refused(jsonb)',
       'app_site_deployment_state(timestamptz, timestamptz, timestamptz, timestamptz, timestamptz, timestamptz, boolean, timestamptz)',
-      'app_site_dispatch_refused(jsonb)', 'app_site_dispatch_store(jsonb)', 'app_site_dispatch_seen(uuid, jsonb, timestamptz, uuid)'] loop
+      'app_site_dispatch_refused(jsonb)', 'app_site_dispatch_store(jsonb)', 'app_site_dispatch_seen(uuid, jsonb, timestamptz, uuid)',
+      'app_site_builds_waiting(integer)', 'app_site_build_polled(uuid, text, text, text)'] loop
     foreach r in array array['anon', 'authenticated', 'service_role', 'frata_admin', 'frata_builder'] loop
       if has_function_privilege(r, 'public.' || fn, 'execute') then raise exception 'FAIL: 90 % can run %', r, fn; end if;
     end loop;
@@ -9295,7 +9355,8 @@ do $$ declare r text; tb text; fn text; begin
         'app_site_deployment_state(timestamptz, timestamptz, timestamptz, timestamptz, timestamptz, timestamptz, boolean, timestamptz)'))
       then raise exception 'FAIL: 90 frata_app''s reach on %', fn; end if;
     if has_function_privilege('frata_studio_cron', 'public.' || fn, 'execute') <> (fn in ('app_site_push_result(uuid, text, text)', 'app_site_event_store(jsonb)',
-        'app_site_deployment_seen(uuid)', 'app_site_checks(uuid, boolean, jsonb, integer)', 'app_site_to_check(integer)', 'app_site_dispatch_store(jsonb)'))
+        'app_site_deployment_seen(uuid)', 'app_site_checks(uuid, boolean, jsonb, integer)', 'app_site_to_check(integer)', 'app_site_dispatch_store(jsonb)',
+        'app_site_builds_waiting(integer)', 'app_site_build_polled(uuid, text, text, text)'))
       then raise exception 'FAIL: 90 the runner''s reach on %', fn; end if;
     if not coalesce((select 'search_path=""' = any(p.proconfig) and (p.prosecdef or p.proname in ('app_sites_team_slug', 'app_site_url_ok', 'app_site_event_refused', 'app_site_deployment_state', 'app_site_dispatch_refused'))
                        from pg_proc p where p.oid = ('public.' || fn)::regprocedure), false)
@@ -9319,4 +9380,4 @@ do $$ declare r text; tb text; fn text; begin
      or (select count(*) from pg_policies where tablename = 'webhook_events' and 'frata_app' = any(roles)) <> 3
     then raise exception 'FAIL: 90 the webhook policies'; end if;
 end $$;
-\echo 'tenancy proof — all checks passed (through § 112, § D1, § 113, § S0, § 113b, § 113c, § 3·6, § 114, § 115, § 116, § 90 and § 90b)'
+\echo 'tenancy proof — all checks passed (through § 112, § D1, § 113, § S0, § 113b, § 113c, § 3·6, § 114, § 115, § 116, § 90, § 90b and § 90c)'

@@ -710,6 +710,24 @@ App webhook to `https://frata.vercel.app/api/webhooks/github` and its `GITHUB_WE
    the preview. Send the first delivery's body (no secret in it) so the fixture and the pins it confirms (`vercel[bot]`, `preview`)
    can be recorded.
 
+### Studio's previews: the cron asks Vercel (V2a 1·8c, 2026-12-04)
+
+Neither GitHub's `deployment_status` nor Vercel's `repository_dispatch` reached the Fleet App on 2026-12-04 (Recent
+Deliveries showed neither), and account webhooks are not available on frrata-sites' Pro trial. So Studio's per-minute cron
+asks Vercel for each pushed preview's state (`src/lib/sites/vercel-builds.ts`, `GET /v6/deployments`). The webhook steps
+above stay: whichever answer comes first fills the row. Until the token is set, nothing is polled.
+
+1. **Migration first.** Apply `drizzle/0213_sites_build_poll.sql` (`node scripts/prod-migrate.mjs drizzle/0213_sites_build_poll.sql`
+   prints the SQL and the `drizzle.__drizzle_migrations` row) before the push that ships the poll.
+2. **Make the token.** Vercel › your avatar › **Account Settings › Tokens** › **Create Token**. Name `frrata-studio-poll`,
+   **Scope: frrata-sites** (the team, not your personal account), **Expiration: No expiration** (or the longest offered; put
+   the renewal in the calendar). Copy it once; never paste it into chat.
+3. **Store it.** Vercel › team premabnrj-dots-projects › project **frata** › Settings › Environment Variables › **Add**:
+   `FRRATA_SITES_VERCEL_TOKEN`, **Production** only, **Sensitive** on. Save.
+4. **Redeploy** production (Deployments › the latest Production deployment › Redeploy) so the new variable is read.
+5. **Check:** the next Studio build turns from "Building" to the preview within about a minute of Vercel's READY; the
+   cron's answer (`/api/cron/studio`, in the function logs' JSON) shows `buildsPolled` and `buildsReady` above 0.
+
 ### Studio credits — Frrata's own Razorpay before the first real sale (C1, plan `docs/plans/2026-11-22-c1-credits.md`)
 Partners buy credits and the Studio seat from Frrata's own Razorpay account (the one merchant billing uses). Until each
 step is done, buying on Production refuses with "Payments aren't set up yet" or takes nothing it can't account for.

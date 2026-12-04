@@ -24,7 +24,7 @@ and fd27b15d (a new chat continues from the site's newest good commit). The revi
 - Dropped: the `members_studio_gone` trigger, `expired_at` with `app_studio_plans_expire` and the Send write, the turn's page columns, the kit move (an out-of-date plan is derived from later messages).
 - Shared reads: the plan card rides the chat's second statement (one statement a poll, no third transaction), the picker is one `UNION ALL` statement, the room is read only when needed (3·5, 3·6, 5·5).
 - Owner: six scope words; time left and "Usually N credits" from this site's history in the pilot; Restore left out; a build holds `turnEstimate(caps.turnCeiling, rate)`; 1 credit per preview build, Build again included (Deviations, Owner steps).
-- Migrations renumbered 0213, 0214, 0215 (0212 is the deployment-events change).
+- Migrations renumbered 0214, 0215, 0216 (0212 is the deployment-events change; 0213 the preview poll, V2a 1·8c).
 
 ## What the pilot builds (the mockup's Pilot cut)
 - The plan card and Approve and build, Choose parts, Discard plan, Discard vN, Stop build, Build again, Plan again.
@@ -134,7 +134,7 @@ pins `planInFlight` against `app_site_deployment_state` and `app_studio_plan_in_
 Tests: `plan.test.ts`, `plan-input.test.ts`, `parts.test.ts`. Verify: `npx vitest run src/domains/studio src/domains/sites`.
 Reviewer: architecture-reviewer, impact-reviewer, security-reviewer.
 
-**2·2 Schema (`drizzle/0213_studio_plans.sql`, `npm run db:generate`).** All composite FKs lead with `tenant_id`.
+**2·2 Schema (`drizzle/0214_studio_plans.sql`, `npm run db:generate`).** All composite FKs lead with `tenant_id`.
 - `studio_plans`: `id`, `tenant_id`, `partner_id`, `session_id` (FK to `studio_sessions_scope`), `tool_call_id` (unique;
   FK to `studio_tool_calls_scope`), `made_by` (user), `title`, `site_id` and `base_deployment_id` (null for no website
   yet; composite FK to `site_deployments (tenant_id, site_id, id)`), `created_at`, `approved_at`, `approved_by`,
@@ -157,7 +157,7 @@ on the turn (the page rides in the message, 3·3).
 Files: `src/lib/db/schema-studio.ts`, `src/lib/db/schema-sites.ts`, the migration and `drizzle/meta/`.
 Tests: typecheck. Verify: `npm run db:generate && npm run typecheck`. Reviewer: tenancy-auditor.
 
-**2·3 Access (`drizzle/0214_studio_plans_access.sql`, `--custom`).** Both new tables start with `revoke all … from public,
+**2·3 Access (`drizzle/0215_studio_plans_access.sql`, `--custom`).** Both new tables start with `revoke all … from public,
 anon, authenticated, service_role, frata_admin, frata_builder, frata_studio_cron` (as 0209:58) before any grant. Every
 definer is security definer, `set search_path = ''`, revoked from the same roles and every login but its one caller's;
 the store from `app_current_tenant()`, the person from Studio's bind, never an argument. Writes that change a store take
@@ -203,7 +203,7 @@ the store from `app_current_tenant()`, the person from Studio's bind, never an a
   owner or lead (not `app_studio_person`), the deployment's plan still approved, not discarded, in the same session
   (`actor` otherwise, the row failed `actor`). A Frrata-side failure and Unavailable return the build's credit.
 - `app_studio_plan_in_flight()`: internal (no caller grant); calls `app_site_deployment_state` rather than restating it.
-- **Expand/contract:** v1 definers stay until 0215.
+- **Expand/contract:** v1 definers stay until 0216.
 Files: the migration; `scripts/check-tenant.mjs` (§ 7b columns, § 7d logins), `scripts/check-studio.mjs` (each definer's
 one caller file; `app_site_build_parts` pinned to the sender). Tests: `npm test`. Verify: `npm test`. Reviewer:
 tenancy-auditor, security-reviewer.
@@ -372,10 +372,10 @@ Reviewer: e2e-runner, mockup-parity-reviewer.
 Vercel); the card, picker and panel load after the first paint. Verify: `npm run build`. Reviewer: speed-reviewer.
 
 ## Phase 6 · Release
-**6·1** `release-agent`: merge main, gates, flows, push. Apply 0213 and 0214 through the Supabase API (`scripts/prod-migrate.mjs`)
+**6·1** `release-agent`: merge main, gates, flows, push. Apply 0214 and 0215 through the Supabase API (`scripts/prod-migrate.mjs`)
 before the push (0212 is the deployment-events change and lands first). **6·2** Owner step: the new agent version (below). Between the push and the new version Studio refuses
 new starts (the drift check compares the tool list); open sessions end at the push; the test store is staff only.
-**6·3** After live: `drizzle/0215_studio_plans_contract.sql`, first line `-- apply: after-live`, drops `app_site_request` and
+**6·3** After live: `drizzle/0216_studio_plans_contract.sql`, first line `-- apply: after-live`, drops `app_site_request` and
 `app_site_push_result` v1 once the new build serves. **6·4** `get_runtime_errors` for Studio within the hour and the next day.
 
 ## After the pilot

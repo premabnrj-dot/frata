@@ -351,6 +351,17 @@ Each task's reviewers tick its list before the task closes.
   (1·9) are unchanged. Proof § 90b; `src/lib/sites/__tests__/dispatch.int.test.ts`. The Studio plan's 0212–0214 became 0213–0215.
 - Owner: the Fleet App gets Contents: Read-only and the "Repository dispatch" event (`docs/setup.md` § Studio's previews). To confirm from
   the first real dispatch: the sender login, the preview's `environment` value, the URL's form.
+**1·8c — the cron asks Vercel (2026-12-04)**
+- Observed: after 1·8b the Fleet App's Recent Deliveries still showed no `deployment_status` and no `repository_dispatch`;
+  Vercel's account webhooks are not available on the Pro trial. Studio's card stayed on "Building".
+- Built: Studio's per-minute cron (`runStudioCron`) polls after its ends: `app_site_builds_waiting` (drizzle/0213, frata_studio_cron
+  only; ids and facts of pushed rows with no end, made in the last 30 minutes, of an open site with a project), then for each
+  `GET /v6/deployments?projectId&teamId&sha` (`src/lib/sites/vercel-builds.ts`, `FRRATA_SITES_VERCEL_TOKEN`), the newest preview of
+  that sha on that branch, recorded by `app_site_build_polled` in the row's own store (0212's rules: only null timestamps, the
+  first end wins, the URL only if `app_site_url_ok`). The stores that went ready are gated (`checkReadyPreviews`) at the end of
+  the run. The webhook path is unchanged. Proof § 90c; `src/lib/sites/__tests__/build-poll.int.test.ts`. The Studio plan's
+  0213–0215 became 0214–0216.
+- Owner: the token (`docs/setup.md` § Studio's previews: the cron asks Vercel).
 **1·9 — the gate (`src/lib/sites/gate.ts`)**
 - [x] The bypass header goes only to an exact `<project>-<hash>-<slug>.vercel.app` host of the row (`app_site_url_ok`'s rule), with `redirect: 'manual'`.
 - [x] `app_site_checks` runs as `frata_studio_cron`, after `ready` is committed, never inside the drain's events window.

@@ -406,5 +406,11 @@
     "rule": "W4",
     "text": "a minor can't add pieces",
     "why": "moved unchanged (S7a·7): designsCheck's sentence from themes/blocks.ts, which theme authors read (themeCheck); a refactor does not edit words"
+  },
+  {
+    "file": "src/lib/sites/vercel-builds.ts",
+    "rule": "W4",
+    "text": "CANCELED",
+    "why": "Vercel's own readyState value, matched against its API's answer; never shown to anyone"
   }
 ]
