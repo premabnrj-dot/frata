@@ -3,13 +3,29 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { starterCartLink, starterFrrataWords } from '../../../../scripts/kit-sync.mjs'
+import { starterCartLink, starterFrrataWords, starterPromises } from '../../../../scripts/kit-sync.mjs'
 import { consoleOf, envFile, plain, pollStep, storeOf, terminal } from '../../../../kit/starter/scripts/frrata-dev-lib.mjs'
 import { Brand } from '../2026-12/schemas'
 
 describe('the partner kit (SA1b D·9)', () => {
   it('the starter’s bag link is the app’s own, limits written in (node scripts/kit-sync.mjs)', () => {
     expect(readFileSync('kit/starter/lib/cart-link.ts', 'utf8')).toBe(starterCartLink())
+  })
+  it('the starter’s promise words are the checkout’s own: delivery window and returns line (K·3, node scripts/kit-sync.mjs)', async () => {
+    const out = readFileSync('kit/starter/lib/promises.ts', 'utf8')
+    expect(out).toBe(starterPromises())
+    // The copy answers as the source does (zones aside), so the two can never say different things.
+    const { writeFileSync: w } = await import('node:fs')
+    const dir = mkdtempSync(join(tmpdir(), 'promises-'))
+    try {
+      w(join(dir, 'p.ts'), out)
+      const copy = await import(/* @vite-ignore */ join(dir, 'p.ts'))
+      const src = await import('@/domains/brand/checkout')
+      for (const f of [{ dispatchDays: 2, metroDays: 2, restDays: 5 }, { dispatchDays: 1, metroDays: 0, restDays: 4 }, { dispatchDays: 3, metroDays: 0, restDays: 0 }])
+        expect(copy.deliveryWindow(f)).toEqual(src.deliveryWindow({ ...f, zones: null }))
+      for (const k of ['exchange_or_refund', 'exchange_only', 'refund_only', 'none', 'other']) for (const d of [0, 7]) for (const form of ['line', 'block'] as const)
+        expect(copy.returnsWords(k, d, form)).toBe(src.returnsWords(k, d, form))
+    } finally { rmSync(dir, { recursive: true, force: true }) }
   })
   it('npm run frrata says the terminal’s words as Frrata’s device module has them (kit-sync)', () => {
     expect(readFileSync('kit/starter/scripts/frrata-words.mjs', 'utf8')).toBe(starterFrrataWords())

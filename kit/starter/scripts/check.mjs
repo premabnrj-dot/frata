@@ -23,7 +23,7 @@ const layout = (existsSync('app/layout.tsx') ? readFileSync('app/layout.tsx', 'u
 for (const part of ['legal.legalName', 'legal.address', 'legal.customerCare', 'legal.grievanceOfficer', 'policies'])
   if (!layout.includes(part)) problems.push(`app/layout.tsx: the legal block must show ${part} on every page (India's E-Commerce Rules).`)
 const PRICE = /(\b(price|mrp|priorPrice)|\.(min|max))\s*[-+*/%]=?\s*[\w(.]|[\w)]\s*[-+*/%]\s*[\w.]*\.(price|mrp|priorPrice|min|max)\b|Math\.\w+\([^)]*\.(price|mrp|priorPrice|min|max)\b/
-for (const f of code.filter((x) => /\.tsx?$/.test(x) && !x.endsWith('lib/money.ts') && !x.endsWith('lib/cart-link.ts'))) {
+for (const f of code.filter((x) => /\.tsx?$/.test(x) && !x.endsWith('lib/money.ts') && !x.endsWith('lib/cart-link.ts') && !x.endsWith('lib/promises.ts'))) {
   const src = readFileSync(f, 'utf8')
   src.split('\n').forEach((l, i) => { if (!/^\s*\/\//.test(l) && PRICE.test(l)) problems.push(`${f}:${i + 1}: arithmetic on a price. Show it as the API gives it (rupees()).`) })
   // The one named exception (G·4, contract review M10): the API's own `jsonLd`, already escaped, as the only content of a
