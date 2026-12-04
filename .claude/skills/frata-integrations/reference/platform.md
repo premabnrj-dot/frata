@@ -251,6 +251,7 @@ Part of `frata-integrations` (SKILL.md holds the dating rule and the rules for e
 
 ## GitHub (Studio's site repositories, the session App) — checked 2026-12-01 (V2a 1·5; docs.github.com did not resolve in the session, so read from GitHub's own sources: `github/rest-api-description` `descriptions/api.github.com/api.github.com.json` (main, info 1.1.4) and `github/docs` content on main, both fetched from raw.githubusercontent.com that day)
 Client: `src/lib/studio/github.ts`; fake: `e2e/fakes/github.mjs`. Nothing here was run against the real API (no key in the build session).
+- **Vercel blocks a commit by no team member** [observed 2026-12-04 on frrata-sites, Pro]: "The deployment was blocked because the commit email … could not be matched to a GitHub account." A Git-connected Vercel team builds a private repository's commit only if its author is a GitHub account linked to a team member. Studio's `Frrata Studio <studio@noreply.frrata.shop>` was refused; stopgap `STUDIO_COMMIT_AUTHOR` (a member's GitHub noreply address); the lasting answer is Frrata starting each build through Vercel's API.
 - **App JWT** [V, github/docs `generating-a-json-web-token-jwt-for-a-github-app.md`]: signed `RS256`; claims `iat` (GitHub advises 60 s in the
   past for clock drift), `exp` "no more than 10 minutes into the future", `iss` the App's **client ID or App ID, client ID recommended**;
   sent as `Authorization: Bearer <jwt>`. Frrata: `iat = now − 60`, `exp = now + 540`, `iss` = client ID.
