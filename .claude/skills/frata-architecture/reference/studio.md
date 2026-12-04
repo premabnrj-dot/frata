@@ -50,7 +50,8 @@ Read with `SKILL.md` § Studio's agent (the rules) and `docs/plans/2026-11-22-v3
 ## The site repository (V2a 1·6, 1·7; plan docs/plans/2026-11-24-v2a-builds-and-previews.md)
 
 - a store with a registered open site starts each session with
-  `FrrataGit/site-<8>` mounted read-only at a commit (`src/lib/studio/mount.ts`: a read token for that one repository,
+  `FrrataGit/site-<8>` mounted read-only at a commit: the session's own branch, else the site's newest good commit (a new
+  chat continues the website, owner 2026-12-04; `siteMountWith`), else main (`src/lib/studio/mount.ts`: a read token for that one repository,
   its instruction files equal to kit/starter's, rotated each Send). The agent cannot push; it writes
   `/mnt/session/outputs/site.tar.gz` and calls `preview_build`, the one caller of `app_site_create` / `app_site_request`,
   which writes the request and its outbox `site.build` row in one bound write. The sender (`src/lib/sites/build-sender.ts`,
