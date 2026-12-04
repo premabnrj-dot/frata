@@ -168,7 +168,7 @@ export const LIMITS = {
   contentTrail: { action: 'content_trail:shop', max: 1, windowSeconds: 30 },
   // The Storefront API (V1 SA0, security and unit-economics reviews 2026-11-15), all failing closed. Unknown keys per
   // network and per key hash (counted after a lookup misses, on the dynamic tree); test keys per key (G·1); a live
-  // key's search per network; keys made per shop (each is a new set of cached copies).
+  // key's search per key (K·2); keys made per shop (each is a new set of cached copies).
   apiMissIp: { action: 'api_miss:ip', max: 300, windowSeconds: 600 },
   // G·1 (Studio plan G-a, G27; spec docs/specs/2026-11-16-studio-agent.md § 5): one key hash that keeps missing (a
   // deleted or expired key on a stale preview) is refused on its own before its misses can fill its network's count,
@@ -185,7 +185,11 @@ export const LIMITS = {
   // agent reads uncached (the build key's header tree) and is held by its own turn rate, well under 5 reads a second.
   // Past it: 429 with Retry-After 60, never a 500.
   apiTestKey: { action: 'api_test:key', max: 300, windowSeconds: 60 },
-  apiSearchIp: { action: 'api_search:ip', max: 300, windowSeconds: 600 },
+  // Owner call 7 (2026-12-04, Starter 1 K·2): a live key's search is counted per key (the shop), not per network address: a
+  // partner's website reads from its host's shared outbound addresses, so a per-network count throttled every shop on them
+  // at once, and a shop's own shoppers (all behind its server) spent one address's count. 600 distinct searches a minute
+  // a key (the CDN answers a repeated q for 60 s without reaching this); past it 429 with Retry-After 60.
+  apiSearchKey: { action: 'api_search:key', max: 600, windowSeconds: 60 },
   // SA1b D·4: a preview (a token-bound draft), per key: sites share their host's outbound addresses, so one store's
   // previews never spend another's (security review 2026-11-16, LOW-2). Fails closed like every API limit.
   apiPreviewKey: { action: 'api_preview:key', max: 30, windowSeconds: 60 },

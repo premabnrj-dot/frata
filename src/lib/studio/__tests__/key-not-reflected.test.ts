@@ -21,7 +21,7 @@ vi.mock('@/lib/queries/storefront-keys', () => ({
 vi.mock('@/lib/env', async (orig) => ({ ...(await orig<object>()), STOREFRONT_PREVIEW_KEY: Buffer.alloc(32, 7) }))
 vi.mock('@/lib/queries/storefront-api', () => ({ markKeySeen: vi.fn(async () => {}), siteOriginFor: vi.fn(async () => null) }))
 vi.mock('@/lib/db/rate-limit', () => ({
-  LIMITS: { apiMissIp: {}, apiMissKey: {}, apiTestKey: {}, apiSearchIp: {}, apiPreviewKey: {} },
+  LIMITS: { apiMissIp: {}, apiMissKey: {}, apiTestKey: {}, apiSearchKey: {}, apiPreviewKey: {} },
   overLimit: vi.fn(async () => false),
   withinLimit: vi.fn(async () => !plan.busy),
 }))

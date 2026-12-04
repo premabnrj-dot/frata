@@ -9,7 +9,7 @@ vi.mock('@/lib/queries/storefront-keys', () => ({ keyHash: (k: string) => `h:${k
 vi.mock('@/lib/env', async (orig) => ({ ...(await orig<object>()), STOREFRONT_PREVIEW_KEY: Buffer.alloc(32, 7) }))
 vi.mock('@/lib/queries/storefront-api', () => ({ markKeySeen: vi.fn(async () => {}), siteOriginFor: vi.fn(async () => 'https://kesarstudio.in') }))
 vi.mock('@/lib/db/rate-limit', () => ({
-  LIMITS: { apiMissIp: { n: 'missIp' }, apiMissKey: { n: 'missKey' }, apiTestKey: { n: 'testKey' }, apiSearchIp: { n: 'searchIp' }, apiPreviewKey: { n: 'previewKey' } },
+  LIMITS: { apiMissIp: { n: 'missIp' }, apiMissKey: { n: 'missKey' }, apiTestKey: { n: 'testKey' }, apiSearchKey: { n: 'searchKey' }, apiPreviewKey: { n: 'previewKey' } },
   overLimit: vi.fn(async () => limits.over),
   withinLimit: vi.fn(async () => limits.within),
 }))
@@ -134,7 +134,7 @@ describe('apiRequest (ADR-0018 § 5)', () => {
     expect(vi.mocked(limiter.withinLimit).mock.calls.length).toBeGreaterThan(0)
     expect(vi.mocked(limiter.withinLimit).mock.calls.every((c) => c[3] === true)).toBe(true)
   })
-  it('G·1: a test key is limited per key only, its search too; a live key’s search per network', async () => {
+  it('G·1: a test key is limited per key only, its search too; a live key’s search per key', async () => {
     vi.mocked(limiter.withinLimit).mockClear()
     const search = apiRequest({ version: '2026-12', tree: 'test', mode: 'dynamic', resource: 'search', schema: Shop, limit: 'search', run: async () => ({ name: 'x' }) })
     expect((await search(req({ 'x-forwarded-for': '203.0.113.9' }), at(TEST))).status).toBe(200)
@@ -142,8 +142,12 @@ describe('apiRequest (ADR-0018 § 5)', () => {
     expect(calls.map((c) => [c[0], c[1]])).toEqual([[limiter.LIMITS.apiTestKey, 'k2']])
     vi.mocked(limiter.withinLimit).mockClear()
     const liveSearch = apiRequest({ version: '2026-12', tree: 'live', mode: 'dynamic', resource: 'search', schema: Shop, limit: 'search', run: async () => ({ name: 'x' }) })
-    expect((await liveSearch(req(), at(LIVE))).status).toBe(200)
-    expect(vi.mocked(limiter.withinLimit).mock.calls.map((c) => c[0])).toEqual([limiter.LIMITS.apiSearchIp])
+    expect((await liveSearch(req({ 'x-forwarded-for': '203.0.113.9' }), at(LIVE))).status).toBe(200)
+    expect(vi.mocked(limiter.withinLimit).mock.calls.map((c) => [c[0], c[1], c[3]])).toEqual([[limiter.LIMITS.apiSearchKey, 'k1', true]])
+    // another network, the same key: the same subject (the count follows the shop's key, never an address)
+    vi.mocked(limiter.withinLimit).mockClear()
+    await liveSearch(req({ 'x-forwarded-for': '198.51.100.7' }), at(LIVE))
+    expect(vi.mocked(limiter.withinLimit).mock.calls.map((c) => c[1])).toEqual(['k1'])
   })
   it('G·1: a miss counts per network and per key hash; a hash over its count is refused before any lookup', async () => {
     vi.mocked(limiter.withinLimit).mockClear()
@@ -166,11 +170,11 @@ describe('apiRequest (ADR-0018 § 5)', () => {
       expect(vi.mocked(limiter.overLimit).mock.calls.map((c) => [c[0], c[3]])).toEqual(expect.arrayContaining([[limiter.LIMITS.apiMissKey, true], [limiter.LIMITS.apiMissIp, true]]))
     } finally { vi.mocked(limiter.overLimit).mockImplementation(async () => limits.over) }
   })
-  it('G·1: a test key past its own count is busy; a live key’s search past its network’s count is busy', async () => {
+  it('G·1: a test key past its own count is busy; a live key’s search past its key’s count is busy', async () => {
     vi.mocked(limiter.withinLimit).mockImplementation(async (l) => l !== limiter.LIMITS.apiTestKey)
     try { expect((await test(req(), at(TEST))).status).toBe(429) } finally { vi.mocked(limiter.withinLimit).mockImplementation(async () => limits.within) }
     const liveSearch = apiRequest({ version: '2026-12', tree: 'live', mode: 'dynamic', resource: 'search', schema: Shop, limit: 'search', run: async () => ({ name: 'x' }) })
-    vi.mocked(limiter.withinLimit).mockImplementation(async (l) => l !== limiter.LIMITS.apiSearchIp)
+    vi.mocked(limiter.withinLimit).mockImplementation(async (l) => l !== limiter.LIMITS.apiSearchKey)
     try { expect((await liveSearch(req(), at(LIVE))).status).toBe(429) } finally { vi.mocked(limiter.withinLimit).mockImplementation(async () => limits.within) }
   })
   describe('the header tree (G·2; ADR-0018’s build-key amendment)', () => {

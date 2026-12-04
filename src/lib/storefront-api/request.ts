@@ -129,10 +129,10 @@ export function apiRequest<P, S extends z.ZodType>(opts: {
     const ctx: ApiCtx = { tenantId: row.tenantId, keyId: row.keyId, keyKind: row.kind, version: opts.version, now: new Date() } // clock-ok: server
 
     let cors: Record<string, string> = {}
-    // Test keys per key only (G·1), search included; a live key's search per network, as before.
+    // Test keys per key only (G·1), search included; a live key's search per key too (K·2, owner call 7), never per network.
     if (preview && !(await withinLimit(LIMITS.apiPreviewKey, ctx.keyId, ctx.now, true))) return busy()
     if ((test || header) && !preview && !(await withinLimit(LIMITS.apiTestKey, ctx.keyId, ctx.now, true))) return busy()
-    if (!test && !header && dynamic && opts.limit === 'search' && !(await withinLimit(LIMITS.apiSearchIp, ip, ctx.now, true))) return busy()
+    if (!test && !header && dynamic && opts.limit === 'search' && !(await withinLimit(LIMITS.apiSearchKey, ctx.keyId, ctx.now, true))) return busy()
     if (test && !preview) {
       const origin = req.headers.get('origin')
       const site = origin && !LOCALHOST.test(origin) ? await siteOriginFor(ctx.tenantId).catch((e) => { console.error('[api]', opts.resource, 'origin', errName(e)); return null }) : null
