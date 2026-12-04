@@ -1,16 +1,44 @@
-import { notFound } from 'next/navigation'
-import { api, type Collection, type Listing } from '@/lib/frrata'
-import { ProductCard } from '@/components/card'
+import { notFound, permanentRedirect } from 'next/navigation'
+import { collections, facets, read, type Collection, type Listing } from '@/lib/frrata'
+import { apiQuery, applied, hrefFor, inFacets, parseQuery, type Query } from '@/lib/query'
+import { ListingView } from '@/components/listing'
 
-/** A collection, in the store's own order (1·4 adds sort, filters and page numbers). */
-export default async function CollectionPage({ params }: { params: Promise<{ handle: string }> }) {
+type Props = { params: Promise<{ handle: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }
+type Read = { collection: Collection; list: Listing; jsonLd?: string; q: Query }
+
+/** The collection's own page when nothing is filtered or sorted (it carries the collection too); a filtered or sorted one is
+ *  the filter read (`filter/page/{n}?collection=…`) with the collection from the store's list. Bad values read nothing. */
+async function load(handle: string, sp: Record<string, string | string[] | undefined>): Promise<Read | null> {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(handle) || handle.length > 100) return null
+  const q = parseQuery(sp)
+  if (!q) return null
+  if (applied(q) || q.sort !== 'featured') {
+    const f = await facets()
+    if (!inFacets(q, f)) return null
+    const [l, all] = await Promise.all([read<Listing>(`filter/page/${q.page}${apiQuery(q, handle)}`), collections()])
+    const collection = all?.collections.find((c) => c.handle === handle)
+    return l && collection ? { collection, list: l, q } : null
+  }
+  const c = await read<Listing & { collection: Collection; jsonLd?: string }>(`collections/${handle}/page/${q.page}`)
+  return c ? { collection: c.collection, list: c, jsonLd: c.jsonLd, q } : null
+}
+
+export async function generateMetadata({ params, searchParams }: Props) {
+  const r = await load((await params).handle, await searchParams)
+  if (!r) return {}
+  return { title: r.collection.seo.title || r.collection.title, description: r.collection.seo.description || undefined, ...(applied(r.q) || r.q.sort !== 'featured' ? { robots: { index: false, follow: true } } : {}) }
+}
+
+export default async function CollectionPage({ params, searchParams }: Props) {
   const { handle } = await params
-  const c = await api<Listing & { collection: Collection }>(`collections/${encodeURIComponent(handle)}/page/1`)
-  if (!c) notFound()
+  const r = await load(handle, await searchParams)
+  if (!r) notFound()
+  if (r.collection.handle !== handle) permanentRedirect(hrefFor(`/collections/${r.collection.handle}`, r.q)) // a renamed collection answers with its current handle
+  const f = await facets()
   return (
-    <div className="wrap">
-      <div className="h1b"><h1>{c.collection.title}</h1><span className="mut">{c.total} {c.total === 1 ? 'product' : 'products'}</span></div>
-      <div className="pad"><div className="grid">{c.products.map((p, i) => <ProductCard key={p.id} p={p} priority={i === 0} />)}</div></div>
-    </div>
+    <>
+      <ListingView title={r.collection.title} description={r.collection.description} base={`/collections/${handle}`} q={r.q} f={f} list={r.list} />
+      {r.jsonLd ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: r.jsonLd }} /> : null}
+    </>
   )
 }

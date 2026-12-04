@@ -72,6 +72,16 @@ const HOME = (path, j) => {
   ] }
   return j
 }
+// Three pages of the kurtas collection (the seed has one product): the first page's answer, said to have 3 pages and 128 products.
+const PAGES = (() => {
+  let base = null
+  return (path, j) => {
+    const m = /^collections\/kurtas\/page\/(\d+)$/.exec(path)
+    if (!m) return j
+    base = j ?? base
+    return base ? { ...base, page: Number(m[1]), pages: 3, total: 128 } : j
+  }
+})()
 const phone = (t, extra = {}) => t.browser.newContext({ ...playwright.devices['Pixel 7'], viewport: { width: 390, height: 844 }, ...extra })
 const open = (c) => c.newPage().then((p) => { p.setDefaultTimeout(15_000); return p })
 
@@ -180,7 +190,7 @@ export default {
             await p.keyboard.press('Escape')
             await p.keyboard.press('Escape')
             assert.equal(await p.evaluate(() => document.querySelector('#menu').matches(':popover-open')), false, 'Escape closes the menu')
-            assert.equal(await p.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Menu', 'focus returns to the Menu button')
+            await p.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Menu', null, { timeout: 3000 }).catch(() => { throw new Error('focus does not return to the Menu button') })
             // The footer: columns from the footer menu; a policy is the shop's policy page, any other store path the store's own, a link with a host is dropped.
             const foot = p.locator('footer.ft .cols')
             assert.match(await foot.getByRole('link', { name: 'Returns' }).getAttribute('href'), /^https?:\/\/[^/]+\/.*return/i, 'a policy link goes to the shop’s policy page')
@@ -257,6 +267,80 @@ export default {
               await pg.screenshot({ path: t.out(`home-hero-${name}`), fullPage: true })
             } finally { await c.close() }
           }
+          await starter.useFixture(null)
+        })
+
+        await t.step('1·4 collection: filters as a GET form in a sheet, chips that remove, sort sheet, page numbers, bad values 404 with no filter read', async () => {
+          const base = `${starter.origin}/collections/kurtas`
+          for (const bad of ['?size=zz-nope', '?foo=1', '?size=m&size=s', '?page=14', '?page=0', '?sort=price', '?stock=out', '?price=zzzz']) {
+            starter.resetReads()
+            assert.equal((await fetch(base + bad)).status, 404, `${bad} is a 404`)
+            assert.equal(starter.reads.filter((r) => /\/filter\//.test(r)).length, 0, `${bad} reads no list`)
+          }
+          assert.equal((await fetch(base + '?size=m&page=2')).status, 404, 'a page past the last is a 404')
+          const ctx = await phone(t)
+          const p = await open(ctx); p.on('pageerror', (e) => t.errors.push(e.message))
+          try {
+            await p.goto(base)
+            assert.equal(await p.locator('.grid .cd').count(), 1)
+            await p.getByRole('button', { name: /^Filter/ }).click()
+            await p.waitForFunction(() => document.querySelector('#filters')?.matches(':popover-open'))
+            await p.screenshot({ path: t.out('filter-sheet-390') })
+            await p.locator('#filters .pill label', { hasText: /^M$/ }).click()
+            await p.locator('#filters .frow input[name="colour"]').first().check({ force: true })
+            await p.locator('#filters input[name="stock"]').check({ force: true })
+            await p.getByRole('button', { name: /^Show \d+ products?$/ }).click()
+            await p.waitForURL(/\/collections\/kurtas\?size=m&colour=[a-z0-9-]+&stock=in$/)
+            const chips = await p.locator('.ch span').allInnerTexts()
+            assert.ok(chips.some((c) => /^Size M/.test(c)) && chips.some((c) => /^Colour /.test(c)) && chips.some((c) => /^In stock/.test(c)), `chips: ${chips.join(' | ')}`)
+            assert.equal(await p.getByRole('button', { name: /^Filter/ }).locator('b').innerText(), '3', 'the Filter button counts the filters')
+            await p.getByRole('link', { name: 'Remove Size M' }).click()
+            await p.waitForURL(/\/collections\/kurtas\?colour=[a-z0-9-]+&stock=in$/)
+            await p.getByRole('link', { name: 'Clear all' }).first().click()
+            await p.waitForURL(base)
+            await p.getByRole('button', { name: 'Sort' }).click()
+            await p.getByRole('link', { name: 'Price, low to high' }).click()
+            await p.waitForURL(/\/collections\/kurtas\?sort=price_asc$/)
+            await p.goto(base + '?price=p1')
+            await p.getByText('No products match these filters.').waitFor()
+            await p.getByRole('link', { name: 'Clear all filters' }).click()
+            await p.waitForURL(base)
+          } finally { await ctx.close() }
+          // Without scripts: the sheet opens, the form submits.
+          const bare = await phone(t, { javaScriptEnabled: false })
+          const b = await open(bare)
+          try {
+            await b.goto(base)
+            await b.getByRole('button', { name: /^Filter/ }).click()
+            await b.locator('#filters .pill label', { hasText: /^S$/ }).click()
+            await b.getByRole('button', { name: /^Show \d+ products?$/ }).click()
+            await b.waitForURL(/\?size=s$/)
+          } finally { await bare.close() }
+          await starter.useFixture(PAGES)
+          const wide = await t.browser.newContext({ viewport: { width: 1280, height: 900 } })
+          const w = await open(wide); w.on('pageerror', (e) => t.errors.push(e.message))
+          try {
+            await w.goto(base + '?size=m')
+            assert.ok(await w.locator('aside #filters').isVisible(), 'the filters are a side column on a desktop')
+            assert.equal(await w.getByRole('button', { name: /^Filter/ }).count(), 0, 'no Filter button on a desktop')
+            await w.getByRole('button', { name: /^Sort:/ }).click()
+            await w.getByRole('link', { name: 'New', exact: true }).waitFor()
+            await w.screenshot({ path: t.out('collection-sort-1280') })
+            await w.keyboard.press('Escape')
+            await w.goto(base)
+            const pg = w.getByRole('navigation', { name: 'Pages' })
+            assert.equal(await pg.locator('[aria-current="page"]').innerText(), '1')
+            await pg.getByRole('link', { name: '2', exact: true }).click()
+            await w.waitForURL(/\?page=2$/)
+            assert.equal(await w.getByRole('navigation', { name: 'Pages' }).locator('[aria-current="page"]').innerText(), '2', 'page 2 loads')
+            assert.match(await w.locator('h1').first().innerText(), /Kurtas/)
+            assert.ok((await w.locator('.h1b .mut').innerText()).startsWith('128'), 'the count is the API’s total')
+            await w.goto(base)
+            await w.screenshot({ path: t.out('collection-1280'), fullPage: true })
+          } finally { await wide.close() }
+          const ph = await phone(t)
+          const q = await open(ph)
+          try { await q.goto(base); await q.screenshot({ path: t.out('collection-390'), fullPage: true }) } finally { await ph.close() }
           await starter.useFixture(null)
         })
       } finally {

@@ -102,6 +102,10 @@ export async function api<T>(path: string): Promise<T | null> {
 export const shop = cache(() => api<Shop>('shop'))
 /** One product, read once per request (the page and its metadata both ask). */
 export const product = cache((handle: string) => api<Product>(`products/${encodeURIComponent(handle)}`))
+/** Any read, once per request (a page and its metadata both ask for the same list). */
+export const read = cache((path: string) => api<unknown>(path)) as <T>(path: string) => Promise<T | null>
+/** The store's filter menu: sizes, colour families, price bands, with counts. */
+export const facets = cache(() => api<Facets>('facets'))
 export const collections = cache(() => api<{ collections: Collection[] }>('collections'))
 
 /** What every page's chrome needs, read once per request in one round: the shop, its content (menus, bars, contact) and

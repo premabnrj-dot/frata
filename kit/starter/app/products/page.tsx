@@ -1,17 +1,22 @@
 import { notFound } from 'next/navigation'
-import { api, type Listing } from '@/lib/frrata'
-import { ProductCard } from '@/components/card'
+import { facets, read, type Listing } from '@/lib/frrata'
+import { apiQuery, applied, inFacets, parseQuery } from '@/lib/query'
+import { ListingView } from '@/components/listing'
 
-export const metadata = { title: 'All products' }
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> }
 
-/** Every listed product, newest first (home's "View all"). 1·4 gives it the collection page's filters and page numbers. */
-export default async function AllProducts() {
-  const l = await api<Listing>('filter/page/1?sort=new')
-  if (!l) notFound()
-  return (
-    <div className="wrap">
-      <div className="h1b"><h1>All products</h1><span className="mut">{l.total} {l.total === 1 ? 'product' : 'products'}</span></div>
-      <div className="pad"><div className="grid">{l.products.map((p, i) => <ProductCard key={p.id} p={p} priority={i < 2} />)}</div></div>
-    </div>
-  )
+export async function generateMetadata({ searchParams }: Props) {
+  const q = parseQuery(await searchParams)
+  return { title: 'All products', ...(q && (applied(q) || q.sort !== 'featured') ? { robots: { index: false, follow: true } } : {}) }
+}
+
+/** Every listed product (home's "View all"), with the collection page's filters, sort and page numbers. */
+export default async function AllProducts({ searchParams }: Props) {
+  const q = parseQuery(await searchParams)
+  if (!q) notFound()
+  const f = await facets()
+  if (!inFacets(q, f)) notFound()
+  const list = await read<Listing>(`filter/page/${q.page}${apiQuery(q)}`)
+  if (!list) notFound()
+  return <ListingView title="All products" base="/products" q={q} f={f} list={list} />
 }

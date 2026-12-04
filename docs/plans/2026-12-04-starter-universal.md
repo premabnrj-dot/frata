@@ -210,6 +210,12 @@ on the diff; screenshots at 390 and 1280 compared with the mockup section named.
 | Home "View all" | Opens `/products` (a new page: every listed product, newest first) | The mockup draws the link, the starter had no such page | Pending |
 | Promises: "7-day returns" | "7-day returns and exchanges" (the words Frrata's checkout uses, `lib/promises.ts`) | One source for promise words (K·3) | Pending |
 | Home: Instagram @handle | Drawn only when the shop has a handle of Instagram's own alphabet | Link guard | Pending |
+| Filter sheet and chips: several sizes or colours at once | One value of each filter (radio buttons) | The API's filter takes one value of each | Pending |
+| Filter sheet: colour swatches | Colour name, count and tick, no swatch | `facets` gives no colour hex | Pending |
+| Desktop filters change at once | A "Show N products" button under the side column | No script: a GET form needs a submit | Pending |
+| Sort sheet: New, Price low to high, Price high to low | Featured (the shop's own order, the default) is listed first | The API's default sort is `featured`, not New | Pending |
+| "Show 128" recounts as you pick | Shows the current total | No script (Review fixes) | Pending |
+| Numbered pages on search results | Not built on `/search` | The search read has no pages | Pending |
 
 ## Practices recorded in skills (same commits)
 - `kit/starter` SKILL.md: prefetch off; one `shop()` per request; white page; `<Icon>`; type scale; filters as links.

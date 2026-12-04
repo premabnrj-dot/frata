@@ -178,6 +178,73 @@ s { color: var(--mut); font-weight: 400 }
   .insta { margin-top: 72px; padding: 56px 48px }
 }
 
+/* Lists: the tools, chips, filter sheet, sort sheet, page numbers (popover, GET form and links: no script) */
+.desc { padding-top: 4px; max-width: 640px }
+.tools { display: flex; gap: 8px; padding-top: 14px }
+.tool { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border: 1px solid var(--line); border-radius: var(--r); font-weight: 500; background: var(--paper) }
+.tool b { background: var(--ink); color: var(--paper); border-radius: 9px; min-width: 18px; height: 18px; font-size: var(--t-12); display: grid; place-items: center }
+.tools2 { display: flex; justify-content: space-between; align-items: center; gap: 12px }
+.ch { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 12px; align-items: center }
+.ch span { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--ink); border-radius: 999px; min-height: 32px; padding: 0 2px 0 12px; font-size: var(--t-12) }
+.ch span .ib { width: 28px; height: 28px }
+.ch > a { font-size: var(--t-14); text-decoration: underline; margin-left: 4px }
+.sortb { display: none; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: var(--r); min-height: 44px; padding: 0 14px; font-weight: 500; background: var(--paper); anchor-name: --sortb }
+.coll { padding-top: 0 }
+.fg { margin: 0; min-inline-size: 0; border: 0; border-bottom: 1px solid var(--line); padding: 18px 16px; display: grid; gap: 12px }
+.fg legend, .frow .fh { font: 500 var(--t-20)/1 var(--brand-headings); padding: 0; float: left; width: 100% }
+.fg legend + * { clear: both }
+.fg.last { border: 0 }
+.pill { display: flex; flex-wrap: wrap; gap: 8px }
+.pill label { position: relative; display: block }
+.pill input, .frow input { position: absolute; opacity: 0; pointer-events: none }
+.pill span { min-width: 48px; height: 44px; border: 1px solid var(--line); border-radius: var(--r); display: grid; place-items: center; font-weight: 500; background: var(--paper); padding: 0 10px }
+.pill input:checked + span { background: var(--ink); color: var(--paper); border-color: var(--ink) }
+.pill input:focus-visible + span, .frow input:focus-visible ~ .cb, .frow input:focus-visible ~ .tg { outline: 2px solid var(--acc); outline-offset: 2px }
+.frow { position: relative; display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer }
+.frow .n { margin-left: auto; color: var(--mut); font-size: var(--t-12) }
+.cb { width: 22px; height: 22px; border: 1.5px solid var(--ink); border-radius: 3px; display: grid; place-items: center; flex: none }
+.cb .i { display: none; stroke-width: 2.2 }
+.frow input:checked ~ .cb { background: var(--ink); color: var(--paper) }
+.frow input:checked ~ .cb .i { display: block }
+.tg { width: 44px; height: 26px; border-radius: 13px; background: var(--line); position: relative; flex: none }
+.tg::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--paper); box-shadow: 0 1px 2px var(--scrim) }
+.frow input:checked ~ .tg { background: var(--ink) }
+.frow input:checked ~ .tg::after { left: 21px }
+.foot { display: flex; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--line); background: var(--paper); position: sticky; bottom: 0 }
+.foot .btn { flex: 1 }
+.foot .btn.ghost { flex: 0 0 auto }
+.sortpop .mrow { font: 500 var(--t-16)/1.2 var(--brand-body); justify-content: space-between }
+.pg { display: flex; gap: 4px; justify-content: center; padding: 32px 0 40px; align-items: center; flex-wrap: wrap }
+.pgi { display: flex; align-items: center }
+.pg a, .pg span:not(.pgi) { min-width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--r); font-weight: 500 }
+.pg .on { background: var(--ink); color: var(--paper) }
+.mid { display: grid; justify-items: center; text-align: center; gap: 14px; padding: 64px 24px }
+.mid h2 { font-size: var(--t-28); line-height: 1.05 }
+@media (max-width: 899px) {
+  .fsheet, .sortpop { position: fixed; margin: 0; padding: 0; border: 0; background: var(--paper); color: var(--ink); overflow: auto }
+  .fsheet { inset: 0; width: 100%; height: 100%; max-width: none }
+  .sortpop { inset: auto 0 0 0; width: 100%; height: auto; max-height: 80%; border-radius: 20px 20px 0 0; border-top: 1px solid var(--line) }
+  .sortpop::backdrop, .fsheet::backdrop { background: var(--scrim) }
+}
+@media (min-width: 900px) {
+  .tools { display: none }
+  .coll { display: grid; grid-template-columns: 260px 1fr; gap: 48px; align-items: start; padding-top: 12px }
+  .coll.solo { display: block }
+  .fsheet { position: static; display: block; width: auto; height: auto; margin: 0; padding: 0; border: 0; overflow: visible; background: none; color: inherit }
+  .fsheet .dr-h { display: none }
+  .fg { padding: 16px 0 }
+  .foot { position: static; padding: 12px 0; border: 0; flex-wrap: wrap }
+  .foot .btn { white-space: nowrap; padding: 0 16px }
+  .ch { padding-top: 0 }
+  .sortb { display: flex }
+  .sortpop .dr-h { display: none }
+  .sortpop { position: fixed; position-anchor: --sortb; inset: auto; top: anchor(bottom); right: anchor(right); margin: 6px 0 0; width: 240px; padding: 6px; border: 1px solid var(--line); border-radius: var(--r); background: var(--paper); color: var(--ink); box-shadow: 0 8px 24px -6px var(--scrim) }
+  .sortpop .mrow { border: 0; min-height: 40px; padding: 0 10px; width: 100% }
+  .tools2 { padding-bottom: 20px }
+  .grid.g3 { grid-template-columns: repeat(3, 1fr) }
+  .pg { padding: 48px 0 56px }
+}
+
 .sizes { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 }
 .sizes button { min-width: 48px; min-height: 44px; border: 1px solid var(--brand-control-edge); background: none; border-radius: var(--r); font: inherit }
 .sizes button[aria-checked="true"] { background: var(--ink); color: var(--paper) }
