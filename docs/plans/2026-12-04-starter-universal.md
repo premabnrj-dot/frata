@@ -205,6 +205,11 @@ on the diff; screenshots at 390 and 1280 compared with the mockup section named.
 | Footer columns "Shop / Help / About" | The footer menu's own groups; with no footer menu, one "Shop" column from the main menu | The words are the shop's | Pending |
 | Bag count 2 with two lines | The count is the number of lines, as drawn | — | Yes |
 | Desktop search field | A link styled as the field that opens `/search` | Keeps the header free of scripts | Pending |
+| Home hero: eyebrow line ("The festive edit") | Not drawn; the picture, heading, first words and button of the shop's `home` page | The API's page blocks have no eyebrow | Pending |
+| Cards: "New" tag | The card's `badge` only | No invented "New"; the API gives the one offer tag | Pending |
+| Home "View all" | Opens `/products` (a new page: every listed product, newest first) | The mockup draws the link, the starter had no such page | Pending |
+| Promises: "7-day returns" | "7-day returns and exchanges" (the words Frrata's checkout uses, `lib/promises.ts`) | One source for promise words (K·3) | Pending |
+| Home: Instagram @handle | Drawn only when the shop has a handle of Instagram's own alphabet | Link guard | Pending |
 
 ## Practices recorded in skills (same commits)
 - `kit/starter` SKILL.md: prefetch off; one `shop()` per request; white page; `<Icon>`; type scale; filters as links.

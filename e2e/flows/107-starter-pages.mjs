@@ -19,10 +19,10 @@ import { buildStarter, firstLoad, gateOn, withWebsite } from '../starter.mjs'
 
 const PRODUCT = '/products/chanderi-kurta-set'
 const COLLECTION = '/collections/kurtas'
-/** path → the status it answers today. Task 1·3 adds /collections, 1·5 adds /search: each flips its row in its commit. */
+/** path → the status it answers today. 1·3 added /collections and /products; 1·5 adds /search: it flips its row in its commit. */
 const ROUTES = [
   ['/', 200], [COLLECTION, 200], [PRODUCT, 200], ['/bag', 200], ['/faq', 404] /* the seed has no FAQ page */,
-  ['/collections', 404], ['/search?q=kurta', 404], ['/products/not-a-product', 404], ['/nowhere-at-all', 404],
+  ['/collections', 200], ['/products', 200], ['/search?q=kurta', 404], ['/products/not-a-product', 404], ['/nowhere-at-all', 404],
 ]
 /** Owner 2026-12-04, restating the plan's budgets after 0·1 measured Next and React alone at 104.4 kB gzip (a browser's load:
  *  the `nomodule` polyfills left out): the product page ≤ 108 kB first-load JS, every other route ≤ 106 kB. */
@@ -60,6 +60,18 @@ const FIXTURE = (path, j) => {
   return j
 }
 const PAUSED = (path, j) => (path === 'shop' ? { ...j, status: 'paused', pause: { from: '2026-12-01T00:00:00+05:30', to: '2026-12-12T00:00:00+05:30' } } : FIXTURE(path, j))
+const HERO = { sizes: [{ width: 400, url: 'https://media.example/hero-400.jpg' }, { width: 800, url: 'https://media.example/hero-800.jpg' }], width: 800, height: 1000, alt: 'The festive edit', colour: null }
+const HOME = (path, j) => {
+  if (path === 'shop') return { ...j, social: { ...j.social, instagram: 'houseofayuda' } }
+  if (path === 'content') return { ...j, pages: [...j.pages, { handle: 'home', title: 'Home', kind: 'about' }] }
+  if (path === 'pages/home') return { handle: 'home', title: 'Home', kind: 'about', blocks: [
+    { kind: 'image', ratio: '4:5', image: HERO }, { kind: 'heading', level: 2, text: 'Woven for the season' },
+    { kind: 'text', paragraphs: [[{ text: 'Hand-block printed kurtas, made in Jaipur.', bold: false, italic: false, link: null }]] },
+    { kind: 'button', label: 'Shop new in', link: '/collections/kurtas' }, { kind: 'button', label: 'Elsewhere', link: '//elsewhere.example/x' },
+    { kind: 'heading', level: 2, text: 'Our story' },
+  ] }
+  return j
+}
 const phone = (t, extra = {}) => t.browser.newContext({ ...playwright.devices['Pixel 7'], viewport: { width: 390, height: 844 }, ...extra })
 const open = (c) => c.newPage().then((p) => { p.setDefaultTimeout(15_000); return p })
 
@@ -206,6 +218,45 @@ export default {
             await pp.getByText('Orders are paused. Back on 12 Dec.').waitFor()
             await pp.screenshot({ path: t.out('paused-390') })
           } finally { await pc.close() }
+          await starter.useFixture(null)
+        })
+
+        await t.step('1·3 home and collections: sections from the data, the home page as the hero, one priority image, tiles, New in, promises, Instagram', async () => {
+          // The seed shop has no home page and no menus: the automatic sections only.
+          const ctx = await phone(t)
+          const p = await open(ctx); p.on('pageerror', (e) => t.errors.push(e.message))
+          try {
+            await p.goto(starter.origin + '/')
+            await p.getByRole('heading', { name: 'Shop by category' }).waitFor()
+            assert.ok(await p.locator('.tiles a[href="/collections/kurtas"]').count(), 'a tile for each collection')
+            await p.getByRole('heading', { name: 'New in' }).waitFor()
+            assert.ok(await p.locator('.rail a[href^="/products/"]').count(), 'New in has a product')
+            assert.equal(await p.getByRole('link', { name: 'View all' }).getAttribute('href'), '/products')
+            assert.ok(await p.locator('.prom', { hasText: 'Pay on delivery' }).count(), 'the promises: pay on delivery')
+            assert.ok(await p.locator('.prom', { hasText: /Delivered in \d/ }).count(), 'the promises: delivery days')
+            assert.equal(await p.locator('h1').count(), 1, 'one h1 even with no hero')
+            await p.goto(starter.origin + '/collections')
+            assert.ok(await p.locator('.tiles a[href="/collections/kurtas"]').count(), '/collections lists the tiles')
+            await p.screenshot({ path: t.out('collections-390'), fullPage: true })
+          } finally { await ctx.close() }
+          await starter.useFixture(HOME)
+          for (const [name, mk] of [['390', () => phone(t)], ['1280', () => t.browser.newContext({ viewport: { width: 1280, height: 900 } })]]) {
+            const c = await mk()
+            await c.route('https://media.example/**', (r) => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000"><rect width="800" height="1000" fill="#c8704b"/></svg>' }))
+            const pg = await open(c)
+            try {
+              await pg.goto(starter.origin + '/')
+              assert.equal(await pg.locator('h1').innerText(), 'Woven for the season', 'the home page’s heading is the h1')
+              assert.equal(await pg.locator('.hero a.btn').getAttribute('href'), '/collections/kurtas')
+              assert.equal(await pg.getByText('Elsewhere').count(), 0, 'a button with a host is not drawn')
+              assert.equal(await pg.locator('img[fetchpriority="high"]').count(), 1, 'one priority image')
+              await pg.getByRole('heading', { name: 'Our story' }).waitFor()
+              await pg.getByRole('heading', { name: '@houseofayuda' }).waitFor()
+              assert.equal(await pg.getByRole('link', { name: 'Follow on Instagram' }).getAttribute('href'), 'https://www.instagram.com/houseofayuda')
+              assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `home at ${name}: no sideways scroll`)
+              await pg.screenshot({ path: t.out(`home-hero-${name}`), fullPage: true })
+            } finally { await c.close() }
+          }
           await starter.useFixture(null)
         })
       } finally {

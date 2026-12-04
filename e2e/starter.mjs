@@ -88,12 +88,16 @@ export async function buildStarter({ key, env: extra = {} }) {
     const headers = { ...req.headers, host: API_HOST, ...(fixture ? { 'accept-encoding': 'identity' } : {}) }
     const up = http.request({ host: '127.0.0.1', port: PORTS.app, path: req.url, method: req.method, headers }, (r) => {
       if (r.statusCode !== 200) refused.push(`${r.statusCode} ${req.url.replace(/\/k\/[^/]+\//, '/k/…/')}`)
-      if (!fixture || r.statusCode !== 200 || !/json/.test(r.headers['content-type'] ?? '')) { res.writeHead(r.statusCode, r.headers); r.pipe(res); return }
+      if (!fixture || ![200, 404].includes(r.statusCode) || !/json/.test(r.headers['content-type'] ?? '')) { res.writeHead(r.statusCode, r.headers); r.pipe(res); return }
       const chunks = []
       r.on('data', (c) => chunks.push(c))
       r.on('end', () => {
         const path = req.url.replace(/^\/2026-12\/k\/[^/]+\//, '').split('?')[0]
-        const body = Buffer.from(JSON.stringify(fixture(path, JSON.parse(Buffer.concat(chunks).toString('utf8')), req.url)))
+        const raw = Buffer.concat(chunks)
+        // A 404 the fixture can answer (`json` is null: a page the seed shop doesn't have) becomes a 200; any other stays a 404.
+        const out = fixture(path, r.statusCode === 404 ? null : JSON.parse(raw.toString('utf8')), req.url)
+        if (r.statusCode === 404 && !out) { res.writeHead(404, r.headers); res.end(raw); return }
+        const body = Buffer.from(JSON.stringify(out))
         const { 'transfer-encoding': _t, 'content-encoding': _c, ...keep } = r.headers
         res.writeHead(200, { ...keep, 'content-length': body.length }); res.end(body)
       })
