@@ -25,3 +25,14 @@ export function codDetail(s: Shop): string | null {
 }
 /** "7-day returns and exchanges", or null when the shop takes none back. */
 export const returnsLine = (s: Shop) => returnsWords(s.returns.kind, s.returns.days, 'line')
+
+/** What the bag says from the shop's own settings (as words, never sums): its limits, the delivery charge, the pay-on-delivery charge. */
+export function bagWords(s: Shop) {
+  const p = s.payOnDelivery
+  return {
+    checkoutOrigin: s.checkoutOrigin,
+    caps: { maxLines: s.cart?.maxLines ?? 20, maxQty: s.cart?.maxQty ?? 10 },
+    delivery: deliveryCharge(s),
+    cod: p.on ? (p.charge > 0 ? `${rupees(p.charge)} extra` : 'No extra charge') : null,
+  }
+}

@@ -10,6 +10,8 @@ import { StatusBand } from '@/components/status-band'
 import { MainMenu, MenuButton } from '@/components/menu'
 import { FooterColumns } from '@/components/footer'
 import { BagButton } from '@/components/bag-button'
+import { BagDrawerLoader } from '@/components/bag-drawer-loader'
+import { bagWords } from '@/lib/words'
 
 // Every page reads the store when asked (the reads themselves are cached 60 s, lib/frrata.ts), so a build needs no key
 // and a preview deploy without one still builds.
@@ -60,6 +62,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
             </div>
           </footer>
         ) : null}
+        {s ? <BagDrawerLoader words={bagWords(s)} /> : null}
       </body>
     </html>
   )

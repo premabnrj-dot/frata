@@ -3,7 +3,7 @@ import { notFound, permanentRedirect } from 'next/navigation'
 import { chrome, product, rupees, type MenuLink, type Product } from '@/lib/frrata'
 import { shortDate } from '@/lib/format'
 import { storeHref } from '@/lib/links'
-import { codDetail, deliveryLine, freeAbove, returnsLine } from '@/lib/words'
+import { bagWords, codDetail, deliveryLine, freeAbove, returnsLine } from '@/lib/words'
 import { AddToBag } from '@/components/add-to-bag'
 import { ProductCard } from '@/components/card'
 import { Gallery } from '@/components/gallery'
@@ -57,8 +57,10 @@ export default async function ProductPage({ params, searchParams }: Props) {
     const note = a.kind === 'low_stock' && a.left ? `Only ${a.left} left in ${label}`
       : a.kind === 'preorder' && a.shipsBy ? `Ships by ${shortDate(a.shipsBy)}`
       : a.kind === 'made_to_order' && a.leadDays ? `Ships in ${a.leadDays[0]}–${a.leadDays[1]} days` : null
-    return { id: v.id, label, price: v.price, canBuy: a.kind !== 'sold_out', note }
+    return { id: v.id, label, price: v.price, priorPrice: v.priorPrice, canBuy: a.kind !== 'sold_out', note }
   })
+  const small = images[0]?.sizes[0]
+  const thumb = images[0] && small ? { url: small.url, width: small.width, height: Math.round(small.width * images[0].height / images[0].width) } : null
   const first = p.variants.find((v) => v.mrp)
   const mrp = first?.mrp && p.price && first.mrp !== p.price.min ? first.mrp : null
   const path = trail(c.menu, p.collection?.handle ?? '') ?? (p.collection ? [{ label: p.collection.title, link: `/collections/${p.collection.handle}`, icon: null }] : [])
@@ -107,7 +109,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
               </ul>
             </div>
           ) : null}
-          {canOrder(s) ? <AddToBag key={colour ?? ''} title={p.title} colour={p.colours.length > 1 ? colour : null} sizes={sizes} guide={<SizeGuideButton chart={p.sizeChart} />} model={model} /> : null}
+          {canOrder(s) ? <AddToBag key={colour ?? ''} title={p.title} handle={p.handle} image={thumb} caps={bagWords(s).caps} colour={p.colours.length > 1 ? colour : null} sizes={sizes} guide={<SizeGuideButton chart={p.sizeChart} />} model={model} /> : null}
           {rows.length ? (
             <ul className="rows">{rows.map(([icon, words, sub]) => <li key={icon}><Icon name={icon} size={24} /><span>{words}{sub ? <small>{sub}</small> : null}</span></li>)}</ul>
           ) : null}

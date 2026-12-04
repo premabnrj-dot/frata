@@ -1,13 +1,13 @@
 'use client'
 
-import { useBag } from '@/lib/bag'
+import { bag, useBag } from '@/lib/bag'
 import { Icon } from './icons'
 
-/** The header's bag: a link to /bag with the number of lines in it (this browser's bag). Client code, with Add to bag. */
+/** The header's bag: opens the drawer, and is a plain link to /bag with no script. The number is the lines in this browser's bag. */
 export function BagButton() {
   const n = useBag().length
   return (
-    <a href="/bag" className="ib" aria-label={n ? `Bag, ${n} ${n === 1 ? 'item' : 'items'}` : 'Bag'}>
+    <a href="/bag" className="ib" aria-label={n ? `Bag, ${n} ${n === 1 ? 'item' : 'items'}` : 'Bag'} onClick={(e) => { e.preventDefault(); bag.open() }}>
       <Icon name="bag" />{n ? <b className="cnt">{n}</b> : null}
     </a>
   )

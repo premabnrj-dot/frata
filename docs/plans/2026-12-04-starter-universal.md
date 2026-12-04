@@ -222,6 +222,10 @@ on the diff; screenshots at 390 and 1280 compared with the mockup section named.
 | Product: colour change | A link to `?colour=` (a page load), not a script swap | No script on the product page beyond the bag | Pending |
 | Product: "Metro cities 2–3 days" | Not drawn | The delivery line comes from `lib/words.ts` only | Pending |
 | Product: sticky Add | A sticky bar on a phone; the model line sits above it, the delivery rows below | Add stays in reach without script | Pending |
+| Bag: lines come from this browser | Title, size, price and photo are stored with the line when it is added (`bag.v2`), not read from `products/{handle}` | Plan row said server reads per handle; stored data needs no reads and the bag stays at 4 API reads | Pending |
+| Bag: `/bag` view loads after the page | The view's code is a lazy chunk fetched right after hydration, so it is not in the page's first-load JS | Keeps `/bag` within 106 kB; the bag lives in the browser so the server has nothing to draw | Pending |
+| Bag: no-script `/bag` | A "Loading your bag" line and a note that scripts are needed | The bag is browser state | Pending |
+| Bag: the line total and quantity price | Unit price only; no sums | Prices are never worked out here (rule 2) | Pending |
 
 ## Practices recorded in skills (same commits)
 - `kit/starter` SKILL.md: prefetch off; one `shop()` per request; white page; `<Icon>`; type scale; filters as links.

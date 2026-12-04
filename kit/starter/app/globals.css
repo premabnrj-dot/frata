@@ -251,7 +251,36 @@ s { color: var(--mut); font-weight: 400 }
 .sbar .fld:focus-within { outline: 2px solid var(--ink); outline-offset: 2px }
 .mid.short { padding-block: 40px 8px }
 
-.lines { list-style: none; padding: 16px; display: grid; gap: 12px } .lines li { display: flex; gap: 12px; justify-content: space-between; flex-wrap: wrap }
+/* Bag: the drawer (<dialog>) and /bag share one view */
+.bagp { padding-top: 8px; padding-bottom: 24px; max-width: 720px }
+.bagv { display: grid; gap: 14px }
+.bagd { margin: 0; padding: 0; border: 0; background: var(--paper); color: var(--ink); max-width: none; max-height: none; overflow: auto; position: fixed; inset: 0 0 0 auto; width: min(420px, 100%); height: 100% }
+.bagd:not([open]) { display: none }
+.bagd::backdrop { background: var(--scrim) }
+.bagd .dr-h { position: sticky; top: 0; background: var(--paper); z-index: 1 }
+.bagd .dr-h h2 { font-size: var(--t-20) }
+.bagb { padding: 4px 16px 20px }
+.added { display: flex; gap: 6px; align-items: center; padding: 10px 16px; background: var(--line); font-weight: 500; font-size: var(--t-14) }
+.bl { display: grid; gap: 0 }
+.bl li { display: grid; grid-template-columns: 84px 1fr; gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--line) }
+.bl .bi { width: 84px; border-radius: var(--r); overflow: hidden }
+.bl .bi img { width: 100%; height: auto; display: block }
+.bt { display: grid; gap: 4px; align-content: start; min-width: 0 }
+.bt .t { font-weight: 500 }
+.bt .p { display: flex; gap: 8px; align-items: baseline }
+.bt .p s { color: var(--mut); font-size: var(--t-14) }
+.qr { display: flex; justify-content: space-between; align-items: center; padding-top: 6px }
+.qty { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: var(--r) }
+.qty button { width: 44px; height: 44px; display: grid; place-items: center; color: var(--ink) }
+.qty button:disabled { color: var(--mut); opacity: .5 }
+.qty span { min-width: 28px; text-align: center; font-weight: 500 }
+.rm { min-height: 44px; padding: 0 4px; text-decoration: underline; color: var(--mut) }
+.bw { display: grid; gap: 8px; padding: 6px 0; font-size: var(--t-14) }
+.bw div { display: flex; justify-content: space-between; gap: 12px }
+.bw dd { margin: 0; color: var(--mut) }
+.bw .tot { padding-top: 10px; border-top: 1px solid var(--line); font-weight: 600; font-size: var(--t-16) }
+.sec-l { display: flex; justify-content: center; align-items: center; gap: 6px; font-size: var(--t-12) }
+@media (max-width: 899px) { .bagd { width: 100%; inset: 0 } }
 .cod { font-size: var(--t-14); color: var(--mut) }
 
 /* Product page: gallery (scroll-snap, anchors), price, colour links, sizes, sticky Add, rows, accordions, size guide sheet */
