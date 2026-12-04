@@ -2,7 +2,7 @@
 name: frata-storefront-api
 description: Use when adding or changing anything the Storefront API answers (api.frrata.shop, src/app/api/storefront, src/lib/storefront-api, src/domains/storefront-api), a storefront key, a module's API resource, the API host's routing, caching or firewall, or a field a partner's website reads - to keep the one door, the two trees, closed schemas, no merchant cost, additive versions and purges by tag.
 metadata:
-  version: 2.9.3
+  version: 2.9.4
   owner: owner
   verified: 2026-11-30
   decisions: [ADR-0002, ADR-0003, ADR-0014, ADR-0018]
@@ -44,7 +44,7 @@ on Frrata's host (ADR-0014). Spec `docs/specs/2026-11-11-storefront-api.md`; pla
    after the key checks out, through `BadParam`) (`{"error":"not_found"}`): bad shape, unknown, deleted, expired, wrong tree, a
    product of another shop, a draft under a live key. Limits fail closed (`apiMissIp` and `apiMissKey`: misses per
    network and per key hash; `apiTestKey`: test and build keys per key only, never per network, G·1; `apiSearchKey`: a
-   live key's search, per key and never per network (K·2, owner call 7); `apiKeyCreateShop`), with the WAF path rule and rate rule in front (`ops/firewall.json`, held by `waf.test.ts`).
+   live key's search, per key and per key+address, never per network alone (K·2, owner call 7; `apiSearchKeyIp` counted first; rotating the key answers a botnet on one key); `apiKeyCreateShop`), with the WAF path rule and rate rule in front (`ops/firewall.json`, held by `waf.test.ts`).
    An address the version doesn't serve (an unknown resource, or one a later version adds) is refused at the edge (403),
    and is a plain 404 off it (Next's, never a catch-all route: one would start a function, and a cached copy, per stray
    path). On production a version not released yet (`VERSION_RELEASED` null) is the one 404 too, from `apiRequest` and

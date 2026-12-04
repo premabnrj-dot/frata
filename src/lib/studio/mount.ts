@@ -53,14 +53,14 @@ export async function openMount(repositoryId: number, sessionId: string, baseSha
       // session's own branch: its work is not dropped for a drift (it is refused below, as before).
       const main = await git.head('main')
       if (main && main !== sha && instructionDrift(await git.files((await git.commit(main)).tree), starterBlobs()).length === 0) {
-        console.error('[studio] mount: reseeded from main; instruction files at the recorded commit differ from the starter', drift.join(', '))
+        console.error('[studio] reseeded: mount from main; instruction files at the recorded commit differ from the starter', JSON.stringify(drift))
         sha = main
         drift = []
       }
     }
     if (drift.length) {
       // Paths only (repository paths, not content): staff compare the repository with kit/starter.
-      console.error('[studio] mount: instruction files differ from the starter', drift.join(', '))
+      console.error('[studio] mount: instruction files differ from the starter', JSON.stringify(drift))
       await revokeToken(token)
       return { ok: false, why: 'instructions' }
     }

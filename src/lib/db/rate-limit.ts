@@ -190,6 +190,9 @@ export const LIMITS = {
   // at once, and a shop's own shoppers (all behind its server) spent one address's count. 600 distinct searches a minute
   // a key (the CDN answers a repeated q for 60 s without reaching this); past it 429 with Retry-After 60.
   apiSearchKey: { action: 'api_search:key', max: 600, windowSeconds: 60 },
+  // Security review MED-1 (2026-12-04): and per key AND address ("<keyId>:<ip>"), counted before the key's, so one address cannot
+  // take a shop's whole 600; a botnet on one key is answered by rotating the key. Fails closed.
+  apiSearchKeyIp: { action: 'api_search:key_ip', max: 300, windowSeconds: 60 },
   // SA1b D·4: a preview (a token-bound draft), per key: sites share their host's outbound addresses, so one store's
   // previews never spend another's (security review 2026-11-16, LOW-2). Fails closed like every API limit.
   apiPreviewKey: { action: 'api_preview:key', max: 30, windowSeconds: 60 },

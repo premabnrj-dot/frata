@@ -122,6 +122,31 @@ describe('openMount', () => {
     err.mockRestore()
   })
 
+  it('refuses and revokes when the recorded commit and main both drift', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const before = fake.state.tokens.size
+    const recorded = fake.state.repos.get(DRIFT.id)!.refs.get('main')!
+    expect(await m.openMount(DRIFT.id, SESSION, recorded)).toEqual({ ok: false, why: 'instructions' })
+    const minted = [...fake.state.tokens.values()].slice(before)
+    expect(minted.length).toBe(1)
+    expect(minted[0]!.revoked).toBe(true)
+    err.mockRestore()
+  })
+
+  it('refuses and revokes when main has no head', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const repo = fake.state.repos.get(SITE.id)!
+    const main = repo.refs.get('main')!
+    repo.refs.delete('main')
+    try {
+      const before = fake.state.tokens.size
+      expect(await m.openMount(SITE.id, SESSION)).toEqual({ ok: false, why: 'no_head' })
+      const minted = [...fake.state.tokens.values()].slice(before)
+      expect(minted.length).toBe(1)
+      expect(minted[0]!.revoked).toBe(true)
+    } finally { repo.refs.set('main', main); err.mockRestore() }
+  })
+
   it('refuses a repository the installation does not cover (no token handed out)', async () => {
     expect(await m.openMount(999, SESSION)).toEqual({ ok: false, why: 'unavailable' })
   })

@@ -232,3 +232,5 @@ else in this record changes: the key still names the shop (§ 4), never the host
 answering for a while so a released site is not cut off; how long, and the order, is `docs/plans/2026-11-24-domains.md`.
 Released versions never change what they answer, so a site that wrote `api.frrata.shop` into its code keeps working until
 that host is retired with notice.
+
+**Amendment 2026-12-04 (owner call 7):** a live key's search is counted per key and per key+address (never per network alone); rotating the key is the remedy for a botnet on one key.

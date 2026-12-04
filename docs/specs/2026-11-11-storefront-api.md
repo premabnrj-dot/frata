@@ -102,7 +102,7 @@ Handlers never open `withTenant` around a cached loader (P4).
 | `products/{handle}` | variants: price, prior price (30-day rule), M.R.P., **availability kind** (count only at ≤ 3); images (base + widths from Frrata's media host only), stories, pairs, size chart, pack declarations, offer lines; a moved handle answers **200 with `handle` = the current one** (architecture 8) |
 | `collections` | the shop's order |
 | `offers` | from the cached catalogue entry's offers + `shopAnnouncement` (terms only), never `liveOffers` (speed 5) |
-| `search?q=` | dynamic (not ISR), filters the cached catalogue entry in memory, q ≤ 60, its own IP limit |
+| `search?q=` | dynamic (not ISR), filters the cached catalogue entry in memory, q ≤ 60, its own limits (2026-12-04, owner call 7): a live key's search is counted per key and per key+address; rotating the key is the remedy for a botnet on one key |
 - **Every response** is built by a pure mapper in `src/domains/storefront-api/2026-12/` and returned as the output of
   its Zod schema's `parse()` (security M3); output schemas may not use `z.unknown`, `record`, `passthrough` or
   `catchall`. **Text is plain text**, never HTML (security M5). OpenAPI comes from the schemas with zod 4's
