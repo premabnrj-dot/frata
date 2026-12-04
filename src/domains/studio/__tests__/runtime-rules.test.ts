@@ -13,6 +13,7 @@ import { isToolName, parseToolInput, TOOL_NAMES } from '../tools'
 import { changesSomething, checkLogo, checkTokens, LOGO_SLOT, PROPOSAL_VALUE_MAX_BYTES } from '../proposals'
 import { BrandPatchSchema } from '@/domains/brand/patch'
 import { TOOL_ERRORS } from '../tools'
+import { AGENT_BANNED_WORDS, AGENT_RULES } from '../policy'
 
 const u = (d: number) => microUsd(d)
 
@@ -200,5 +201,14 @@ describe('the gaps impact review named', () => {
   it('a logo whose stored value would pass the column cap is refused', () => {
     const big = `<svg xmlns="http://www.w3.org/2000/svg">${'<path d="M0 0h1v1z" fill="#000000"/>'.repeat(Math.ceil(PROPOSAL_VALUE_MAX_BYTES / 36))}</svg>`
     expect(checkLogo(big)).toMatchObject({ ok: false, reason: 'too_big' })
+  })
+})
+
+describe('agent.md, plan-first (plan 2026-12-04 4·1)', () => {
+  const body = readFileSync(join(process.cwd(), 'studio/agents/frrata-agent/agent.md'), 'utf8').split(/^---\s*$/m)[2] ?? ''
+  for (const [name, re] of Object.entries(AGENT_RULES)) it(`keeps the rule: ${name}`, () => expect(body).toMatch(re))
+  it('lists every banned word in its Words block', () => {
+    const flat = (body.split('Words:')[1] ?? '').replace(/\s+/g, ' ')
+    for (const w of AGENT_BANNED_WORDS) expect(flat, w).toContain(w)
   })
 })
