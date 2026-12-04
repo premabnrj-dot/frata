@@ -23,7 +23,7 @@ describe.skipIf(!host)('GitHub deliveries: stored by the route, processed after 
   const branch = `studio/${randomUUID()}`
   const base = Math.floor(Math.random() * 1e9) * 100
   const delivery = (o: FixtureOptions) => deploymentStatusFixture({ repositoryId: repo, sha, ref: branch, deploymentId: base + 1,
-    environmentUrl: 'https://site-abc12345-git-studio-x-confirm-at-1-0.vercel.app/', ...o })
+    environmentUrl: 'https://site-abc12345-git-studio-x-frrata-sites.vercel.app/', ...o })
   const post = async (body: unknown, event = 'deployment_status') => {
     const raw = JSON.stringify(body)
     const r = await route.POST(new Request('https://frata.vercel.app/api/webhooks/github', { method: 'POST', body: raw,
@@ -69,7 +69,7 @@ describe.skipIf(!host)('GitHub deliveries: stored by the route, processed after 
 
     expect(await post(delivery({ statusId: base + 12, state: 'success' }))).toMatchObject({ code: 'stored' })
     await runAfters()
-    expect(await row(dep)).toMatchObject({ ready: true, failed: false, url: 'https://site-abc12345-git-studio-x-confirm-at-1-0.vercel.app' })
+    expect(await row(dep)).toMatchObject({ ready: true, failed: false, url: 'https://site-abc12345-git-studio-x-frrata-sites.vercel.app' })
     // a late failure for the same deployment changes nothing: the first end wins
     expect(await post(delivery({ statusId: base + 13, state: 'failure' }))).toMatchObject({ code: 'stored' })
     await runAfters()
