@@ -2,12 +2,9 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Cormorant+Garamond:wght@500;600&display=swap">
 <style>
-/* VOICE work: a mockup the owner approves before anything is built.
-   IDEA the approved Studio screen (2 Dec), with a plan card in the chat and a plain Pages list in the panel (4 Dec).
-   PICTURE the live screen at 1280 driven by a state picker, then the same states at 390.
-   COLOUR Neel warm grey, neel 600 the action; the five role tints as approved; neel soft marks "Changes".
-   TYPE Inter for the app; Cormorant only inside the store preview.
-   LAYOUT in short, the 1280 screen, the 390 strip; then reach, edge cases, agent, calls in dense cards. */
+/* A mockup the owner approves before anything is built. Second pass, 4 Dec.
+   The approved Studio screen (2 Dec), with one plan card in the chat that grows through plan, build and ready,
+   and a Pages panel drawn as five page thumbnails. Neel warm grey, neel 600 the action; a tint per purpose. */
 :root{
   --g0:#FFFFFF;--g25:#FBFAF9;--g50:#F6F5F3;--g100:#EEEDEA;--g200:#E3E1DD;--g300:#CFCCC7;--g500:#8F8A84;--g600:#67625C;--g950:#171615;
   --n50:#EEF0FD;--n100:#E0E3FB;--n500:#4C57D6;--n600:#3A44C2;--n700:#2F37A3;
@@ -15,160 +12,201 @@
   --text:var(--g950);--text-2:var(--g600);--text-3:var(--g500);
   --action:var(--n600);--action-text:#fff;--focus:var(--n500);
   --e1:0 1px 2px rgba(23,22,21,.06);--e2:0 8px 24px -6px rgba(23,22,21,.14);--e3:0 16px 40px -8px rgba(23,22,21,.22);
-  /* Role tints: one hue for each purpose, everywhere on the screen. Each pair is soft ground, then text and mark. */
+  /* One tint per purpose: soft ground, then text, then mark. Plan, building, ready, needs attention (slow, stopped). */
+  --plan-soft:#F2EDFB;--plan:#5B3A9E;--plan-mark:#8A62D4;
   --work-soft:#E8F1FD;--work:#1F5BA8;--work-mark:#3B7DD8;
+  --ready-soft:#E7F5EC;--ready:#1A6B43;--ready-mark:#2F9E62;
   --fix-soft:#FDF3DC;--fix:#85500B;--fix-mark:#D98E1A;
   --fail-soft:#FDECEC;--fail:#A82828;--fail-mark:#DC3B3B;
-  --ready-soft:#E7F5EC;--ready:#1A6B43;--ready-mark:#2F9E62;
-  --me-soft:var(--n50);--me:var(--g950);--me-mark:var(--n500);
+  --me-soft:var(--n50);--me:var(--g950);
   --shop-bg:#F6F0E8;--shop-ink:#2B1B14;--shop-line:#E5DACB;
-  --fast:120ms;--base:200ms;--slow:320ms;--ease-standard:cubic-bezier(.2,0,0,1);--ease-entrance:cubic-bezier(0,0,0,1);
+  --fast:120ms;--base:200ms;--slow:320ms;--ease-standard:cubic-bezier(.2,0,0,1);
   --font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--serif:'Cormorant Garamond',Georgia,serif;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --g0:#141312;--g25:#191817;--g50:#1F1E1C;--g100:#272523;--g200:#302E2B;--g300:#3D3A37;--g500:#7A756F;--g600:#A39E98;--g950:#F3F1EE;
   --n50:#1C1F3D;--n100:#232854;--n500:#8A93F0;--n600:#7C86EE;--n700:#A3ABF5;--action-text:#0E0F24;
-  --work-soft:#132341;--work:#9DC0F7;--work-mark:#6FA2EE;--fix-soft:#33270B;--fix:#F2C14E;--fix-mark:#E0A63A;
-  --fail-soft:#3A1617;--fail:#F59A9C;--fail-mark:#E5595B;--ready-soft:#12291C;--ready:#7FD3A6;--ready-mark:#45B57A;
+  --plan-soft:#261C3D;--plan:#C9B3F5;--plan-mark:#A585E8;
+  --work-soft:#132341;--work:#9DC0F7;--work-mark:#6FA2EE;--ready-soft:#12291C;--ready:#7FD3A6;--ready-mark:#45B57A;
+  --fix-soft:#33270B;--fix:#F2C14E;--fix-mark:#E0A63A;--fail-soft:#3A1617;--fail:#F59A9C;--fail-mark:#E5595B;
   --me-soft:#1C1F3D;--me:#F3F1EE;color-scheme:dark}}
 :root[data-theme="dark"]{
   --g0:#141312;--g25:#191817;--g50:#1F1E1C;--g100:#272523;--g200:#302E2B;--g300:#3D3A37;--g500:#7A756F;--g600:#A39E98;--g950:#F3F1EE;
   --n50:#1C1F3D;--n100:#232854;--n500:#8A93F0;--n600:#7C86EE;--n700:#A3ABF5;--action-text:#0E0F24;
-  --work-soft:#132341;--work:#9DC0F7;--work-mark:#6FA2EE;--fix-soft:#33270B;--fix:#F2C14E;--fix-mark:#E0A63A;
-  --fail-soft:#3A1617;--fail:#F59A9C;--fail-mark:#E5595B;--ready-soft:#12291C;--ready:#7FD3A6;--ready-mark:#45B57A;
+  --plan-soft:#261C3D;--plan:#C9B3F5;--plan-mark:#A585E8;
+  --work-soft:#132341;--work:#9DC0F7;--work-mark:#6FA2EE;--ready-soft:#12291C;--ready:#7FD3A6;--ready-mark:#45B57A;
+  --fix-soft:#33270B;--fix:#F2C14E;--fix-mark:#E0A63A;--fail-soft:#3A1617;--fail:#F59A9C;--fail-mark:#E5595B;
   --me-soft:#1C1F3D;--me:#F3F1EE;color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{background:var(--page);color:var(--text);font:400 14px/20px var(--font);margin:0;overflow-x:clip;padding-block:0 64px;padding-left:max(16px,4vw,env(safe-area-inset-left,0px));padding-right:max(16px,4vw,env(safe-area-inset-right,0px))}
+body{background:var(--page);color:var(--text);font:400 14px/20px var(--font);margin:0;overflow-x:clip;padding-block:0 72px;padding-left:max(16px,4vw,env(safe-area-inset-left,0px));padding-right:max(16px,4vw,env(safe-area-inset-right,0px))}
 h1,h2,h3,p{margin:0}
 button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.doc{max-width:1320px;margin:0 auto;display:grid;gap:28px}
-.head{padding-top:28px;display:grid;gap:6px}
+
+/* ===== The page around the screen ===== */
+.doc{max-width:1320px;margin:0 auto;display:grid;gap:40px}
+.head{padding-top:32px;display:grid;gap:6px}
 .head h1{font:600 30px/36px var(--font);letter-spacing:-.01em}
-.head p{color:var(--text-2);max-width:72ch}
-section{display:grid;gap:12px}
+.head p{color:var(--text-2)}
+section{display:grid;gap:14px}
 h2{font:600 20px/26px var(--font)}
 h3{font:600 15px/22px var(--font)}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
-.card{border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:6px;align-content:start;background:var(--surface)}
-.card p{color:var(--text-2)}
 .tw{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
-table{border-collapse:collapse;width:100%;min-width:620px}
-th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--line-soft)}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;vertical-align:top;padding:10px 14px;border-bottom:1px solid var(--line-soft)}
 th{background:var(--sunk);font:500 13px/18px var(--font);color:var(--text-2)}
 tr:last-child td{border-bottom:0}
-ol.list{margin:0;padding-left:22px;display:grid;gap:6px}
-ol.list b{font-weight:600}
-ol.list span{color:var(--text-2)}
-/* The mockup's own controls (outside the screen) */
+td:first-child{font-weight:500;width:36%}
+.calls{margin:0;padding:0;list-style:none;display:grid;gap:10px;counter-reset:c}
+.calls li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:2px 10px;counter-increment:c}
+.calls li::before{content:counter(c);grid-row:1/3;width:24px;height:24px;border-radius:999px;background:var(--g100);display:grid;place-items:center;font:600 12px/1 var(--font);color:var(--text-2)}
+.calls b{font-weight:600}.calls span{color:var(--text-2)}
+details.int{border:1px solid var(--line);border-radius:12px;padding:0 16px}
+details.int summary{cursor:pointer;padding:14px 0;font-weight:600;display:flex;gap:10px;align-items:center}
+details.int ol{margin:0 0 16px;padding-left:20px;display:grid;gap:6px}
+details.int ol span{color:var(--text-2)}
+.itag{border:1px solid var(--line);border-radius:6px;padding:0 6px;font:500 12px/20px var(--font);color:var(--text-2)}
+/* The mockup's own state picker (outside the screen) */
 .ctrl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;position:sticky;top:0;z-index:5;background:var(--page);padding:10px 0;border-bottom:1px solid var(--line)}
 .ctrl .lab{font-size:13px;color:var(--text-3)}
 .pill{display:flex;flex-wrap:wrap;gap:4px}
-.pill button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 11px;font-size:13px;min-height:32px}
+.pill button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 12px;font-size:13px;min-height:32px}
 .pill button[aria-pressed="true"]{background:var(--text);color:var(--page);border-color:var(--text)}
 .fit{width:100%;overflow:hidden;border-radius:14px;box-shadow:var(--e2);border:1px solid var(--line)}
 .fit>.app{transform-origin:0 0}
-.strip{display:flex;gap:16px;overflow-x:auto;padding:4px 2px 12px;scroll-snap-type:x mandatory}
-.tile{flex:none;display:grid;gap:8px;scroll-snap-align:start}
+.strip{display:flex;gap:20px;overflow-x:auto;padding:4px 2px 14px;scroll-snap-type:x mandatory}
+.tile{flex:none;display:grid;gap:8px;scroll-snap-align:start;margin:0}
 .tile .cap{font:500 13px/18px var(--font);color:var(--text-2)}
-.tile .box{width:254px;height:494px;overflow:hidden;border-radius:12px;border:1px solid var(--line);box-shadow:var(--e1)}
+.tile .box{width:254px;height:494px;overflow:hidden;border-radius:14px;border:1px solid var(--line);box-shadow:var(--e1)}
 .tile .box>.app{transform:scale(.65);transform-origin:0 0}
-.key{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
-.key div{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
-.key i{width:28px;height:28px;border-radius:8px;flex:none;display:grid;place-items:center;font:600 12px var(--font);font-style:normal}
-.audit{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr);gap:12px;align-items:start}
-.audit img{width:100%;border:1px solid var(--line);border-radius:10px;display:block}
-@media(max-width:640px){.audit{grid-template-columns:1fr}.head h1{font-size:26px;line-height:32px}}
+@media(max-width:640px){.head h1{font-size:26px;line-height:32px}}
 
-/* ===== The Studio screen (Neel) ===== */
+/* ===== The Studio screen (Neel, as approved 2 Dec) ===== */
 .app{position:relative;background:var(--page);color:var(--text);font:400 14px/20px var(--font);display:grid;overflow:hidden;text-align:left}
 .app.wide{width:1280px;height:760px;grid-template-rows:48px minmax(0,1fr)}
-.app.ph{width:390px;height:760px;grid-template-columns:minmax(0,1fr);grid-template-rows:48px minmax(0,1fr) 60px}
+.app.ph{width:390px;height:760px;grid-template-columns:minmax(0,1fr);grid-template-rows:52px minmax(0,1fr) 60px}
 .hc,.hp,.hi,.hph{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);background:var(--side);padding:0 8px;min-width:0}
 .hc{border-right:1px solid var(--line);grid-area:1/1}
-.hp{grid-area:1/2;position:relative}
-.hi{grid-area:1/3}
-.wide>.chat{grid-area:2/1}
-.wide>.mn{grid-area:2/2}
-.wide>.insp{grid-area:2/3}
-.ph>.chat,.ph>.mn{grid-area:2/1}
-.mn{grid-template-columns:minmax(0,1fr)}
-.ph>.foot{grid-area:3/1}
-.hi{border-left:1px solid var(--line)}
+.hp{grid-area:1/2;padding:0 8px 0 12px}
+.hi{grid-area:1/3;border-left:1px solid var(--line)}
+.wide>.chat{grid-area:2/1}.wide>.mn{grid-area:2/2}.wide>.insp{grid-area:2/3}
+.ph>.chat,.ph>.mn{grid-area:2/1}.ph>.foot{grid-area:3/1}
 .name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
 .sp{flex:1}
 .ib{position:relative;width:32px;height:32px;display:grid;place-items:center;border-radius:8px;border:0;background:none;color:var(--text-2);flex:none}
 .ph .ib{width:44px;height:44px}
 .ib:hover,.ib[aria-expanded="true"]{background:var(--g100);color:var(--text)}
-/* One tab component: page, device, the panel's tabs and the phone's Chat / Website */
 .seg{display:inline-flex;background:var(--g100);border-radius:10px;padding:2px;gap:2px;flex:none}
-.seg button{border:0;background:none;border-radius:8px;padding:0 10px;min-height:28px;font-size:13px;color:var(--text-2);white-space:nowrap;display:inline-flex;gap:6px;align-items:center;transition:background var(--fast) var(--ease-standard)}
-.seg button[aria-selected="true"]{background:var(--surface);color:var(--text);box-shadow:var(--e1);font-weight:500}
+.seg button{border:1px solid transparent;background:none;border-radius:8px;padding:0 10px;min-height:28px;font-size:13px;color:var(--text-2);white-space:nowrap;transition:background var(--fast) var(--ease-standard)}
+.seg button[aria-selected="true"]{background:var(--surface);color:var(--text);border-color:var(--line);font-weight:500}
 .seg.big{display:grid;grid-template-columns:1fr 1fr;width:100%}
-.seg.big button{min-height:40px;justify-content:center;font-size:14px}
-.cnt{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;font:600 11px/1 var(--font);background:var(--fix-soft);color:var(--fix)}
-.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:2px 10px;font:500 12px/20px var(--font);white-space:nowrap;background:var(--g100);color:var(--text-2);flex:none;position:relative;overflow:hidden}
+.seg.big button{min-height:44px;font-size:14px}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:0 10px;font:500 12px/24px var(--font);white-space:nowrap;background:var(--g100);color:var(--text-2);flex:none;position:relative;overflow:hidden}
 .chip.work{background:var(--work-soft);color:var(--work)}
 .chip.work::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,transparent,var(--work-mark),transparent);background-size:50% 100%;background-repeat:no-repeat;animation:slide 1.6s linear infinite}
-/* The panel toggle and its one notification */
-.nb{position:absolute;top:2px;right:0;min-width:16px;height:16px;padding:0 4px;border-radius:999px;font:600 10.5px/16px var(--font);text-align:center;border:2px solid var(--side);box-sizing:content-box}
-.nb.fix{background:var(--fix-mark);color:#fff;--pc:var(--fix-mark)}
-.nb.fail{--pc:var(--fail-mark);background:var(--fail-mark);color:#fff;min-width:8px;height:8px;padding:0;top:6px;right:6px}
-.ph .nb{top:8px;right:6px}
-.nb.pulse{animation:pulse 640ms var(--ease-standard) 3}
-@keyframes pulse{0%{box-shadow:0 0 0 0 transparent}40%{transform:scale(1.25);box-shadow:0 0 0 5px color-mix(in srgb,var(--pc) 30%,transparent)}100%{transform:scale(1);box-shadow:0 0 0 8px transparent}}
-.menu{position:absolute;z-index:4;right:8px;top:44px;width:220px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--e2);padding:4px;display:grid}
-.menu button{border:0;background:none;text-align:left;padding:8px 10px;border-radius:8px;display:flex;justify-content:space-between;gap:8px}
-.menu button:hover{background:var(--sunk)}
-.menu kbd{font:500 11px/16px var(--font);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;color:var(--text-3)}
+.chip.ok{background:var(--ready-soft);color:var(--ready)}
+@keyframes slide{from{background-position:-120% 0}to{background-position:220% 0}}
 /* Chat */
 .chat{display:grid;grid-template-rows:minmax(0,1fr) auto;background:var(--surface);border-right:1px solid var(--line);min-height:0}
 .ph .chat{border:0}
-.feed{overflow:auto;padding:16px;display:grid;gap:12px;align-content:end}
-.empty{color:var(--text-3);text-align:center;align-self:center;padding:40px 0}
-.me{justify-self:end;background:var(--me-soft);color:var(--me);border-radius:12px;padding:7px 11px;max-width:85%}
-.ag{color:var(--text);max-width:92%}
-.caret{display:inline-block;width:2px;height:15px;background:var(--work-mark);vertical-align:-2px;margin-left:2px;animation:blink 1s steps(1) infinite}
-@keyframes blink{50%{opacity:0}}
-/* Linear progress: five steps on one row */
-.steps{position:relative;display:grid;grid-template-columns:repeat(5,1fr);padding-top:2px}
-.steps .tr{position:absolute;top:6px;left:10%;right:10%;height:2px;background:var(--g200);border-radius:2px}
-.steps .done{position:absolute;top:6px;left:10%;height:2px;background:var(--text-3);border-radius:2px;transition:width var(--slow) var(--ease-standard)}
-.steps .run{position:absolute;top:6px;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--work-mark),transparent);background-size:60% 100%;background-repeat:no-repeat;animation:slide 1.4s linear infinite}
-@keyframes slide{from{background-position:-120% 0}to{background-position:220% 0}}
-.st{display:grid;justify-items:center;gap:4px;font-size:12px;line-height:16px;color:var(--text-3);position:relative}
-.st i{width:10px;height:10px;border-radius:50%;background:var(--surface);border:2px solid var(--g300);box-sizing:border-box}
-.st.d i{background:var(--text-3);border-color:var(--text-3)}
-.st.now{color:var(--work);font-weight:500}.st.now i{border-color:var(--work-mark);background:var(--work-soft);box-shadow:0 0 0 4px var(--work-soft)}
-.st.ok{color:var(--ready);font-weight:500}.st.ok i{background:var(--ready-mark);border-color:var(--ready-mark)}
-.st.fx{color:var(--fix);font-weight:500}.st.fx i{background:var(--fix-mark);border-color:var(--fix-mark)}
-.st.bad{color:var(--fail);font-weight:500}.st.bad i{background:var(--fail-mark);border-color:var(--fail-mark)}
-.stop{border:1px solid var(--fail-mark);border-radius:12px;padding:10px 12px;display:grid;gap:4px;background:var(--surface)}
-.stop b{font-weight:600}.stop span{color:var(--text-2)}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:30px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);font-size:13px;font-weight:500;box-shadow:var(--e1);white-space:nowrap;justify-self:start}
+.feed{overflow:auto;padding:20px 16px;display:grid;gap:14px;align-content:start}
+.none{border:1px dashed var(--g300);border-radius:12px;padding:28px 16px;display:grid;gap:4px;justify-items:center;text-align:center}
+.none b{font-weight:600}.none span{color:var(--text-2)}
+.me{justify-self:end;background:var(--me-soft);color:var(--me);border-radius:14px 14px 4px 14px;padding:8px 12px;max-width:85%}
 .cmp{padding:10px 12px 12px;border-top:1px solid var(--line-soft)}
-.field{display:flex;gap:6px;align-items:flex-end;border:1px solid var(--g300);border-radius:12px;padding:6px 6px 6px 12px;background:var(--surface)}
+.field{display:flex;gap:6px;align-items:center;border:1px solid var(--g300);border-radius:12px;padding:4px 4px 4px 12px;background:var(--surface)}
 .field:focus-within{border-color:var(--focus);box-shadow:0 0 0 3px var(--n100)}
-.field textarea{flex:1;border:0;background:none;font:inherit;color:inherit;outline:none;resize:none;min-height:24px;max-height:120px;padding:6px 0}
+.field textarea{flex:1;border:0;background:none;font:inherit;color:inherit;outline:none;resize:none;min-height:24px;padding:6px 0}
 .field textarea::placeholder{color:var(--text-3)}
-.send{width:32px;height:32px;border-radius:999px;border:0;display:grid;place-items:center;background:var(--action);color:var(--action-text);flex:none}
-.send.stp{background:var(--g100);color:var(--text)}
-.ph .send{width:40px;height:40px}
+.send{min-height:32px;padding:0 12px;border-radius:8px;border:0;background:var(--action);color:var(--action-text);font-weight:500;flex:none}
+.ph .send{min-height:40px}
+
+/* The plan card: one card that grows through plan, build and ready */
+.pc{border:1px solid var(--line);border-radius:12px;background:var(--surface);display:grid;box-shadow:var(--e1);overflow:hidden}
+.pc>.top{padding:14px 14px 12px;display:grid;gap:10px}
+.pc .hd{display:flex;align-items:center;gap:8px}
+.pc .ttl{font:600 15px/22px var(--font)}
+.pc .when{font-size:12px;color:var(--text-3);font-variant-numeric:tabular-nums}
+.badge{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:0 9px;font:500 12px/22px var(--font);white-space:nowrap}
+.badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.badge.plan{background:var(--plan-soft);color:var(--plan)}
+.badge.work{background:var(--work-soft);color:var(--work)}
+.badge.ok{background:var(--ready-soft);color:var(--ready)}
+.badge.fix{background:var(--fix-soft);color:var(--fix)}
+.badge.bad{background:var(--fail-soft);color:var(--fail)}
+.badge.neu{background:var(--g100);color:var(--text-2)}
+.badge.live{background:var(--n50);color:var(--n700)}
+.chg{margin:0;padding:0;list-style:none;border-top:1px solid var(--line-soft)}
+.chg li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 14px;border-bottom:1px solid var(--line-soft);align-items:center}
+.chg li .what{display:grid;gap:1px}
+.chg li .what b{font-weight:500}
+.chg li .what span{color:var(--text-2);font-size:13px;line-height:18px}
+.chg li .sc{font-size:12px;line-height:16px;color:var(--text-2);text-align:right;white-space:nowrap}
+.chg.pick li{grid-template-columns:20px minmax(0,1fr) auto}
+.chg input{width:16px;height:16px;margin:0;accent-color:var(--action)}
+.chg li.off .what,.chg li.off .sc,.chg li.off .what b,.chg li.off .what span{color:var(--text-3)}
+.foot2{padding:12px 14px 14px;display:grid;gap:10px}
+.calm{display:flex;gap:6px;align-items:center;font-size:12px;line-height:16px;color:var(--text-2)}
+.calm svg.i{width:14px;height:14px}
+.acts{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--surface);font-size:13px;font-weight:500;box-shadow:var(--e1);white-space:nowrap}
+.btn.pri{background:var(--action);color:var(--action-text);border-color:var(--action)}
+.lk{color:var(--n600);background:none;border:0;padding:0;font-size:13px;font-weight:500;min-height:32px}
+.lk.q{color:var(--text-2)}
+.hd .lk{min-height:0}
+.lk:hover{text-decoration:underline;text-underline-offset:3px}
+.ph .btn,.ph .lk{min-height:44px}
+
+/* Page thumbnails: what a plan reaches, shown not counted */
+.pages{display:flex;gap:10px}
+.pg{display:grid;justify-items:center;gap:4px;font-size:11px;line-height:14px;color:var(--text-3)}
+.pg svg{width:30px;height:38px;display:block}
+.pg svg rect.f{fill:var(--g50);stroke:var(--g200)}
+.pg svg .k{fill:var(--g200)}
+.pg.on{color:var(--t);font-weight:500}
+.pg.on svg rect.f{fill:var(--ts);stroke:var(--tm)}
+.pg.on svg .k{fill:var(--tm)}
+.pages.big{justify-content:space-between}
+.pages.big .pg{font-size:12px;line-height:16px;gap:6px}
+.pages.big .pg svg{width:44px;height:56px}
+.tone-plan{--t:var(--plan);--ts:var(--plan-soft);--tm:var(--plan-mark)}
+.tone-work{--t:var(--work);--ts:var(--work-soft);--tm:var(--work-mark)}
+.tone-ready{--t:var(--ready);--ts:var(--ready-soft);--tm:var(--ready-mark)}
+.tone-fix{--t:var(--fix);--ts:var(--fix-soft);--tm:var(--fix-mark)}
+.tone-bad{--t:var(--fail);--ts:var(--fail-soft);--tm:var(--fail-mark)}
+
+/* Linear progress: four steps on one row, honest time under it */
+.steps{position:relative;display:grid;grid-template-columns:repeat(4,1fr)}
+.steps .tr{position:absolute;top:5px;left:12.5%;right:12.5%;height:2px;background:var(--g200);border-radius:2px}
+.steps .done{position:absolute;top:5px;left:12.5%;height:2px;background:var(--tm);border-radius:2px;transition:width var(--slow) var(--ease-standard)}
+.st{display:grid;justify-items:center;gap:6px;font-size:12px;line-height:16px;color:var(--text-3);position:relative}
+.st i{width:12px;height:12px;border-radius:50%;background:var(--surface);border:2px solid var(--g300)}
+.st.d{color:var(--text-2)}.st.d i{background:var(--tm);border-color:var(--tm)}
+.st.now{color:var(--t);font-weight:500}.st.now i{border-color:var(--tm);background:var(--ts);box-shadow:0 0 0 4px var(--ts)}
+.st.slow{color:var(--fix);font-weight:500}.st.slow i{border-color:var(--fix-mark);background:var(--fix-soft);box-shadow:0 0 0 4px var(--fix-soft)}
+.st.bad{color:var(--fail);font-weight:500}.st.bad i{background:var(--fail-mark);border-color:var(--fail-mark)}
+.tm{font-size:13px;line-height:18px;color:var(--text-2)}
+.tm.fix{color:var(--fix);font-weight:500}.tm.bad{color:var(--fail);font-weight:500}
+.lockcard{border:1px solid var(--line);border-radius:12px;padding:6px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.lockcard .calm{font-size:13px;line-height:18px}
+
 /* Preview */
-.pv{position:relative;background:var(--sunk);display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);min-height:0}
+.pv{position:relative;background:var(--sunk);display:grid;grid-template-rows:minmax(0,1fr);min-height:0}
 .pline{position:absolute;inset:0 0 auto;height:2px;overflow:hidden;z-index:2;background:var(--work-soft)}
-.pline::after{content:"";position:absolute;top:0;bottom:0;width:30%;background:var(--work-mark);animation:run 1.6s var(--ease-standard) infinite}
+.pline::after{content:"";position:absolute;top:0;bottom:0;width:30%;background:var(--work-mark);animation:run 1.6s linear infinite}
 @keyframes run{from{left:-30%}to{left:100%}}
-.ptabs{display:flex;padding:8px 12px 0;justify-content:center}
-.stage{overflow:auto;padding:18px;display:grid;justify-items:center;align-content:start}
+.stage{overflow:auto;padding:20px;display:grid;justify-items:center;align-content:start}
 .ph .stage{padding:0}
 .dev{width:100%;max-width:1040px;background:var(--shop-bg);color:var(--shop-ink);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:var(--e1)}
 .dev.phone{width:375px}
 .ph .dev{border:0;border-radius:0;box-shadow:none;width:100%}
 .shd{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--shop-line);font:600 19px/22px var(--serif);letter-spacing:.12em}
 .shd span{font:400 13px var(--font);letter-spacing:0}
+.shd.c{display:grid;grid-template-columns:1fr auto 1fr}
+.shd.c>span:nth-child(2){font:600 19px/22px var(--serif);letter-spacing:.12em}
+.shd.c>span:last-child{justify-self:end}
 .hero{margin:16px 18px 0;border-radius:6px;min-height:230px;padding:18px;display:grid;align-content:end;color:#FFF8EC;background:linear-gradient(160deg,#7C8C9C,#4A5C6E 70%,#2C3A48)}
 .hero.warm{background:linear-gradient(160deg,#D9A441,#B5542B 70%,#7A2A1E)}
 .hero h4{margin:0;font:600 30px/32px var(--serif)}
@@ -178,104 +216,41 @@ ol.list span{color:var(--text-2)}
 .prod{display:grid;gap:10px;padding:18px}
 .prod .im{aspect-ratio:4/5;max-height:300px;border-radius:6px;background:#E7C9A9}
 .prod h4{margin:0;font:600 24px/28px var(--serif)}
-.sz{display:flex;gap:6px}.sz span{border:1px solid var(--shop-ink);border-radius:4px;padding:4px 10px;font-size:12px}
-.shop table{min-width:0;margin:0 18px 18px;width:calc(100% - 36px);font-size:13px}
-.shop th{background:none;color:var(--shop-ink);border-bottom:1px solid var(--shop-line)}
-.shop td{border-bottom:1px solid var(--shop-line)}
+.sz{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.sz span{border:1px solid var(--shop-ink);border-radius:4px;padding:4px 10px;font-size:12px}
+.sz .szl{border:0;text-decoration:underline;text-underline-offset:3px;font-size:13px;padding:0 0 0 6px}
+/* Where the plan lands, on the preview */
+.plo{outline:2px dashed var(--plan-mark);outline-offset:-3px;position:relative}
+.plo.mid>em{right:auto;top:auto;left:50%;bottom:-10px;transform:translateX(-50%)}
+.plo>em{position:absolute;right:8px;top:6px;font:500 11px/18px var(--font);font-style:normal;background:var(--plan-soft);color:var(--plan);border-radius:4px;padding:0 6px;letter-spacing:0;z-index:1}
+
 /* Panel */
 .insp{display:grid;grid-template-rows:minmax(0,1fr);background:var(--surface);border-left:1px solid var(--line);min-height:0}
-.pb{overflow:auto;padding:12px 14px;display:grid;gap:4px;align-content:start}
-.row{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:40px;border-bottom:1px solid var(--line-soft)}
+.pb{overflow:auto;padding:16px;display:grid;gap:16px;align-content:start}
+.ptl{font-weight:600}
+.parts{display:grid}
+.part{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:40px;border-bottom:1px solid var(--line-soft);color:var(--text-2)}
+.part:last-child{border:0}
+.part.on{color:var(--text);font-weight:500}
+.part .scp{font-size:12px;font-weight:400;color:var(--text-3)}
+.part .tg{display:inline-flex;align-items:center;gap:8px}
+.mk{font:500 12px/20px var(--font);border-radius:999px;padding:0 8px;background:var(--ts);color:var(--t)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px;border-bottom:1px solid var(--line-soft)}
 .row:last-child{border:0}
 .row>span:first-child{color:var(--text-2)}
-.chk{display:grid;gap:6px;padding:10px 0;border-bottom:1px solid var(--line-soft)}
-.chk .t{display:flex;gap:8px;align-items:center;font-weight:500}
-.chk .t::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--fix-mark);flex:none}
-.chk small{color:var(--text-2);font-size:13px}
-details.pass summary{cursor:pointer;padding:10px 0;color:var(--ready);font-weight:500;list-style:none;display:flex;gap:8px;align-items:center}
-details.pass summary::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ready-mark)}
-details.pass li{padding:6px 0;color:var(--text-2)}
-details.pass ul{margin:0;padding-left:16px}
 .sw{display:flex;gap:6px}.sw i{width:22px;height:22px;border-radius:6px;border:1px solid var(--line)}
-.badge{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:0 9px;font:500 12px/22px var(--font);white-space:nowrap}
-.badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
-.badge.work{background:var(--work-soft);color:var(--work)}.badge.ok{background:var(--ready-soft);color:var(--ready)}
-.badge.bad{background:var(--fail-soft);color:var(--fail)}.badge.neu{background:var(--g100);color:var(--text-2)}
+.vrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 0;border-bottom:1px solid var(--line-soft);align-items:center}
+.vrow:last-child{border:0}
+.vrow b{font-weight:500}
+.vrow small{grid-column:1;color:var(--text-2);font-size:12px;line-height:16px}
+.vrow .badge{grid-row:1/3;grid-column:2}
 /* Phone */
 .ph .foot{border-top:1px solid var(--line);background:var(--side);padding:8px 12px;display:flex;align-items:center}
 .sheet{position:absolute;inset:0;z-index:3;display:grid;grid-template-rows:1fr auto}
 .sheet .dim{background:rgba(23,22,21,.36)}
-.sheet .bd{background:var(--surface);border-radius:16px 16px 0 0;box-shadow:var(--e3);height:560px;display:grid;grid-template-rows:56px minmax(0,1fr)}
+.sheet .bd{background:var(--surface);border-radius:16px 16px 0 0;box-shadow:var(--e3);height:580px;display:grid;grid-template-rows:56px minmax(0,1fr)}
 .sheet .sh{display:flex;align-items:center;gap:8px;padding:0 8px 0 12px;border-bottom:1px solid var(--line-soft)}
-/* ===== New for plan, approve, build ===== */
-.feed{align-content:start}
-.pc{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:12px;display:grid;gap:10px;box-shadow:var(--e1)}
-.pc .hd{display:flex;align-items:center;gap:8px}
-.pc .sum{font-weight:500}
-.badge.plan{background:var(--g100);color:var(--text-2)}
-.badge.live{background:var(--n50);color:var(--n700)}
-.badge.fixb{background:var(--fix-soft);color:var(--fix)}
-.chg{display:grid;gap:8px;margin:0;padding:0;list-style:none}
-.chg li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:2px 6px;align-items:start}
-.chg input{width:16px;height:16px;margin:2px 0 0;accent-color:var(--action)}
-.chg .w{grid-column:2;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;line-height:18px;color:var(--text-2)}
-.chg li.off>span{color:var(--text-2);text-decoration:line-through}
-.chg li.off .w{opacity:.6}
-.tag{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:6px;padding:0 6px;font:500 12px/18px var(--font);color:var(--text-2);white-space:nowrap}
-.tag.sh{border-color:var(--n500);color:var(--n700)}
-.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;margin:0;font-size:13px;line-height:18px;border-top:1px solid var(--line-soft);padding-top:8px}
-.kv dt{color:var(--text-2)}
-.kv dd{margin:0}
-.lk{color:var(--n600);text-decoration:none;font-weight:500;background:none;border:0;padding:0;font-size:13px}
-.lk:hover{text-decoration:underline}
-.acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.btn.pri{background:var(--action);color:var(--action-text);border-color:var(--action)}
-.btn.gh{border-color:transparent;box-shadow:none;background:none;color:var(--text-2)}
-.cf{background:var(--fix-soft);color:var(--fix);border-radius:8px;padding:8px 10px;font-weight:500}
-.tm{display:flex;align-items:center;gap:6px;font-size:12px;line-height:16px;justify-self:center}
-.tm.work{color:var(--work)}.tm.fix{color:var(--fix);font-weight:500}
-.tm.fix::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--fix-mark)}
-.st.slow{color:var(--fix);font-weight:500}.st.slow i{border-color:var(--fix-mark);background:var(--fix-soft);box-shadow:0 0 0 4px var(--fix-soft)}
-.sws{display:inline-flex;gap:4px;align-items:center}.sws i{width:16px;height:16px;border-radius:4px;border:1px solid var(--line)}
-/* The Pages view (reworked 4 Dec): two numbers, then a plain list, one state a row */
-.phd{display:flex;align-items:center;gap:8px;padding:2px 0 8px}
-.sumr{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-bottom:4px}
-.sumr div{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:grid;gap:2px}
-.sumr b{font:600 22px/28px var(--font);font-variant-numeric:tabular-nums}
-.sumr span{font-size:12px;line-height:16px;color:var(--text-2)}
-.sumr .on{background:var(--n50);border-color:var(--n100)}
-.sumr .on b{color:var(--n700)}
-.grp{font:500 13px/18px var(--font);color:var(--text-2);padding:14px 0 4px;display:flex;justify-content:space-between;border-bottom:1px solid var(--line)}
-.pr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;padding:8px 0;border-bottom:1px solid var(--line-soft);font-size:13px;align-items:center}
-.pr .nm{display:flex;gap:6px;align-items:baseline;min-width:0}
-.pr .n{color:var(--text-3);font-variant-numeric:tabular-nums;font-size:12px}
-.pr .d{grid-column:1/3;color:var(--text-2);font-size:12px;line-height:16px;margin-top:2px}
-.pr.ch{box-shadow:inset 2px 0 0 var(--n500);padding-left:10px}
-.pr.ch .nm>span:first-child,.pr.lo .nm>span:first-child{font-weight:600}
-.state{font:500 12px/20px var(--font);border-radius:999px;padding:0 8px;white-space:nowrap;display:inline-flex;gap:4px;align-items:center}
-.state.ch{background:var(--n50);color:var(--n700)}
-.state.no{color:var(--text-3);padding:0}
-.state.lk{background:var(--g100);color:var(--text-2)}
-.state.lk svg.i{width:12px;height:12px}
-details.con summary{cursor:pointer;list-style:none;font:500 13px/18px var(--font);color:var(--text-2);padding:14px 0 4px;display:flex;gap:6px;align-items:center}
-details.con summary svg.i{width:14px;height:14px}
-details.con .pr{grid-template-columns:minmax(0,1fr) auto}
-.vrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:9px 0;border-bottom:1px solid var(--line-soft);align-items:center}
-.vrow small{grid-column:1;color:var(--text-2);font-size:12px;line-height:16px}
-.vrow .badge{grid-row:1/3;grid-column:2}
-/* The store preview: what the plan touches, and v9 */
-.plo{outline:2px dashed var(--n500);outline-offset:-3px;position:relative}
-.plo>em{position:absolute;right:6px;top:4px;font:500 11px/16px var(--font);font-style:normal;background:var(--n600);color:var(--action-text);border-radius:4px;padding:0 5px;letter-spacing:0}
-.bar{background:var(--shop-ink);color:var(--shop-bg);text-align:center;font:500 12px/28px var(--font);letter-spacing:.02em}
-.bar.ghost{background:none;color:var(--text-2);border-bottom:1px dashed var(--shop-line)}
-.shd.c{display:grid;grid-template-columns:1fr auto 1fr}
-.shd.c>span:nth-child(2){font:600 19px/22px var(--serif);letter-spacing:.12em}
-.shd.c>span:first-child{justify-self:start}.shd.c>span:last-child{justify-self:end}
-.szl{font-size:13px;text-decoration:underline;text-underline-offset:3px}
-.app .lockline{display:flex;gap:6px;align-items:center;color:var(--text-2);font-size:12px}
 @media (prefers-reduced-motion: reduce){
-  .steps .run,.chip.work::after,.pline::after,.caret,.nb.pulse{animation:none}
-  .steps .run{background:var(--work-mark);background-size:50% 100%;background-position:0 0}
+  .chip.work::after,.pline::after{animation:none}
   .pline::after{left:0;width:40%}
   .chip.work::after{background-position:0 0}
 }
@@ -283,410 +258,287 @@ details.con .pr{grid-template-columns:minmax(0,1fr) auto}
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-back" viewBox="0 0 16 16"><path d="M10 3L5 8l5 5"/></symbol>
-  <symbol id="i-send" viewBox="0 0 16 16"><path d="M8 13V3M4 7l4-4 4 4"/></symbol>
-  <symbol id="i-stop" viewBox="0 0 16 16"><rect x="4.5" y="4.5" width="7" height="7" rx="1.5"/></symbol>
   <symbol id="i-out" viewBox="0 0 16 16"><path d="M9 3h4v4M13 3L7.5 8.5M11 9.5V13H3V5h3.5"/></symbol>
   <symbol id="i-panel" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M10 3v10"/></symbol>
-  <symbol id="i-more" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r=".9"/><circle cx="8" cy="8" r=".9"/><circle cx="12.5" cy="8" r=".9"/></symbol>
   <symbol id="i-x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
   <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 015 0v2"/></symbol>
-  <symbol id="i-go" viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.2 5.2-5 6-2.8-.8-5-3-5-6V4z"/><path d="M6 8l1.5 1.5L10.5 6.5"/></symbol>
 </svg>
 
 <div class="doc">
 <header class="head">
   <h1>Plan, approve, then build</h1>
-  <p>For your approval. Reworked on 4 Dec after your notes. Inside the Studio screen you approved on 2 Dec. Nothing is built until you say yes.</p>
+  <p>For your approval · Second pass, 4 Dec · Inside the Studio screen approved on 2 Dec</p>
 </header>
 
-<section aria-labelledby="h-new">
-  <h2 id="h-new">What changed on 4 Dec</h2>
-  <div class="tw"><table>
-    <tr><th>Your note</th><th>Before</th><th>Now</th></tr>
-    <tr><td>Pages in the side panel isn’t clear</td><td>A map of 8 page drawings, a legend, then Shared, Templates and From the console</td><td>Two numbers first: how many pages look different, how many stay the same. Then a plain list, Every page and Page types, each row with one state. Changes, with the change in a few words. No change. Locked, with the Console page to use.</td></tr>
-    <tr><td>Same words in the card and the panel</td><td>Shared, Template, This page</td><td>Every page, All product pages, Only this page. The card’s rows, its No change line and the panel are drawn from one list.</td></tr>
-    <tr><td>No internal names</td><td>A slow build named our hosting supplier</td><td>“Still building · taking longer than usual”. Nothing a partner or store owner sees names our suppliers or tools. Internal notes below are marked.</td></tr>
-    <tr><td>A clearer example</td><td>2 of 3 unticked the size help link</td><td>1 of 3 keeps only the size help link. 24 pages change, 11 stay the same.</td></tr>
-  </table></div>
-</section>
-
-<section aria-labelledby="h-short">
-  <h2 id="h-short">In short</h2>
-  <div class="cards">
-    <div class="card"><h3>Every change starts as a plan</h3><p>The agent answers with a plan card. Planning changes nothing on the website and spends no build.</p></div>
-    <div class="card"><h3>The plan says which pages look different</h3><p>Each change says where it lands. Every page, all pages of one type, or only this page.</p></div>
-    <div class="card"><h3>Approve, then one build</h3><p>The five steps run with honest time. A slow build says so at 5 minutes and stops at 15.</p></div>
-    <div class="card"><h3>Three states, never mixed</h3><p>Plan, not built. Preview vN, private and checked. Live, published, approved by the store owner.</p></div>
-  </div>
-</section>
-
-<section aria-labelledby="h-screen">
-  <h2 id="h-screen">The screen</h2>
-  <div class="ctrl" role="group" aria-label="Mockup controls">
+<section aria-label="The screen">
+  <div class="ctrl" role="group" aria-label="Pick a state">
     <span class="lab">State</span>
     <div class="pill" id="pick-state"></div>
-    <span class="lab">Panel</span>
-    <div class="pill" id="pick-panel"><button data-p="0" aria-pressed="false">Closed</button><button data-p="pages" aria-pressed="true">Pages</button><button data-p="versions" aria-pressed="false">Versions</button></div>
   </div>
   <div class="fit" id="fit"><div class="app wide" id="wide"></div></div>
-  <h3>At 390</h3>
+  <h3 style="margin-top:12px">At 390</h3>
   <div class="strip" id="strip"></div>
 </section>
 
-<section aria-labelledby="h-how">
-  <h2 id="h-how">How it works</h2>
-  <ol class="list">
-    <li><b>You ask.</b> <span>A question gets an answer. A change gets a plan.</span></li>
-    <li><b>The plan lists each change and where it lands.</b> <span>How many pages look different, what stays the same, what is locked to Console.</span></li>
-    <li><b>You approve all of it, or untick a change.</b> <span>A change on every page asks once more, with its page count.</span></li>
-    <li><b>One build runs.</b> <span>It becomes a private preview, checked, with a new version number.</span></li>
-    <li><b>The store owner publishes.</b> <span>On an open store, nothing goes live without them.</span></li>
-  </ol>
-</section>
-
-<section aria-labelledby="h-reach">
-  <h2 id="h-reach">Where a change lands</h2>
+<section aria-labelledby="h-new">
+  <h2 id="h-new">What changed</h2>
   <div class="tw"><table>
-    <tr><th>Words on screen</th><th>What it covers</th><th>On this store</th><th>Guard</th></tr>
-    <tr><td><span class="tag sh">Every page</span></td><td>Header, announcement bar, menu, product card, footer, colours and fonts</td><td>35</td><td>Asks a second time before the build. Colours and fonts change only through Brand › Apply.</td></tr>
-    <tr><td><span class="tag">All product pages</span></td><td>One page type: Home, All products, Collections, Product pages, Offers, Size help, About, Bag</td><td>Product pages 24, Collections 5, the rest 1 each</td><td>Can’t change a part on every page. The build stops if it does.</td></tr>
-    <tr><td><span class="tag">Only this page</span></td><td>One collection or one page, by its address</td><td>1</td><td>Same as a page type.</td></tr>
-    <tr><td><span class="state lk"><svg class="i"><use href="#i-lock"/></svg>Locked</span></td><td>Prices, stock, offers’ rules, checkout, policies’ text, the legal block</td><td>Never in Studio</td><td>The plan names the Console page. Studio shows offers as banners and badges from the store.</td></tr>
+    <tr><th>Before</th><th>Now</th></tr>
+    <tr><td>Page counts</td><td>Five page thumbnails, lit where the plan lands. Scope in words: Whole website, All product pages, Home page only.</td></tr>
+    <tr><td>Plan, build and ready as three cards</td><td>One card that grows: Plan, then Building, then Preview v9.</td></tr>
+    <tr><td>Untick boxes on every plan</td><td>Approve and build is the one button. Choose parts sits beside it.</td></tr>
+    <tr><td>A second confirm for a change on every page</td><td>Gone. The lit thumbnails show the reach before you approve.</td></tr>
+    <tr><td>Lock tags on each row</td><td>One quiet line, only where something is set in Console.</td></tr>
+    <tr><td>Cost and No change lines on the card</td><td>Gone from the card.</td></tr>
+    <tr><td>Seven notes sections</td><td>This table, three calls, and the agent’s rules folded below.</td></tr>
   </table></div>
-  <p style="color:var(--text-2)">“All product pages” is the page type’s own name: “All collections · 5”, “All offers pages · 1”.</p>
-</section>
-
-<section aria-labelledby="h-take">
-  <h2 id="h-take">What to take</h2>
-  <div class="cards">
-    <div class="card"><h3>Replit Agent</h3><p>As of our knowledge: a plan first, the person approves, then it builds. Checkpoints to go back to.</p><p><b style="color:var(--text);font-weight:500">Take:</b> plan, approve, build. Our versions are its checkpoints.</p></div>
-    <div class="card"><h3>Lovable</h3><p>As of our knowledge: a chat mode that talks and plans without changing the site, and an edit mode. Each edit kept as a version.</p><p><b style="color:var(--text);font-weight:500">Take:</b> talking never changes the site. <b style="color:var(--text);font-weight:500">Skip:</b> a mode switch. The plan card is the switch.</p></div>
-    <div class="card"><h3>Shopify themes</h3><p>Sections in the header and footer show on every page. A template for each page type.</p><p><b style="color:var(--text);font-weight:500">Take:</b> the split between every page and a page type. <b style="color:var(--text);font-weight:500">Skip:</b> their words, section group and template.</p></div>
-  </div>
-</section>
-
-<section aria-labelledby="h-edge">
-  <h2 id="h-edge">Edge cases</h2>
-  <div class="tw"><table>
-    <tr><th>When</th><th>Studio does</th><th>State to see</th></tr>
-    <tr><td>A question</td><td>Answers. No plan, no build. Pages shows the list with no states.</td><td>Question</td></tr>
-    <tr><td>A plan changes a part on every page</td><td>Approve asks again: “Changes the header and the announcement bar on all 35 pages.”</td><td>Every-page confirm</td></tr>
-    <tr><td>You untick a change</td><td>The button counts what is left. The two numbers, the rows and the cost follow.</td><td>1 of 3</td></tr>
-    <tr><td>A price, stock or the legal block</td><td>A plan with nothing to build. The row says Locked and names the Console page.</td><td>Console only</td></tr>
-    <tr><td>Colours, fonts, corners, spacing, logo</td><td>A Brand card with Apply. No build. On an open store, Apply waits for the owner.</td><td>Brand</td></tr>
-    <tr><td>Change plan</td><td>Fills the box with “Change the plan: ”. The old plan is crossed out when the new one arrives.</td><td>Plan</td></tr>
-    <tr><td>A new message while a plan waits</td><td>The waiting plan is set aside, marked Not approved.</td><td>Plan</td></tr>
-    <tr><td>The build changes a part the plan didn’t name</td><td>Nothing is built. The card names the part, and offers Plan again.</td><td>Like 15 min, other words</td></tr>
-    <tr><td>A build is slow</td><td>At 5 min the step turns amber: “taking longer than usual”. At 15 min the stop card with Build again.</td><td>5 min, 15 min</td></tr>
-  </table></div>
-</section>
-
-<section aria-labelledby="h-agent">
-  <h2 id="h-agent">What changes in the agent’s instructions <span class="tag" style="vertical-align:3px">Internal · Frrata only</span></h2>
-  <ol class="list">
-    <li><b>Answer questions. Plan changes.</b> <span>Never write files before a plan is approved.</span></li>
-    <li><b>A new tool, plan_propose.</b> <span>Summary, changes with their part and where they land, what won’t change, what is locked to Console.</span></li>
-    <li><b>preview_build needs an approved plan.</b> <span>Frrata refuses a build without one, and one that touches a part the plan left out. Frrata works out where a change lands from the files the build changes.</span></li>
-    <li><b>Parts on every page live in their own files.</b> <span>Header, footer, bar, menu and product card in components/shared/. A page type edits only its page.</span></li>
-    <li><b>No colours in code.</b> <span>Brand values only, through tokens_propose. A check refuses a written colour.</span></li>
-    <li><b>Prices, stock, offers’ rules, checkout, policies and the legal block are Console’s.</b> <span>The plan says Locked and names the Console page.</span></li>
-    <li><b>Never name how Frrata runs.</b> <span>No supplier, file path, archive, version-control or hosting word reaches the person. A slow or failed build is said in Studio’s own words.</span></li>
-    <li><b>One plan, one build, up to 5 changes.</b> <span>Larger asks become two plans.</span></li>
-  </ol>
 </section>
 
 <section aria-labelledby="h-calls">
   <h2 id="h-calls">Your calls</h2>
-  <div class="tw"><table>
-    <tr><th>#</th><th>Call</th><th>My recommendation</th></tr>
-    <tr><td>1</td><td>Partial approval: untick a change before building</td><td>Yes. The agent pairs changes that depend on each other, so they tick together.</td></tr>
-    <tr><td>2</td><td>Second confirm for a change on every page</td><td>Yes, inside the card. A page type or one page needs none.</td></tr>
-    <tr><td>3</td><td>Does a plan expire</td><td>Yes, when a newer message or a newer version arrives. No clock.</td></tr>
-    <tr><td>4</td><td>Changes per plan</td><td>Up to 5. One build each plan.</td></tr>
-    <tr><td>5</td><td>Per-page approval by the store owner before publish</td><td>No. They approve a whole version, seeing which pages look different. Per page splits one website into many.</td></tr>
-    <tr><td>6</td><td>Brand before the store opens: Apply goes live at once, as today</td><td>Keep it. Nobody shops there yet. Once open, a partner’s Apply already waits for the owner.</td></tr>
-    <tr><td>7</td><td>Planning cost</td><td>A plan spends credits for the agent’s reading, no build. The card shows the build’s estimate.</td></tr>
-    <tr><td>8</td><td>Timing words</td><td>About 2 min, then “taking longer than usual” at 5, the stop card at 15.</td></tr>
-    <tr><td>9</td><td>A page type when a part on every page changes</td><td>“No other change”. The page still looks different through the header, and the top number already counts it.</td></tr>
-    <tr><td>10</td><td>Things locked to Console when the plan doesn’t ask for them</td><td>Folded into one line at the foot, “Locked · set in Console · 5”. Open it to see where each lives.</td></tr>
-  </table></div>
-  <h3>Deliberately not drawn</h3>
-  <p style="color:var(--text-2)">Publish and the store owner’s approval screen, comparing two versions, going back to a version, a per-page code view. Each waits for its own phase.</p>
+  <ol class="calls">
+    <li><b>No second confirm for a whole-website change</b><span>My pick: yes. The lit thumbnails and the scope word say it before Approve.</span></li>
+    <li><b>Credits leave the plan card</b><span>My pick: yes. Show them in Versions after the build, not before every approve.</span></li>
+    <li><b>A plan expires when you send a new message</b><span>My pick: yes. No clock. The old card turns grey and says Not built.</span></li>
+  </ol>
 </section>
+
+<details class="int">
+  <summary>What changes in the agent’s instructions <span class="itag">Internal · Frrata only</span></summary>
+  <ol>
+    <li><b>Answer questions. Plan changes.</b> <span>Never write files before a plan is approved.</span></li>
+    <li><b>plan_propose</b> <span>A title and up to 5 changes, each with its part and its scope.</span></li>
+    <li><b>preview_build needs an approved plan.</b> <span>Frrata refuses a build that touches a part the plan left out. Scope comes from the files the build changes.</span></li>
+    <li><b>Whole-website parts live in their own files.</b> <span>Header, bar, menu, product card and footer in components/shared/.</span></li>
+    <li><b>No colours in code.</b> <span>Brand values only, through tokens_propose.</span></li>
+    <li><b>Prices, products, offer rules, checkout and policies are Console’s.</b> <span>Answer with the Console page, never a plan.</span></li>
+    <li><b>Never name how Frrata runs.</b> <span>No supplier, file path or hosting word reaches the person.</span></li>
+  </ol>
+</details>
 </div>
 
 <script>
 {
-const STATES=[['ask','Question'],['plan','Plan'],['partial','1 of 3'],['confirm','Every-page confirm'],['locked','Console only'],['brand','Brand'],['b1','Building · 1 min'],['b5','5 min'],['b15','15 min'],['ready','Preview v9']];
-const STEPS=['Thinking','Writing','Building','Checking','Ready'];
-const PLANNED=['plan','partial','confirm','b1','b5','b15','ready'];
+const STATES=[['empty','No plan yet'],['plan','Plan'],['parts','Choose parts'],['b1','Building'],['b5','Slow · 5 min'],['b15','Stopped · 15 min'],['ready','Ready · v9'],['locked','Console only']];
 const BUILDING=['b1','b5'];
-const ic=(n)=>`<svg class="i"><use href="#i-${n}"/></svg>`;
-/* One list of words for the plan card, the Pages view and the preview (4 Dec: the same words everywhere) */
-const ALL=35;
-const EVERY=[['header','Header'],['bar','Announcement bar'],['menu','Menu'],['card','Product card'],['footer','Footer'],['brand','Colours and fonts']];
-const TYPES=[['home','Home',1],['all','All products',1],['col','Collections',5],['prod','Product pages',24],['offers','Offers',1],['size','Size help',1],['about','About',1],['bag','Bag',1]];
-const CONSOLE=[['Prices and stock','Console › Products'],['Offers’ rules','Console › Offers'],['Checkout','Console › Settings'],['Policies’ text','Console › Settings'],['Legal block','Console › Settings']];
-const NAME=Object.fromEntries([...EVERY,...TYPES.map(t=>[t[0],t[1]])]);
-const COUNT=Object.fromEntries(TYPES.map(t=>[t[0],t[2]]));
-const isEvery=(id)=>EVERY.some(e=>e[0]===id);
-const whereOf=(id)=>isEvery(id)?`Every page · ${ALL}`:id==='prod'?`All product pages · ${COUNT.prod}`:id==='col'?`All collections · ${COUNT.col}`:'Only this page';
-const CHANGES=[['header','Logo in the middle'],['bar','Shows the live offer'],['prod','Size help link under the sizes']];
-const ASK={ask:'Which pages show the size chart?',locked:'Make the kurta ₹1,990 and drop the grievance line from the footer',brand:'Make the accent a deeper maroon'};
-const ASK_PLAN='Centre the logo, add a sale bar, link size help from product pages';
+const ic=(n)=>`<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 
-/* What the plan does to each part and page type: ch = changes, lk = asked for but locked to the console */
-function plan(s){
-  if(s==='ask')return null;
-  if(s==='locked')return{ch:{},lk:{prod:['Price','Console › Products'],footer:['Grievance officer line','Console › Settings']}};
-  if(s==='brand')return{ch:{brand:'Accent to a deeper maroon'},lk:{}};
-  const off=s==='partial'?[0,1]:[];
-  return{ch:Object.fromEntries(CHANGES.filter((c,i)=>!off.includes(i))),lk:{}};
+/* Five page types a shopper meets. A thumbnail each. */
+const PAGES=[['home','Home'],['all','Shop all'],['col','Collection'],['prod','Product'],['bag','Bag']];
+/* Every part of the website, and which pages it reaches. 'all' = the whole website. */
+const PARTS=[['header','Header','all'],['bar','Announcement bar','all'],['footer','Footer','all'],['style','Colours and fonts','all'],
+  ['home','Home page',['home']],['allp','Shop all page',['all']],['col','Collections',['col']],['prod','Product page',['prod']],['bag','Bag',['bag']]];
+const PART=Object.fromEntries(PARTS.map(p=>[p[0],p]));
+const SCOPE={home:'Home page only',prod:'All product pages',col:'All collections',allp:'Shop all only',bag:'Bag only'};
+const scopeOf=(id)=>PART[id][2]==='all'?'Whole website':SCOPE[id];
+const CHANGES=[['header','Logo in the centre'],['prod','Size help link'],['home','Warmer hero photo']];
+const ASK='Centre the logo, add a size help link, and make the hero warmer';
+const TITLE='Centred logo, size help, warmer hero';
+
+function picked(s){return s==='parts'?CHANGES.filter(c=>c[0]!=='header'):s==='empty'||s==='locked'?[]:CHANGES}
+function reach(list){
+  const on=new Set();
+  list.forEach(([id])=>{const r=PART[id][2];(r==='all'?PAGES.map(p=>p[0]):r).forEach(x=>on.add(x))});
+  return on;
 }
-/* How many of the 35 pages look different */
-function looks(p){
-  if(!p)return 0;
-  const ids=Object.keys(p.ch);
-  if(ids.some(isEvery))return ALL;
-  return ids.reduce((a,id)=>a+(COUNT[id]||0),0);
+/* Colour says state: the plan's reach is plan violet until it is built, then green. Progress is blue, amber when slow, red when stopped. */
+const TONE={ready:'ready'};
+
+/* A page thumbnail: a header line, then a sketch of that page */
+function thumb(id){
+  const body={
+    home:'<rect class="k" x="4" y="9" width="16" height="10" rx="1"/><rect class="k" x="4" y="21" width="7" height="5" rx="1"/><rect class="k" x="13" y="21" width="7" height="5" rx="1"/>',
+    all:'<rect class="k" x="4" y="9" width="7" height="8" rx="1"/><rect class="k" x="13" y="9" width="7" height="8" rx="1"/><rect class="k" x="4" y="19" width="7" height="8" rx="1"/><rect class="k" x="13" y="19" width="7" height="8" rx="1"/>',
+    col:'<rect class="k" x="4" y="9" width="16" height="5" rx="1"/><rect class="k" x="4" y="16" width="4.5" height="6" rx="1"/><rect class="k" x="9.75" y="16" width="4.5" height="6" rx="1"/><rect class="k" x="15.5" y="16" width="4.5" height="6" rx="1"/><rect class="k" x="4" y="24" width="16" height="2" rx="1"/>',
+    prod:'<rect class="k" x="4" y="9" width="9" height="12" rx="1"/><rect class="k" x="15" y="9" width="5" height="2" rx="1"/><rect class="k" x="15" y="13" width="4" height="2" rx="1"/><rect class="k" x="4" y="23" width="16" height="3" rx="1"/>',
+    bag:'<rect class="k" x="4" y="9" width="16" height="3" rx="1"/><rect class="k" x="4" y="14" width="16" height="3" rx="1"/><rect class="k" x="4" y="19" width="10" height="2" rx="1"/><rect class="k" x="4" y="23" width="16" height="3.5" rx="1.5"/>'
+  }[id];
+  return `<svg viewBox="0 0 24 30" aria-hidden="true"><rect class="f" x=".5" y=".5" width="23" height="29" rx="3"/><rect class="k" x="4" y="4" width="16" height="2.5" rx="1"/>${body}</svg>`;
+}
+function pageRow(on,tone,big){
+  const lit=PAGES.filter(p=>on.has(p[0])).map(p=>p[1]);
+  const label=lit.length===PAGES.length?'Changes every page':lit.length?`Changes ${lit.join(', ')}`:'Changes no page';
+  return `<div class="pages tone-${tone}${big?' big':''}" role="img" aria-label="${label}">${PAGES.map(([id,w])=>`<span class="pg${on.has(id)?' on':''}">${thumb(id)}${w}</span>`).join('')}</div>`;
 }
 
 function steps(s){
-  const m={b1:[2,null],b5:[2,'slow'],b15:[2,'bad'],ready:[4,'ok']}[s];
-  if(!m)return'';
-  const [at,end]=m;
-  const cells=STEPS.map((w,i)=>{
-    let c='';
-    if(end==='ok')c=i<4?'d':'ok';
-    else c=i<at?'d':i===at?(end==='slow'?'slow':end==='bad'?'bad':'now'):'';
-    const word=i===at&&end==='bad'?'Too long':w;
-    return `<span class="st ${c}"><i></i>${word}</span>`;
+  const at={b1:1,b5:1,b15:1,ready:4}[s];
+  const W=['Writing','Building','Checking','Ready'];
+  const cells=W.map((w,i)=>{
+    let c=i<at?'d':i===at?({b5:'slow',b15:'bad'}[s]||'now'):'';
+    if(s==='ready')c='d';
+    return `<span class="st ${c}"><i></i>${i===at&&s==='b15'?'Stopped':w}</span>`;
   }).join('');
-  const done=end==='ok'?80:at*20;
-  const run=end==='ok'||end==='bad'?'':`<span class="run" style="left:${10+at*20}%;width:20%"></span>`;
-  const label={ok:'Ready',bad:'Taking too long',slow:'Still building'}[end]||STEPS[at];
-  return `<div class="steps" role="status" aria-label="${label}"><span class="tr"></span><span class="done" style="width:${done}%"></span>${run}${cells}</div>`;
+  const done=s==='ready'?75:at*25;
+  const label={b1:'Building',b5:'Building, slow',b15:'Stopped',ready:'Ready'}[s];
+  return `<div class="steps" role="status" aria-label="${label}"><span class="tr"></span><span class="done" style="width:${done}%"></span>${cells}</div>`;
 }
 
-function timing(s){
-  if(s==='b1')return `<p class="tm work">Building · 1 min · about 2 min</p>`;
-  if(s==='b5')return `<p class="tm fix">Still building · taking longer than usual</p>`;
-  if(s==='b15')return `<div class="stop"><b>Taking too long</b><span>Stopped after 15 min. Preview v8 is still up.</span><button class="btn" style="margin-top:4px">Build again</button></div>`;
-  return'';
+function changeList(s,list){
+  const pick=s==='parts';
+  const items=(pick?CHANGES:list).map(([id,what])=>{
+    const on=list.some(c=>c[0]===id);
+    const box=pick?`<input type="checkbox" ${on?'checked':''} aria-label="${PART[id][1]}">`:'';
+    return `<li class="${on?'':'off'}">${box}<span class="what"><b>${PART[id][1]}</b><span>${what}</span></span><span class="sc">${scopeOf(id)}</span></li>`;
+  }).join('');
+  return `<ul class="chg${pick?' pick':''}">${items}</ul>`;
 }
 
-const lockTag=`<span class="state lk">${'<svg class="i"><use href="#i-lock"/></svg>'}Locked</span>`;
-
-function planCard(s){
-  const p=plan(s);
-  const ids=Object.keys(p.ch);
-  const n=ids.length;
-  const done=['b1','b5','b15','ready'].includes(s);
-  const reachLine=`${looks(p)} of ${ALL} pages`;
-  if(done){
-    const b=s==='ready'?`<span class="badge ok">Preview v9</span>`:s==='b15'?`<span class="badge bad">Not built</span>`:`<span class="badge work">Approved</span>`;
-    return `<div class="pc"><div class="hd">${b}<span class="sp"></span><button class="lk" data-act="pages">See pages</button></div>
-      <p class="sum">${n} changes · <span style="color:var(--text-2);font-weight:400">${ids.map(i=>NAME[i]).join(', ')}</span></p></div>`;
+function card(s){
+  const list=picked(s),tone=TONE[s]||'plan',on=reach(list);
+  const building=['b1','b5','b15','ready'].includes(s);
+  const badge={plan:'<span class="badge plan">Plan</span>',parts:'<span class="badge plan">Plan</span>',
+    b1:'<span class="badge work">Building v9</span>',b5:'<span class="badge fix">Building v9</span>',
+    b15:'<span class="badge bad">Stopped</span>',ready:'<span class="badge ok">Preview v9</span>'}[s];
+  const when={b1:'1 min',b5:'5 min',b15:'15 min'}[s]||'';
+  const end=building?`<span class="when">${when}</span>`:s==='plan'?'<button class="lk q">Discard plan</button>':'';
+  const top=`<div class="top"><div class="hd">${badge}<span class="sp"></span>${end}</div>
+    <p class="ttl">${TITLE}</p>${pageRow(on,tone,false)}</div>`;
+  if(!building){
+    const n=list.length;
+    const acts=s==='parts'
+      ?`<button class="btn pri">Build ${n} changes</button><button class="lk q">Keep all 3</button>`
+      :`<button class="btn pri">Approve and build</button><button class="lk">Choose parts</button>`;
+    return `<div class="pc" aria-label="Plan">${top}${changeList(s,list)}<div class="foot2"><p class="calm">${ic('shield')}Nothing changes until you approve.</p><div class="acts">${acts}</div></div></div>`;
   }
-  const off=s==='partial'?[0,1]:[];
-  const list=CHANGES.map(([id,what],i)=>{const o=off.includes(i);return `<li class="${o?'off':''}"><input type="checkbox" ${o?'':'checked'} aria-label="${NAME[id]}. ${what}"><span><b style="font-weight:600">${NAME[id]}</b> · ${what}</span>
-    <span class="w"><span class="tag${isEvery(id)?' sh':''}">${whereOf(id)}</span></span></li>`}).join('');
-  const same=EVERY.filter(e=>!p.ch[e[0]]).map(e=>e[1]).join(', ');
-  const foot=s==='confirm'
-    ?`<p class="cf">Changes the header and the announcement bar on all ${ALL} pages.</p><div class="acts"><button class="btn pri">Build for ${ALL} pages</button><button class="btn">Keep the plan</button></div>`
-    :`<div class="acts"><button class="btn pri">Approve ${n} and build</button><button class="btn">Change plan</button><button class="btn gh">Discard</button></div>`;
-  return `<div class="pc" aria-label="Plan"><div class="hd"><span class="badge plan">Plan · not built</span><span class="sp"></span><button class="lk" data-act="pages">See pages</button></div>
-    <p class="sum">Centred logo, a sale bar, size help on product pages.</p>
-    <ul class="chg">${list}</ul>
-    <dl class="kv"><dt>Look different</dt><dd>${reachLine}</dd>
-    <dt>No change</dt><dd>${same}</dd>
-    <dt>Locked</dt><dd>The offer’s discount · <button class="lk">Console › Offers</button></dd>
-    <dt>Cost</dt><dd>1 build · about ${n===3?6:4} credits</dd></dl>${foot}</div>`;
-}
-
-function lockedCard(){
-  const p=plan('locked');
-  const rows=Object.entries(p.lk).map(([id,[what,where]])=>`<li><span style="grid-column:1/3"><b style="font-weight:600">${NAME[id]}</b> · ${what}</span><span class="w" style="grid-column:1/3">${lockTag}Change it in <button class="lk">${where}</button></span></li>`).join('');
-  return `<div class="pc"><div class="hd"><span class="badge plan">Plan · nothing to build</span><span class="sp"></span><button class="lk" data-act="pages">See pages</button></div>
-    <ul class="chg">${rows}</ul>
-    <dl class="kv"><dt>Look different</dt><dd>0 of ${ALL} pages</dd></dl>
-    <div class="acts"><button class="btn gh">Discard</button></div></div>`;
-}
-
-function brandCard(){
-  return `<div class="pc"><div class="hd"><span class="badge plan">Brand · no build</span><span class="sp"></span><button class="lk" data-act="pages">See pages</button></div>
-    <dl class="kv" style="border:0;padding:0"><dt>Accent</dt><dd><span class="sws"><i style="background:#8C1D2C"></i>→<i style="background:#6E1423"></i></span></dd>
-    <dt>Look different</dt><dd>${ALL} of ${ALL} pages</dd></dl>
-    <p class="cf">Shows on every page at once.</p>
-    <div class="acts"><button class="btn pri">Apply to brand</button><button class="btn gh">Not this</button></div></div>`;
+  const line={b1:'<p class="tm">About 1 min left. v8 stays on screen.</p>',
+    b5:'<p class="tm fix">Taking longer than usual. v8 stays on screen.</p>',
+    b15:'<p class="tm bad">Stopped after 15 min. v8 is still on screen.</p>',
+    ready:'<p class="tm">3 changes · 6 checks passed</p>'}[s];
+  const acts={b1:'<button class="lk q">Stop build</button>',b5:'<button class="lk q">Stop build</button>',
+    b15:'<button class="btn pri">Build again</button><button class="lk q">Discard plan</button>',
+    ready:'<button class="lk q">Go back to v8</button>'}[s];
+  return `<div class="pc" aria-label="Plan">${top}<div class="foot2 tone-${s==='ready'?'ready':'work'}" style="border-top:1px solid var(--line-soft);padding-top:14px">${steps(s)}${line}<div class="acts">${acts}</div></div></div>`;
 }
 
 function feed(s){
-  if(s==='ask')return `<p class="me">${ASK.ask}</p><p class="ag">Only the Size help page. Product pages don’t link to it yet.</p>`;
-  if(s==='locked')return `<p class="me">${ASK.locked}</p><p class="ag">Both are set in Console, not on the website.</p>${lockedCard()}`;
-  if(s==='brand')return `<p class="me">${ASK.brand}</p>${brandCard()}`;
-  let h=`<p class="me">${ASK_PLAN}</p>${planCard(s)}`;
-  h+=steps(s)+timing(s);
-  if(s==='ready')h+=`<p class="ag">v9 is ready. 3 changes, 6 checks passed.</p>`;
-  return h;
+  if(s==='empty')return `<div class="none"><b>No requests yet</b><span>House of Ayuda</span></div>`;
+  if(s==='locked')return `<p class="me">Make the mustard kurta ₹1,990</p>
+    <div class="lockcard"><p class="calm">${ic('lock')}Prices are set in Console.</p><button class="lk">Open Products</button></div>`;
+  return `<p class="me">${ASK}</p>${card(s)}`;
 }
 
-function composer(s){
-  const busy=BUILDING.includes(s);
-  const b=busy?`<button class="send" aria-label="Send" aria-disabled="true" style="opacity:.4">${ic('send')}</button>`:`<button class="send" aria-label="Send">${ic('send')}</button>`;
-  return `<div class="cmp"><label class="field"><textarea rows="1" placeholder="Ask, or plan a change" aria-label="Ask, or plan a change"></textarea>${b}</label></div>`;
+function composer(){
+  return `<div class="cmp"><label class="field"><textarea rows="1" placeholder="Ask for a change" aria-label="Ask for a change"></textarea><button class="send">Send</button></label></div>`;
 }
 
 function seg(name,items,cur,cls=''){
-  return `<div class="seg ${cls}" role="tablist" aria-label="${name}">${items.map(([id,w,extra])=>`<button role="tab" data-${name.toLowerCase().replace(/\W/g,'')}="${id}" aria-selected="${id===cur}">${w}${extra||''}</button>`).join('')}</div>`;
+  return `<div class="seg ${cls}" role="tablist" aria-label="${name}">${items.map(([id,w])=>`<button role="tab" data-${name.toLowerCase()}="${id}" aria-selected="${id===cur}">${w}</button>`).join('')}</div>`;
 }
 
 function chip(s){
   if(BUILDING.includes(s))return `<span class="chip work">Building v9</span>`;
-  return `<span class="chip">Preview v${s==='ready'?9:8}</span>`;
+  if(s==='ready')return `<span class="chip ok">Preview v9</span>`;
+  return `<span class="chip">Preview v8</span>`;
 }
 
 function toggle(f){
-  const open=!!f.open;
-  return `<button class="ib" data-act="panel" aria-expanded="${open}" aria-label="${open?'Hide':'Show'} pages, design, checks and versions">${ic('panel')}</button>`;
+  return `<button class="ib" data-act="panel" aria-expanded="${!!f.open}" aria-label="${f.open?'Hide':'Show'} pages, design, checks and versions">${ic('panel')}</button>`;
 }
 
 function shop(f,narrow){
-  const s=f.s,v9=s==='ready',inPlan=PLANNED.includes(s)&&!v9;
-  const p=plan(s)||{ch:{},lk:{}};
-  const centred=v9;
-  const logo=`<span>HOUSE OF AYUDA</span>`;
-  let head=centred?`<div class="shd c"><span style="font:400 13px var(--font);letter-spacing:0">Menu</span>${logo}<span>Bag</span></div>`:`<div class="shd">HOUSE OF AYUDA<span>Bag</span></div>`;
-  if(inPlan&&p.ch.header)head=`<div class="plo"><em>Plan</em>${head}</div>`;
-  let bar='';
-  if(v9)bar=`<div class="bar">Festive sale · up to 30% off</div>`;
-  else if(inPlan&&p.ch.bar)bar=`<div class="bar ghost plo"><em>Plan</em>Announcement bar</div>`;
-  const top=bar+head;
+  const s=f.s,v9=s==='ready',inPlan=['plan','parts'].includes(s);
+  const ids=picked(s).map(c=>c[0]);
+  let head=v9?`<div class="shd c"><span>Menu</span><span>HOUSE OF AYUDA</span><span>Bag</span></div>`:`<div class="shd">HOUSE OF AYUDA<span>Bag</span></div>`;
+  if(inPlan&&ids.includes('header'))head=`<div class="plo mid"><em>Plan</em>${head}</div>`;
   if(f.page==='product'){
-    let sz=`<div class="sz"><span>S</span><span>M</span><span>L</span><span>XL</span></div>`;
-    if(v9)sz+=`<span class="szl">Size help</span>`;
-    else if(inPlan&&p.ch.prod)sz=`<div class="plo" style="padding:6px"><em>Plan</em>${sz}</div>`;
-    return top+`<div class="prod"><div class="im"></div><h4>Mustard Cotton Kurta</h4><div>₹2,190</div>${sz}</div>`;
+    let sz=`<div class="sz"><span>S</span><span>M</span><span>L</span><span>XL</span>${v9?'<span class="szl">Size help</span>':''}</div>`;
+    if(inPlan&&ids.includes('prod'))sz=`<div class="plo" style="padding:8px 6px">${sz}<em>Plan</em></div>`;
+    return head+`<div class="prod"><div class="im"></div><h4>Mustard Cotton Kurta</h4><div>₹2,190</div>${sz}</div>`;
   }
-  if(f.page==='size')return top+`<h5 style="margin:18px">Size help</h5><table><tr><th>Size</th><th>Bust</th><th>Length</th></tr><tr><td>S</td><td>36 in</td><td>44 in</td></tr><tr><td>M</td><td>38 in</td><td>45 in</td></tr><tr><td>L</td><td>40 in</td><td>46 in</td></tr></table>`;
-  return top+`<div class="hero warm"><h4>For the days you’ll keep</h4></div><h5>New in</h5><div class="grid">
+  let hero=`<div class="hero${v9?' warm':''}"><h4>For the days you’ll keep</h4></div>`;
+  if(inPlan&&ids.includes('home'))hero=`<div class="plo" style="margin:10px 12px 0;padding:6px"><em>Plan</em><div class="hero" style="margin:0"><h4>For the days you’ll keep</h4></div></div>`;
+  return head+hero+`<h5>New in</h5><div class="grid">
     <div style="--sw:#E7C9A9">Mustard Cotton Kurta<span>₹2,190</span></div><div style="--sw:#D9BE62">Gold Tissue Sari<span>₹7,490</span></div>
     <div style="--sw:#8D90B8">Indigo Block Kurta<span>₹1,890</span></div>${narrow?'':`<div style="--sw:#C98F86">Rose Mul Dupatta<span>₹1,290</span></div>`}</div>`;
 }
 
 function preview(f,phone){
-  const line=BUILDING.includes(f.s)?`<span class="pline" role="progressbar" aria-label="Building v9"></span>`:'';
-  const tabs=phone?`<div class="ptabs">${seg('Page',[['home','Home'],['product','Product'],['size','Size help']],f.page)}</div>`:'<div></div>';
-  const narrow=phone||f.device==='phone';
-  return `<div class="pv">${line}${tabs}<div class="stage" ${phone?'style="padding-top:10px"':''}><div class="dev shop${f.device==='phone'&&!phone?' phone':''}">${shop(f,narrow)}</div></div></div>`;
+  const line=BUILDING.includes(f.s)?`<span class="pline" aria-hidden="true"></span>`:'';
+  const tabs=phone?`<div style="display:flex;justify-content:center;padding:10px 12px">${seg('Page',[['home','Home'],['product','Product']],f.page)}</div>`:'';
+  return `<div class="pv" style="${phone?'grid-template-rows:auto minmax(0,1fr)':''}">${line}${tabs}<div class="stage"><div class="dev shop${f.device==='phone'&&!phone?' phone':''}">${shop(f,phone||f.device==='phone')}</div></div></div>`;
 }
 
-/* The Pages view: which pages look different under this plan, and which don't. One state a row. */
+/* Pages: the five thumbnails lit, then every part, marked where the plan lands */
 function pagesBody(f){
-  const s=f.s,p=plan(s);
-  const badge={ask:'',locked:'<span class="badge plan">Plan · nothing to build</span>',brand:'<span class="badge plan">Brand · no build</span>',b1:'<span class="badge work">Building v9</span>',b5:'<span class="badge work">Building v9</span>',b15:'<span class="badge bad">Not built</span>',ready:'<span class="badge ok">Preview v9</span>'}[s]??'<span class="badge plan">Plan · not built</span>';
+  const s=f.s,list=picked(s),tone=TONE[s]||'plan',on=reach(list);
+  const ids=list.map(c=>c[0]);
   const word=s==='ready'?'Changed':'Changes';
-  const everyHit=p&&Object.keys(p.ch).some(isEvery);
-  const row=(id,name,n)=>{
-    const cnt=n?`<span class="n">${n}</span>`:'';
-    if(!p)return `<div class="pr"><span class="nm"><span>${name}</span>${cnt}</span></div>`;
-    if(p.ch[id])return `<div class="pr ch"><span class="nm"><span>${name}</span>${cnt}</span><span class="state ch">${word}</span><span class="d">${p.ch[id]}</span></div>`;
-    if(p.lk[id])return `<div class="pr lo"><span class="nm"><span>${name}</span>${cnt}</span>${lockTag}<span class="d">${p.lk[id][0]} · change it in <button class="lk" style="font-size:12px">${p.lk[id][1]}</button></span></div>`;
-    const same=n&&everyHit?'No other change':'No change';
-    return `<div class="pr"><span class="nm"><span>${name}</span>${cnt}</span><span class="state no">${same}</span></div>`;
-  };
-  const top=p
-    ?`<div class="phd"><b style="font-weight:600">This plan</b><span class="sp"></span>${badge}</div>
-      <div class="sumr"><div class="${looks(p)?'on':''}"><b>${looks(p)}</b><span>Look different</span></div><div><b>${ALL-looks(p)}</b><span>Stay the same</span></div></div>`
-    :`<div class="phd"><b style="font-weight:600">No plan yet</b><span class="sp"></span><span style="color:var(--text-2);font-size:13px">${ALL} pages</span></div>`;
-  const ev=EVERY.map(([id,w])=>row(id,w,0)).join('');
-  const tp=TYPES.map(([id,w,n])=>row(id,w,n)).join('');
-  const cn=CONSOLE.map(([w,where])=>`<div class="pr"><span class="nm"><span>${w}</span></span><button class="lk">${where}</button></div>`).join('');
-  return `<div class="pb">${top}
-    <p class="grp"><span>Every page</span><span>${ALL} pages</span></p>${ev}
-    <p class="grp"><span>Page types</span><span>Pages</span></p>${tp}
-    <details class="con"><summary>${ic('lock')}Locked · set in Console · ${CONSOLE.length}</summary>${cn}</details></div>`;
+  const title={empty:'No plan yet',locked:'No plan yet',ready:'Preview v9'}[s]||'This plan';
+  const parts=PARTS.map(([id,w])=>{
+    const hit=ids.includes(id);
+    return `<div class="part${hit?' on':''}"><span>${w}</span>${hit?`<span class="tg tone-${tone}"><span class="scp">${scopeOf(id)}</span><span class="mk">${word}</span></span>`:''}</div>`;
+  }).join('');
+  return `<div class="pb"><p class="ptl">${title}</p>${pageRow(on,tone,true)}
+    <div class="parts">${parts}</div>
+    <p class="calm">${ic('lock')}Prices and products are set in Console.</p></div>`;
 }
 
 function versionsBody(f){
   const s=f.s;
-  const line='Header, announcement bar, product pages · every page';
-  const top=BUILDING.includes(s)?`<div class="vrow"><span>v9 · Today, 4:12 pm</span><span class="badge work">Building</span><small>${line}</small></div>`
-    :s==='b15'?`<div class="vrow"><span>v9 · Today, 4:12 pm</span><span class="badge bad">Not built</span><small>${line}</small></div>`
-    :s==='ready'?`<div class="vrow"><span>v9 · Today, 4:15 pm</span><span class="badge ok">Preview</span><small>${line}</small></div>`:'';
-  const v8=s==='ready'?`<span class="badge neu">Earlier</span>`:`<span class="badge ok">Preview</span>`;
-  return `<div class="pb">${top}<div class="vrow"><span>v8 · Today, 3:40 pm</span>${v8}<small>Warmer hero · only Home</small></div>
-    <div class="vrow"><span>v7 · 1 Dec, 6:02 pm</span><span class="badge live">Live</span><small>First website · every page</small></div>
-    <div class="vrow"><span>v6 · 1 Dec, 5:20 pm</span><span class="badge neu">Earlier</span><small>Product card, two photos · every page</small></div></div>`;
+  const v9=BUILDING.includes(s)?'<span class="badge work">Building</span>':s==='b15'?'<span class="badge bad">Stopped</span>':s==='ready'?'<span class="badge ok">Preview</span>':'';
+  const top=v9?`<div class="vrow"><b>v9</b>${v9}<small>${TITLE}</small></div>`:'';
+  const v8=s==='ready'?'<span class="badge neu">Earlier</span>':'<span class="badge ok">Preview</span>';
+  return `<div class="pb" style="gap:0">${top}<div class="vrow"><b>v8</b>${v8}<small>New arrivals on Home</small></div>
+    <div class="vrow"><b>v7</b><span class="badge live">Live</span><small>First website</small></div></div>`;
 }
 
 function panelBody(f){
   if(f.tab==='versions')return versionsBody(f);
-  if(f.tab==='design')return `<div class="pb"><div class="row"><span>Colours</span><span class="sw"><i style="background:#8C1D2C"></i><i style="background:#D9A441"></i><i style="background:#F6F0E8"></i><i style="background:#2B1B14"></i></span></div><div class="row"><span>Headings</span><span>Cormorant</span></div><div class="row"><span>Body</span><span>Inter</span></div></div>`;
-  if(f.tab==='checks')return `<div class="pb"><details class="pass"><summary>6 passed</summary></details></div>`;
+  if(f.tab==='design')return `<div class="pb" style="gap:0"><div class="row"><span>Colours</span><span class="sw"><i style="background:#8C1D2C"></i><i style="background:#D9A441"></i><i style="background:#F6F0E8"></i><i style="background:#2B1B14"></i></span></div><div class="row"><span>Headings</span><span>Cormorant</span></div><div class="row"><span>Body</span><span>Inter</span></div></div>`;
+  if(f.tab==='checks')return `<div class="pb"><p class="calm" style="color:var(--ready);font-size:14px">6 passed</p></div>`;
   return pagesBody(f);
 }
-
-function panelTabs(f){
-  return seg('Panel',[['pages','Pages'],['design','Design'],['checks','Checks'],['versions','Versions']],f.tab);
-}
+const panelTabs=(f)=>seg('Panel',[['pages','Pages'],['design','Design'],['checks','Checks'],['versions','Versions']],f.tab);
 
 function renderWide(el,f){
-  el.style.gridTemplateColumns=`340px minmax(0,1fr) ${f.open?'340px':'0px'}`;
+  el.style.gridTemplateColumns=`360px minmax(0,1fr) ${f.open?'340px':'0px'}`;
   el.innerHTML=`
     <div class="hc"><button class="ib" aria-label="Back to Clients">${ic('back')}</button><span class="name">House of Ayuda</span></div>
-    <div class="hp">${seg('Page',[['home','Home'],['product','Product'],['size','Size help']],f.page)}<span class="sp"></span>${chip(f.s)}<span class="tag">Live v7</span>
+    <div class="hp">${seg('Page',[['home','Home'],['product','Product']],f.page)}<span class="sp"></span>${chip(f.s)}
       ${f.open?'':seg('Device',[['phone','Phone'],['computer','Computer']],f.device)}
-      <button class="ib" aria-label="Open preview in a new tab">${ic('out')}</button>${toggle(f)}
-      <button class="ib" aria-label="More">${ic('more')}</button></div>
+      <button class="ib" aria-label="Open preview in a new tab">${ic('out')}</button>${toggle(f)}</div>
     <div class="hi"${f.open?'':' hidden'}>${panelTabs(f)}</div>
-    <aside class="chat" aria-label="Chat"><div class="feed">${feed(f.s)}</div>${composer(f.s)}</aside>
+    <aside class="chat" aria-label="Chat"><div class="feed">${feed(f.s)}</div>${composer()}</aside>
     <main class="mn" aria-label="Preview" style="display:grid;min-height:0">${preview(f,false)}</main>
     <aside class="insp" aria-label="Pages, design, checks and versions"${f.open?'':' hidden'}>${panelBody(f)}</aside>`;
-  toEnd(el);
 }
 
-const toEnd=(el)=>el.querySelectorAll('.feed').forEach(x=>{x.scrollTop=x.scrollHeight});
 function renderPhone(el,f){
-  const main=f.view==='chat'?`<aside class="chat" aria-label="Chat"><div class="feed">${feed(f.s)}</div>${composer(f.s)}</aside>`:`<main class="mn" aria-label="Preview" style="display:grid;min-height:0">${preview(f,true)}</main>`;
-  const sheet=f.open?`<div class="sheet"><div class="dim"></div><div class="bd" role="dialog" aria-label="Pages, design, checks and versions"><div class="sh">${panelTabs(f)}<span class="sp"></span><button class="ib" data-act="panel" aria-label="Close">${ic('x')}</button></div>${panelBody(f)}</div></div>`:'';
-  el.innerHTML=`<div class="hph"><button class="ib" aria-label="Back to Clients">${ic('back')}</button><span class="name">House of Ayuda</span>${chip(f.s)}
-    ${toggle(f)}</div>
+  const main=f.view==='chat'?`<aside class="chat" aria-label="Chat"><div class="feed">${feed(f.s)}</div>${composer()}</aside>`:`<main class="mn" aria-label="Preview" style="display:grid;min-height:0">${preview(f,true)}</main>`;
+  const sheet=f.open?`<div class="sheet"><div class="dim"></div><div class="bd" role="dialog" aria-label="Pages, design, checks and versions"><div class="sh">${panelTabs(f)}<span class="sp"></span><button class="ib" aria-label="Close">${ic('x')}</button></div>${panelBody(f)}</div></div>`:'';
+  el.innerHTML=`<div class="hph"><button class="ib" aria-label="Back to Clients">${ic('back')}</button><span class="name">House of Ayuda</span>${chip(f.s)}${toggle(f)}</div>
     ${main}<div class="foot">${seg('View',[['chat','Chat'],['site','Website']],f.view,'big')}</div>${sheet}`;
-  toEnd(el);
 }
 
 const W={s:'plan',open:true,tab:'pages',page:'home',device:'phone'};
 const wide=document.getElementById('wide');
-const pp=document.getElementById('pick-panel');
-const syncPanel=()=>pp.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',W.open?x.dataset.p===W.tab:x.dataset.p==='0'));
-const drawWide=()=>{renderWide(wide,W);syncPanel()};
+const drawWide=()=>renderWide(wide,W);
 wide.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.page)W.page=b.dataset.page;
   else if(b.dataset.device)W.device=b.dataset.device;
   else if(b.dataset.panel)W.tab=b.dataset.panel;
   else if(b.dataset.act==='panel')W.open=!W.open;
-  else if(b.dataset.act==='pages'){W.open=true;W.tab='pages'}
   else return;
   drawWide();
 });
 
 const strip=document.getElementById('strip');
-const TILES=[['ask','chat',0,'Question, no plan'],['plan','chat',0,'Plan'],['plan','chat','pages','Pages, the plan'],['partial','chat','pages','Pages, 1 of 3 ticked'],['locked','chat','pages','Pages, Console only'],['confirm','chat',0,'Every-page confirm'],['plan','site',0,'Plan on the preview'],['locked','chat',0,'Console only'],['brand','chat',0,'Brand, no build'],['b5','chat',0,'Still building, 5 min'],['b15','chat',0,'Taking too long, 15 min'],['ready','site',0,'Preview v9'],['ready','chat','versions','Versions']];
-strip.innerHTML=TILES.map((t,i)=>`<figure class="tile" style="margin:0"><figcaption class="cap">${t[3]}</figcaption><div class="box"><div class="app ph" id="ph${i}" inert></div></div></figure>`).join('');
-TILES.forEach((t,i)=>{const f={s:t[0],view:t[1],open:!!t[2],tab:t[2]||'pages',page:t[0]==='ready'?'home':'home',device:'phone'};renderPhone(document.getElementById('ph'+i),f)});
+const TILES=[['empty','chat',0,'No plan yet'],['plan','chat',0,'Plan'],['parts','chat',0,'Choose parts'],['plan','chat','pages','Pages'],
+  ['b1','chat',0,'Building'],['b5','chat',0,'Slow, 5 min'],['b15','chat',0,'Stopped, 15 min'],['ready','site',0,'Preview v9'],['locked','chat',0,'Console only']];
+strip.innerHTML=TILES.map((t,i)=>`<figure class="tile"><figcaption class="cap">${t[3]}</figcaption><div class="box"><div class="app ph" id="ph${i}" inert></div></div></figure>`).join('');
+TILES.forEach((t,i)=>renderPhone(document.getElementById('ph'+i),{s:t[0],view:t[1],open:!!t[2],tab:t[2]||'pages',page:'home',device:'phone'}));
 
 const ps=document.getElementById('pick-state');
 ps.innerHTML=STATES.map(([id,w])=>`<button data-s="${id}" aria-pressed="${id===W.s}">${w}</button>`).join('');
 ps.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;W.s=b.dataset.s;
   ps.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawWide()});
-pp.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.p==='0')W.open=false;else{W.open=true;W.tab=b.dataset.p}drawWide()});
 drawWide();
 
 const fit=document.getElementById('fit');
 const scale=()=>{const k=Math.min(1,fit.clientWidth/1280);wide.style.transform=`scale(${k})`;fit.style.height=(760*k)+'px'};
-const ro=new ResizeObserver(scale);ro.observe(fit);scale();
+new ResizeObserver(scale).observe(fit);scale();
 }
 </script>
