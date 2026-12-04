@@ -35,7 +35,7 @@ export const PREVIEW_WORDS = {
       noChanges: 'Nothing changed since the last preview.',
       noArchive: 'The site wasn’t packaged in time. Build again.',
       pathPolicy: 'A change touched files Studio can’t change.',
-      build: 'We couldn’t build this version. Your last preview is still up.',
+      build: 'We couldn’t build this version.',
     },
   },
   /** Said through the shell's polite region when the build moves (design review finding 1). */

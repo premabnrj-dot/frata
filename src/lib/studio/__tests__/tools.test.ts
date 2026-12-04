@@ -126,7 +126,7 @@ describe('preview_build (V2a 1·7): the definers in the turn’s bound write, th
   })
   it('no newer archive after the last build pushed nothing: the agent is told why, for the person, and to write it again', async () => {
     const at = '2026-12-04T11:14:46.000Z'
-    for (const [code, why] of [['no_changes', 'Nothing changed since the last preview.'], ['path_policy', 'A change touched files Studio can’t change.'], ['build_error', 'We couldn’t build this version. Your last preview is still up.']] as const) {
+    for (const [code, why] of [['no_changes', 'Nothing changed since the last preview.'], ['path_policy', 'A change touched files Studio can’t change.'], ['build_error', 'We couldn’t build this version.']] as const) {
       const r = await run({ archive: 'missing', last: { at, failed_code: code } })
       expect(r.out).toEqual({ answer: { error: PREVIEW_ANSWERS.stopped(why) }, isError: true })
       expect((r.out.answer as { error: string }).error).toContain(`“${why}”`)

@@ -44,7 +44,7 @@ describe('previewCardOf: every state', () => {
     expect(card([row({ state: 'failed', failedCode: 'no_changes' })])).toMatchObject({ state: 'failed', reason: 'Nothing changed since the last preview.' })
     expect(card([row({ state: 'failed', failedCode: 'no_archive' })]).reason).toBe('The site wasn’t packaged in time. Build again.')
     expect(card([row({ state: 'failed', failedCode: 'path_policy' })]).reason).toBe('A change touched files Studio can’t change.')
-    for (const code of ['build_failure', 'build_error']) expect(card([row({ state: 'failed', failedCode: code })]).reason).toBe('We couldn’t build this version. Your last preview is still up.')
+    for (const code of ['build_failure', 'build_error']) expect(card([row({ state: 'failed', failedCode: code })]).reason).toBe('We couldn’t build this version.')
     expect(card([row({ state: 'failed', failedCode: 'github_refused' })]).reason).toBeNull()
     expect(card([row({ state: 'failed' })]).reason).toBeNull()
     // Only the newest row's, and only when it failed.

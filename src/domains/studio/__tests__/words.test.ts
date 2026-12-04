@@ -45,7 +45,7 @@ describe('Studio words', () => {
   it('the quoted parts of the agent’s answers are found, and the words changed in 1·1 say what is true', () => {
     expect(PERSON_ANSWERS).toContain('A preview is already building. Ask again when it’s ready.')
     expect(PERSON_ANSWERS).toContain('Why it stopped.')
-    expect(PREVIEW_WORDS.stop.why.build).toBe('We couldn’t build this version. Your last preview is still up.')
+    expect(PREVIEW_WORDS.stop.why.build).toBe('We couldn’t build this version.')
     expect(PREVIEW_WORDS.stop.stale).toBe('We didn’t hear back from this build.')
     expect(PREVIEW_WORDS.stop.action).toBe('Build again')
     expect(STUDIO_WORDS.noCode.line).toBe('Code shows here after the first preview.')
