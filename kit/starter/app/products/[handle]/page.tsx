@@ -3,7 +3,7 @@ import { notFound, permanentRedirect } from 'next/navigation'
 import { chrome, product, rupees, type MenuLink, type Product } from '@/lib/frrata'
 import { shortDate } from '@/lib/format'
 import { storeHref } from '@/lib/links'
-import { bagWords, codDetail, deliveryLine, freeAbove, returnsLine } from '@/lib/words'
+import { bagWords, codDetail, deliveryLine, freeAbove, metroLine, returnsLine } from '@/lib/words'
 import { AddToBag } from '@/components/add-to-bag'
 import { ProductCard } from '@/components/card'
 import { Gallery } from '@/components/gallery'
@@ -57,7 +57,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
     const note = a.kind === 'low_stock' && a.left ? `Only ${a.left} left in ${label}`
       : a.kind === 'preorder' && a.shipsBy ? `Ships by ${shortDate(a.shipsBy)}`
       : a.kind === 'made_to_order' && a.leadDays ? `Ships in ${a.leadDays[0]}–${a.leadDays[1]} days` : null
-    return { id: v.id, label, price: v.price, priorPrice: v.priorPrice, canBuy: a.kind !== 'sold_out', note }
+    return { id: v.id, label, price: v.price, priorPrice: v.priorPrice, canBuy: a.kind !== 'sold_out', note, low: a.kind === 'low_stock' && !!a.left }
   })
   const small = images[0]?.sizes[0]
   const thumb = images[0] && small ? { url: small.url, width: small.width, height: Math.round(small.width * images[0].height / images[0].width) } : null
@@ -66,10 +66,13 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const path = trail(c.menu, p.collection?.handle ?? '') ?? (p.collection ? [{ label: p.collection.title, link: `/collections/${p.collection.handle}`, icon: null }] : [])
   const rows: [Parameters<typeof Icon>[0]['name'], string, string | null][] = []
   const d = deliveryLine(s)
-  if (d) rows.push(['truck', d, freeAbove(s)])
+  if (d) rows.push(['truck', d, [metroLine(s), freeAbove(s)].filter(Boolean).join(' · ') || null])
   if (s.payOnDelivery.on) rows.push(['cash', 'Pay on delivery', codDetail(s)])
   const r = returnsLine(s)
   if (r) rows.push(['return', r, null])
+  // "Care" is the product's own detail row of that name, drawn as its own closed accordion (mockup); the rest stay under Details.
+  const care = p.details.filter((x) => /^care\b/i.test(x.name))
+  const specs = p.details.filter((x) => !/^care\b/i.test(x.name))
   const model = p.model ? `The model is ${p.model.height} and wears ${p.model.size}.` : null
   return (
     <div className="pdp wrap">
@@ -109,25 +112,35 @@ export default async function ProductPage({ params, searchParams }: Props) {
               </ul>
             </div>
           ) : null}
-          {canOrder(s) ? <AddToBag key={colour ?? ''} title={p.title} handle={p.handle} image={thumb} caps={bagWords(s).caps} colour={p.colours.length > 1 ? colour : null} sizes={sizes} guide={<SizeGuideButton chart={p.sizeChart} />} model={model} /> : null}
+          {canOrder(s) ? <AddToBag key={colour ?? ''} title={p.title} handle={p.handle} image={thumb} caps={bagWords(s).caps} colour={p.colours.length > 1 ? colour : null} sizes={sizes} guide={<SizeGuideButton chart={p.sizeChart} />} model={model} price={p.price ? <><b>{rupees(p.price.min)}</b>{p.price.priorPrice ? <s>{rupees(p.price.priorPrice)}</s> : null}</> : null} /> : null}
           {rows.length ? (
-            <ul className="rows">{rows.map(([icon, words, sub]) => <li key={icon}><Icon name={icon} size={24} /><span>{words}{sub ? <small>{sub}</small> : null}</span></li>)}</ul>
+            <ul className="rows">{rows.map(([icon, words, sub]) => <li key={icon}><Icon name={icon} size={24} /><p><b>{words}</b>{sub ? <span>{sub}</span> : null}</p></li>)}</ul>
           ) : null}
-          {p.description ? <details className="acc" open><summary>Description<Icon name="chev-d" size={20} /></summary><p>{p.description}</p></details> : null}
-          {p.details.length ? <details className="acc" open><summary>Details<Icon name="chev-d" size={20} /></summary><dl>{p.details.map((x, i) => <div key={i}><dt>{x.name}</dt><dd>{x.value}</dd></div>)}</dl></details> : null}
+          {p.description || specs.length || care.length ? (
+            <div className="acc">
+              {p.description ? <Acc title="Description" open><p>{p.description}</p></Acc> : null}
+              {specs.length ? <Acc title="Details" open><dl>{specs.map((x, i) => <div key={i}><dt>{x.name}</dt><dd>{x.value}</dd></div>)}</dl></Acc> : null}
+              {care.length ? <Acc title="Care">{care.map((x, i) => <p key={i}>{x.value}</p>)}</Acc> : null}
+            </div>
+          ) : null}
         </div>
       </div>
       {p.stories.map((st, i) => (
-        <section key={i} className="story">
-          {st.image ? <div className="im"><Photo image={st.image} sizes="(max-width: 899px) 100vw, 50vw" /></div> : null}
-          <div><h2>{st.title}</h2><p>{st.text}</p>{st.notes.length ? <ul>{st.notes.map((n) => <li key={n}>{n}</li>)}</ul> : null}</div>
+        <section key={i} className="sec str">
+          {st.image ? <div className="im w"><Photo image={st.image} sizes="(max-width: 899px) 100vw, 50vw" /></div> : null}
+          <div className="story"><h2>{st.title}</h2><p className="mut">{st.text}</p>{st.notes.length ? <ul>{st.notes.map((n) => <li key={n}>{n}</li>)}</ul> : null}</div>
         </section>
       ))}
       {p.pairs.length ? (
-        <section className="sec"><div className="sec-h"><h2>Wear it with</h2></div><div className="rail">{p.pairs.slice(0, 8).map((x) => <ProductCard key={x.id} p={x} sizes="(max-width: 899px) 45vw, 22vw" />)}</div></section>
+        <section className="sec"><div className="sec-h"><h2>Wear it with</h2></div><div className="grid">{p.pairs.slice(0, 4).map((x) => <ProductCard key={x.id} p={x} sizes="(max-width: 899px) 45vw, 22vw" />)}</div></section>
       ) : null}
       <SizeGuide chart={p.sizeChart} model={p.model} />
       {p.jsonLd ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: p.jsonLd }} /> : null}
     </div>
   )
+}
+
+/** One accordion row of the product page: a <details> (no script), a plus when shut and a minus when open. */
+function Acc({ title, open, children }: { title: string; open?: boolean; children: React.ReactNode }) {
+  return <details open={open}><summary>{title}<Icon name="plus" size={20} /><Icon name="minus" size={20} /></summary><div className="a">{children}</div></details>
 }

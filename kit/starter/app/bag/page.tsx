@@ -9,7 +9,7 @@ export default async function BagPage() {
   const s = await shop()
   return (
     <div className="wrap bagp">
-      <h1>Your bag</h1>
+      <h1 className="sr-only">Your bag</h1>
       {s ? <BagPageView words={bagWords(s)} /> : null}
       <noscript><p className="mut">Your bag needs scripts to show what you added. Turn them on, or message the shop to order.</p></noscript>
     </div>

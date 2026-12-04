@@ -8,6 +8,6 @@ export const canOrder = (s: Shop | null) => s?.status === 'open'
 
 export function StatusBand({ shop }: { shop: Shop | null }) {
   if (!shop || canOrder(shop)) return null
-  const words = shop.status === 'opening_soon' ? 'Opening soon. Orders are not open yet.' : shop.pause?.to ? `Orders are paused. Back on ${shortDate(shop.pause.to)}.` : 'Orders are paused.'
+  const words = shop.status === 'opening_soon' ? 'Opening soon. Orders are not open yet.' : shop.pause?.to ? `We’re taking a short break — back on ${shortDate(shop.pause.to)}` : 'We’re taking a short break'
   return <div className="band" role="status"><Icon name="pause" />{words}</div>
 }

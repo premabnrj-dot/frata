@@ -15,8 +15,9 @@ export type BagWords = { checkoutOrigin: string; caps: Caps; delivery: string; c
 export function BagView({ words, onContinue }: { words: BagWords; onContinue?: () => void }) {
   const lines = useBag()
   const { caps } = words
-  const keep = onContinue ? <button type="button" className="btn ghost" onClick={onContinue}>Continue shopping</button> : <Link className="btn ghost" href="/products" prefetch={false}>Continue shopping</Link>
-  if (!lines.length) return <div className="mid"><h2>Your bag is empty</h2>{keep}</div>
+  // A link in both places (mockup): on /bag it goes to the shop's products; in the drawer it closes the drawer.
+  const keep = (cls: string) => <Link className={cls} href="/products" prefetch={false} onClick={onContinue ? (e) => { e.preventDefault(); onContinue() } : undefined}>Continue shopping</Link>
+  if (!lines.length) return <div className="mid"><p className="mt">Your bag is empty</p>{keep('btn')}</div>
   // The shopper's own utm_ tags from their first page, read at the tap (never during render).
   const checkout = () => {
     let utm: Record<string, string> = {}
@@ -39,7 +40,7 @@ export function BagView({ words, onContinue }: { words: BagWords; onContinue?: (
                   <span aria-live="polite">{l.qty}</span>
                   <button type="button" aria-label={`One more ${l.title}`} disabled={l.qty >= caps.maxQty} onClick={() => setQty(l.variantId, l.qty + 1, caps)}><Icon name="plus" size={16} /></button>
                 </div>
-                <button type="button" className="rm" onClick={() => remove(l.variantId)} aria-label={`Remove ${l.title}`}>Remove</button>
+                <button type="button" className="rm" onClick={() => remove(l.variantId)} aria-label={`Remove ${l.title}`}><Icon name="trash" size={16} />Remove</button>
               </div>
             </div>
           </li>
@@ -48,11 +49,11 @@ export function BagView({ words, onContinue }: { words: BagWords; onContinue?: (
       <dl className="bw">
         <div><dt>Delivery</dt><dd>{words.delivery}</dd></div>
         {words.cod ? <div><dt>Pay on delivery</dt><dd>{words.cod}</dd></div> : null}
-        <div className="tot"><dt>Total at checkout</dt><dd /></div>
+        <div className="tot"><dt>Total</dt><dd>at checkout</dd></div>
       </dl>
-      <button type="button" className="btn" onClick={checkout}>Go to checkout</button>
+      <button type="button" className="btn block" onClick={checkout}>Checkout</button>
       <p className="sec-l mut"><Icon name="shield" size={16} />Secure checkout</p>
-      {keep}
+      <p className="keep">{keep('lnk')}</p>
     </div>
   )
 }

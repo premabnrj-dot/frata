@@ -90,8 +90,8 @@ export function ListingView({ title, description, base, q, f, list }: { title: s
             <div className="grid g3">{list.products.map((p, i) => <ProductCard key={p.id} p={p} priority={i === 0 && q.page === 1} />)}</div>
           ) : (
             <div className="mid">
-              <h2>{n ? 'No products match these filters.' : 'No products here yet.'}</h2>
-              {n ? <Link className="btn ghost" href={clear} prefetch={false}>Clear all filters</Link> : <Link className="btn" href="/" prefetch={false}>Continue shopping</Link>}
+              <h2>{n ? 'No products match' : 'No products here yet.'}</h2>
+              {n ? <Link className="btn ghost" href={clear} prefetch={false}>Clear all</Link> : <Link className="btn" href="/" prefetch={false}>Continue shopping</Link>}
             </div>
           )}
           <Pages base={base} q={q} pages={list.pages} />

@@ -5,7 +5,7 @@
 export default function PageError() {
   return (
     <div className="mid" role="alert">
-      <h1 className="h2">This page did not load. Try again.</h1>
+      <h1>Something went wrong</h1>
       <a className="btn" href="">Try again</a>
     </div>
   )

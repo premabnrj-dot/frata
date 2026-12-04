@@ -63,11 +63,12 @@ Owner call 7 (2026-12-04): **a live key's search is counted per shop, not per ne
 - States (arch 18): `global-error.tsx` for a root layout failure.
 - Regression net (arch 11): flow 92-storefront-sale's starter step moves to a shared helper `starter-pages` reuses; 2·1
   runs `storefront-sale,studio-agent,studio-pentest` too.
-- Words (words-reviewer): shop strings as reviewed — "Pay on delivery" never "COD" in starter words; "This page did not
-  load. Try again."; "Orders are paused. Back on {date}."; "No results for “{q}”. Check the spelling or pick a category.";
-  "No products match these filters." + "Clear all filters"; "You can add up to {n} items. Remove one to add this.";
-  one button "Go to checkout"; "Show {n} products"; Remove with an aria-label naming the item; "₹{x} extra" for the COD
-  charge. Sample-data contradictions in the mockup are not built (data comes from the API).
+- Words (words-reviewer): shop strings as reviewed — "Pay on delivery" never "COD" in starter words;
+  "No results for “{q}”. Check the spelling or pick a category."; "You can add up to {n} items. Remove one to add this.";
+  "Show {n} products"; Remove with an aria-label naming the item; "₹{x} extra" for the COD charge in the bag and
+  "₹{x} charge" on the product page (as drawn). Owner parity review 2026-12-04 puts the mockup's own words back for these:
+  "Something went wrong" (an error), "We’re taking a short break — back on {date}" (paused), "No products match" + "Clear all"
+  (an empty list), one button "Checkout" (the bag), "Continue shopping" a link. Sample-data contradictions in the mockup are not built (data comes from the API).
 
 **Release 2·2, replaced:** (1) stop open Studio sessions on the test store; (2) the owner makes one commit to the site's
 `main` from a clean Starter 1 checkout (a script this session prepares; a one-time ruleset bypass named in the commit),
@@ -230,8 +231,12 @@ on the diff; screenshots at 390 and 1280 compared with the mockup section named.
 | Search busy | "Search is busy. Try again in a minute." on a 429 (not drawn) | Reviewed words call for it; not covered by a flow step (the fixture cannot answer a 429) | Pending |
 | Product: full-screen photo, inches toggle, "Bust/Waist/Hip" drawing | Not built | No full-screen view without script; the API gives centimetres only and the chart's own columns, so no drawn A/B/C figure | Pending |
 | Product: colour change | A link to `?colour=` (a page load), not a script swap | No script on the product page beyond the bag | Pending |
-| Product: "Metro cities 2–3 days" | Not drawn | The delivery line comes from `lib/words.ts` only | Pending |
-| Product: sticky Add | A sticky bar on a phone; the model line sits above it, the delivery rows below | Add stays in reach without script | Pending |
+| Product: "Metro cities 2–3 days" | "Metro cities N days" (one number: dispatch plus the metro days), only when quicker than the rest | The API gives one metro day count, not a range | Pending |
+| Product: "Free pickup on eligible pieces" under returns | Not drawn | `shop.returns` gives a kind and days; nothing says a pickup is free | Pending |
+| Product: sticky Add | The Add under the sizes is in the page; a phone also gets a second Add with the price (the drawn bar), shown only while the first is off screen (scroll-driven animation, no script); a browser without it draws no bar | The drawn bar sat over the Size label and the guide link at the top of the page | Pending |
+| Product: gallery dots and thumbnails | Dots under the photo are the slide's own (decorative); the desktop thumbnail with the border is the one last linked to (`:target`), not the one a swipe or trackpad scroll reached | No script | Pending |
+| Footer: the shop's contact hours line ("Mon to Sat, 10 to 6") | Not drawn | The mockup's footer has none; the footer draws Shop, the footer menu's columns and About (the shop's pages) | Pending |
+| Filter sheet: colour names | Frrata's `facets` labels a colour family by its taxonomy id ("2", "10"), so a real shop's sheet reads numbers; the e2e fixture gives names | Frrata-side bug (`src/domains/storefront-api/2026-12/filter.ts` labels with `family`); the starter cannot know the names | Pending |
 | Bag: lines come from this browser | Title, size, price and photo are stored with the line when it is added (`bag.v2`), not read from `products/{handle}` | Plan row said server reads per handle; stored data needs no reads and the bag stays at 4 API reads | Pending |
 | Bag: `/bag` view loads after the page | The view's code is a lazy chunk fetched right after hydration, so it is not in the page's first-load JS | Keeps `/bag` within 106 kB; the bag lives in the browser so the server has nothing to draw | Pending |
 | Bag: no-script `/bag` | A "Loading your bag" line and a note that scripts are needed | The bag is browser state | Pending |
