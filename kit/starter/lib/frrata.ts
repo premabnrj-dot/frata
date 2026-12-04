@@ -1,5 +1,6 @@
 import 'server-only'
 import { cookies } from 'next/headers'
+import { cache } from 'react'
 
 // The store's Storefront API, read on the server only. The key never reaches the browser (scripts/scan-bundle.mjs).
 // Answers are cached 60 s per address; Frrata purges its own copies when the store changes.
@@ -51,6 +52,15 @@ type Run = { text: string; bold: boolean; italic: boolean; link: string | null }
 export type FaqItem = { question: string; answer: string | null; policy: string | null }
 export type Block = { kind: string; level?: number; text?: string; paragraphs?: Run[][]; image?: Image; label?: string; link?: string; items?: FaqItem[]; blocks?: Block[] }
 export type StorePage = { handle: string; title: string; blocks: Block[] }
+/** A menu entry: a store path, up to three levels (a link, its children, theirs). */
+export type MenuLink = { label: string; link: string; icon: string | null; children?: MenuLink[] }
+export type Content = {
+  announcements: { text: string; link: string | null; scheme: string; endsAt: string | null }[]
+  menus: { main: MenuLink[] | null; footer: MenuLink[] | null; tabs: MenuLink[] | null }
+  contact: string | null
+  pages: { handle: string; title: string; kind: string }[]
+}
+export type Offers = { bar: { text: string; endsAt: string | null } | null }
 export type Faq = { handle: string; title: string; items: FaqItem[] }
 
 /** One read. Null for any 404 (unknown, deleted, hidden: the API gives one answer for all). */
@@ -69,6 +79,16 @@ export async function api<T>(path: string): Promise<T | null> {
   }
   return body
 }
+
+/** The shop, read once per request however many parts of the page ask (the layout, its metadata, the page). */
+export const shop = cache(() => api<Shop>('shop'))
+
+/** What every page's chrome needs, read once per request in one round: the shop, its content (menus, bars, contact) and
+ *  the running offer. The layout and its metadata ask for this; a page that needs only the shop calls `shop()`. */
+export const chrome = cache(async () => {
+  const [s, content, offers] = await Promise.all([shop(), api<Content>('content'), api<Offers>('offers')])
+  return { shop: s, content, offers }
+})
 
 /** A hidden page while the brand previews it (/frrata-preview set the cookie): never cached, the token in a header. */
 export async function previewOr<T>(path: string): Promise<T | null> {

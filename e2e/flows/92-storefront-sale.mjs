@@ -9,7 +9,7 @@
 // =============================================================================
 import assert from 'node:assert/strict'
 import http from 'node:http'
-import { execFileSync, spawn } from 'node:child_process'
+import { buildStarter } from '../starter.mjs'
 import { CONSOLE, FAKE_CHECKOUT, OWN_DOMAIN, PORTS, SHOP, USERS, expectToast, playwright, signedIn, until } from '../lib.mjs'
 
 const API = 'api.localhost'
@@ -18,7 +18,13 @@ const get = (path, headers = {}) => new Promise((res, rej) => {
   const r = http.request({ host: '127.0.0.1', port: PORTS.app, path, headers: { host: API, ...headers } }, (m) => { let b = ''; m.on('data', (d) => (b += d)); m.on('end', () => res({ status: m.statusCode, body: b, headers: m.headers })) })
   r.on('error', rej); r.end()
 })
-const ROOT = new URL('../..', import.meta.url).pathname
+
+/** Everything that points at a partner goes before the partner (the credits, billing and notice tables each reference it). */
+async function clearPartner(db, id) {
+  const refs = await db`select k.conrelid::regclass::text as t, a.attname as c from pg_constraint k join pg_attribute a on a.attrelid = k.conrelid and a.attnum = k.conkey[1] where k.confrelid = 'partners'::regclass and k.contype = 'f'`
+  for (const r of refs) await db.unsafe(`delete from ${r.t} where ${r.c} = $1`, [id])
+  await db`delete from partners where id = ${id}`
+}
 
 export default {
   name: 'storefront-sale',
@@ -304,7 +310,7 @@ export default {
           await brand.close()
           await db`delete from invites where tenant_id = ${H}`; await db`delete from storefront_keys where tenant_id = ${H}`
           await db`update shop_settings set site_origin = null, site_domain_id = null where tenant_id = ${H}`; await db`delete from shop_domains where id = ${D}`
-          await db`delete from partner_links where tenant_id = ${H}`; await db`delete from partners where id = ${P}`
+          await db`delete from partner_links where tenant_id = ${H}`; await clearPartner(db, P)
           await db`delete from shop_settings where tenant_id = ${H}`; await db`delete from tenants where id = ${H}`
         }
       })
@@ -318,32 +324,21 @@ export default {
       })
 
       await t.step('the starter builds and reads the store through the API host', async () => {
-        const dir = `${ROOT}kit/starter`
-        // A tiny proxy: the starter's fetch can't set a Host header, so it reads http://127.0.0.1:<port> and this adds it.
-        const proxy = http.createServer((req, res) => {
-          const up = http.request({ host: '127.0.0.1', port: PORTS.app, path: req.url, method: req.method, headers: { ...req.headers, host: API } }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res) })
-          up.on('error', () => { res.writeHead(502); res.end() }); req.pipe(up)
-        }).listen(4092)
-        // A clean environment: the starter is a partner's own app, nothing of the stack's (its database, its public hosts).
-        const env = { PATH: process.env.PATH, HOME: process.env.HOME, FRRATA_KEY: key, FRRATA_API_ORIGIN: 'http://127.0.0.1:4092', NEXT_TELEMETRY_DISABLED: '1' }
-        const run = (args) => { try { execFileSync(process.execPath, args, { cwd: dir, env, stdio: 'pipe', maxBuffer: 64 * 1024 * 1024 }) } catch (e) { throw new Error(`${args.join(' ')}\n${String(e.stdout ?? '').slice(-2000)}\n${String(e.stderr ?? '').slice(-2000)}`) } }
-        let srv
+        // The build, the proxy to the API host and the clean environment are e2e/starter.mjs's (107-starter-pages shares them).
+        const starter = await buildStarter({ key })
         try {
-          run(['scripts/check.mjs'])
-          run([`${ROOT}node_modules/next/dist/bin/next`, 'build'])
-          run(['scripts/scan-bundle.mjs'])
-          srv = spawn(process.execPath, [`${ROOT}node_modules/next/dist/bin/next`, 'start', '-p', '4093'], { cwd: dir, env, stdio: 'ignore' })
-          await until(async () => (await fetch('http://127.0.0.1:4093/bag').catch(() => null))?.ok, 30_000)
-          const home = await (await fetch('http://127.0.0.1:4093/')).text()
+          await starter.serve()
+          const home = await (await fetch(`${starter.origin}/`)).text()
           assert.ok(home.includes('Chanderi kurta set'), 'the starter lists the store')
-          assert.ok(home.includes('Kesar Studio LLP'), 'the legal block on every page')
+          const [{ legal_name: legal }] = await db`select legal_name from shop_settings where tenant_id = ${T}` // 62-billing renames it: read, never assumed
+          assert.ok(home.includes(legal), 'the legal block on every page')
           // One-address P1·7: the store's brand reaches the site through <BrandStyle> and <Logo>, never the site's own copies.
           assert.match(home, /--brand-accent:#[0-9A-F]{6};/, 'the brand record as CSS variables')
           assert.match(home, /<header class="top">[\s\S]*?Kesar Studio[\s\S]*?<\/header>/, 'the header draws the store (its logo, or its name)')
-          const prod = await fetch('http://127.0.0.1:4093/products/chanderi-kurta-set')
+          const prod = await fetch(`${starter.origin}/products/chanderi-kurta-set`)
           assert.equal(prod.status, 200)
           assert.ok(!(await prod.text()).includes(key), 'the key never reaches a page')
-        } finally { srv?.kill(); proxy.close() }
+        } finally { await starter.close() }
       })
       await ctx.close()
     } finally {

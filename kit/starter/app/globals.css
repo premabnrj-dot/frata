@@ -1,17 +1,24 @@
 /* A plain, quick starting point. Every colour and font comes from the store's brand record (<BrandStyle>, set in
-   Console › Brand): change them there, never here. Layout, spacing and type sizes are this site's own. */
-:root { --ink: var(--brand-text); --paper: var(--brand-background); --line: var(--brand-hairline); --muted: var(--brand-secondary-text); --accent: var(--brand-accent); color-scheme: light }
+   Console › Brand): change them there, never here. The page is always white (--page). Type sizes are the scale
+   <BrandStyle> defines (--t-12 … --t-56, with --lh-* and --ls-*): use them, not sizes of your own. Layout and spacing are this site's own. */
+:root { --ink: var(--brand-text); --paper: var(--page); --line: var(--brand-hairline); --muted: var(--brand-secondary-text); --accent: var(--brand-accent); color-scheme: light }
 * { box-sizing: border-box }
-body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 var(--brand-body) }
-h1, h2, h3, header.top .brand { font-family: var(--brand-headings); font-weight: 400 }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 var(--t-16)/var(--lh-16) var(--brand-body); font-variant-numeric: tabular-nums lining-nums }
+h1, h2, h3, header.top .brand { font-family: var(--brand-headings); font-weight: 500 }
+h1 { font-size: var(--t-28); line-height: var(--lh-28); letter-spacing: var(--ls-28) }
+h2 { font-size: var(--t-20); line-height: var(--lh-20) }
+h3 { font-size: var(--t-16); line-height: var(--lh-16) }
+@media (min-width: 900px) { h1 { font-size: var(--t-40); line-height: var(--lh-40); letter-spacing: var(--ls-40) } h2 { font-size: var(--t-28); line-height: var(--lh-28); letter-spacing: var(--ls-28) } }
+/* One icon set (components/icons.tsx): the size is the <Icon>'s own width and height. */
+.i { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none }
 a { color: inherit }
 header.top, footer.legal, main { max-width: 1100px; margin: 0 auto; padding: 16px }
 header.top { display: flex; gap: 16px; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line) }
-header.top .brand { font-size: 20px; text-decoration: none; display: inline-flex; align-items: center }
+header.top .brand { font-size: var(--t-20); text-decoration: none; display: inline-flex; align-items: center }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(46%, 220px), 1fr)); gap: 16px }
 .card { display: grid; gap: 4px; text-decoration: none }
 .card img, .ph, .gallery img { width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; background: var(--line); border-radius: 6px }
-.tag { font-size: 12px; color: var(--accent); font-weight: 600 }
+.tag { font-size: var(--t-12); color: var(--accent); font-weight: 600 }
 .title { font-weight: 500 } .price s, .muted { color: var(--muted) }
 .sizes { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 }
 .sizes button { min-width: 48px; min-height: 44px; border: 1px solid var(--brand-control-edge); background: none; border-radius: var(--brand-radius); font: inherit }
@@ -21,6 +28,6 @@ header.top .brand { font-size: 20px; text-decoration: none; display: inline-flex
 .primary:disabled { opacity: .5 }
 .product { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) } @media (max-width: 720px) { .product { grid-template-columns: 1fr } }
 .lines { list-style: none; padding: 0; display: grid; gap: 12px } .lines li { display: flex; gap: 12px; justify-content: space-between; flex-wrap: wrap }
-footer.legal { border-top: 1px solid var(--line); margin-top: 48px; font-size: 14px; color: var(--muted); display: grid; gap: 4px }
-.cod { font-size: 14px; color: var(--muted) } .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0) }
+footer.legal { border-top: 1px solid var(--line); margin-top: 48px; font-size: var(--t-14); color: var(--muted); display: grid; gap: 4px }
+.cod { font-size: var(--t-14); color: var(--muted) } .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0) }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }

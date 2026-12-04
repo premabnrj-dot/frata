@@ -106,6 +106,72 @@ No Storefront API change, no migration and no console screen in Phase 1.
 | 0·1 | **Run the starter locally against the e2e stack.** Boot it (`npm run e2e` stack: seed shop, Storefront API on loopback) with `FRRATA_API_ORIGIN` pointed at it and a test key from the seed. Record: each page's HTML bytes, the first-load JS of `/products/<handle>` (gzip), screenshots of home, collection, product and bag at 390 and 1280. Write the recipe as `kit/starter/scripts/` nothing (the agent can't change scripts); put it in `e2e/` as flow `starter-pages` (next free number): it builds the starter, starts it on the stack, and asserts 200 on home, a collection, a product, `/bag`, `/search?q=kurta`, `/collections`, a 404 | `npm run e2e -- --only starter-pages` green on today's starter | Sonnet |
 | 0·2 | **The gate against the starter.** The 1·9 gate's checks (`src/domains/sites/gate.ts` `judge`) run on that local starter in a unit-free script, `e2e/` helper: passes today; it must pass after every task | the flow asserts the gate's verdict `passed` | Sonnet |
 
+### 0·1 and 0·2 recorded (2026-12-04, flow `starter-pages` = e2e/flows/107-starter-pages.mjs, helper e2e/starter.mjs)
+The flow builds `kit/starter` against the stack (build 16 s), serves it with `VERCEL_ENV=preview`, and writes `e2e/.out/starter-pages.json`.
+Its key is made in the Console as a brand makes one (a live key answers only while the Website runs on its own domain,
+drizzle/0142). 92-storefront-sale's starter step uses the same `buildStarter`; two flow-only fixes beside it: the legal name is
+read from the database (62-billing renames it, so `--only storefront-sale` alone failed), and its partner clean-up deletes the
+rows that reference the partner first (the credits and billing tables had made it fail).
+
+**Today's numbers** (the starter as it stands; the stack's seed shop):
+
+| Route | HTML bytes (gzip) | First-load JS, gzip: a browser / the gate's count | API reads, cold server |
+|---|---|---|---|
+| `/` | 9,856 (2,932) | 104.4 kB / 143.1 kB | 2: `shop`, `products/page/1` |
+| `/collections/kurtas` | 10,906 (3,037) | 104.4 / 143.1 | 2: `shop`, `collections/kurtas/page/1` |
+| `/products/chanderi-kurta-set` | 13,343 (3,918) | 105.2 / 143.9 | 2: `shop`, `products/<handle>` |
+| `/bag` | 9,998 (2,865) | 105.5 / 144.2 | 1: `shop` |
+
+- Parts of the first load: Next and React's own runtime is 104 kB of it; the starter's code adds 0.4 to 1.1 kB. "The gate's
+  count" adds the `nomodule` polyfills file (about 39 kB) that no current browser downloads, because the gate sums every `<script src>`.
+- Reads are counted at the proxy on a freshly started server per page, with `.next/cache/fetch-cache` emptied first (that
+  directory keeps answers across restarts) and a probe that renders no page (a probe through `/bag` warmed `shop`). Next also
+  folds the layout's and the page's identical `shop` reads into one.
+- `/collections`, `/search?q=kurta`, `/faq` (the seed has no FAQ page), an unknown product and an unknown path answer 404 today;
+  1·3 and 1·5 flip the first two rows of the flow's `ROUTES`.
+
+**Findings that change the plan:**
+1. **The first-load budgets cannot hold.** "Others ≤ 100 kB" is below Next and React's own 104.4 kB, so no route can meet it;
+   the product page's 108 leaves 2.8 kB. The flow holds every other route at 106 and the product page at 108 until the owner
+   restates the budgets (open question for the owner, 1·10).
+2. **The 1·9 gate fails today's starter on three checks, not none** (the plan said "passes today"): `noindex` on home and
+   product, `robots.txt` (no `app/robots.ts`), and `first_load` (143.9 kB against its 120 by the gate's count). 1·1 fixes the first
+   two. The third is the gate's counting: `scriptSources` in `src/domains/sites/gate.ts` should leave `nomodule` scripts out
+   (a browser that runs modules never fetches them), or no Next site can pass; a change to Frrata's gate, outside Phase 1's
+   files (owner to say).
+3. **`next/font/google` cannot build without the network**: with no route to `fonts.googleapis.com` (a network namespace with no
+   interface) `next build` exits 1 with "Failed to fetch `Fraunces` from Google Fonts". With the network it builds, and the font
+   files are self-hosted in `.next/static/media`. Studio's sandbox reaches `api.frrata.shop` only and allows no package
+   registry (`src/domains/studio/policy.ts`: `ALLOWED_HOSTS`, `allowPackageManagers: false`), so it cannot `npm ci` or
+   `next build` in any case: the build is the host's (Vercel, with network) or a partner's computer. The font fallback in
+   the plan's Fonts line is therefore not needed for Studio; it stays for a partner building offline.
+4. `shop.brand` is "Frrata's neutral defaults until the brand saves its own" (Inter for both fonts), and null only in the API's
+   edge cases; so the default fonts Fraunces and Inter Tight reach a shop only when `brand` is null. The plan's rule is built as
+   written; the owner may want "the neutral default fonts" to mean the default pair too.
+
+### 1·1 built (2026-12-04)
+Built as the review fixes say: `BrandStyle` (white `--page`, the brand's background kept only as a variable, the contrast
+fallback, the type scale `--t-12`…`--t-56` with `--lh-*`/`--ls-*`, brand fonts at 400 and 600 with both hosts preconnected,
+default fonts through `components/frrata/fonts.ts`); `components/icons.tsx` (the mockup's 27 symbols, pinned path for path to
+the mockup in `kit.test.ts`); `lib/frrata.ts` `shop()` and `chrome()` through `cache()`, no 429 retry; `check.mjs` rules 7 and 8 and the
+header rule changes, each planted and watched fail in `src/domains/storefront-api/__tests__/kit.test.ts`; `app/robots.ts`
+and `noindex` whenever `VERCEL_ENV` is not `production`; `starter-pages` expects the gate's robots and noindex items to pass.
+- **`chrome()` has no caller yet**: the layout still calls `shop()` (a `chrome()` call now would add two reads to every page for
+  nothing). 1·2 switches the layout to it.
+- **The rule found three real bugs at once**: `ProductCard` and two links in `blocks.tsx` prefetched (each card prefetched its
+  product on view). All three now say `prefetch={false}`.
+- **After 1·1 the gate fails only `first_load`** (finding 2 above). First-load JS rose 0.1 kB (104.5 / 105.3 / 105.6 kB);
+  HTML rose from 9.9 to 21.3 kB on home (the icon sprite and the font CSS), 4.9 to 5.3 kB gzip.
+- **Fonts, measured at build** (default Fraunces and Inter Tight, `next/font`, latin, weight axis only, `preload: false`): the
+  latin files are 36.6 kB and 44.9 kB, 81.5 kB for the pair, over the plan's 60 kB, and 2 files. `₹` (U+20B9) is in the
+  latin-ext range, not latin, so a page with a price also downloads the latin-ext files, 33.6 kB and 89.8 kB: about 205 kB of
+  fonts on a page with a price. By the `unicode-range` in the generated CSS; not measured in a browser, because the e2e shop
+  has a brand record (Inter) and so never uses the defaults. Choices for the owner: static 400 and 600 files, system fonts for
+  the default, or a trimmed font; until then the defaults are as the plan says. Headings are weight 500 as the mockup draws
+  them; a brand's fonts load only 400 and 600, so its headings draw at 400.
+- **A non-Vercel host never indexes**: `VERCEL_ENV` is unset there, so the site is `noindex` and robots disallows all. As the
+  plan says (`!== 'production'`); a partner hosting elsewhere needs a switch (not built).
+
 ## Phase 1 tasks
 Each task ends with: `npm run check` and `npm run build` inside `kit/starter`; the `starter-pages` flow; `impact-reviewer`
 on the diff; screenshots at 390 and 1280 compared with the mockup section named.
