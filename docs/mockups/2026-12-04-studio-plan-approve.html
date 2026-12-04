@@ -2,7 +2,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Cormorant+Garamond:wght@500;600&display=swap">
 <style>
-/* A mockup the owner approves before anything is built. Second pass, 4 Dec.
+/* A mockup the owner approves before anything is built. Third pass, 4 Dec evening.
    The approved Studio screen (2 Dec), with one plan card in the chat that grows through plan, build and ready,
    and a Pages panel drawn as five page thumbnails. Neel warm grey, neel 600 the action; a tint per purpose. */
 :root{
@@ -111,7 +111,7 @@ details.int ol span{color:var(--text-2)}
 /* Chat */
 .chat{display:grid;grid-template-rows:minmax(0,1fr) auto;background:var(--surface);border-right:1px solid var(--line);min-height:0}
 .ph .chat{border:0}
-.feed{overflow:auto;padding:20px 16px;display:grid;gap:14px;align-content:start}
+.feed{overflow:auto;padding:20px 16px;display:grid;gap:14px;align-content:start;grid-auto-rows:max-content}
 .none{border:1px dashed var(--g300);border-radius:12px;padding:28px 16px;display:grid;gap:4px;justify-items:center;text-align:center}
 .none b{font-weight:600}.none span{color:var(--text-2)}
 .me{justify-self:end;background:var(--me-soft);color:var(--me);border-radius:14px 14px 4px 14px;padding:8px 12px;max-width:85%}
@@ -249,7 +249,60 @@ details.int ol span{color:var(--text-2)}
 .sheet .dim{background:rgba(23,22,21,.36)}
 .sheet .bd{background:var(--surface);border-radius:16px 16px 0 0;box-shadow:var(--e3);height:580px;display:grid;grid-template-rows:56px minmax(0,1fr)}
 .sheet .sh{display:flex;align-items:center;gap:8px;padding:0 8px 0 12px;border-bottom:1px solid var(--line-soft)}
+/* 4 Dec evening: one page of its own */
+.pg svg rect.c{fill:var(--ts);stroke:var(--tm)}
+.pg svg .ck{fill:var(--tm)}
+.pg.one{color:var(--t);font-weight:500}
+.pg.except svg rect.c{fill:var(--g0);stroke:var(--g300)}
+.pg.except svg .ck{fill:var(--g200)}
+.hp{position:relative}
+.ppk{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:8px;min-height:32px;padding:0 8px 0 10px;font-size:13px;font-weight:500;box-shadow:var(--e1);max-width:260px;flex:none}
+.ppk .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ppk small{color:var(--text-3);font-size:12px;font-weight:400;white-space:nowrap}
+.ph .ppk{min-height:44px;max-width:100%}
+.menu{position:absolute;top:44px;left:12px;z-index:4;width:280px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--e2);padding:6px;display:grid;gap:2px}
+.find{border:1px solid var(--g300);border-radius:8px;padding:6px 10px;font:inherit;font-size:13px;background:var(--surface);color:inherit;margin-bottom:4px;width:100%;min-height:32px}
+.ph .find{min-height:44px;font-size:14px}
+.mg{font-size:12px;line-height:16px;color:var(--text-3);padding:8px 8px 2px}
+.mi{display:flex;align-items:center;justify-content:space-between;gap:8px;border:0;background:none;text-align:left;border-radius:8px;padding:0 8px;min-height:32px;font-size:13px}
+.mi:hover{background:var(--g100)}
+.mi[aria-current="page"]{background:var(--n50);color:var(--n700);font-weight:500}
+.ph .mi{min-height:44px;font-size:14px}
+.ctx{display:inline-flex;align-items:center;gap:2px;margin-bottom:8px;border-radius:6px;background:var(--g100);color:var(--text-2);font:400 12px/24px var(--font);padding:0 0 0 8px;max-width:100%}
+.ctx b{font-weight:500;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:4px}
+.ctx button{border:0;background:none;width:24px;height:24px;display:grid;place-items:center;border-radius:4px;color:var(--text-2);padding:0;flex:none}
+.ctx svg.i{width:12px;height:12px}
+.me small{display:block;font-size:12px;line-height:16px;color:var(--text-2);margin-bottom:2px}
+.own{border-bottom:1px solid var(--line-soft);padding:12px 14px;display:grid;gap:10px}
+.own .oh{display:grid;gap:1px}
+.own .oh b{font-weight:500}
+.own .oh span{font-size:12px;line-height:16px;color:var(--text-2)}
+.opt{display:grid;grid-template-columns:20px minmax(0,1fr);gap:0 6px;align-items:start;cursor:pointer}
+.opt input{width:16px;height:16px;margin:2px 0 0;accent-color:var(--action)}
+.opt b{font-weight:500;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.opt>span{grid-column:2;font-size:12px;line-height:16px;color:var(--text-2)}
+.own .vq{font-size:12px;line-height:16px;color:var(--text-3)}
+.pc .cr{font-size:12px;color:var(--text-3);white-space:nowrap}
+.ownp{display:grid;border-bottom:1px solid var(--line-soft);padding-bottom:6px}
+.part.nb{border-bottom:0}
+.ownb{display:flex;align-items:center;gap:8px;border:0;background:none;padding:0;font-size:13px;color:var(--text-2);text-align:left;min-height:28px}
+.ph .ownb{min-height:44px}
+.ownb .dt{width:6px;height:6px;border-radius:50%;background:var(--n500);flex:none}
+.ownb svg.i{width:14px;height:14px;transition:transform var(--fast) var(--ease-standard)}
+.ownb[aria-expanded="true"] svg.i{transform:rotate(180deg)}
+.ownl{margin:2px 0 0 2px;padding:0;list-style:none;display:grid;border-left:2px solid var(--line-soft)}
+.ownl li{display:grid;gap:2px;justify-items:start;padding:6px 0 6px 12px}
+.ownl b{font-weight:500}
+.ownl small{font-size:12px;line-height:16px;color:var(--text-2)}
+.ownl .lk{min-height:28px}
+.ownl li.gone b{color:var(--text-3)}
+.vid{aspect-ratio:16/9;max-height:150px;border-radius:6px;background:linear-gradient(160deg,#3A2A24,#1E1512);display:grid;place-items:center}
+.vid::after{content:"";border-left:16px solid #FFF8EC;border-top:10px solid transparent;border-bottom:10px solid transparent;margin-left:4px}
+.vslot{min-height:64px;border-radius:6px}
+.dots{display:flex;gap:5px;justify-content:center}.dots i{width:6px;height:6px;border-radius:50%;background:#CDBBA6}.dots i:first-child{background:var(--shop-ink)}
+.hero.wed{min-height:120px;background:linear-gradient(160deg,#B8475A,#7A1E2E 70%,#4A1019)}
 @media (prefers-reduced-motion: reduce){
+  .ownb svg.i{transition:none}
   .chip.work::after,.pline::after{animation:none}
   .pline::after{left:0;width:40%}
   .chip.work::after{background-position:0 0}
@@ -262,23 +315,28 @@ details.int ol span{color:var(--text-2)}
   <symbol id="i-panel" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M10 3v10"/></symbol>
   <symbol id="i-x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
   <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 015 0v2"/></symbol>
+  <symbol id="i-down" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></symbol>
   <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.2 5.2-5 6-2.8-.8-5-3-5-6V4z"/><path d="M6 8l1.5 1.5L10.5 6.5"/></symbol>
 </svg>
 
 <div class="doc">
 <header class="head">
   <h1>Plan, approve, then build</h1>
-  <p>For your approval · Second pass, 4 Dec · Inside the Studio screen approved on 2 Dec</p>
+  <p>For your approval · Third pass, 4 Dec evening · Inside the Studio screen approved on 2 Dec</p>
 </header>
 
 <section aria-label="The screen">
   <div class="ctrl" role="group" aria-label="Pick a state">
     <span class="lab">State</span>
     <div class="pill" id="pick-state"></div>
+    <span class="lab">One page</span>
+    <div class="pill" id="pick-one"></div>
   </div>
   <div class="fit" id="fit"><div class="app wide" id="wide"></div></div>
   <h3 style="margin-top:12px">At 390</h3>
   <div class="strip" id="strip"></div>
+  <h3>One page at 390</h3>
+  <div class="strip" id="strip2"></div>
 </section>
 
 <section aria-labelledby="h-new">
@@ -292,15 +350,27 @@ details.int ol span{color:var(--text-2)}
     <tr><td>Lock tags on each row</td><td>One quiet line, only where something is set in Console.</td></tr>
     <tr><td>Cost and No change lines on the card</td><td>Gone from the card.</td></tr>
     <tr><td>Seven notes sections</td><td>This table, three calls, and the agent’s rules folded below.</td></tr>
+    <tr><td>4 Dec evening</td><td>
+      Credits back on the card, small: About 4 credits.<br>
+      Building shows time left from this website’s recent builds, and the time so far. Stop build is a button, always shown.<br>
+      Slow at twice the usual time, not 5 min: Taking longer than usual · usually 40 s, with Stop build as the main button. The 15 min stop stays.<br>
+      A page picker in the preview replaces the Home and Product tabs. The chat knows the page: This page, This collection.<br>
+      New scope words: Only this product, Only this collection. One card lit inside the thumbnail.<br>
+      Pages shows a page with its own design, with Reset to the usual design.<br>
+      A plan for all product pages meets pages with their own design: Keep their own design, or Apply to these too, inside the card.<br>
+      A hidden product keeps its design: Product hidden in Console.</td></tr>
   </table></div>
 </section>
 
 <section aria-labelledby="h-calls">
   <h2 id="h-calls">Your calls</h2>
   <ol class="calls">
-    <li><b>No second confirm for a whole-website change</b><span>My pick: yes. The lit thumbnails and the scope word say it before Approve.</span></li>
-    <li><b>Credits leave the plan card</b><span>My pick: yes. Show them in Versions after the build, not before every approve.</span></li>
-    <li><b>A plan expires when you send a new message</b><span>My pick: yes. No clock. The old card turns grey and says Not built.</span></li>
+    <li><b>No second confirm for a whole-website change <span class="badge ok">Approved</span></b><span>Drawn. The lit thumbnails and the scope word say it before Approve.</span></li>
+    <li><b>Credits leave the plan card <span class="badge bad">Rejected</span></b><span>Credits stay on the card, small and quiet: About 4 credits.</span></li>
+    <li><b>A plan expires when you send a new message <span class="badge ok">Approved</span></b><span>No clock. The old card turns grey and says Not built.</span></li>
+    <li><b>The page picker replaces the Home and Product tabs</b><span>My pick: yes. One control reaches every page, and tells the chat which page.</span></li>
+    <li><b>Keep their own design is chosen by default</b><span>My pick: yes. A custom page changes only when you pick Apply to these too.</span></li>
+    <li><b>A hidden product keeps its own design until someone resets it</b><span>My pick: yes, with no time limit. It costs nothing to keep.</span></li>
   </ol>
 </section>
 
@@ -313,6 +383,10 @@ details.int ol span{color:var(--text-2)}
     <li><b>Whole-website parts live in their own files.</b> <span>Header, bar, menu, product card and footer in components/shared/.</span></li>
     <li><b>No colours in code.</b> <span>Brand values only, through tokens_propose.</span></li>
     <li><b>Prices, products, offer rules, checkout and policies are Console’s.</b> <span>Answer with the Console page, never a plan.</span></li>
+    <li><b>Page scope.</b> <span>A request that could mean one page or all of them gets one question first: which page. A page picked in the preview answers it.</span></li>
+    <li><b>Scope on every change.</b> <span>Each plan item says Whole website, All product pages, Only this product or Only this collection, with the page’s id.</span></li>
+    <li><b>Never overwrite a page’s own design silently.</b> <span>A plan that reaches pages with their own design names them and carries the keep or apply choice. Keep is the default. Frrata refuses a build that changes such a page without that choice.</span></li>
+    <li><b>Price, stock and product details are Console’s,</b> <span>also on a page with its own design. The design lays them out, never stores them.</span></li>
     <li><b>Never name how Frrata runs.</b> <span>No supplier, file path or hosting word reaches the person.</span></li>
   </ol>
 </details>
@@ -320,8 +394,8 @@ details.int ol span{color:var(--text-2)}
 
 <script>
 {
-const STATES=[['empty','No plan yet'],['plan','Plan'],['parts','Choose parts'],['b1','Building'],['b5','Slow · 5 min'],['b15','Stopped · 15 min'],['ready','Ready · v9'],['locked','Console only']];
-const BUILDING=['b1','b5'];
+const STATES=[['empty','No plan yet'],['plan','Plan'],['parts','Choose parts'],['b1','Building · 0:12'],['slow','Slow · 2× usual'],['b15','Stopped · 15 min'],['ready','Ready · v9'],['locked','Console only']];
+const STATES2=[['pick','Pick a page'],['one','Only this product'],['onecol','Only this collection'],['own','Own design · v10'],['clash','Meets own designs'],['kept','After the build · v11'],['hidden','Product hidden']];
 const ic=(n)=>`<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 
 /* Five page types a shopper meets. A thumbnail each. */
@@ -331,22 +405,49 @@ const PARTS=[['header','Header','all'],['bar','Announcement bar','all'],['footer
   ['home','Home page',['home']],['allp','Shop all page',['all']],['col','Collections',['col']],['prod','Product page',['prod']],['bag','Bag',['bag']]];
 const PART=Object.fromEntries(PARTS.map(p=>[p[0],p]));
 const SCOPE={home:'Home page only',prod:'All product pages',col:'All collections',allp:'Shop all only',bag:'Bag only'};
-const scopeOf=(id)=>PART[id][2]==='all'?'Whole website':SCOPE[id];
-const CHANGES=[['header','Logo in the centre'],['prod','Size help link'],['home','Warmer hero photo']];
-const ASK='Centre the logo, add a size help link, and make the hero warmer';
+/* A change is a page type, or one page of it ('one'): Only this product, Only this collection */
+const scopeOf=(id,o)=>o==='one'?(id==='col'?'Only this collection':'Only this product'):PART[id][2]==='all'?'Whole website':SCOPE[id];
 const TITLE='Centred logo, size help, warmer hero';
 
-function picked(s){return s==='parts'?CHANGES.filter(c=>c[0]!=='header'):s==='empty'||s==='locked'?[]:CHANGES}
-function reach(list){
-  const on=new Set();
-  list.forEach(([id])=>{const r=PART[id][2];(r==='all'?PAGES.map(p=>p[0]):r).forEach(x=>on.add(x))});
-  return on;
-}
-/* Colour says state: the plan's reach is plan violet until it is built, then green. Progress is blue, amber when slow, red when stopped. */
-const TONE={ready:'ready'};
+/* Plans. main is the approved story (v8 to v9); the others carry on from it. */
+const PLANS={
+  main:{ask:'Centre the logo, add a size help link, and make the hero warmer',title:TITLE,
+    changes:[['header','Logo in the centre'],['prod','Size help link'],['home','Warmer hero photo']],credits:4,from:'v8',to:'v9'},
+  one:{ask:'Add a video above the gallery',title:'Video above the gallery',changes:[['prod','Video above the gallery','one']],credits:2,from:'v9',to:'v10'},
+  col:{ask:'Add a banner with the wedding dates',title:'Wedding dates banner',changes:[['col','Banner with the wedding dates','one']],credits:2,from:'v9',to:'v10'},
+  clash:{ask:'Make the gallery a slider on every product page',title:'Gallery as a slider',changes:[['prod','Gallery as a slider']],credits:3,from:'v10',to:'v11',clash:true}
+};
+/* Each state: which plan, which phase of the card, and what the screen opens on */
+const S={
+  empty:{p:'main',ph:'empty'},plan:{p:'main',ph:'plan'},parts:{p:'main',ph:'parts'},b1:{p:'main',ph:'b1'},slow:{p:'main',ph:'slow'},
+  b15:{p:'main',ph:'b15'},ready:{p:'main',ph:'ready'},locked:{p:'main',ph:'locked'},
+  pick:{p:'main',ph:'ready',page:'banarasi',menu:true,ctx:'prod',tab:'pages'},
+  one:{p:'one',ph:'plan',page:'banarasi',ctx:'prod',tab:'pages'},
+  onecol:{p:'col',ph:'plan',page:'wedding',ctx:'col',tab:'pages'},
+  own:{p:'one',ph:'ready',page:'banarasi',ctx:'prod',own:true,tab:'pages'},
+  clash:{p:'clash',ph:'plan',page:'mustard',own:true,tab:'pages'},
+  kept:{p:'clash',ph:'ready',page:'mustard',own:true,tab:'pages'},
+  hidden:{p:'one',ph:'ready',page:'home',ctx:'prod',own:true,hidden:true,tab:'pages'}
+};
+const CTX={prod:['This page','Banarasi Silk Saree'],col:['This collection','Wedding edit']};
+/* Pages with their own design, and the part each one owns */
+const OWN=[['Banarasi Silk Saree','Video above the gallery'],['Kanjeevaram Gold Sari','Gallery with zoom']];
+const VERS=[['v11','Gallery as a slider'],['v10','Video above the gallery'],['v9',TITLE],['v8','New arrivals on Home'],['v7','First website']];
+const PG={home:['Home'],mustard:['Product','Mustard Cotton Kurta'],banarasi:['Product','Banarasi Silk Saree'],wedding:['Collection','Wedding edit']};
+const BUILDS=['b1','slow','b15','ready'];
 
-/* A page thumbnail: a header line, then a sketch of that page */
-function thumb(id){
+const cfg=(s)=>({...S[s],P:PLANS[S[s].p]});
+function picked(s){const {P,ph}=cfg(s);if(ph==='empty'||ph==='locked')return[];return ph==='parts'?P.changes.filter(c=>c[0]!=='header'):P.changes}
+/* What lights: whole page types (on), one page of a type (one), a type except pages with their own design (except) */
+function marks(f){
+  const {P}=cfg(f.s),m={on:new Set(),one:new Set(),except:new Set()};
+  picked(f.s).forEach(([id,,o])=>{const r=PART[id][2];(r==='all'?PAGES.map(p=>p[0]):r).forEach(x=>(o==='one'?m.one:m.on).add(x))});
+  if(P.clash&&f.keep!==false)m.except.add('prod');
+  return m;
+}
+
+/* A page thumbnail: a header line, then a sketch of that page. A small card on top marks one page of the type. */
+function thumb(id,mark){
   const body={
     home:'<rect class="k" x="4" y="9" width="16" height="10" rx="1"/><rect class="k" x="4" y="21" width="7" height="5" rx="1"/><rect class="k" x="13" y="21" width="7" height="5" rx="1"/>',
     all:'<rect class="k" x="4" y="9" width="7" height="8" rx="1"/><rect class="k" x="13" y="9" width="7" height="8" rx="1"/><rect class="k" x="4" y="19" width="7" height="8" rx="1"/><rect class="k" x="13" y="19" width="7" height="8" rx="1"/>',
@@ -354,134 +455,201 @@ function thumb(id){
     prod:'<rect class="k" x="4" y="9" width="9" height="12" rx="1"/><rect class="k" x="15" y="9" width="5" height="2" rx="1"/><rect class="k" x="15" y="13" width="4" height="2" rx="1"/><rect class="k" x="4" y="23" width="16" height="3" rx="1"/>',
     bag:'<rect class="k" x="4" y="9" width="16" height="3" rx="1"/><rect class="k" x="4" y="14" width="16" height="3" rx="1"/><rect class="k" x="4" y="19" width="10" height="2" rx="1"/><rect class="k" x="4" y="23" width="16" height="3.5" rx="1.5"/>'
   }[id];
-  return `<svg viewBox="0 0 24 30" aria-hidden="true"><rect class="f" x=".5" y=".5" width="23" height="29" rx="3"/><rect class="k" x="4" y="4" width="16" height="2.5" rx="1"/>${body}</svg>`;
+  const one=mark?'<rect class="c" x="10.5" y="12.5" width="11" height="14" rx="2"/><rect class="ck" x="12.5" y="15" width="7" height="5" rx="1"/><rect class="ck" x="12.5" y="21.5" width="4.5" height="2" rx="1"/>':'';
+  return `<svg viewBox="0 0 24 30" aria-hidden="true"><rect class="f" x=".5" y=".5" width="23" height="29" rx="3"/><rect class="k" x="4" y="4" width="16" height="2.5" rx="1"/>${body}${one}</svg>`;
 }
-function pageRow(on,tone,big){
-  const lit=PAGES.filter(p=>on.has(p[0])).map(p=>p[1]);
-  const label=lit.length===PAGES.length?'Changes every page':lit.length?`Changes ${lit.join(', ')}`:'Changes no page';
-  return `<div class="pages tone-${tone}${big?' big':''}" role="img" aria-label="${label}">${PAGES.map(([id,w])=>`<span class="pg${on.has(id)?' on':''}">${thumb(id)}${w}</span>`).join('')}</div>`;
+function pageRow(m,tone,big){
+  const said=PAGES.filter(([id])=>m.on.has(id)||m.one.has(id)).map(([id,w])=>m.one.has(id)?`one ${w} page`:m.except.has(id)?`${w}, except pages with their own design`:w);
+  const label=m.on.size===PAGES.length&&!m.except.size?'Changes every page':said.length?`Changes ${said.join(', ')}`:'Changes no page';
+  const cls=(id)=>m.one.has(id)?' one':m.on.has(id)?' on'+(m.except.has(id)?' except':''):'';
+  const mk=(id)=>m.one.has(id)||m.except.has(id);
+  return `<div class="pages tone-${tone}${big?' big':''}" role="img" aria-label="${label}">${PAGES.map(([id,w])=>`<span class="pg${cls(id)}">${thumb(id,mk(id))}${w}</span>`).join('')}</div>`;
 }
 
-function steps(s){
-  const at={b1:1,b5:1,b15:1,ready:4}[s];
+function steps(ph){
+  const at={b1:1,slow:1,b15:1,ready:4}[ph];
   const W=['Writing','Building','Checking','Ready'];
   const cells=W.map((w,i)=>{
-    let c=i<at?'d':i===at?({b5:'slow',b15:'bad'}[s]||'now'):'';
-    if(s==='ready')c='d';
-    return `<span class="st ${c}"><i></i>${i===at&&s==='b15'?'Stopped':w}</span>`;
+    let c=i<at?'d':i===at?({slow:'slow',b15:'bad'}[ph]||'now'):'';
+    if(ph==='ready')c='d';
+    return `<span class="st ${c}"><i></i>${i===at&&ph==='b15'?'Stopped':w}</span>`;
   }).join('');
-  const done=s==='ready'?75:at*25;
-  const label={b1:'Building',b5:'Building, slow',b15:'Stopped',ready:'Ready'}[s];
+  const done=ph==='ready'?75:at*25;
+  const label={b1:'Building',slow:'Building, slow',b15:'Stopped',ready:'Ready'}[ph];
   return `<div class="steps" role="status" aria-label="${label}"><span class="tr"></span><span class="done" style="width:${done}%"></span>${cells}</div>`;
 }
 
-function changeList(s,list){
-  const pick=s==='parts';
-  const items=(pick?CHANGES:list).map(([id,what])=>{
+function changeList(f){
+  const {P,ph}=cfg(f.s),list=picked(f.s),pick=ph==='parts';
+  const items=(pick?P.changes:list).map(([id,what,o])=>{
     const on=list.some(c=>c[0]===id);
     const box=pick?`<input type="checkbox" ${on?'checked':''} aria-label="${PART[id][1]}">`:'';
-    return `<li class="${on?'':'off'}">${box}<span class="what"><b>${PART[id][1]}</b><span>${what}</span></span><span class="sc">${scopeOf(id)}</span></li>`;
+    return `<li class="${on?'':'off'}">${box}<span class="what"><b>${PART[id][1]}</b><span>${what}</span></span><span class="sc">${scopeOf(id,o)}</span></li>`;
   }).join('');
   return `<ul class="chg${pick?' pick':''}">${items}</ul>`;
 }
 
-function card(s){
-  const list=picked(s),tone=TONE[s]||'plan',on=reach(list);
-  const building=['b1','b5','b15','ready'].includes(s);
+/* A plan that meets pages with their own design: the choice, inside the card */
+function choice(f){
+  const k=f.keep!==false,n=`own-${f.key}`;
+  return `<div class="own" role="radiogroup" aria-label="2 product pages have their own design">
+    <p class="oh"><b>2 product pages have their own design.</b><span>${OWN.map(o=>o[0]).join(' · ')}</span></p>
+    <label class="opt"><input type="radio" name="${n}" data-keep="1" ${k?'checked':''}><b>Keep their own design <span class="itag">Recommended</span></b><span>Their gallery stays. The rest updates.</span></label>
+    <label class="opt"><input type="radio" name="${n}" data-keep="0" ${k?'':'checked'}><b>Apply to these too</b><span>Their own gallery is replaced.</span></label>
+    <p class="vq">Earlier versions stay in Versions.</p></div>`;
+}
+
+function card(f){
+  const {P,ph}=cfg(f.s),list=picked(f.s),tone=ph==='ready'?'ready':'plan',m=marks(f);
+  const building=BUILDS.includes(ph);
   const badge={plan:'<span class="badge plan">Plan</span>',parts:'<span class="badge plan">Plan</span>',
-    b1:'<span class="badge work">Building v9</span>',b5:'<span class="badge fix">Building v9</span>',
-    b15:'<span class="badge bad">Stopped</span>',ready:'<span class="badge ok">Preview v9</span>'}[s];
-  const when={b1:'1 min',b5:'5 min',b15:'15 min'}[s]||'';
-  const end=building?`<span class="when">${when}</span>`:s==='plan'?'<button class="lk q">Discard plan</button>':'';
-  const top=`<div class="top"><div class="hd">${badge}<span class="sp"></span>${end}</div>
-    <p class="ttl">${TITLE}</p>${pageRow(on,tone,false)}</div>`;
+    b1:`<span class="badge work">Building ${P.to}</span>`,slow:`<span class="badge fix">Building ${P.to}</span>`,
+    b15:'<span class="badge bad">Stopped</span>',ready:`<span class="badge ok">Preview ${P.to}</span>`}[ph];
+  /* The time so far, a clock that counts up */
+  const when={b1:'<span class="when" data-el>0:12</span>',slow:'<span class="when">1:24</span>',b15:'<span class="when">15:00</span>'}[ph]||'';
+  const cr=`<span class="cr">About ${ph==='parts'?P.credits-1:P.credits} credits</span>`;
+  const end=building?when:ph==='plan'?'<button class="lk q">Discard plan</button>':'';
+  const top=`<div class="top"><div class="hd">${badge}${building?'':cr}<span class="sp"></span>${end}</div>
+    <p class="ttl">${P.title}</p>${pageRow(m,tone,false)}</div>`;
   if(!building){
     const n=list.length;
-    const acts=s==='parts'
+    const acts=ph==='parts'
       ?`<button class="btn pri">Build ${n} changes</button><button class="lk q">Keep all 3</button>`
-      :`<button class="btn pri">Approve and build</button><button class="lk">Choose parts</button>`;
-    return `<div class="pc" aria-label="Plan">${top}${changeList(s,list)}<div class="foot2"><p class="calm">${ic('shield')}Nothing changes until you approve.</p><div class="acts">${acts}</div></div></div>`;
+      :`<button class="btn pri">Approve and build</button>${P.changes.length>1?'<button class="lk">Choose parts</button>':''}`;
+    return `<div class="pc" aria-label="Plan">${top}${changeList(f)}${P.clash?choice(f):''}<div class="foot2"><p class="calm">${ic('shield')}Nothing changes until you approve.</p><div class="acts">${acts}</div></div></div>`;
   }
-  const line={b1:'<p class="tm">About 1 min left. v8 stays on screen.</p>',
-    b5:'<p class="tm fix">Taking longer than usual. v8 stays on screen.</p>',
-    b15:'<p class="tm bad">Stopped after 15 min. v8 is still on screen.</p>',
-    ready:'<p class="tm">3 changes · 6 checks passed</p>'}[s];
-  const acts={b1:'<button class="lk q">Stop build</button>',b5:'<button class="lk q">Stop build</button>',
+  const n=list.length;
+  const line={b1:`<p class="tm"><span data-left>About 30 s left</span>. ${P.from} stays on screen.</p>`,
+    slow:`<p class="tm fix">Taking longer than usual · usually 40 s</p><p class="tm" style="margin-top:-6px">${P.from} stays on screen.</p>`,
+    b15:`<p class="tm bad">Stopped after 15 min. ${P.from} is still on screen.</p>`,
+    ready:`<p class="tm">${n} change${n>1?'s':''} · 6 checks passed</p>`}[ph];
+  const acts={b1:'<button class="btn">Stop build</button>',slow:'<button class="btn pri">Stop build</button>',
     b15:'<button class="btn pri">Build again</button><button class="lk q">Discard plan</button>',
-    ready:'<button class="lk q">Go back to v8</button>'}[s];
-  return `<div class="pc" aria-label="Plan">${top}<div class="foot2 tone-${s==='ready'?'ready':'work'}" style="border-top:1px solid var(--line-soft);padding-top:14px">${steps(s)}${line}<div class="acts">${acts}</div></div></div>`;
+    ready:`<button class="lk q">Go back to ${P.from}</button>`}[ph];
+  return `<div class="pc" aria-label="Plan">${top}<div class="foot2 tone-${ph==='ready'?'ready':'work'}" style="border-top:1px solid var(--line-soft);padding-top:14px">${steps(ph)}${line}<div class="acts">${acts}</div></div></div>`;
 }
 
-function feed(s){
-  if(s==='empty')return `<div class="none"><b>No requests yet</b><span>House of Ayuda</span></div>`;
-  if(s==='locked')return `<p class="me">Make the mustard kurta ₹1,990</p>
+function feed(f){
+  const {P,ph,ctx}=cfg(f.s);
+  if(ph==='empty')return `<div class="none"><b>No requests yet</b><span>House of Ayuda</span></div>`;
+  if(ph==='locked')return `<p class="me">Make the mustard kurta ₹1,990</p>
     <div class="lockcard"><p class="calm">${ic('lock')}Prices are set in Console.</p><button class="lk">Open Products</button></div>`;
-  return `<p class="me">${ASK}</p>${card(s)}`;
+  const c=ctx&&f.s!=='pick'?CTX[ctx]:null;
+  return `<div class="me">${c?`<small>${c[0]}: ${c[1]}</small>`:''}${P.ask}</div>${card(f)}`;
 }
 
-function composer(){
-  return `<div class="cmp"><label class="field"><textarea rows="1" placeholder="Ask for a change" aria-label="Ask for a change"></textarea><button class="send">Send</button></label></div>`;
+/* The composer carries the picked page; × goes back to the whole website */
+function composer(f){
+  const c=cfg(f.s).ctx&&!cfg(f.s).hidden?CTX[cfg(f.s).ctx]:null;
+  const chipx=c?`<span class="ctx">${c[0]}:<b>${c[1]}</b><button aria-label="Ask about the whole website">${ic('x')}</button></span>`:'';
+  return `<div class="cmp">${chipx}<label class="field"><textarea rows="1" placeholder="Ask for a change" aria-label="Ask for a change"></textarea><button class="send">Send</button></label></div>`;
 }
 
 function seg(name,items,cur,cls=''){
   return `<div class="seg ${cls}" role="tablist" aria-label="${name}">${items.map(([id,w])=>`<button role="tab" data-${name.toLowerCase()}="${id}" aria-selected="${id===cur}">${w}</button>`).join('')}</div>`;
 }
 
-function chip(s){
-  if(BUILDING.includes(s))return `<span class="chip work">Building v9</span>`;
-  if(s==='ready')return `<span class="chip ok">Preview v9</span>`;
-  return `<span class="chip">Preview v8</span>`;
+function chip(f){
+  const {P,ph}=cfg(f.s);
+  if(ph==='b1'||ph==='slow')return `<span class="chip work">Building ${P.to}</span>`;
+  if(ph==='ready')return `<span class="chip ok">Preview ${P.to}</span>`;
+  return `<span class="chip">Preview ${P.from}</span>`;
 }
 
 function toggle(f){
   return `<button class="ib" data-act="panel" aria-expanded="${!!f.open}" aria-label="${f.open?'Hide':'Show'} pages, design, checks and versions">${ic('panel')}</button>`;
 }
 
+/* The page picker: every page of the website, found by name */
+function pickBtn(f){
+  const [t,n]=PG[f.page];
+  return `<button class="ppk" data-act="menu" aria-haspopup="dialog" aria-expanded="${!!f.menu}">${n?`<small>${t}</small><span class="t">${n}</span>`:`<span class="t">${t}</span>`}${ic('down')}</button>`;
+}
+function menuList(f){
+  const it=(id,w)=>`<button class="mi" data-go="${id}"${f.page===id?' aria-current="page"':''}>${w}</button>`;
+  return `<input class="find" placeholder="Find a page" aria-label="Find a page">${it('home','Home')}<button class="mi">Shop all</button><button class="mi">Bag</button>
+    <p class="mg">Collections</p>${it('wedding','Wedding edit')}<button class="mi">Festive</button>
+    <p class="mg">Products</p>${it('banarasi','Banarasi Silk Saree')}<button class="mi">Kanjeevaram Gold Sari</button>${it('mustard','Mustard Cotton Kurta')}`;
+}
+
 function shop(f,narrow){
-  const s=f.s,v9=s==='ready',inPlan=['plan','parts'].includes(s);
-  const ids=picked(s).map(c=>c[0]);
+  const {P,ph}=cfg(f.s),built=ph==='ready',inPlan=ph==='plan'||ph==='parts',main=P===PLANS.main;
+  const ids=picked(f.s).map(c=>c[0]);
+  const v9=!main||built;
   let head=v9?`<div class="shd c"><span>Menu</span><span>HOUSE OF AYUDA</span><span>Bag</span></div>`:`<div class="shd">HOUSE OF AYUDA<span>Bag</span></div>`;
-  if(inPlan&&ids.includes('header'))head=`<div class="plo mid"><em>Plan</em>${head}</div>`;
-  if(f.page==='product'){
+  if(main&&inPlan&&ids.includes('header'))head=`<div class="plo mid"><em>Plan</em>${head}</div>`;
+  if(f.page==='mustard'){
     let sz=`<div class="sz"><span>S</span><span>M</span><span>L</span><span>XL</span>${v9?'<span class="szl">Size help</span>':''}</div>`;
-    if(inPlan&&ids.includes('prod'))sz=`<div class="plo" style="padding:8px 6px">${sz}<em>Plan</em></div>`;
-    return head+`<div class="prod"><div class="im"></div><h4>Mustard Cotton Kurta</h4><div>₹2,190</div>${sz}</div>`;
+    if(main&&inPlan&&ids.includes('prod'))sz=`<div class="plo" style="padding:8px 6px">${sz}<em>Plan</em></div>`;
+    let im='<div class="im"></div>';
+    if(P.clash&&inPlan)im=`<div class="plo" style="padding:6px"><em>Plan</em>${im}</div>`;
+    if(P.clash&&built)im+='<div class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>';
+    return head+`<div class="prod">${im}<h4>Mustard Cotton Kurta</h4><div>₹2,190</div>${sz}</div>`;
+  }
+  if(f.page==='banarasi'){
+    const vid=(P===PLANS.one&&built)||(P.clash&&!(built&&f.keep===false));
+    const slot=P===PLANS.one&&inPlan?'<div class="plo vslot"><em>Plan</em></div>':vid?'<div class="vid" aria-hidden="true"></div>':'';
+    return head+`<div class="prod">${slot}<div class="im" style="background:linear-gradient(160deg,#B03A4B,#6E1426)"></div><h4>Banarasi Silk Saree</h4><div>₹14,990</div><div class="sz"><span>Free size</span></div></div>`;
+  }
+  if(f.page==='wedding'){
+    const slot=P===PLANS.col&&inPlan?'<div class="plo vslot" style="margin:14px 18px 0"><em>Plan</em></div>':'';
+    return head+`<div class="hero wed"><h4>Wedding edit</h4></div>${slot}<div class="grid" style="padding-top:14px">
+      <div style="--sw:#B03A4B">Banarasi Silk Saree<span>₹14,990</span></div><div style="--sw:#C9A04A">Kanjeevaram Gold Sari<span>₹18,490</span></div>
+      <div style="--sw:#D9BE62">Gold Tissue Sari<span>₹7,490</span></div>${narrow?'':`<div style="--sw:#C98F86">Rose Mul Dupatta<span>₹1,290</span></div>`}</div>`;
   }
   let hero=`<div class="hero${v9?' warm':''}"><h4>For the days you’ll keep</h4></div>`;
-  if(inPlan&&ids.includes('home'))hero=`<div class="plo" style="margin:10px 12px 0;padding:6px"><em>Plan</em><div class="hero" style="margin:0"><h4>For the days you’ll keep</h4></div></div>`;
+  if(main&&inPlan&&ids.includes('home'))hero=`<div class="plo" style="margin:10px 12px 0;padding:6px"><em>Plan</em><div class="hero" style="margin:0"><h4>For the days you’ll keep</h4></div></div>`;
   return head+hero+`<h5>New in</h5><div class="grid">
     <div style="--sw:#E7C9A9">Mustard Cotton Kurta<span>₹2,190</span></div><div style="--sw:#D9BE62">Gold Tissue Sari<span>₹7,490</span></div>
     <div style="--sw:#8D90B8">Indigo Block Kurta<span>₹1,890</span></div>${narrow?'':`<div style="--sw:#C98F86">Rose Mul Dupatta<span>₹1,290</span></div>`}</div>`;
 }
 
 function preview(f,phone){
-  const line=BUILDING.includes(f.s)?`<span class="pline" aria-hidden="true"></span>`:'';
-  const tabs=phone?`<div style="display:flex;justify-content:center;padding:10px 12px">${seg('Page',[['home','Home'],['product','Product']],f.page)}</div>`:'';
+  const ph=cfg(f.s).ph;
+  const line=ph==='b1'||ph==='slow'?`<span class="pline" aria-hidden="true"></span>`:'';
+  const tabs=phone?`<div style="display:flex;justify-content:center;padding:8px 12px">${pickBtn(f)}</div>`:'';
   return `<div class="pv" style="${phone?'grid-template-rows:auto minmax(0,1fr)':''}">${line}${tabs}<div class="stage"><div class="dev shop${f.device==='phone'&&!phone?' phone':''}">${shop(f,phone||f.device==='phone')}</div></div></div>`;
+}
+
+/* A page type's pages with their own design, folded under its row */
+function ownBlock(f){
+  const c=cfg(f.s);if(!c.own)return '';
+  if(c.P.clash&&c.ph==='ready'&&f.keep===false)return '';
+  const list=c.P.clash?OWN:[OWN[0]];
+  const open=c.P.clash&&c.ph==='plan'?!!f.ownOpen:f.ownOpen!==false;
+  const head=list.length===1?'1 page has its own design':`${list.length} pages have their own design`;
+  const items=list.map(([name,what])=>c.hidden
+    ?`<li class="gone"><b>${name}</b><span class="badge neu">Product hidden in Console</span><button class="lk q">Reset to the usual design</button></li>`
+    :`<li><b>${name}</b><small>${what}</small><button class="lk q">Reset to the usual design</button></li>`).join('');
+  return `<div class="ownp"><button class="ownb" data-act="own" aria-expanded="${open}"><span class="dt" aria-hidden="true"></span>${head}${ic('down')}</button>${open?`<ul class="ownl">${items}</ul>`:''}</div>`;
 }
 
 /* Pages: the five thumbnails lit, then every part, marked where the plan lands */
 function pagesBody(f){
-  const s=f.s,list=picked(s),tone=TONE[s]||'plan',on=reach(list);
-  const ids=list.map(c=>c[0]);
-  const word=s==='ready'?'Changed':'Changes';
-  const title={empty:'No plan yet',locked:'No plan yet',ready:'Preview v9'}[s]||'This plan';
+  const {P,ph}=cfg(f.s),list=picked(f.s),tone=ph==='ready'?'ready':'plan',m=marks(f);
+  const word=ph==='ready'?'Changed':'Changes';
+  const title=ph==='empty'||ph==='locked'?'No plan yet':ph==='ready'?`Preview ${P.to}`:BUILDS.includes(ph)?'This plan':'This plan';
   const parts=PARTS.map(([id,w])=>{
-    const hit=ids.includes(id);
-    return `<div class="part${hit?' on':''}"><span>${w}</span>${hit?`<span class="tg tone-${tone}"><span class="scp">${scopeOf(id)}</span><span class="mk">${word}</span></span>`:''}</div>`;
+    const ch=list.find(c=>c[0]===id);
+    const ob=id==='prod'?ownBlock(f):'';
+    return `<div class="part${ch?' on':''}${ob?' nb':''}"><span>${w}</span>${ch?`<span class="tg tone-${tone}"><span class="scp">${scopeOf(id,ch[2])}</span><span class="mk">${word}</span></span>`:''}</div>${ob}`;
   }).join('');
-  return `<div class="pb"><p class="ptl">${title}</p>${pageRow(on,tone,true)}
+  return `<div class="pb"><p class="ptl">${title}</p>${pageRow(m,tone,true)}
     <div class="parts">${parts}</div>
-    <p class="calm">${ic('lock')}Prices and products are set in Console.</p></div>`;
+    <p class="calm">${ic('lock')}Price, stock and product details are set in Console.</p></div>`;
 }
 
 function versionsBody(f){
-  const s=f.s;
-  const v9=BUILDING.includes(s)?'<span class="badge work">Building</span>':s==='b15'?'<span class="badge bad">Stopped</span>':s==='ready'?'<span class="badge ok">Preview</span>':'';
-  const top=v9?`<div class="vrow"><b>v9</b>${v9}<small>${TITLE}</small></div>`:'';
-  const v8=s==='ready'?'<span class="badge neu">Earlier</span>':'<span class="badge ok">Preview</span>';
-  return `<div class="pb" style="gap:0">${top}<div class="vrow"><b>v8</b>${v8}<small>New arrivals on Home</small></div>
-    <div class="vrow"><b>v7</b><span class="badge live">Live</span><small>First website</small></div></div>`;
+  const {P,ph}=cfg(f.s),built=BUILDS.includes(ph);
+  const start=VERS.findIndex(v=>v[0]===(built?P.to:P.from));
+  const rows=VERS.slice(start).map(([v,w])=>{
+    let b='<span class="badge neu">Earlier</span>';
+    if(v==='v7')b='<span class="badge live">Live</span>';
+    else if(v===P.to)b={b1:'<span class="badge work">Building</span>',slow:'<span class="badge work">Building</span>',b15:'<span class="badge bad">Stopped</span>',ready:'<span class="badge ok">Preview</span>'}[ph];
+    else if(v===P.from&&ph!=='ready')b='<span class="badge ok">Preview</span>';
+    return `<div class="vrow"><b>${v}</b>${b}<small>${w}</small></div>`;
+  }).join('');
+  return `<div class="pb" style="gap:0">${rows}</div>`;
 }
 
 function panelBody(f){
@@ -496,45 +664,77 @@ function renderWide(el,f){
   el.style.gridTemplateColumns=`360px minmax(0,1fr) ${f.open?'340px':'0px'}`;
   el.innerHTML=`
     <div class="hc"><button class="ib" aria-label="Back to Clients">${ic('back')}</button><span class="name">House of Ayuda</span></div>
-    <div class="hp">${seg('Page',[['home','Home'],['product','Product']],f.page)}<span class="sp"></span>${chip(f.s)}
+    <div class="hp">${pickBtn(f)}${f.menu?`<div class="menu" role="dialog" aria-label="Pick a page">${menuList(f)}</div>`:''}<span class="sp"></span>${chip(f)}
       ${f.open?'':seg('Device',[['phone','Phone'],['computer','Computer']],f.device)}
       <button class="ib" aria-label="Open preview in a new tab">${ic('out')}</button>${toggle(f)}</div>
     <div class="hi"${f.open?'':' hidden'}>${panelTabs(f)}</div>
-    <aside class="chat" aria-label="Chat"><div class="feed">${feed(f.s)}</div>${composer()}</aside>
+    <aside class="chat" aria-label="Chat"><div class="feed">${feed(f)}</div>${composer(f)}</aside>
     <main class="mn" aria-label="Preview" style="display:grid;min-height:0">${preview(f,false)}</main>
     <aside class="insp" aria-label="Pages, design, checks and versions"${f.open?'':' hidden'}>${panelBody(f)}</aside>`;
 }
 
 function renderPhone(el,f){
-  const main=f.view==='chat'?`<aside class="chat" aria-label="Chat"><div class="feed">${feed(f.s)}</div>${composer()}</aside>`:`<main class="mn" aria-label="Preview" style="display:grid;min-height:0">${preview(f,true)}</main>`;
-  const sheet=f.open?`<div class="sheet"><div class="dim"></div><div class="bd" role="dialog" aria-label="Pages, design, checks and versions"><div class="sh">${panelTabs(f)}<span class="sp"></span><button class="ib" aria-label="Close">${ic('x')}</button></div>${panelBody(f)}</div></div>`:'';
-  el.innerHTML=`<div class="hph"><button class="ib" aria-label="Back to Clients">${ic('back')}</button><span class="name">House of Ayuda</span>${chip(f.s)}${toggle(f)}</div>
+  const main=f.view==='chat'?`<aside class="chat" aria-label="Chat"><div class="feed">${feed(f)}</div>${composer(f)}</aside>`:`<main class="mn" aria-label="Preview" style="display:grid;min-height:0">${preview(f,true)}</main>`;
+  let sheet='';
+  if(f.menu)sheet=`<div class="sheet"><div class="dim"></div><div class="bd" role="dialog" aria-label="Pick a page"><div class="sh"><b class="ptl">Pick a page</b><span class="sp"></span><button class="ib" aria-label="Close">${ic('x')}</button></div><div class="pb" style="gap:2px">${menuList(f)}</div></div></div>`;
+  else if(f.open)sheet=`<div class="sheet"><div class="dim"></div><div class="bd" role="dialog" aria-label="Pages, design, checks and versions"><div class="sh">${panelTabs(f)}<span class="sp"></span><button class="ib" aria-label="Close">${ic('x')}</button></div>${panelBody(f)}</div></div>`;
+  el.innerHTML=`<div class="hph"><button class="ib" aria-label="Back to Clients">${ic('back')}</button><span class="name">House of Ayuda</span>${chip(f)}${toggle(f)}</div>
     ${main}<div class="foot">${seg('View',[['chat','Chat'],['site','Website']],f.view,'big')}</div>${sheet}`;
+  settle(el);
 }
+/* A phone tile opens where its news is: the chat at its latest message, a sheet at the own-design list */
+function settle(el){
+  const fd=el.querySelector('.feed');if(fd)fd.scrollTop=fd.scrollHeight;
+  const pb=el.querySelector('.sheet .pb'),ow=el.querySelector('.sheet .ownp');
+  if(pb&&ow){const k=pb.getBoundingClientRect().height/pb.offsetHeight||1;pb.scrollTop=(ow.getBoundingClientRect().top-pb.getBoundingClientRect().top)/k-150}
+}
+document.fonts&&document.fonts.ready.then(()=>document.querySelectorAll('.tile .app').forEach(settle));
 
-const W={s:'plan',open:true,tab:'pages',page:'home',device:'phone'};
+const W={s:'plan',open:true,tab:'pages',page:'home',device:'phone',menu:false,keep:true,ownOpen:undefined,key:'w'};
 const wide=document.getElementById('wide');
 const drawWide=()=>renderWide(wide,W);
 wide.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.page)W.page=b.dataset.page;
-  else if(b.dataset.device)W.device=b.dataset.device;
+  if(b.dataset.device)W.device=b.dataset.device;
   else if(b.dataset.panel)W.tab=b.dataset.panel;
   else if(b.dataset.act==='panel')W.open=!W.open;
+  else if(b.dataset.act==='menu')W.menu=!W.menu;
+  else if(b.dataset.go){W.page=b.dataset.go;W.menu=false}
+  else if(b.dataset.act==='own')W.ownOpen=b.getAttribute('aria-expanded')!=='true';
   else return;
   drawWide();
 });
+wide.addEventListener('change',e=>{if(e.target.dataset.keep){W.keep=e.target.dataset.keep==='1';drawWide()}});
 
-const strip=document.getElementById('strip');
+/* The building clock: time so far counts up, time left counts down from this website's recent builds */
+let t=12;
+setInterval(()=>{
+  if(W.s!=='b1')return;
+  t=t>=36?12:t+1;
+  const el=wide.querySelector('[data-el]'),lf=wide.querySelector('[data-left]');
+  if(el)el.textContent=`0:${String(t).padStart(2,'0')}`;
+  if(lf)lf.textContent=`About ${Math.max(5,Math.ceil((40-t)/5)*5)} s left`;
+},1000);
+
 const TILES=[['empty','chat',0,'No plan yet'],['plan','chat',0,'Plan'],['parts','chat',0,'Choose parts'],['plan','chat','pages','Pages'],
-  ['b1','chat',0,'Building'],['b5','chat',0,'Slow, 5 min'],['b15','chat',0,'Stopped, 15 min'],['ready','site',0,'Preview v9'],['locked','chat',0,'Console only']];
-strip.innerHTML=TILES.map((t,i)=>`<figure class="tile"><figcaption class="cap">${t[3]}</figcaption><div class="box"><div class="app ph" id="ph${i}" inert></div></div></figure>`).join('');
-TILES.forEach((t,i)=>renderPhone(document.getElementById('ph'+i),{s:t[0],view:t[1],open:!!t[2],tab:t[2]||'pages',page:'home',device:'phone'}));
+  ['b1','chat',0,'Building'],['slow','chat',0,'Slow, 2× usual'],['b15','chat',0,'Stopped, 15 min'],['ready','site',0,'Preview v9'],['locked','chat',0,'Console only']];
+const TILES2=[['pick','site','menu','Pick a page'],['pick','chat',0,'The chat knows the page'],['one','chat',0,'Only this product'],['onecol','chat',0,'Only this collection'],
+  ['own','chat','pages','Own design · v10'],['clash','chat',0,'Keep or apply'],['clash','chat','pages','Pages before approve'],['kept','chat','pages','After the build · v11'],['hidden','chat','pages','Product hidden']];
+function strip(id,tiles,pre){
+  const el=document.getElementById(id);
+  el.innerHTML=tiles.map((t,i)=>`<figure class="tile"><figcaption class="cap">${t[3]}</figcaption><div class="box"><div class="app ph" id="${pre}${i}" inert></div></div></figure>`).join('');
+  tiles.forEach((t,i)=>{const c=S[t[0]];renderPhone(document.getElementById(pre+i),{s:t[0],view:t[1],open:t[2]==='pages',menu:t[2]==='menu',tab:'pages',page:c.page||'home',device:'phone',keep:true,key:pre+i})});
+}
+strip('strip',TILES,'ph');
+strip('strip2',TILES2,'pt');
 
-const ps=document.getElementById('pick-state');
-ps.innerHTML=STATES.map(([id,w])=>`<button data-s="${id}" aria-pressed="${id===W.s}">${w}</button>`).join('');
-ps.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;W.s=b.dataset.s;
-  ps.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawWide()});
+const pickers=[document.getElementById('pick-state'),document.getElementById('pick-one')];
+pickers[0].innerHTML=STATES.map(([id,w])=>`<button data-s="${id}" aria-pressed="${id===W.s}">${w}</button>`).join('');
+pickers[1].innerHTML=STATES2.map(([id,w])=>`<button data-s="${id}" aria-pressed="false">${w}</button>`).join('');
+pickers.forEach(p=>p.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  const c=S[b.dataset.s];W.s=b.dataset.s;W.page=c.page||'home';W.menu=!!c.menu;W.keep=true;W.ownOpen=undefined;t=12;
+  if(c.tab){W.tab=c.tab;W.open=true}
+  pickers.forEach(q=>q.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b)));drawWide()}));
 drawWide();
 
 const fit=document.getElementById('fit');
