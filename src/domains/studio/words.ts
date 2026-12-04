@@ -25,7 +25,7 @@ export const STUDIO_WORDS = {
   failed: { title: 'We couldn’t finish this request', line: 'Nothing was changed.', action: 'Try again' },
   previewTitle: 'Store preview',
   previewTag: 'Drafts included',
-  noCode: { title: 'No code yet', line: 'Code shows here once websites are hosted.' },
+  noCode: { title: 'No code yet', line: 'Code shows here after the first preview.' },
   noChecks: { title: 'No checks yet', line: 'Checks run when a version is built.' },
 } as const
 

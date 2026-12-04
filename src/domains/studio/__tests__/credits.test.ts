@@ -49,6 +49,10 @@ describe('the credit (decision 6)', () => {
     expect(creditsFor(180_000n, RATE)).toBe(3)
     expect(loadedPaise(1_156_000n, RATE)).toBe(11_954n) // ₹119.5304 rounded up → ⌈÷ 6.33⌉ = 19
   })
+  it('a turn holds 9 credits at the $0.50 ceiling (turnEstimate is creditsFor of it, sessions.ts); 11 at the dearer rate', () => {
+    expect(creditsFor(500_000n, 941_997)).toBe(9)
+    expect(creditsFor(500_000n, 1_200_000)).toBe(11)
+  })
   it('stays exact past 2^53 (a day’s ceiling and more)', () => {
     expect(creditsFor(300_000_000n, RATE)).toBe(Math.ceil((300 * 9_400 * 1.1) / 633))
     expect(creditsFor(1_156_000n, 94_1997)).toBe(19)

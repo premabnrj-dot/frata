@@ -17,7 +17,7 @@ import { PREVIEW_WORDS as P } from '@/domains/studio/preview-words'
 function PreviewStop({ card, onTry, busy, canTry }: { card: PreviewCard; onTry: () => void; busy: boolean; canTry: boolean }) {
   const s = card.state
   if (s !== 'failed' && s !== 'stale' && s !== 'canceled') return null
-  const line = [card.reason, card.shown ? P.stop.kept : null].filter(Boolean).join(' ')
+  const line = [card.reason, card.shown && !card.reason?.includes(P.stop.kept) ? P.stop.kept : null].filter(Boolean).join(' ')
   return (
     <div data-preview-card={s}>
       <StopCard tone={s === 'failed' ? 'bad' : 'warn'} title={P.stop[s]} line={line || undefined}

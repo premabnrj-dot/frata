@@ -38,6 +38,7 @@ describe('progressOf — the five steps (mockup states)', () => {
   it('reads the build ask from the work lines, and a reply after the last message', () => {
     expect(askedBuild([{ words: WORK_WORDS.store_facts.done }, { words: WORK_WORDS.preview_build.running }])).toBe(true)
     expect(askedBuild([{ words: WORK_WORDS.tokens_propose.done }])).toBe(false)
+    expect(askedBuild([])).toBe(false)
     expect(repliedSince([{ kind: 'person', seq: 1 }, { kind: 'agent', seq: 2 }, { kind: 'person', seq: 3 }])).toBe(false)
     expect(repliedSince([{ kind: 'person', seq: 3 }, { kind: 'card', seq: 4 }])).toBe(true)
   })

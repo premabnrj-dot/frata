@@ -219,7 +219,7 @@ export default {
         await reload(p)
         await chatOf(p).getByText('We couldn’t build the preview.').waitFor()
         // Why it stopped leads the line, then what is kept (Studio pilot 2026-12-04).
-        await chatOf(p).getByText('Vercel couldn’t build the site. Your last preview is still up.', { exact: true }).waitFor()
+        await chatOf(p).getByText('We couldn’t build this version. Your last preview is still up.', { exact: true }).waitFor()
         await chatOf(p).getByRole('button', { name: 'Build again' }).waitFor()
         await tag(p).getByText('v1', { exact: true }).waitFor()
         assert.equal(await p.locator('[data-mark="fail"]').count(), 1)
@@ -249,7 +249,8 @@ export default {
       await t.step('taking too long (stale) and cancelled', async () => {
         await rows([[30, { ready: true, url: LINK, checks: true }], [25, { building: true }]])
         await reload(p)
-        await chatOf(p).getByText('The build hasn’t finished.').waitFor()
+        await chatOf(p).getByText('We didn’t hear back from this build.').waitFor()
+        await chatOf(p).getByText('Your last preview is still up.', { exact: true }).waitFor()
         await showPanel(p, 'Versions')
         await panelOf(p).getByText('Taking too long', { exact: true }).waitFor()
         await p.screenshot({ path: 'e2e/.out/site-preview-7-stale.png' })

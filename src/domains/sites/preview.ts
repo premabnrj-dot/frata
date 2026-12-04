@@ -41,7 +41,7 @@ export function stopReason(code: string | null | undefined): string | null {
     case 'no_changes': return P.stop.why.noChanges
     case 'no_archive': return P.stop.why.noArchive
     case 'path_policy': return P.stop.why.pathPolicy
-    case 'build_failure': case 'build_error': return P.stop.why.vercel
+    case 'build_failure': case 'build_error': return P.stop.why.build
     default: return null
   }
 }
