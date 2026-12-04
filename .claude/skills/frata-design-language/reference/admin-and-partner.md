@@ -91,6 +91,20 @@ The nine rules (board Rules), binding on every Admin screen and mockup:
   with the console's one switch for single keys; never in a text box. A phone shows one region from its bar (Chat,
   Website, More: Design, Checks, Versions), no Code tab. The agent's progress goes to one polite region, once a step. Code, Checks and
   Versions load with next/dynamic; no diff or highlight library.
+- **Studio plan, approve, build** (owner-approved 2026-12-04, `docs/mockups/2026-12-04-studio-plan-approve.html`; plan
+  `docs/plans/2026-12-04-studio-plan-approve-build.md`): a change is ONE card that grows, Plan on vN, then Writing,
+  Queued, Building, Checking, then Preview vN; never three cards. **Approve and build** is its one primary, **Choose
+  parts** beside it (a link); no second confirm, even for the whole website: five page thumbnails lit where the plan lands
+  and a scope word on each change say the reach before Approve. Scope words are a closed list (Whole website, All
+  product pages, All collections, Home page only). What Console owns is one quiet line with its page's link ("Prices are
+  set in Console" · Open Products; "Dates set in Console" · Open Content), never a lock tag on each row. Credits sit small
+  beside the badge ("Up to 40 credits") and Approve is off below the most a turn can use. A newer message turns the old
+  card grey, Not built (no clock); a newer version built first turns it Out of date with Plan again (never a merge); a
+  teammate's build reads "Asha is building v10" and Approve waits; a Builder reads "Waiting for a Lead". Times are the
+  time so far, never a guess; Stop build only in Writing and Queued, then "Can’t stop now · you can discard it after".
+  Every failure ends "Nothing changed · vN is still on screen" with one way on. The page picker replaces page tabs: it
+  opens on this page, with page types and recent pages, and search shows 20 with "keep typing to narrow", never pages
+  of results. No outlines on the preview.
 - **Developer** (G·3, four screens § 2, owner-approved 2026-11-22): the person at the terminal confirms their OWN code.
   Two cards: Sign in this computer (one field "Code from your terminal", mono, capitals; Check code) and Your computers
   (store, a Build tag, "Confirmed <momentIN> · ends in 21 hours", Delete key). Mistakes stay at the field ("Type the 8
