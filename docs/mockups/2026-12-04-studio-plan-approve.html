@@ -3,9 +3,9 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Cormorant+Garamond:wght@500;600&display=swap">
 <style>
 /* VOICE work: a mockup the owner approves before anything is built.
-   IDEA the approved Studio screen (2 Dec), with a plan card in the chat and a Pages map in the panel.
+   IDEA the approved Studio screen (2 Dec), with a plan card in the chat and a plain Pages list in the panel (4 Dec).
    PICTURE the live screen at 1280 driven by a state picker, then the same states at 390.
-   COLOUR Neel warm grey, neel 600 the action; the five role tints as approved; neel soft marks "in the plan".
+   COLOUR Neel warm grey, neel 600 the action; the five role tints as approved; neel soft marks "Changes".
    TYPE Inter for the app; Cormorant only inside the store preview.
    LAYOUT in short, the 1280 screen, the 390 strip; then reach, edge cases, agent, calls in dense cards. */
 :root{
@@ -237,27 +237,29 @@ details.pass ul{margin:0;padding-left:16px}
 .tm.fix::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--fix-mark)}
 .st.slow{color:var(--fix);font-weight:500}.st.slow i{border-color:var(--fix-mark);background:var(--fix-soft);box-shadow:0 0 0 4px var(--fix-soft)}
 .sws{display:inline-flex;gap:4px;align-items:center}.sws i{width:16px;height:16px;border-radius:4px;border:1px solid var(--line)}
-/* The Pages view: a map of templates, then the lists */
-.map{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 8px;padding:4px 0 10px;border-bottom:1px solid var(--line-soft)}
-.wf{display:grid;gap:4px;font-size:12px;line-height:16px;color:var(--text-2)}
-.wf b{font-weight:500;color:var(--text)}
-.wf .pg{aspect-ratio:3/4;border:1px solid var(--line);border-radius:6px;padding:4px;display:grid;grid-template-rows:4px 6px minmax(0,1fr) 8px;gap:3px;background:var(--surface)}
-.wf .pg i{display:block;border-radius:2px;background:var(--g200)}
-.wf .pg i.bd{background:var(--g100)}
-.wf .pg i.on{background:var(--n500)}
-.wf .pg i.lockd{background:repeating-linear-gradient(135deg,var(--g300) 0 2px,var(--g100) 2px 4px)}
-.wf.on .pg{border-color:var(--n500);box-shadow:0 0 0 2px var(--n100)}
-.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--text-2);padding:8px 0 0}
-.legend span{display:inline-flex;align-items:center;gap:5px}
-.legend i{width:10px;height:10px;border-radius:2px;background:var(--n500)}
-.legend i.lockd{background:repeating-linear-gradient(135deg,var(--g300) 0 2px,var(--g100) 2px 4px)}
-.grp{font:500 13px/18px var(--font);color:var(--text-2);padding:12px 0 2px;display:flex;justify-content:space-between}
-.prow{display:flex;align-items:center;gap:8px;min-height:36px;border-bottom:1px solid var(--line-soft);font-size:13px}
-.prow .nm{flex:1}
-.prow .n{color:var(--text-2);font-variant-numeric:tabular-nums}
-.prow.on .nm{font-weight:500}
-.prow.on::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--n500);flex:none}
-.prow svg.i{color:var(--text-2);width:14px;height:14px}
+/* The Pages view (reworked 4 Dec): two numbers, then a plain list, one state a row */
+.phd{display:flex;align-items:center;gap:8px;padding:2px 0 8px}
+.sumr{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-bottom:4px}
+.sumr div{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:grid;gap:2px}
+.sumr b{font:600 22px/28px var(--font);font-variant-numeric:tabular-nums}
+.sumr span{font-size:12px;line-height:16px;color:var(--text-2)}
+.sumr .on{background:var(--n50);border-color:var(--n100)}
+.sumr .on b{color:var(--n700)}
+.grp{font:500 13px/18px var(--font);color:var(--text-2);padding:14px 0 4px;display:flex;justify-content:space-between;border-bottom:1px solid var(--line)}
+.pr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;padding:8px 0;border-bottom:1px solid var(--line-soft);font-size:13px;align-items:center}
+.pr .nm{display:flex;gap:6px;align-items:baseline;min-width:0}
+.pr .n{color:var(--text-3);font-variant-numeric:tabular-nums;font-size:12px}
+.pr .d{grid-column:1/3;color:var(--text-2);font-size:12px;line-height:16px;margin-top:2px}
+.pr.ch{box-shadow:inset 2px 0 0 var(--n500);padding-left:10px}
+.pr.ch .nm>span:first-child,.pr.lo .nm>span:first-child{font-weight:600}
+.state{font:500 12px/20px var(--font);border-radius:999px;padding:0 8px;white-space:nowrap;display:inline-flex;gap:4px;align-items:center}
+.state.ch{background:var(--n50);color:var(--n700)}
+.state.no{color:var(--text-3);padding:0}
+.state.lk{background:var(--g100);color:var(--text-2)}
+.state.lk svg.i{width:12px;height:12px}
+details.con summary{cursor:pointer;list-style:none;font:500 13px/18px var(--font);color:var(--text-2);padding:14px 0 4px;display:flex;gap:6px;align-items:center}
+details.con summary svg.i{width:14px;height:14px}
+details.con .pr{grid-template-columns:minmax(0,1fr) auto}
 .vrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:9px 0;border-bottom:1px solid var(--line-soft);align-items:center}
 .vrow small{grid-column:1;color:var(--text-2);font-size:12px;line-height:16px}
 .vrow .badge{grid-row:1/3;grid-column:2}
@@ -294,15 +296,26 @@ details.pass ul{margin:0;padding-left:16px}
 <div class="doc">
 <header class="head">
   <h1>Plan, approve, then build</h1>
-  <p>For your approval on 4 Dec. Inside the Studio screen you approved on 2 Dec. Nothing is built until you say yes.</p>
+  <p>For your approval. Reworked on 4 Dec after your notes. Inside the Studio screen you approved on 2 Dec. Nothing is built until you say yes.</p>
 </header>
+
+<section aria-labelledby="h-new">
+  <h2 id="h-new">What changed on 4 Dec</h2>
+  <div class="tw"><table>
+    <tr><th>Your note</th><th>Before</th><th>Now</th></tr>
+    <tr><td>Pages in the side panel isn’t clear</td><td>A map of 8 page drawings, a legend, then Shared, Templates and From the console</td><td>Two numbers first: how many pages look different, how many stay the same. Then a plain list, Every page and Page types, each row with one state. Changes, with the change in a few words. No change. Locked, with the Console page to use.</td></tr>
+    <tr><td>Same words in the card and the panel</td><td>Shared, Template, This page</td><td>Every page, All product pages, Only this page. The card’s rows, its No change line and the panel are drawn from one list.</td></tr>
+    <tr><td>No internal names</td><td>A slow build named our hosting supplier</td><td>“Still building · taking longer than usual”. Nothing a partner or store owner sees names our suppliers or tools. Internal notes below are marked.</td></tr>
+    <tr><td>A clearer example</td><td>2 of 3 unticked the size help link</td><td>1 of 3 keeps only the size help link. 24 pages change, 11 stay the same.</td></tr>
+  </table></div>
+</section>
 
 <section aria-labelledby="h-short">
   <h2 id="h-short">In short</h2>
   <div class="cards">
-    <div class="card"><h3>Every change starts as a plan</h3><p>The agent answers with a plan card. Planning changes no files and spends no build.</p></div>
-    <div class="card"><h3>The plan shows its reach</h3><p>Each change says where it lands. Shared, Template or This page, with page counts.</p></div>
-    <div class="card"><h3>Approve, then one build</h3><p>The five steps run with honest time. A silent build says so at 5 minutes and stops at 15.</p></div>
+    <div class="card"><h3>Every change starts as a plan</h3><p>The agent answers with a plan card. Planning changes nothing on the website and spends no build.</p></div>
+    <div class="card"><h3>The plan says which pages look different</h3><p>Each change says where it lands. Every page, all pages of one type, or only this page.</p></div>
+    <div class="card"><h3>Approve, then one build</h3><p>The five steps run with honest time. A slow build says so at 5 minutes and stops at 15.</p></div>
     <div class="card"><h3>Three states, never mixed</h3><p>Plan, not built. Preview vN, private and checked. Live, published, approved by the store owner.</p></div>
   </div>
 </section>
@@ -324,32 +337,31 @@ details.pass ul{margin:0;padding-left:16px}
   <h2 id="h-how">How it works</h2>
   <ol class="list">
     <li><b>You ask.</b> <span>A question gets an answer. A change gets a plan.</span></li>
-    <li><b>The plan lists each change and where it lands.</b> <span>What stays the same, and what only the console changes.</span></li>
-    <li><b>You approve all of it, or untick a change.</b> <span>A change to a shared part asks once more, with its page count.</span></li>
+    <li><b>The plan lists each change and where it lands.</b> <span>How many pages look different, what stays the same, what is locked to Console.</span></li>
+    <li><b>You approve all of it, or untick a change.</b> <span>A change on every page asks once more, with its page count.</span></li>
     <li><b>One build runs.</b> <span>It becomes a private preview, checked, with a new version number.</span></li>
     <li><b>The store owner publishes.</b> <span>On an open store, nothing goes live without them.</span></li>
   </ol>
 </section>
 
 <section aria-labelledby="h-reach">
-  <h2 id="h-reach">Where a change applies</h2>
+  <h2 id="h-reach">Where a change lands</h2>
   <div class="tw"><table>
-    <tr><th>Reach</th><th>What it covers</th><th>On this store</th><th>Guard</th></tr>
-    <tr><td><span class="tag sh">Shared</span></td><td>Header, menus, announcement bar, footer, product card, brand styling</td><td>Every page · 35</td><td>Asks a second time before the build. The plan names each shared part.</td></tr>
-    <tr><td><span class="tag">Template</span></td><td>Home, All products, Collections, Product, Offers, Size help, About, Bag</td><td>Product · 24, Collections · 5, the rest · 1</td><td>A template change can’t touch a shared part. The build stops if it does.</td></tr>
-    <tr><td><span class="tag">This page</span></td><td>One collection or one page, by its address</td><td>1</td><td>Same as Template.</td></tr>
-    <tr><td><span class="tag">Brand</span></td><td>Colours, fonts, corners, spacing, logo</td><td>Every page · 35</td><td>Only through Brand › Apply. No colour written into the site’s code.</td></tr>
-    <tr><td><span class="tag"><svg class="i" style="width:12px;height:12px"><use href="#i-lock"/></svg>Console</span></td><td>Prices, stock, products, offers’ rules, checkout, policies’ text, the legal block</td><td>Never in Studio</td><td>The plan links to the console page. Studio shows offers as banners and badges from the store.</td></tr>
+    <tr><th>Words on screen</th><th>What it covers</th><th>On this store</th><th>Guard</th></tr>
+    <tr><td><span class="tag sh">Every page</span></td><td>Header, announcement bar, menu, product card, footer, colours and fonts</td><td>35</td><td>Asks a second time before the build. Colours and fonts change only through Brand › Apply.</td></tr>
+    <tr><td><span class="tag">All product pages</span></td><td>One page type: Home, All products, Collections, Product pages, Offers, Size help, About, Bag</td><td>Product pages 24, Collections 5, the rest 1 each</td><td>Can’t change a part on every page. The build stops if it does.</td></tr>
+    <tr><td><span class="tag">Only this page</span></td><td>One collection or one page, by its address</td><td>1</td><td>Same as a page type.</td></tr>
+    <tr><td><span class="state lk"><svg class="i"><use href="#i-lock"/></svg>Locked</span></td><td>Prices, stock, offers’ rules, checkout, policies’ text, the legal block</td><td>Never in Studio</td><td>The plan names the Console page. Studio shows offers as banners and badges from the store.</td></tr>
   </table></div>
-  <p style="color:var(--text-2)">Frrata works out the reach from the files a build changes. The agent’s plan must match it, or nothing is built.</p>
+  <p style="color:var(--text-2)">“All product pages” is the page type’s own name: “All collections · 5”, “All offers pages · 1”.</p>
 </section>
 
 <section aria-labelledby="h-take">
   <h2 id="h-take">What to take</h2>
   <div class="cards">
     <div class="card"><h3>Replit Agent</h3><p>As of our knowledge: a plan first, the person approves, then it builds. Checkpoints to go back to.</p><p><b style="color:var(--text);font-weight:500">Take:</b> plan, approve, build. Our versions are its checkpoints.</p></div>
-    <div class="card"><h3>Lovable</h3><p>As of our knowledge: a chat mode that talks and plans without code changes, and an edit mode. Each edit kept as a version.</p><p><b style="color:var(--text);font-weight:500">Take:</b> talking never changes code. <b style="color:var(--text);font-weight:500">Skip:</b> a mode switch. The plan card is the switch.</p></div>
-    <div class="card"><h3>Shopify themes</h3><p>Sections in the header and footer group show on every page. Templates per page type.</p><p><b style="color:var(--text);font-weight:500">Take:</b> Shared and Template as the two words for reach.</p></div>
+    <div class="card"><h3>Lovable</h3><p>As of our knowledge: a chat mode that talks and plans without changing the site, and an edit mode. Each edit kept as a version.</p><p><b style="color:var(--text);font-weight:500">Take:</b> talking never changes the site. <b style="color:var(--text);font-weight:500">Skip:</b> a mode switch. The plan card is the switch.</p></div>
+    <div class="card"><h3>Shopify themes</h3><p>Sections in the header and footer show on every page. A template for each page type.</p><p><b style="color:var(--text);font-weight:500">Take:</b> the split between every page and a page type. <b style="color:var(--text);font-weight:500">Skip:</b> their words, section group and template.</p></div>
   </div>
 </section>
 
@@ -357,27 +369,28 @@ details.pass ul{margin:0;padding-left:16px}
   <h2 id="h-edge">Edge cases</h2>
   <div class="tw"><table>
     <tr><th>When</th><th>Studio does</th><th>State to see</th></tr>
-    <tr><td>A question</td><td>Answers. No plan, no build.</td><td>Question</td></tr>
-    <tr><td>A plan touches a shared part</td><td>Approve asks again: “Changes the header and the bar on all 35 pages.”</td><td>Shared confirm</td></tr>
-    <tr><td>You untick a change</td><td>The button counts what is left. Reach and cost follow.</td><td>2 of 3</td></tr>
-    <tr><td>A price, stock or the legal block</td><td>A plan with nothing to build, and the console link.</td><td>Console only</td></tr>
+    <tr><td>A question</td><td>Answers. No plan, no build. Pages shows the list with no states.</td><td>Question</td></tr>
+    <tr><td>A plan changes a part on every page</td><td>Approve asks again: “Changes the header and the announcement bar on all 35 pages.”</td><td>Every-page confirm</td></tr>
+    <tr><td>You untick a change</td><td>The button counts what is left. The two numbers, the rows and the cost follow.</td><td>1 of 3</td></tr>
+    <tr><td>A price, stock or the legal block</td><td>A plan with nothing to build. The row says Locked and names the Console page.</td><td>Console only</td></tr>
     <tr><td>Colours, fonts, corners, spacing, logo</td><td>A Brand card with Apply. No build. On an open store, Apply waits for the owner.</td><td>Brand</td></tr>
     <tr><td>Change plan</td><td>Fills the box with “Change the plan: ”. The old plan is crossed out when the new one arrives.</td><td>Plan</td></tr>
     <tr><td>A new message while a plan waits</td><td>The waiting plan is set aside, marked Not approved.</td><td>Plan</td></tr>
-    <tr><td>The build changes a file the plan didn’t name</td><td>Nothing is built. The card says which part, and offers Plan again.</td><td>Like Too long, other words</td></tr>
-    <tr><td>Silence from Vercel</td><td>At 5 min the step turns amber. At 15 min the stop card with Build again.</td><td>5 min, 15 min</td></tr>
+    <tr><td>The build changes a part the plan didn’t name</td><td>Nothing is built. The card names the part, and offers Plan again.</td><td>Like 15 min, other words</td></tr>
+    <tr><td>A build is slow</td><td>At 5 min the step turns amber: “taking longer than usual”. At 15 min the stop card with Build again.</td><td>5 min, 15 min</td></tr>
   </table></div>
 </section>
 
 <section aria-labelledby="h-agent">
-  <h2 id="h-agent">What changes in the agent’s instructions</h2>
+  <h2 id="h-agent">What changes in the agent’s instructions <span class="tag" style="vertical-align:3px">Internal · Frrata only</span></h2>
   <ol class="list">
     <li><b>Answer questions. Plan changes.</b> <span>Never write files before a plan is approved.</span></li>
-    <li><b>A new tool, plan_propose.</b> <span>Summary, changes with their part and reach, what won’t change, what only the console can do.</span></li>
-    <li><b>preview_build needs an approved plan.</b> <span>Frrata refuses a build without one, and one that touches a part the plan left out.</span></li>
-    <li><b>Shared parts live in their own files.</b> <span>Header, footer, bar, menus and product card in components/shared/. A template edits only its page.</span></li>
+    <li><b>A new tool, plan_propose.</b> <span>Summary, changes with their part and where they land, what won’t change, what is locked to Console.</span></li>
+    <li><b>preview_build needs an approved plan.</b> <span>Frrata refuses a build without one, and one that touches a part the plan left out. Frrata works out where a change lands from the files the build changes.</span></li>
+    <li><b>Parts on every page live in their own files.</b> <span>Header, footer, bar, menu and product card in components/shared/. A page type edits only its page.</span></li>
     <li><b>No colours in code.</b> <span>Brand values only, through tokens_propose. A check refuses a written colour.</span></li>
-    <li><b>Prices, stock, offers’ rules, checkout, policies and the legal block are the console’s.</b> <span>The plan says so and names the console page.</span></li>
+    <li><b>Prices, stock, offers’ rules, checkout, policies and the legal block are Console’s.</b> <span>The plan says Locked and names the Console page.</span></li>
+    <li><b>Never name how Frrata runs.</b> <span>No supplier, file path, archive, version-control or hosting word reaches the person. A slow or failed build is said in Studio’s own words.</span></li>
     <li><b>One plan, one build, up to 5 changes.</b> <span>Larger asks become two plans.</span></li>
   </ol>
 </section>
@@ -387,13 +400,15 @@ details.pass ul{margin:0;padding-left:16px}
   <div class="tw"><table>
     <tr><th>#</th><th>Call</th><th>My recommendation</th></tr>
     <tr><td>1</td><td>Partial approval: untick a change before building</td><td>Yes. The agent pairs changes that depend on each other, so they tick together.</td></tr>
-    <tr><td>2</td><td>Second confirm for shared parts</td><td>Yes, inside the card. A template or one page needs none.</td></tr>
+    <tr><td>2</td><td>Second confirm for a change on every page</td><td>Yes, inside the card. A page type or one page needs none.</td></tr>
     <tr><td>3</td><td>Does a plan expire</td><td>Yes, when a newer message or a newer version arrives. No clock.</td></tr>
     <tr><td>4</td><td>Changes per plan</td><td>Up to 5. One build each plan.</td></tr>
-    <tr><td>5</td><td>Per-page approval by the store owner before publish</td><td>No. They approve a whole version, seeing its reach list. Per page splits one site into many.</td></tr>
+    <tr><td>5</td><td>Per-page approval by the store owner before publish</td><td>No. They approve a whole version, seeing which pages look different. Per page splits one website into many.</td></tr>
     <tr><td>6</td><td>Brand before the store opens: Apply goes live at once, as today</td><td>Keep it. Nobody shops there yet. Once open, a partner’s Apply already waits for the owner.</td></tr>
     <tr><td>7</td><td>Planning cost</td><td>A plan spends credits for the agent’s reading, no build. The card shows the build’s estimate.</td></tr>
-    <tr><td>8</td><td>Timing words</td><td>About 2 min, then “Still building” at 5, the stop card at 15.</td></tr>
+    <tr><td>8</td><td>Timing words</td><td>About 2 min, then “taking longer than usual” at 5, the stop card at 15.</td></tr>
+    <tr><td>9</td><td>A page type when a part on every page changes</td><td>“No other change”. The page still looks different through the header, and the top number already counts it.</td></tr>
+    <tr><td>10</td><td>Things locked to Console when the plan doesn’t ask for them</td><td>Folded into one line at the foot, “Locked · set in Console · 5”. Open it to see where each lives.</td></tr>
   </table></div>
   <h3>Deliberately not drawn</h3>
   <p style="color:var(--text-2)">Publish and the store owner’s approval screen, comparing two versions, going back to a version, a per-page code view. Each waits for its own phase.</p>
@@ -402,25 +417,38 @@ details.pass ul{margin:0;padding-left:16px}
 
 <script>
 {
-const STATES=[['ask','Question'],['plan','Plan'],['partial','2 of 3'],['confirm','Shared confirm'],['locked','Console only'],['brand','Brand'],['b1','Building · 1 min'],['b5','5 min'],['b15','15 min'],['ready','Preview v9']];
+const STATES=[['ask','Question'],['plan','Plan'],['partial','1 of 3'],['confirm','Every-page confirm'],['locked','Console only'],['brand','Brand'],['b1','Building · 1 min'],['b5','5 min'],['b15','15 min'],['ready','Preview v9']];
 const STEPS=['Thinking','Writing','Building','Checking','Ready'];
 const PLANNED=['plan','partial','confirm','b1','b5','b15','ready'];
 const BUILDING=['b1','b5'];
 const ic=(n)=>`<svg class="i"><use href="#i-${n}"/></svg>`;
-const PAGES=[['home','Home',1],['all','All products',1],['col','Collections',5],['prod','Product',24],['offers','Offers',1],['size','Size help',1],['about','About',1],['bag','Bag',1]];
-const SHARED=[['brand','Brand styling'],['header','Header'],['menus','Menus'],['bar','Announcement bar'],['card','Product card'],['footer','Footer']];
-const CONSOLE=[['price','Prices and stock','Products'],['offer','Offers’ rules','Offers'],['checkout','Checkout','Settings'],['pol','Policies’ text','Settings'],['legal','Legal block','Settings']];
-const CHANGES=[['Logo in the middle of the header','Shared','Every page · 35'],['Announcement bar with the live offer','Shared','Every page · 35'],['Size help link under the sizes','Template','Product pages · 24']];
+/* One list of words for the plan card, the Pages view and the preview (4 Dec: the same words everywhere) */
+const ALL=35;
+const EVERY=[['header','Header'],['bar','Announcement bar'],['menu','Menu'],['card','Product card'],['footer','Footer'],['brand','Colours and fonts']];
+const TYPES=[['home','Home',1],['all','All products',1],['col','Collections',5],['prod','Product pages',24],['offers','Offers',1],['size','Size help',1],['about','About',1],['bag','Bag',1]];
+const CONSOLE=[['Prices and stock','Console › Products'],['Offers’ rules','Console › Offers'],['Checkout','Console › Settings'],['Policies’ text','Console › Settings'],['Legal block','Console › Settings']];
+const NAME=Object.fromEntries([...EVERY,...TYPES.map(t=>[t[0],t[1]])]);
+const COUNT=Object.fromEntries(TYPES.map(t=>[t[0],t[2]]));
+const isEvery=(id)=>EVERY.some(e=>e[0]===id);
+const whereOf=(id)=>isEvery(id)?`Every page · ${ALL}`:id==='prod'?`All product pages · ${COUNT.prod}`:id==='col'?`All collections · ${COUNT.col}`:'Only this page';
+const CHANGES=[['header','Logo in the middle'],['bar','Shows the live offer'],['prod','Size help link under the sizes']];
 const ASK={ask:'Which pages show the size chart?',locked:'Make the kurta ₹1,990 and drop the grievance line from the footer',brand:'Make the accent a deeper maroon'};
 const ASK_PLAN='Centre the logo, add a sale bar, link size help from product pages';
 
-/* What the plan touches, for the map and the preview */
-function reach(s){
-  if(s==='brand')return{sh:['brand'],tpl:PAGES.map(p=>p[0]),con:[]};
-  if(s==='locked')return{sh:[],tpl:[],con:['price','legal']};
-  if(s==='partial')return{sh:['header','bar'],tpl:[],con:[]};
-  if(PLANNED.includes(s))return{sh:['header','bar'],tpl:['prod'],con:[]};
-  return{sh:[],tpl:[],con:[]};
+/* What the plan does to each part and page type: ch = changes, lk = asked for but locked to the console */
+function plan(s){
+  if(s==='ask')return null;
+  if(s==='locked')return{ch:{},lk:{prod:['Price','Console › Products'],footer:['Grievance officer line','Console › Settings']}};
+  if(s==='brand')return{ch:{brand:'Accent to a deeper maroon'},lk:{}};
+  const off=s==='partial'?[0,1]:[];
+  return{ch:Object.fromEntries(CHANGES.filter((c,i)=>!off.includes(i))),lk:{}};
+}
+/* How many of the 35 pages look different */
+function looks(p){
+  if(!p)return 0;
+  const ids=Object.keys(p.ch);
+  if(ids.some(isEvery))return ALL;
+  return ids.reduce((a,id)=>a+(COUNT[id]||0),0);
 }
 
 function steps(s){
@@ -442,53 +470,60 @@ function steps(s){
 
 function timing(s){
   if(s==='b1')return `<p class="tm work">Building · 1 min · about 2 min</p>`;
-  if(s==='b5')return `<p class="tm fix">Still building · no word from Vercel for 5 min</p>`;
-  if(s==='b15')return `<div class="stop"><b>Taking too long</b><span>No word from Vercel for 15 min. Preview v8 is still up.</span><button class="btn" style="margin-top:4px">Build again</button></div>`;
+  if(s==='b5')return `<p class="tm fix">Still building · taking longer than usual</p>`;
+  if(s==='b15')return `<div class="stop"><b>Taking too long</b><span>Stopped after 15 min. Preview v8 is still up.</span><button class="btn" style="margin-top:4px">Build again</button></div>`;
   return'';
 }
 
+const lockTag=`<span class="state lk">${'<svg class="i"><use href="#i-lock"/></svg>'}Locked</span>`;
+
 function planCard(s){
-  const off=s==='partial'?[2]:[];
-  const n=3-off.length;
+  const p=plan(s);
+  const ids=Object.keys(p.ch);
+  const n=ids.length;
   const done=['b1','b5','b15','ready'].includes(s);
+  const reachLine=`${looks(p)} of ${ALL} pages`;
   if(done){
     const b=s==='ready'?`<span class="badge ok">Preview v9</span>`:s==='b15'?`<span class="badge bad">Not built</span>`:`<span class="badge work">Approved</span>`;
-    return `<div class="pc"><div class="hd">${b}<span class="sp"></span><button class="lk" data-act="pages">Show reach</button></div>
-      <p class="sum">3 changes · <span style="color:var(--text-2);font-weight:400">Header, bar, product pages</span></p></div>`;
+    return `<div class="pc"><div class="hd">${b}<span class="sp"></span><button class="lk" data-act="pages">See pages</button></div>
+      <p class="sum">${n} changes · <span style="color:var(--text-2);font-weight:400">${ids.map(i=>NAME[i]).join(', ')}</span></p></div>`;
   }
-  const list=CHANGES.map((c,i)=>{const o=off.includes(i);return `<li class="${o?'off':''}"><input type="checkbox" ${o?'':'checked'} aria-label="${c[0]}"><span>${c[0]}</span>
-    <span class="w"><span class="tag${c[1]==='Shared'?' sh':''}">${c[1]}</span>${c[2]}</span></li>`}).join('');
+  const off=s==='partial'?[0,1]:[];
+  const list=CHANGES.map(([id,what],i)=>{const o=off.includes(i);return `<li class="${o?'off':''}"><input type="checkbox" ${o?'':'checked'} aria-label="${NAME[id]}. ${what}"><span><b style="font-weight:600">${NAME[id]}</b> · ${what}</span>
+    <span class="w"><span class="tag${isEvery(id)?' sh':''}">${whereOf(id)}</span></span></li>`}).join('');
+  const same=EVERY.filter(e=>!p.ch[e[0]]).map(e=>e[1]).join(', ');
   const foot=s==='confirm'
-    ?`<p class="cf">Changes the header and the bar on all 35 pages.</p><div class="acts"><button class="btn pri">Build for 35 pages</button><button class="btn">Keep the plan</button></div>`
+    ?`<p class="cf">Changes the header and the announcement bar on all ${ALL} pages.</p><div class="acts"><button class="btn pri">Build for ${ALL} pages</button><button class="btn">Keep the plan</button></div>`
     :`<div class="acts"><button class="btn pri">Approve ${n} and build</button><button class="btn">Change plan</button><button class="btn gh">Discard</button></div>`;
-  return `<div class="pc" aria-label="Plan"><div class="hd"><span class="badge plan">Plan · not built</span><span class="sp"></span><button class="lk" data-act="pages">Show reach</button></div>
+  return `<div class="pc" aria-label="Plan"><div class="hd"><span class="badge plan">Plan · not built</span><span class="sp"></span><button class="lk" data-act="pages">See pages</button></div>
     <p class="sum">Centred logo, a sale bar, size help on product pages.</p>
     <ul class="chg">${list}</ul>
-    <dl class="kv"><dt>Won’t change</dt><dd>Home, collections, footer, product card, brand</dd>
-    <dt>Not here</dt><dd>The offer’s discount · <button class="lk">Console › Offers</button></dd>
-    <dt>Cost</dt><dd>1 build · about ${n===3?6:5} credits</dd></dl>${foot}</div>`;
+    <dl class="kv"><dt>Look different</dt><dd>${reachLine}</dd>
+    <dt>No change</dt><dd>${same}</dd>
+    <dt>Locked</dt><dd>The offer’s discount · <button class="lk">Console › Offers</button></dd>
+    <dt>Cost</dt><dd>1 build · about ${n===3?6:4} credits</dd></dl>${foot}</div>`;
 }
 
 function lockedCard(){
-  return `<div class="pc"><div class="hd"><span class="badge plan">Plan · nothing to build</span></div>
-    <ul class="chg">
-      <li><span style="grid-column:1/3">Mustard Cotton Kurta at ₹1,990</span><span class="w" style="grid-column:1/3"><span class="tag">${'<svg class="i" style="width:12px;height:12px"><use href="#i-lock"/></svg>'}Console</span>Prices come from the store</span></li>
-      <li><span style="grid-column:1/3">Grievance officer line</span><span class="w" style="grid-column:1/3"><span class="tag"><svg class="i" style="width:12px;height:12px"><use href="#i-lock"/></svg>Legal block</span>Required on every page by law</span></li>
-    </ul>
-    <div class="acts"><button class="btn">Open Console › Products</button><button class="btn">Open Settings</button><button class="btn gh">Discard</button></div></div>`;
+  const p=plan('locked');
+  const rows=Object.entries(p.lk).map(([id,[what,where]])=>`<li><span style="grid-column:1/3"><b style="font-weight:600">${NAME[id]}</b> · ${what}</span><span class="w" style="grid-column:1/3">${lockTag}Change it in <button class="lk">${where}</button></span></li>`).join('');
+  return `<div class="pc"><div class="hd"><span class="badge plan">Plan · nothing to build</span><span class="sp"></span><button class="lk" data-act="pages">See pages</button></div>
+    <ul class="chg">${rows}</ul>
+    <dl class="kv"><dt>Look different</dt><dd>0 of ${ALL} pages</dd></dl>
+    <div class="acts"><button class="btn gh">Discard</button></div></div>`;
 }
 
 function brandCard(){
-  return `<div class="pc"><div class="hd"><span class="badge plan">Brand · no build</span></div>
+  return `<div class="pc"><div class="hd"><span class="badge plan">Brand · no build</span><span class="sp"></span><button class="lk" data-act="pages">See pages</button></div>
     <dl class="kv" style="border:0;padding:0"><dt>Accent</dt><dd><span class="sws"><i style="background:#8C1D2C"></i>→<i style="background:#6E1423"></i></span></dd>
-    <dt>Reach</dt><dd><span class="tag sh">Shared</span> Every page · 35</dd></dl>
+    <dt>Look different</dt><dd>${ALL} of ${ALL} pages</dd></dl>
     <p class="cf">Shows on every page at once.</p>
     <div class="acts"><button class="btn pri">Apply to brand</button><button class="btn gh">Not this</button></div></div>`;
 }
 
 function feed(s){
   if(s==='ask')return `<p class="me">${ASK.ask}</p><p class="ag">Only the Size help page. Product pages don’t link to it yet.</p>`;
-  if(s==='locked')return `<p class="me">${ASK.locked}</p><p class="ag">Both come from the store, not the website.</p>${lockedCard()}`;
+  if(s==='locked')return `<p class="me">${ASK.locked}</p><p class="ag">Both are set in Console, not on the website.</p>${lockedCard()}`;
   if(s==='brand')return `<p class="me">${ASK.brand}</p>${brandCard()}`;
   let h=`<p class="me">${ASK_PLAN}</p>${planCard(s)}`;
   h+=steps(s)+timing(s);
@@ -517,20 +552,20 @@ function toggle(f){
 }
 
 function shop(f,narrow){
-  const s=f.s,v9=s==='ready',plan=PLANNED.includes(s)&&!v9;
-  const r=reach(s);
+  const s=f.s,v9=s==='ready',inPlan=PLANNED.includes(s)&&!v9;
+  const p=plan(s)||{ch:{},lk:{}};
   const centred=v9;
   const logo=`<span>HOUSE OF AYUDA</span>`;
   let head=centred?`<div class="shd c"><span style="font:400 13px var(--font);letter-spacing:0">Menu</span>${logo}<span>Bag</span></div>`:`<div class="shd">HOUSE OF AYUDA<span>Bag</span></div>`;
-  if(plan&&r.sh.includes('header'))head=`<div class="plo"><em>Plan</em>${head}</div>`;
+  if(inPlan&&p.ch.header)head=`<div class="plo"><em>Plan</em>${head}</div>`;
   let bar='';
   if(v9)bar=`<div class="bar">Festive sale · up to 30% off</div>`;
-  else if(plan&&r.sh.includes('bar'))bar=`<div class="bar ghost plo"><em>Plan</em>Announcement bar</div>`;
+  else if(inPlan&&p.ch.bar)bar=`<div class="bar ghost plo"><em>Plan</em>Announcement bar</div>`;
   const top=bar+head;
   if(f.page==='product'){
     let sz=`<div class="sz"><span>S</span><span>M</span><span>L</span><span>XL</span></div>`;
     if(v9)sz+=`<span class="szl">Size help</span>`;
-    else if(plan&&r.tpl.includes('prod'))sz=`<div class="plo" style="padding:6px"><em>Plan</em>${sz}</div>`;
+    else if(inPlan&&p.ch.prod)sz=`<div class="plo" style="padding:6px"><em>Plan</em>${sz}</div>`;
     return top+`<div class="prod"><div class="im"></div><h4>Mustard Cotton Kurta</h4><div>₹2,190</div>${sz}</div>`;
   }
   if(f.page==='size')return top+`<h5 style="margin:18px">Size help</h5><table><tr><th>Size</th><th>Bust</th><th>Length</th></tr><tr><td>S</td><td>36 in</td><td>44 in</td></tr><tr><td>M</td><td>38 in</td><td>45 in</td></tr><tr><td>L</td><td>40 in</td><td>46 in</td></tr></table>`;
@@ -546,34 +581,43 @@ function preview(f,phone){
   return `<div class="pv">${line}${tabs}<div class="stage" ${phone?'style="padding-top:10px"':''}><div class="dev shop${f.device==='phone'&&!phone?' phone':''}">${shop(f,narrow)}</div></div></div>`;
 }
 
+/* The Pages view: which pages look different under this plan, and which don't. One state a row. */
 function pagesBody(f){
-  const r=reach(f.s);
-  const hdr=r.sh.includes('header')||r.sh.includes('brand'),bar=r.sh.includes('bar')||r.sh.includes('brand');
-  const map=PAGES.map(([id,w,n])=>{
-    const on=r.tpl.includes(id);
-    const any=on||hdr||bar;
-    return `<div class="wf${any?' on':''}"><div class="pg" aria-hidden="true"><i class="${bar?'on':''}"></i><i class="${hdr?'on':''}"></i><i class="bd${on?' on':''}"></i><i class="lockd"></i></div><span><b>${w}</b> · ${n}</span></div>`;
-  }).join('');
-  const sh=SHARED.map(([id,w])=>`<div class="prow${r.sh.includes(id)?' on':''}"><span class="nm">${w}</span>${id==='footer'?`<span class="lockline">${ic('lock')}Legal block</span>`:''}<span class="n">35</span></div>`).join('');
-  const tp=PAGES.map(([id,w,n])=>`<div class="prow${r.tpl.includes(id)?' on':''}"><span class="nm">${w}</span><span class="n">${n}</span></div>`).join('');
-  const cn=CONSOLE.map(([id,w,where])=>`<div class="prow${r.con.includes(id)?' on':''}">${ic('lock')}<span class="nm">${w}</span><button class="lk">${where}</button></div>`).join('');
-  const total=f.s==='partial'?'35 pages · 2 shared':r.sh.length?'35 pages':r.con.length?'Nothing to build':'No plan';
-  return `<div class="pb"><div class="map">${map}</div>
-    <div class="legend"><span><i></i>In the plan</span><span><i class="lockd"></i>Legal block, locked</span><span style="margin-left:auto;color:var(--text)">${total}</span></div>
-    <p class="grp"><span>Shared · every page</span></p>${sh}
-    <p class="grp"><span>Templates</span><span>Pages</span></p>${tp}
-    <p class="grp"><span>From the console</span></p>${cn}</div>`;
+  const s=f.s,p=plan(s);
+  const badge={ask:'',locked:'<span class="badge plan">Plan · nothing to build</span>',brand:'<span class="badge plan">Brand · no build</span>',b1:'<span class="badge work">Building v9</span>',b5:'<span class="badge work">Building v9</span>',b15:'<span class="badge bad">Not built</span>',ready:'<span class="badge ok">Preview v9</span>'}[s]??'<span class="badge plan">Plan · not built</span>';
+  const word=s==='ready'?'Changed':'Changes';
+  const everyHit=p&&Object.keys(p.ch).some(isEvery);
+  const row=(id,name,n)=>{
+    const cnt=n?`<span class="n">${n}</span>`:'';
+    if(!p)return `<div class="pr"><span class="nm"><span>${name}</span>${cnt}</span></div>`;
+    if(p.ch[id])return `<div class="pr ch"><span class="nm"><span>${name}</span>${cnt}</span><span class="state ch">${word}</span><span class="d">${p.ch[id]}</span></div>`;
+    if(p.lk[id])return `<div class="pr lo"><span class="nm"><span>${name}</span>${cnt}</span>${lockTag}<span class="d">${p.lk[id][0]} · change it in <button class="lk" style="font-size:12px">${p.lk[id][1]}</button></span></div>`;
+    const same=n&&everyHit?'No other change':'No change';
+    return `<div class="pr"><span class="nm"><span>${name}</span>${cnt}</span><span class="state no">${same}</span></div>`;
+  };
+  const top=p
+    ?`<div class="phd"><b style="font-weight:600">This plan</b><span class="sp"></span>${badge}</div>
+      <div class="sumr"><div class="${looks(p)?'on':''}"><b>${looks(p)}</b><span>Look different</span></div><div><b>${ALL-looks(p)}</b><span>Stay the same</span></div></div>`
+    :`<div class="phd"><b style="font-weight:600">No plan yet</b><span class="sp"></span><span style="color:var(--text-2);font-size:13px">${ALL} pages</span></div>`;
+  const ev=EVERY.map(([id,w])=>row(id,w,0)).join('');
+  const tp=TYPES.map(([id,w,n])=>row(id,w,n)).join('');
+  const cn=CONSOLE.map(([w,where])=>`<div class="pr"><span class="nm"><span>${w}</span></span><button class="lk">${where}</button></div>`).join('');
+  return `<div class="pb">${top}
+    <p class="grp"><span>Every page</span><span>${ALL} pages</span></p>${ev}
+    <p class="grp"><span>Page types</span><span>Pages</span></p>${tp}
+    <details class="con"><summary>${ic('lock')}Locked · set in Console · ${CONSOLE.length}</summary>${cn}</details></div>`;
 }
 
 function versionsBody(f){
   const s=f.s;
-  const top=BUILDING.includes(s)?`<div class="vrow"><span>v9 · Today, 4:12 pm</span><span class="badge work">Building</span><small>Header: centred logo, sale bar, size help · every page</small></div>`
-    :s==='b15'?`<div class="vrow"><span>v9 · Today, 4:12 pm</span><span class="badge bad">Not built</span><small>Header: centred logo, sale bar, size help · every page</small></div>`
-    :s==='ready'?`<div class="vrow"><span>v9 · Today, 4:15 pm</span><span class="badge ok">Preview</span><small>Header: centred logo, sale bar, size help · every page</small></div>`:'';
+  const line='Header, announcement bar, product pages · every page';
+  const top=BUILDING.includes(s)?`<div class="vrow"><span>v9 · Today, 4:12 pm</span><span class="badge work">Building</span><small>${line}</small></div>`
+    :s==='b15'?`<div class="vrow"><span>v9 · Today, 4:12 pm</span><span class="badge bad">Not built</span><small>${line}</small></div>`
+    :s==='ready'?`<div class="vrow"><span>v9 · Today, 4:15 pm</span><span class="badge ok">Preview</span><small>${line}</small></div>`:'';
   const v8=s==='ready'?`<span class="badge neu">Earlier</span>`:`<span class="badge ok">Preview</span>`;
   return `<div class="pb">${top}<div class="vrow"><span>v8 · Today, 3:40 pm</span>${v8}<small>Warmer hero · only Home</small></div>
-    <div class="vrow"><span>v7 · 1 Dec, 6:02 pm</span><span class="badge live">Live</span><small>First site · every page</small></div>
-    <div class="vrow"><span>v6 · 1 Dec, 5:20 pm</span><span class="badge neu">Earlier</span><small>Product card: two photos · every page</small></div></div>`;
+    <div class="vrow"><span>v7 · 1 Dec, 6:02 pm</span><span class="badge live">Live</span><small>First website · every page</small></div>
+    <div class="vrow"><span>v6 · 1 Dec, 5:20 pm</span><span class="badge neu">Earlier</span><small>Product card, two photos · every page</small></div></div>`;
 }
 
 function panelBody(f){
@@ -629,7 +673,7 @@ wide.addEventListener('click',e=>{
 });
 
 const strip=document.getElementById('strip');
-const TILES=[['ask','chat',0,'Question, no plan'],['plan','chat',0,'Plan'],['confirm','chat',0,'Shared confirm'],['plan','chat','pages','Reach on Pages'],['plan','site',0,'Plan on the preview'],['locked','chat',0,'Console only'],['brand','chat',0,'Brand, no build'],['b5','chat',0,'Still building, 5 min'],['b15','chat',0,'Taking too long, 15 min'],['ready','site',0,'Preview v9'],['ready','chat','versions','Versions']];
+const TILES=[['ask','chat',0,'Question, no plan'],['plan','chat',0,'Plan'],['plan','chat','pages','Pages, the plan'],['partial','chat','pages','Pages, 1 of 3 ticked'],['locked','chat','pages','Pages, Console only'],['confirm','chat',0,'Every-page confirm'],['plan','site',0,'Plan on the preview'],['locked','chat',0,'Console only'],['brand','chat',0,'Brand, no build'],['b5','chat',0,'Still building, 5 min'],['b15','chat',0,'Taking too long, 15 min'],['ready','site',0,'Preview v9'],['ready','chat','versions','Versions']];
 strip.innerHTML=TILES.map((t,i)=>`<figure class="tile" style="margin:0"><figcaption class="cap">${t[3]}</figcaption><div class="box"><div class="app ph" id="ph${i}" inert></div></div></figure>`).join('');
 TILES.forEach((t,i)=>{const f={s:t[0],view:t[1],open:!!t[2],tab:t[2]||'pages',page:t[0]==='ready'?'home':'home',device:'phone'};renderPhone(document.getElementById('ph'+i),f)});
 
