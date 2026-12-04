@@ -94,7 +94,9 @@ Files: those two and their `__tests__` (a test walks `kit/starter` and fails any
 Tests: `plan.test.ts`, `parts.test.ts`. Verify: `npx vitest run src/domains/studio src/domains/sites`.
 Reviewer: architecture-reviewer, impact-reviewer.
 
-**2·2 Schema (`drizzle/0212_studio_plans.sql`, `npm run db:generate`).**
+> Numbers moved (2026-12-04): 0212 went to the stuck-"Building" fix (V2a 1·8b, `drizzle/0212_sites_vercel_dispatch.sql`), which ships first; this plan's migrations are 0213–0215.
+
+**2·2 Schema (`drizzle/0213_studio_plans.sql`, `npm run db:generate`).**
 - `studio_plans`: `id`, `tenant_id`, `partner_id`, `session_id`, `tool_call_id` (unique), `made_by` (user), `title`,
   `site_id` and `base_deployment_id` (null for no website yet; composite FK to `site_deployments (tenant_id, site_id,
   id)`), `created_at`, `approved_at`, `approved_by`, `build_turn_id` (composite FK to `studio_turns`' scope),
@@ -113,7 +115,7 @@ No jsonb holds state; a plan's state is its timestamps and its build's rows.
 Files: `src/lib/db/schema-studio.ts`, `src/lib/db/schema-sites.ts`, the migration and `drizzle/meta/`.
 Tests: typecheck. Verify: `npm run db:generate && npm run typecheck`. Reviewer: tenancy-auditor.
 
-**2·3 Access (`drizzle/0213_studio_plans_access.sql`, `--custom`).** Every definer is security definer,
+**2·3 Access (`drizzle/0214_studio_plans_access.sql`, `--custom`).** Every definer is security definer,
 `set search_path = ''`, revoked from public, anon, authenticated, service_role, frata_admin, frata_builder and every
 login but its one caller's; the store from `app_current_tenant()`, the person from Studio's bind, never an argument.
 - Both tables: `grant select … to frata_app` only (every write is a definer), `tenant_rows`, restrictive `partner_only`
@@ -293,10 +295,10 @@ Reviewer: e2e-runner, mockup-parity-reviewer.
 Verify: `npm run build`. Reviewer: speed-reviewer.
 
 ## Phase 6 · Release
-**6·1** `release-agent`: merge main, gates, flows, push. Apply 0212 and 0213 through the Supabase API (`scripts/prod-migrate.mjs`)
+**6·1** `release-agent`: merge main, gates, flows, push. Apply 0213 and 0214 through the Supabase API (`scripts/prod-migrate.mjs`)
 before the push. **6·2** Owner step: the new agent version (below). Between the push and the new version Studio refuses
 new starts (the drift check compares the tool list); the test store is staff only. **6·3** After live:
-`drizzle/0214_studio_plans_contract.sql`, first line `-- apply: after-live`, drops `app_site_request` and
+`drizzle/0215_studio_plans_contract.sql`, first line `-- apply: after-live`, drops `app_site_request` and
 `app_site_push_result` v1 once the new build serves. **6·4** `get_runtime_errors` for Studio within the hour and the next day.
 
 ## After the pilot

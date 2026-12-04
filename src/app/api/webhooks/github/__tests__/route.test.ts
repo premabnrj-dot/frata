@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { deploymentStatusFixture } from '@/lib/sites/__tests__/deployment-status-fixture'
+import { repositoryDispatchFixture } from '@/lib/sites/__tests__/repository-dispatch-fixture'
 
 // The GitHub webhook route (V2a 1·8): cap, signature, event, owner, then the store definer as the runner's login; the
 // row is filled in after(). Never the body or the signature in a log.
@@ -126,5 +127,28 @@ describe('POST /api/webhooks/github', () => {
     storeFails = new StudioCronDbMissing('unset')
     expect((await post(raw)).status).toBe(503)
     spy.mockRestore()
+  })
+
+  // V2a 1·8b: Vercel's repository_dispatch, the same door.
+  it('stores a signed repository_dispatch through its own definer, trimmed, and fills its row after answering', async () => {
+    const r = await post(JSON.stringify(repositoryDispatchFixture()), { 'x-github-event': 'repository_dispatch' })
+    expect(await r.json()).toEqual({ ok: true, code: 'stored' })
+    expect(calls).toHaveLength(1)
+    expect(calls[0]!.text).toContain('app_site_dispatch_store(?::jsonb)')
+    expect(calls[0]!.param).not.toMatch(/avatar|alias|exited|organization/)
+    await Promise.all(afters.map((f) => f()))
+    expect(seen).toEqual([['t1', 'e1']])
+    expect(gated).toMatchObject([{ tenantId: 't1', limit: 1 }])
+  })
+
+  it('a dispatch: bad signature 401, another type or owner ignored, nothing stored', async () => {
+    const raw = JSON.stringify(repositoryDispatchFixture())
+    expect((await post(raw, { 'x-github-event': 'repository_dispatch', 'x-hub-signature-256': sign(raw, 'other') })).status).toBe(401)
+    for (const body of [repositoryDispatchFixture({ type: 'vercel.deployment.promoted' }), repositoryDispatchFixture({ owner: 'someone' })]) {
+      expect(await (await post(JSON.stringify(body), { 'x-github-event': 'repository_dispatch' })).json()).toEqual({ ignored: true })
+    }
+    // a deployment_status body sent as a dispatch is not a dispatch
+    expect(await (await post(JSON.stringify(deploymentStatusFixture()), { 'x-github-event': 'repository_dispatch' })).json()).toEqual({ ignored: true })
+    expect(calls).toHaveLength(0)
   })
 })

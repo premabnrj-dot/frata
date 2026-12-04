@@ -6,7 +6,7 @@ import { readCapped } from '@/lib/http/capped'
 import { errName } from '@/lib/log'
 import { seeDeploymentEvent } from '@/lib/sites/deployment-events'
 import { checkReadyPreviews } from '@/lib/sites/gate'
-import { DEPLOYMENT_STATUS, MAX_BODY, deploymentStatusDelivery, verifyGitHubSignature } from '@/lib/sites/webhook'
+import { DEPLOYMENT_STATUS, MAX_BODY, REPOSITORY_DISPATCH, deploymentStatusDelivery, vercelDispatchDelivery, verifyGitHubSignature } from '@/lib/sites/webhook'
 
 // Cost guardrails G·1 (scripts/check-duration.mjs): a route stops at its limit, never Vercel's 300 s.
 export const maxDuration = 60
@@ -19,6 +19,11 @@ export const maxDuration = 60
 // that holds the repository; frata_app stores no `github` row). Answered at once (GitHub waits 10 s and never retries by
 // itself); the row is filled in after() and by /api/cron/drain (src/lib/sites/deployment-events.ts). The body and the
 // signature are never logged.
+// 1·8b (owner 2026-12-04; plan § 1·8b): Vercel no longer creates GitHub Deployments for frrata-sites, so the same route
+// also takes `repository_dispatch` (Vercel's `vercel.deployment.*`, the six DISPATCH_TYPES): the same cap, signature and
+// `FrrataGit` owner; stored through app_site_dispatch_store (drizzle/0212: the installation, `vercel[bot]`, a preview and the
+// site's own project pinned; keyed `dispatch:<type>:<deployment id>`) with provider `github`, so after(), the drain and
+// app_site_deployment_seen fill it the same way.
 
 export async function POST(request: Request) {
   if (!GITHUB_WEBHOOK_SECRET) return NextResponse.json({ error: 'not configured' }, { status: 503 })
@@ -28,15 +33,19 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'bad signature' }, { status: 401 })
   }
   // Another event (the App's `ping` when its webhook is saved): signed, so answered 200 and dropped.
-  if (request.headers.get('x-github-event') !== DEPLOYMENT_STATUS) return NextResponse.json({ ignored: true })
+  const kind = request.headers.get('x-github-event')
+  if (kind !== DEPLOYMENT_STATUS && kind !== REPOSITORY_DISPATCH) return NextResponse.json({ ignored: true })
   let body: unknown
   try { body = JSON.parse(raw) } catch { return NextResponse.json({ error: 'bad json' }, { status: 400 }) }
-  const delivery = deploymentStatusDelivery(body)
+  // 1·8b: Vercel's `repository_dispatch` (the same App, secret and pins, its own store definer, drizzle/0212).
+  const delivery = kind === REPOSITORY_DISPATCH ? vercelDispatchDelivery(body) : deploymentStatusDelivery(body)
   if (!delivery) return NextResponse.json({ ignored: true })
   let row: { code: string; event_id: string | null; tenant_id: string | null } | undefined
   try {
-    ;[row] = await cronDb().execute<{ code: string; event_id: string | null; tenant_id: string | null }>(
-      sql`select code, event_id, tenant_id from app_site_event_store(${JSON.stringify(delivery)}::jsonb)`)
+    const payload = JSON.stringify(delivery)
+    ;[row] = await cronDb().execute<{ code: string; event_id: string | null; tenant_id: string | null }>(kind === REPOSITORY_DISPATCH
+      ? sql`select code, event_id, tenant_id from app_site_dispatch_store(${payload}::jsonb)`
+      : sql`select code, event_id, tenant_id from app_site_event_store(${payload}::jsonb)`)
   } catch (e) {
     if (e instanceof StudioCronDbMissing) return NextResponse.json({ error: 'not configured' }, { status: 503 })
     console.error('[github webhook] store', errName(e))

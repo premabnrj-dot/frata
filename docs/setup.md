@@ -692,6 +692,24 @@ for the platform per day, open sessions) live in the database and `src/domains/s
 5. **Before the first live turn:** the R8 probe (domain fronting) runs in `frata-studio-eval` on the orchestrator's
    word, against a Frrata-owned echo preview (`SPIKE_FRONT_ECHO_HOST`). The workspace's spend limit stays on.
 
+### Studio's previews: Vercel's `repository_dispatch` to the Frrata fleet App (V2a 1·8b, 2026-12-04)
+
+Vercel no longer creates GitHub Deployments for frrata-sites, so the card waits on "Building" until the Fleet App hears
+Vercel's `repository_dispatch` instead (plan `docs/plans/2026-11-24-v2a-builds-and-previews.md` § 1·8b). No new secret: the same
+App webhook to `https://frata.vercel.app/api/webhooks/github` and its `GITHUB_WEBHOOK_SECRET`.
+
+1. **Migration first.** Apply `drizzle/0212_sites_vercel_dispatch.sql` (`node scripts/prod-migrate.mjs drizzle/0212_sites_vercel_dispatch.sql`
+   prints the SQL and the `drizzle.__drizzle_migrations` row) before the push that ships the route change.
+2. **GitHub › Organization FrrataGit › Settings › Developer settings › GitHub Apps › Frrata fleet › Permissions & events.**
+   Repository permissions › **Contents: Read-only**. Subscribe to events › tick **Repository dispatch** (keep Deployment status).
+   **Save changes**.
+3. **Accept the new permissions:** FrrataGit › Settings › GitHub Apps (Installed GitHub Apps) › Frrata fleet › **Configure** ›
+   **Review request** › **Accept new permissions**. Until then GitHub sends no dispatch.
+4. **Check:** the next Studio build (or Vercel › frrata-sites › the site's project › the deployment › Redeploy) shows a
+   `repository_dispatch` in the App's Advanced › Recent Deliveries answered `200 {"ok":true,"code":"stored"}`, and the card turns to
+   the preview. Send the first delivery's body (no secret in it) so the fixture and the pins it confirms (`vercel[bot]`, `preview`)
+   can be recorded.
+
 ### Studio credits — Frrata's own Razorpay before the first real sale (C1, plan `docs/plans/2026-11-22-c1-credits.md`)
 Partners buy credits and the Studio seat from Frrata's own Razorpay account (the one merchant billing uses). Until each
 step is done, buying on Production refuses with "Payments aren't set up yet" or takes nothing it can't account for.

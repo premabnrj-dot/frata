@@ -84,6 +84,10 @@ const DEFINERS = {
   // route (1·8: the repository-to-store look-up), its processor and the drain (1·8), the gate (1·9).
   app_site_push_result: ['src/lib/sites/build-sender.ts'],
   app_site_event_store: ['src/app/api/webhooks/github/route.ts'],
+  // 1·8b (drizzle/0212): Vercel's repository_dispatch through the same route.
+  app_site_dispatch_store: ['src/app/api/webhooks/github/route.ts'],
+  // Internal to app_site_deployment_seen: no file.
+  app_site_dispatch_seen: [],
   app_site_deployment_seen: ['src/lib/sites/deployment-events.ts', 'src/app/api/cron/drain/route.ts'],
   app_site_checks: ['src/lib/sites/gate.ts'],
   app_site_to_check: ['src/lib/sites/gate.ts'],
