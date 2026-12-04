@@ -3,6 +3,7 @@ import { SENTINELS } from '../../../../scripts/cost-sentinels.mjs'
 import * as S from '../2026-12/schemas'
 import { searchOut, type CardIn, type CollectionIn } from '../2026-12/map'
 import { facetValue, facetsOut, filterPageOut, parseFilter, type FilterQuery } from '../2026-12/filter'
+import { COLOUR_FAMILIES } from '../../catalogue/taxonomy'
 
 const T = '11111111-1111-1111-1111-111111111111'
 const M = { tenantId: T, mediaHost: 'abc123.public.blob.vercel-storage.com' }
@@ -76,6 +77,11 @@ describe('D2 filters (SA1b D·5; api-contract review M1–M4)', () => {
     expect(f.prices.map((b) => b.count)).toEqual([0, 1, 1, 1])
     expect(f.inStock).toBe(3)
     expect(JSON.stringify(f)).not.toMatch(/xxl|xs|green/i)
+  })
+  it('facets: a colour family stored as a taxonomy id is labelled with its name', () => {
+    const fam = COLOUR_FAMILIES[0]!
+    const f = S.Facets.parse(facetsOut([card(8, { variants: [v('81', 'S')], colours: [{ value: 'X', family: fam.id, hex: null }] })], now))
+    expect(f.colours[0]!.label).toBe(fam.name)
   })
   it('search answers as it did (the slim entry was not built: plan question 9)', () => {
     expect(searchOut(M, all, 'kurta', now).products.map((p) => p.handle)).toEqual(['kurta-1', 'kurta-2', 'kurta-3'])

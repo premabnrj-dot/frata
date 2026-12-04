@@ -16,6 +16,7 @@ import { factsOf, inCollection, isListed, pageOf, priceOf, sortProducts, type Li
 import { CATALOGUE_CAP, cardOut, plain, type CardIn, type CollectionIn, type MapCtx } from './map'
 import type { z } from 'zod'
 import type * as S from './schemas'
+import { colourFamilyName } from '../../catalogue/taxonomy'
 
 export const FILTER_PARAMS = ['collection', 'size', 'colour', 'price', 'stock', 'sort'] as const
 export type FilterParam = (typeof FILTER_PARAMS)[number]
@@ -94,7 +95,7 @@ export function facetsOut<P extends CardIn>(all: P[], now: Date): z.input<typeof
   for (const p of listed) {
     const i = sizeAt(p)
     if (i >= 0) for (const v of [...new Map(p.variants.map((x) => [facetValue(x.values[i] ?? ''), (x.values[i] ?? '').trim()])).entries()]) if (v[0]) count(sizes, v[0], v[1])
-    for (const c of new Map(p.colours.flatMap((x) => (x.family ? [[facetValue(x.family), x.family.trim()] as const] : []))).entries()) if (c[0]) count(colours, c[0], c[1])
+    for (const c of new Map(p.colours.flatMap((x) => (x.family ? [[facetValue(x.family), colourFamilyName(x.family) ?? x.family.trim()] as const] : []))).entries()) if (c[0]) count(colours, c[0], c[1])
   }
   const list = (m: Map<string, { label: string; count: number }>) => [...m.entries()].map(([value, e]) => ({ value, label: e.label, count: e.count })).slice(0, 100)
   return {
