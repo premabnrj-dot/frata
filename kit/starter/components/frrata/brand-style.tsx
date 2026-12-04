@@ -10,9 +10,9 @@ import type { Brand } from '@/lib/frrata'
 // each is checked against that white page: text, secondary text and the accent need 4.5:1, a control's edge 3:1; one that
 // falls short is replaced by the default below, never shown.
 //
-// Fonts: a store with no brand record gets Fraunces for headings and Inter Tight for body, self-hosted by next/font
-// (components/frrata/fonts.ts, whose class sets --font-default-headings and --font-default-body on <html>). A brand's own
-// fonts come from Google's stylesheet, weights 400 and 600, with a preconnect to both hosts.
+// Fonts (owner, 2026-12-04): the brand's fonts only. They come from Google's stylesheet at weights 400, 500 and 600 (headings
+// draw at 500), with a preconnect to both hosts. A store with no brand record gets the system's serif and sans-serif: this
+// site ships no font file of its own (a default pair weighed about 200 kB with the rupee sign and was rarely applied).
 
 export const PAGE = '#FFFFFF'
 const DEFAULT: Brand['colours'] = { background: '#FFFFFF', panel: '#F6F5F3', text: '#171615', secondaryText: '#67625C', accent: '#171615', onAccent: '#FFFFFF',
@@ -48,7 +48,7 @@ export function shownColours(brand: Brand | null | undefined): Brand['colours'] 
 const family = (f: string, fallback: string) => (SAFE_FAMILY.test(f) ? `'${f}', ${fallback}` : fallback)
 const fontsHref = (b: Brand) => {
   const fams = [...new Set([b.fonts.headings, b.fonts.body])].filter((f) => SAFE_FAMILY.test(f))
-  return fams.length ? `https://fonts.googleapis.com/css2?${fams.map((f) => `family=${encodeURIComponent(f).replace(/%20/g, '+')}:wght@400;600`).join('&')}&display=swap` : null
+  return fams.length ? `https://fonts.googleapis.com/css2?${fams.map((f) => `family=${encodeURIComponent(f).replace(/%20/g, '+')}:wght@400;500;600`).join('&')}&display=swap` : null
 }
 
 export function BrandStyle({ brand }: { brand: Brand | null | undefined }) {
@@ -60,8 +60,8 @@ export function BrandStyle({ brand }: { brand: Brand | null | undefined }) {
   const css = `:root{--page:${PAGE};--brand-background:${c.background};--brand-panel:${c.panel};--brand-text:${c.text};--brand-secondary-text:${c.secondaryText};` +
     `--brand-accent:${c.accent};--brand-on-accent:${c.onAccent};--brand-control-edge:${c.controlEdge};--brand-hairline:${c.hairline};` +
     `--brand-success:${c.success};--brand-warning:${c.warning};--brand-error:${c.error};--brand-radius:${radius}px;--brand-field:${field}px;` +
-    `--brand-headings:${brand ? family(brand.fonts.headings, 'Georgia, serif') : 'var(--font-default-headings), Georgia, serif'};` +
-    `--brand-body:${brand ? family(brand.fonts.body, 'system-ui, sans-serif') : 'var(--font-default-body), system-ui, sans-serif'};${type}}`
+    `--brand-headings:${brand ? family(brand.fonts.headings, 'Georgia, serif') : 'Georgia, serif'};` +
+    `--brand-body:${brand ? family(brand.fonts.body, 'system-ui, sans-serif') : 'system-ui, sans-serif'};${type}}`
   const href = brand ? fontsHref(brand) : null
   return (
     <>

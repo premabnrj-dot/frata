@@ -4,8 +4,8 @@
 // proxy 92-storefront-sale uses), serves it, and holds what every Starter 1 task must keep true:
 //   - each route answers what the plan says it should NOW (ROUTES: a page a later task adds flips its row in that task);
 //   - the numbers the plan records: HTML bytes, first-load JS (gzip) and API reads per page, the last on a freshly started
-//     server per page (a warm server keeps answers in its data cache, so a count there says nothing); budgets from the plan
-//     (product ≤ 108 kB, every other route ≤ 100 kB) are asserted;
+//     server per page (a warm server keeps answers in its data cache, so a count there says nothing); the owner's budgets
+//     (product ≤ 108 kB, every other route ≤ 106 kB) are asserted;
 //   - 0·2: the 1·9 gate's verdict on the running starter (the gate's own `judge`), asserted item by item;
 //   - screenshots of home, a collection, a product and the bag at 390 and 1280 px.
 // A preview is not production: the starter runs with VERCEL_ENV=preview, as on the pilot's preview deployments.
@@ -24,20 +24,44 @@ const ROUTES = [
   ['/', 200], [COLLECTION, 200], [PRODUCT, 200], ['/bag', 200], ['/faq', 404] /* the seed has no FAQ page */,
   ['/collections', 404], ['/search?q=kurta', 404], ['/products/not-a-product', 404], ['/nowhere-at-all', 404],
 ]
-/** Plan § Review fixes: product ≤ 108 kB gzip first load, every other route ≤ 100 kB. MEASURED 2026-12-04: Next and React
- *  alone are 104.4 kB gzip on today's home (a browser's load: the `nomodule` polyfills left out), so 100 cannot hold for
- *  any route until the plan restates it. Every other route is held at 106 here (today's floor); the plan records the question. */
+/** Owner 2026-12-04, restating the plan's budgets after 0·1 measured Next and React alone at 104.4 kB gzip (a browser's load:
+ *  the `nomodule` polyfills left out): the product page ≤ 108 kB first-load JS, every other route ≤ 106 kB. */
 const JS_BUDGET_KB = (path) => (path.startsWith('/products/') ? 108 : 106)
 /** What the gate says of the starter, item by item (0·2): `id:page` → ok. Since 1·1 (app/robots.ts and the noindex meta on a
  *  preview) the only check it fails is `first_load`: the gate counts every <script src> (the 39 kB `nomodule` polyfills
  *  too), 143.9 kB against its 120. That is the gate's own count (plan § 0·1 finding 2), not the starter's to fix. */
 const GATE_ITEMS = {
-  'answers:home': true, 'answers:product': true, 'answers:robots': true,
-  'no_cost:home': true, 'no_key:home': true, 'no_cost:product': true, 'no_key:product': true, 'no_cost:scripts': true, 'no_key:scripts': true,
-  'noindex:home': true, 'noindex:product': true,
+  'answers:home': true, 'answers:product': true, 'answers:collection': true, 'answers:robots': true,
+  'no_cost:home': true, 'no_key:home': true, 'no_cost:product': true, 'no_key:product': true, 'no_cost:collection': true, 'no_key:collection': true, 'no_cost:scripts': true, 'no_key:scripts': true,
+  'noindex:home': true, 'noindex:product': true, 'noindex:collection': true,
   'own_scripts:scripts': true, 'first_load:product': false /* 143.9 kB by the gate's count (every <script src>, the nomodule polyfills too) against its 120 */, 'robots_blocks:robots': true,
 }
-const GATE_SKIPPED = ['linked:collection'] // home links no collection yet (1·3)
+const GATE_SKIPPED = [] // home links a product and a collection (the menu, tiles from 1·3)
+
+
+// Fixtures: the API's answers rewritten by the proxy (e2e/starter.mjs `useFixture`), for what the seed shop doesn't have.
+const MENUS = {
+  main: [
+    { label: 'New in', link: '/collections/festive-edit', icon: null, children: [] },
+    { label: 'Kurtas', link: '/collections/kurtas', icon: null, children: [
+      { label: 'Silk kurtas', link: '/collections/kurtas', icon: null, children: [{ label: 'Chanderi', link: '/products/chanderi-kurta-set', icon: null }, { label: 'Banarasi', link: '/collections/kurtas', icon: null }] },
+      { label: 'Cotton kurtas', link: '/collections/kurtas', icon: null, children: [] },
+    ] },
+    { label: 'Sale', link: '/collections/festive-edit', icon: null, children: [] },
+  ],
+  footer: [
+    { label: 'Help', link: '/pages/about', icon: null, children: [{ label: 'Returns', link: '/policies/returns', icon: null }, { label: 'Track order', link: '/orders/track', icon: null }, { label: 'Elsewhere', link: '//elsewhere.example/x', icon: null }] },
+  ],
+  tabs: null,
+}
+const FIXTURE = (path, j) => {
+  if (path === 'content') return { ...j, announcements: [{ text: 'Free delivery above ₹999', link: null, scheme: 'tint', endsAt: null }, { text: 'The festive edit is in', link: '/collections/festive-edit', scheme: 'ink', endsAt: null }], menus: MENUS, contact: 'Mon to Sat, 10 to 6' }
+  if (path === 'offers') return { bar: { text: 'Extra ₹100 off on prepaid orders', endsAt: null } }
+  return j
+}
+const PAUSED = (path, j) => (path === 'shop' ? { ...j, status: 'paused', pause: { from: '2026-12-01T00:00:00+05:30', to: '2026-12-12T00:00:00+05:30' } } : FIXTURE(path, j))
+const phone = (t, extra = {}) => t.browser.newContext({ ...playwright.devices['Pixel 7'], viewport: { width: 390, height: 844 }, ...extra })
+const open = (c) => c.newPage().then((p) => { p.setDefaultTimeout(15_000); return p })
 
 export default {
   name: 'starter-pages',
@@ -113,6 +137,76 @@ export default {
               }
             } finally { await ctx.close() }
           }
+        })
+
+        await t.step('1·2 chrome: brand font weights; the bar, the menu drawer (three levels, Back, Escape, focus returns), the panel, the footer, the paused band', async () => {
+          const html = await (await fetch(starter.origin + '/')).text()
+          assert.ok(html.includes('wght@400;500;600'), 'the brand’s fonts load at 400, 500 and 600')
+          assert.ok(!html.includes('--font-default'), 'no built-in fonts')
+          await starter.useFixture(FIXTURE)
+          const ctx = await phone(t)
+          const p = await open(ctx); p.on('pageerror', (e) => t.errors.push(e.message))
+          try {
+            await p.goto(starter.origin + '/')
+            const bar = p.locator('.ann')
+            assert.match(await bar.innerText(), /Extra ₹100 off on prepaid orders/, 'the running offer leads the bar')
+            await bar.locator('summary').click()
+            await bar.getByText('The festive edit is in').waitFor()
+            await p.getByRole('button', { name: 'Menu', exact: true }).click()
+            const menu = p.locator('#menu')
+            await p.waitForFunction(() => document.querySelector('#menu')?.matches(':popover-open'))
+            await menu.getByRole('button', { name: 'Kurtas' }).click()
+            const l2 = p.locator('#m1')
+            await l2.getByRole('link', { name: 'View all kurtas' }).waitFor()
+            await l2.getByRole('button', { name: 'Silk kurtas' }).click()
+            await p.locator('#m1-0').getByRole('link', { name: 'View all silk kurtas' }).waitFor()
+            await p.locator('#m1-0').getByRole('link', { name: 'Chanderi' }).waitFor()
+            await p.screenshot({ path: t.out('menu-level3-390') })
+            await p.locator('#m1-0 .back').click()
+            assert.equal(await p.evaluate(() => document.querySelector('#m1-0').matches(':popover-open')), false, 'Back leaves level 3')
+            assert.equal(await p.evaluate(() => document.querySelector('#m1').matches(':popover-open')), true, 'and stays on level 2')
+            await p.keyboard.press('Escape')
+            await p.keyboard.press('Escape')
+            assert.equal(await p.evaluate(() => document.querySelector('#menu').matches(':popover-open')), false, 'Escape closes the menu')
+            assert.equal(await p.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Menu', 'focus returns to the Menu button')
+            // The footer: columns from the footer menu; a policy is the shop's policy page, any other store path the store's own, a link with a host is dropped.
+            const foot = p.locator('footer.ft .cols')
+            assert.match(await foot.getByRole('link', { name: 'Returns' }).getAttribute('href'), /^https?:\/\/[^/]+\/.*return/i, 'a policy link goes to the shop’s policy page')
+            assert.match(await foot.getByRole('link', { name: 'Track order' }).getAttribute('href'), /^https:\/\/[^/]+\/orders\/track$/, 'any other store path is the store’s own')
+            assert.equal(await foot.getByRole('link', { name: 'Elsewhere' }).count(), 0, 'a link that is not a store path is not drawn')
+            assert.match(await foot.innerText(), /Mon to Sat, 10 to 6/)
+            await p.screenshot({ path: t.out('chrome-390'), fullPage: true })
+          } finally { await ctx.close() }
+          // Without scripts (Studio's pane runs none): the menu still opens and the legal block reads.
+          const bare = await phone(t, { javaScriptEnabled: false })
+          const b = await open(bare)
+          try {
+            await b.goto(starter.origin + '/')
+            await b.getByRole('button', { name: 'Menu', exact: true }).click()
+            await b.waitForFunction(() => document.querySelector('#menu')?.matches(':popover-open'), null, { polling: 100 }).catch(() => { throw new Error('the menu does not open without scripts') })
+            assert.ok((await b.locator('footer.ft').innerText()).includes(legal), 'no scripts: the legal block reads')
+          } finally { await bare.close() }
+          const wide = await t.browser.newContext({ viewport: { width: 1280, height: 900 } })
+          const w = await open(wide); w.on('pageerror', (e) => t.errors.push(e.message))
+          try {
+            await w.goto(starter.origin + '/')
+            assert.equal(await w.getByRole('button', { name: 'Menu', exact: true }).isVisible(), false, 'no menu button on a desktop')
+            await w.locator('.l1 > .mi', { hasText: 'Kurtas' }).first().hover()
+            await w.getByRole('link', { name: 'View all silk kurtas' }).waitFor()
+            await w.locator('.s1').getByRole('link', { name: 'Chanderi', exact: true }).waitFor()
+            await w.screenshot({ path: t.out('menu-panel-1280') })
+            await w.mouse.move(600, 700)
+            await w.screenshot({ path: t.out('chrome-1280'), fullPage: true })
+          } finally { await wide.close() }
+          await starter.useFixture(PAUSED)
+          const pc = await phone(t)
+          const pp = await open(pc)
+          try {
+            await pp.goto(starter.origin + '/')
+            await pp.getByText('Orders are paused. Back on 12 Dec.').waitFor()
+            await pp.screenshot({ path: t.out('paused-390') })
+          } finally { await pc.close() }
+          await starter.useFixture(null)
         })
       } finally {
         mkdirSync(OUT, { recursive: true })
