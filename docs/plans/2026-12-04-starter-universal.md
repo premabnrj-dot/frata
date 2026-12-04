@@ -1,11 +1,78 @@
 # Starter 1: the universal shop — plan
-Status: draft · Date: 2026-12-04 · Spec: docs/specs/2026-12-04-starter-universal.md
+Status: active · Date: 2026-12-04 · Spec: docs/specs/2026-12-04-starter-universal.md
 **Mockup:** https://claude.ai/artifact/RdN8G4T2FKpdf8XoaaHPqv (docs/mockups/2026-12-04-starter-universal.html, v2)
 **Approved:** owner, 2026-12-04 (mockup approved, then icons, white background and better type added; v2)
-**Review:** architecture-reviewer pending, 2026-12-04
-**Review:** security-reviewer pending, 2026-12-04
-**Review:** speed-reviewer pending, 2026-12-04
-**Review:** words-reviewer pending, 2026-12-04
+**Review:** architecture-reviewer 18 findings fixed below, 2026-12-04
+**Review:** security-reviewer 11 findings fixed below (H1 by owner call 7), 2026-12-04
+**Review:** speed-reviewer 10 findings fixed below, 2026-12-04
+**Review:** words-reviewer 20 lines fixed below, 2026-12-04
+
+## Review fixes (2026-12-04) — these override the task table below where they differ
+Owner call 7 (2026-12-04): **a live key's search is counted per shop, not per network address** (security H1). Frrata side, task K·2.
+
+**Frrata side (lane K, before the starter release):**
+- K·1 Reseed without SQL (arch blocker, security H2): `openMount` (`src/lib/studio/mount.ts`) — when the recorded base
+  commit's instruction files differ from kit/starter's and `main`'s match, mount `main` and log `reseeded`; never for the
+  session's own branch. Tests in mount.test.ts. 2·2(3)'s production statement is dropped. Registered sites today: 1 (prod,
+  2026-12-04), so call 4 holds by reseeding that one.
+- K·2 Search per shop (owner call 7): `src/lib/storefront-api/request.ts` counts a live key's search per key, like G·1
+  does for test keys. Tests; `security-reviewer` on the diff.
+- K·3 One source for promise words (arch 6): `scripts/kit-sync.mjs` generates `kit/starter/lib/promises.ts` from
+  `deliveryWindow`/`returnsWords` (`src/domains/brand/checkout.ts`), pinned in `kit.test.ts` like `cart-link.ts`.
+
+**Starter (kit) changes to the tasks:**
+- Reads (speed 4–5, arch 18): one `cache()`d `chrome()` reads `shop`, `content`, `offers` together for layout and
+  metadata; every page's reads in one `Promise.all`. Reads per page are written into 0·1 (home ≈ 6, collection ≈ 5,
+  product ≈ 4, search ≈ 4, bag 3). No 429 retry (security L1, arch 12): keep `lastGood`; search shows its own
+  "Search is busy" state on 429.
+- Bag (speed 1, arch 5, security M1): no product reads. At Add, `bag.v2` stores variant id, qty, handle, title,
+  "Size · Colour", price, prior price, the smallest photo with width and height; `bag.v1` still read; caps from
+  `shop.cart`. Checkout reprices. The spec's Security line is corrected.
+- Client JS (speed 2, arch 9): menu, filter, sort, size guide and full-screen gallery are `popover`/`<dialog>`/`<details>`,
+  GET forms and scroll-snap with anchors — server HTML, one shared ≤ 1 kB helper. Client JS only for the bag, Add and
+  the header count. The bag drawer loads on first Add (`next/dynamic`). The menu is rendered once (no duplicate tree).
+  Per-route JS budget in the `starter-pages` flow: product ≤ 108 kB, others ≤ 100 kB; 0·1 records today's baseline and
+  each part's kB. Studio's pane runs no scripts, so every page must read right without them.
+- Fonts (speed 3, security L4, arch 15): default Fraunces and Inter Tight via `next/font/google` in
+  `components/frrata/` (self-hosted, latin, `wght` axis only, `adjustFontFallback`), ≤ 2 font files and ≤ 60 kB on first
+  view, no preload (speed.md); brand fonts keep Google's stylesheet with preconnect to both hosts, weights 400 and 600.
+  If `next/font` can't build in Studio's sandbox, fall back to the brand link (verify in 0·1). Deviation row: the brand's
+  fonts replace both defaults.
+- White page contrast (arch 8): `BrandStyle` uses the defaults for text, secondary text or accent below 4.5:1 on white,
+  control edge below 3:1. Tested.
+- Links (arch 10, security L3): store paths kept as `/`, `/products`, `/collections`, `/pages`, `/faq`, `/search`;
+  `/policies/<kind>` → that `shop.policies` URL; anything else → `checkoutOrigin` + path. Guard
+  `^\/(?!\/)[a-z0-9/-]{0,199}$`. WhatsApp `https://wa.me/` + `^91\d{10}$`; Instagram handle `^[A-Za-z0-9._]{1,30}$` else
+  hidden. `components/blocks.tsx` gains the same guard.
+- Filters and search (security M2, L2): the API query is built only from allowed names with `URLSearchParams`; values only
+  from `facets` ids; page 1–13; anything else 404 with no read. `q` trimmed, spaces collapsed, lowercased, 2–60; never in
+  the title or metadata; `/search` and filtered URLs `noindex`. "Show N" shows the current total (no JS recount):
+  Deviation row.
+- Gate (arch 4): `app/robots.ts` and a `noindex` robots meta whenever `VERCEL_ENV !== 'production'`; 0·2 asserts each gate
+  check item, not only the verdict.
+- check.mjs (security M3, arch 13–14): keep `<header>` with `<Logo>` in `app/layout.tsx`; apply the no-raw-`<svg>` rule to
+  the header and menu files too and drop the `<nav>` exemption; `components/icons.tsx` may hold only the mockup's symbols
+  and no `<text>`, `<image>`, `<foreignObject>` (not KIT_OWN); `<Link` without `prefetch={false}` read across lines, and
+  `router.prefetch` refused; `fetch(` only in `lib/frrata.ts`. Rule tests live in `src/lib/sites/__tests__/kit.test.ts`
+  (or the kit test), never as fixtures inside kit/starter.
+- Unchanged on purpose (arch 16): `next.config.mjs` (the push policy compares it) — so security L4's headers wait for the
+  next config release, written as accepted for the pilot; `starter.ts` needs no change (hashes computed at run time).
+- Product page (arch 7, 17): colour picks within the product (photos filtered by `image.colour`); breadcrumb's middle level
+  from `menus.main`; only API facts drawn — `badge` (no invented "New"), the `howToMeasure` text and the chart's own columns
+  (no drawn Bust/Waist/Hip labels), returns words from `shop.returns` (no "free pickup") — Deviation rows.
+- States (arch 18): `global-error.tsx` for a root layout failure.
+- Regression net (arch 11): flow 92-storefront-sale's starter step moves to a shared helper `starter-pages` reuses; 2·1
+  runs `storefront-sale,studio-agent,studio-pentest` too.
+- Words (words-reviewer): shop strings as reviewed — "Pay on delivery" never "COD" in starter words; "This page did not
+  load. Try again."; "Orders are paused. Back on {date}."; "No results for “{q}”. Check the spelling or pick a category.";
+  "No products match these filters." + "Clear all filters"; "You can add up to {n} items. Remove one to add this.";
+  one button "Go to checkout"; "Show {n} products"; Remove with an aria-label naming the item; "₹{x} extra" for the COD
+  charge. Sample-data contradictions in the mockup are not built (data comes from the API).
+
+**Release 2·2, replaced:** (1) stop open Studio sessions on the test store; (2) the owner makes one commit to the site's
+`main` from a clean Starter 1 checkout (a script this session prepares; a one-time ruleset bypass named in the commit),
+keeping only test-site files the starter lacks; (3) a check asserts `main`'s tree equals `starterBlobs()` and
+`instructionDrift` is empty; (4) the release goes to main; K·1 makes the next chat start from `main`.
 
 ## Owner calls (2026-12-04, all as recommended)
 1. Home: the shop's `home` page leads, then automatic sections from data.
