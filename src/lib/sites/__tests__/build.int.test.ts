@@ -152,11 +152,29 @@ describe.skipIf(!host)('site.build: preview_build, the sender, the push (V2a 1·
     await plant({ ...files, 'app/page.tsx': 'export default 3\n' })
     expect(await tool()).toMatchObject({ isError: false })
     const first = await lastRow()
+    // The same archive again is the first request's (Studio pilot 2026-12-04): the agent is told to write it again.
+    expect(await tool()).toEqual({ answer: { error: PREVIEW_ANSWERS.noArchive }, isError: true })
+    await plant({ ...files, 'app/page.tsx': 'export default 4\n' })
     expect(await tool()).toMatchObject({ isError: false })
     const firstDep = (first.payload as { deployment: string }).deployment
     expect((await deployment(firstDep)).canceled_at).not.toBeNull()
     const commits = fg.state.requests.filter((q) => q.route === 'POST /repos/:owner/:repo/git/commits').length
     await send(first, { runtime: rt })
     expect(fg.state.requests.filter((q) => q.route === 'POST /repos/:owner/:repo/git/commits').length).toBe(commits)
+  })
+
+  it('the sender reads the site\'s previous request from the store\'s rows; an older archive is retried, then no_archive', async () => {
+    const row = await lastRow()
+    const dep = (row.payload as { deployment: string }).deployment
+    // The request before this one now comes after the archive this one would read; this one an hour on.
+    await su`update site_deployments set created_at = now() + interval '1 hour' where id = ${dep}`
+    await su`update site_deployments set created_at = now() where id = (select id from site_deployments where tenant_id = ${f.tenant} and id <> ${dep} order by created_at desc limit 1)`
+    const [p] = await su`select max(created_at) as at from site_deployments where tenant_id = ${f.tenant} and id <> ${dep}`
+    const { deploymentForBuild } = await import('@/lib/queries/sites')
+    expect((await deploymentForBuild(f.tenant, dep))!.previousAt).toEqual(p!.at)
+    await expect(send(row, { runtime: rt, now: () => new Date(Date.now() + 3_600_000) })).rejects.toThrow('no_archive_yet')
+    expect(await deployment(dep)).toMatchObject({ commit_sha: null, failed_code: null })
+    await send(row, { runtime: rt, now: () => new Date(Date.now() + 3_700_000) })
+    expect(await deployment(dep)).toMatchObject({ commit_sha: null, failed_code: 'no_archive' })
   })
 })

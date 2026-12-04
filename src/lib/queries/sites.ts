@@ -89,10 +89,13 @@ export async function siteRepositoryWith(tx: Tx, tenantId: string): Promise<numb
 export type BuildFacts = {
   siteId: string; sessionId: string | null; branch: string; createdAt: Date; pushedAt: Date | null; commitSha: string | null
   finished: boolean; repositoryId: number | null; siteClosed: boolean
+  /** The site's build request before this one (its created_at), or null for the site's first: the archive this build
+   *  reads must be newer (Studio pilot 2026-12-04). */
+  previousAt: Date | null
 }
 /** What the `site.build` sender needs of one deployment (V2a 1·7), the store's own (its id from the claimed outbox row):
- *  the branch, the request's time (the commit's fixed date), what was pushed, and the repository from the site row
- *  (never from the outbox payload). One short read, closed before any download or GitHub call. */
+ *  the branch, the request's time (the commit's fixed date), the site's request before it, what was pushed, and the
+ *  repository from the site row (never from the outbox payload). One short read, closed before any download or GitHub call. */
 export function deploymentForBuild(tenantId: string, deploymentId: string): Promise<BuildFacts | null> {
   return withTenant(tenantId, async (tx) => {
     const [r] = await tx.select({
@@ -100,6 +103,9 @@ export function deploymentForBuild(tenantId: string, deploymentId: string): Prom
       pushedAt: siteDeployments.pushedAt, commitSha: siteDeployments.commitSha,
       finished: sql<boolean>`(${siteDeployments.readyAt} is not null or ${siteDeployments.failedAt} is not null or ${siteDeployments.canceledAt} is not null)`,
       repositoryId: sites.repositoryId, siteClosed: sql<boolean>`${sites.closedAt} is not null`,
+      // On site_deployments_latest (tenant_id, site_id, created_at desc): one index step.
+      previousAt: sql<Date | null>`(select max(p.created_at) from site_deployments p where p.tenant_id = ${siteDeployments.tenantId}
+        and p.site_id = ${siteDeployments.siteId} and p.created_at < ${siteDeployments.createdAt})`.mapWith(siteDeployments.createdAt),
     }).from(siteDeployments)
       .innerJoin(sites, and(eq(sites.tenantId, siteDeployments.tenantId), eq(sites.id, siteDeployments.siteId)))
       .where(and(eq(siteDeployments.tenantId, tenantId), eq(siteDeployments.id, deploymentId)))

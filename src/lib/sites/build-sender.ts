@@ -35,9 +35,16 @@ import { gitBlobSha, starterBlobs } from '@/lib/studio/starter'
 //      moved (`studio/*` only, never forced; the client refuses anything else before a request). `already` (the same SHA,
 //      recorded by an earlier attempt that died before the ref moved) moves it to that recorded SHA too: the row's own
 //      commit, never a new one. `conflict`, `canceled`, `wrong_team`: nothing moves, the row ends.
-//   5. A refusal (no archive, the policy, nothing changed) is recorded as the deployment's `failed_code` through the same
-//      definer with no SHA, and the row ends sent: the card says why. GitHub or Anthropic unavailable: a plain Error (the
-//      outbox retries with back-off, the commit the same each time).
+//   5. A refusal (the policy, nothing changed) is recorded as the deployment's `failed_code` through the same definer with
+//      no SHA, and the row ends sent: the card says why. GitHub or Anthropic unavailable: a plain Error (the outbox
+//      retries with back-off, the commit the same each time).
+//   6. The archive counts only when it was created after the site's previous build request (BuildFacts.previousAt; any
+//      archive for the site's first). Studio pilot 2026-12-04: outputs are listed ~5 s after they are written, so a build
+//      read the last build's archive and found nothing changed. Missing or older: a plain Error (NoArchiveYet, retried with
+//      the outbox's back-off) until the request is ARCHIVE_WAIT_MS old, then `no_archive` is recorded.
+//   7. Nothing changed and the branch doesn't exist yet (a session's first preview of the site as it stands): the branch
+//      is made at main's head, recorded as pushed with that SHA, so the host builds it. On an existing branch it is
+//      `no_changes`.
 // Logs carry our codes only: never a path's content, a token or a vendor's words. Runs in the `github` lane, one at a
 // time per store (src/lib/outbox/lanes.ts, speed D8).
 // =============================================================================
@@ -46,7 +53,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const one = <T>(rows: unknown) => (rows as T[])[0]
 
 export type PushResult = 'pushed' | 'already' | 'conflict' | 'canceled' | 'wrong_team' | 'failed' | 'not_found' | 'no_store'
-export type BuildDeps = { runtime: StudioRuntime }
+export type BuildDeps = { runtime: StudioRuntime; now?: () => Date }
+
+/** How long after its request a build waits for a newer archive (the outbox retries; about one back-off), then stops. */
+export const ARCHIVE_WAIT_MS = 90_000
+/** The archive isn't there yet (or only the last build's is): a counted, retried failure, never a refusal. */
+class NoArchiveYet extends Error { constructor() { super('no_archive_yet') } }
 
 /** The definer's answer for this claimed row: the SHA built, or why nothing was (exactly one of the two). */
 async function pushResult(row: OutboxRow, sha: string | null, code: string | null): Promise<PushResult> {
@@ -63,8 +75,8 @@ async function runtimeOf(tenantId: string, sessionId: string): Promise<string | 
 type Archive = { ok: true; files: { path: string; bytes: Uint8Array; sha: string }[] } | { ok: false; code: string }
 
 /** The agent's archive from the session's outputs, read and capped (no GitHub call yet). */
-async function archiveOf(rt: StudioRuntime, runtimeId: string): Promise<Archive> {
-  const got = await rt.outputFile(runtimeId, ARCHIVE_NAME, ARCHIVE_CAPS.compressed)
+async function archiveOf(rt: StudioRuntime, runtimeId: string, after: Date | null): Promise<Archive> {
+  const got = await rt.outputFile(runtimeId, ARCHIVE_NAME, ARCHIVE_CAPS.compressed, false, after)
   if (got === null || got === true) return { ok: false, code: 'no_archive' }
   if (got === 'too_large') return { ok: false, code: 'archive_too_large' }
   let tar: Uint8Array
@@ -85,6 +97,8 @@ async function build(git: GitWriter, facts: BuildFacts, deploymentId: string, fi
   if (!parent) return { code: 'no_head' }
   const base = await git.commit(parent)
   const plan = planPush(files, await git.files(base.tree), starter)
+  // A session's first preview with nothing changed: build the site as it stands, the new branch at main's head.
+  if (!plan.ok && plan.code === 'no_changes' && expected === null) return { sha: parent, expected: null }
   if (!plan.ok) {
     console.error('[site.build] refused', plan.code)
     return { code: plan.code }
@@ -133,7 +147,11 @@ export async function sendSiteBuild(row: OutboxRow, deps: BuildDeps = { runtime:
     }
     if (!facts.sessionId) throw new GiveUp('bad_row')
     const runtimeId = await runtimeOf(row.tenantId, facts.sessionId)
-    const archive = runtimeId ? await archiveOf(deps.runtime, runtimeId) : { ok: false as const, code: 'no_session' }
+    const archive = runtimeId ? await archiveOf(deps.runtime, runtimeId, facts.previousAt) : { ok: false as const, code: 'no_session' }
+    if (!archive.ok && archive.code === 'no_archive') {
+      const now = (deps.now ?? (() => new Date()))() // clock-ok: the request's age, against the database's created_at
+      if (now.getTime() - facts.createdAt.getTime() < ARCHIVE_WAIT_MS) throw new NoArchiveYet()
+    }
     if (!archive.ok) { await pushResult(row, null, archive.code); return }
     await withRepoWrite(repositoryId, async (git) => {
       const b = await build(git, facts, dep, archive.files, starter)
@@ -143,7 +161,7 @@ export async function sendSiteBuild(row: OutboxRow, deps: BuildDeps = { runtime:
       else console.error('[site.build] not moved', r)
     })
   } catch (e) {
-    if (e instanceof GiveUp || e instanceof Later) throw e
+    if (e instanceof GiveUp || e instanceof Later || e instanceof NoArchiveYet) throw e
     if (e instanceof GitHubError && (e.code === 'not_configured' || e.code === 'refused' || e.code === 'refused_input')) {
       // Our set-up, not a retry: the card says the preview could not be built.
       console.error('[site.build] github', e.code)

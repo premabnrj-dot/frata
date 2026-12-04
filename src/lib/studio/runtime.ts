@@ -60,8 +60,10 @@ export interface StudioRuntime {
   /** A new token on the session's repository mount (V2a 1·6, each turn). False when the session has no mount. */
   rotateMount(runtimeId: string, token: string): Promise<boolean>
   /** The newest file of that exact name the session wrote to /mnt/session/outputs/ (V2a 1·7): its bytes, `null` when
-   *  there is none, `too_large` when it is over `maxBytes` (never downloaded then). `peek` lists only: true or null. */
-  outputFile(runtimeId: string, name: string, maxBytes: number, peek?: boolean): Promise<Uint8Array | true | null | 'too_large'>
+   *  there is none, `too_large` when it is over `maxBytes` (never downloaded then). `peek` lists only: true or null.
+   *  `newerThan`: the newest file counts only when it was created after that moment (the Studio pilot, 2026-12-04: an
+   *  output is listed seconds after it is written, so the archive a build reads must be newer than the last build). */
+  outputFile(runtimeId: string, name: string, maxBytes: number, peek?: boolean, newerThan?: Date | null): Promise<Uint8Array | true | null | 'too_large'>
   send(runtimeId: string, text: string): Promise<void>
   /** Every pending call of a round in ONE send (spike: answering one by one raises an extra idle each). */
   answer(runtimeId: string, answers: ToolAnswer[]): Promise<void>

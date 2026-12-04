@@ -29,6 +29,14 @@ export const PREVIEW_WORDS = {
     canceled: 'The build stopped before it finished.',
     action: 'Build again',
     kept: 'Your last preview is still up.',
+    /** Why a build stopped, the stop card's line (Studio pilot 2026-12-04; stopReason in src/domains/sites/preview.ts
+     *  maps the stored code). A code with no words here says nothing more than the title. */
+    why: {
+      noChanges: 'Nothing changed since the last preview.',
+      noArchive: 'The site wasn’t packaged in time. Build again.',
+      pathPolicy: 'A change touched files Studio can’t change.',
+      vercel: 'Vercel couldn’t build the site.',
+    },
   },
   /** Said through the shell's polite region when the build moves (design review finding 1). */
   said: { building: 'Building the preview', ready: 'Preview ready' },

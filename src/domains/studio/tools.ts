@@ -50,10 +50,13 @@ export const TOOL_ERRORS = {
 
 /** preview_build's answers (V2a 1·7; Studio's refusal pattern, lane M: what was not done first, then the person's words
  *  to repeat, or the agent's one next step). The agent is told the archive's path and command in its own file
- *  (studio/agents/frrata-agent/agent.md); the policy's refusals reach the person on the preview card, not here. */
+ *  (studio/agents/frrata-agent/agent.md); the policy's refusals reach the person on the preview card, and the agent
+ *  only when it asks again with no newer archive (`stopped`, Studio pilot 2026-12-04). */
 export const PREVIEW_ANSWERS = {
   queued: 'Frrata is building a preview from site.tar.gz. Tell the person it shows in Studio when it’s ready, in about 2 minutes.',
   noArchive: 'Nothing was built. Write the site to /mnt/session/outputs/site.tar.gz first, as your instructions say. Then call preview_build again.',
+  /** No newer archive, and the last build pushed nothing: why, for the person (stopReason), then the next step. */
+  stopped: (reason: string) => `Nothing was built. The last build stopped. Say this to the person, word for word. “${reason}” Write the site to /mnt/session/outputs/site.tar.gz again before you call preview_build.`,
   tooLarge: 'Nothing was built. site.tar.gz is over 8 MB. Leave out installs, builds and large files, then write it again.',
   notReady: 'Nothing was built. Don’t call preview_build again until Frrata tells you previews are ready. Say this to the person, word for word. “Previews aren’t set up for this store yet.”',
   busy: 'Nothing was built. Say this to the person, word for word. “A preview is already building. Ask again when it’s ready.”',

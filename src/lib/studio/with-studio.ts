@@ -199,7 +199,7 @@ export async function studioSite(auth: StudioOk, now: Date): Promise<SiteView> {
   if (auth.builder && !actor) return { card: previewCardOf({ siteId: null, registered: null, rows: [] }), rows: [] }
   const p = actor ? await builderSitePreview(actor, now) : await sitePreview(auth.tenantId, now)
   const registered = p.site && 'registered' in p.site ? (p.site as { registered: boolean }).registered : null
-  const rows: PreviewRow[] = p.deployments.map((d) => ({ id: d.id, version: d.version, when: momentIN(d.createdAt, now), url: d.url, checksPassed: d.checksPassed, state: d.state }))
+  const rows: PreviewRow[] = p.deployments.map((d) => ({ id: d.id, version: d.version, when: momentIN(d.createdAt, now), url: d.url, checksPassed: d.checksPassed, state: d.state, failedCode: d.failedCode }))
   const card = previewCardOf({ siteId: p.site?.id ?? null, registered, rows, checks: 'checks' in p ? p.checks : null })
   return { card, rows: rows.map((r) => ({ id: r.id, version: r.version, when: r.when, chip: rowChip(r, card.shown?.id ?? null) })) }
 }

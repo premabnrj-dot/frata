@@ -156,7 +156,7 @@ export const managedRuntime: StudioRuntime = {
     return true
   },
 
-  async outputFile(runtimeId, name, maxBytes, peek = false) {
+  async outputFile(runtimeId, name, maxBytes, peek = false, newerThan = null) {
     const c = client()
     // Session outputs are listed by scope_id, which needs the Managed Agents beta on the files call (claude-api skill,
     // managed-agents-environments § Session outputs); newest first, the first page is enough for one fixed name.
@@ -165,6 +165,8 @@ export const managedRuntime: StudioRuntime = {
       .filter((f) => f.filename === name).sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
     const f = files[0]
     if (!f) return null
+    // Only an archive written since the last build counts: an older one is the last build's, not this one's.
+    if (newerThan && !(Date.parse(f.created_at) > newerThan.getTime())) return null
     if (!(f.size_bytes <= maxBytes)) return 'too_large'
     if (peek) return true
     const r = await call('outputs.download', () => c.beta.files.download(f.id, { betas: ['managed-agents-2026-04-01'] } as never, { timeout: CALL_MS.control }))

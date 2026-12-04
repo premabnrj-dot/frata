@@ -27,10 +27,24 @@ export type PreviewRow = {
   url: string | null
   checksPassed: boolean | null
   state: DeploymentState
+  /** Why it stopped, as stored (server side only: the card carries the words, never the code). */
+  failedCode?: string | null
 }
 
 /** One check as the browser draws it: our words and numbers only. */
 export type CheckRow = { ok: boolean; name: string; line: string }
+
+/** Why a build stopped, in the person's words, from its stored `failed_code` (the site.build sender's refusals and
+ *  Vercel's ends, `build_<state>`); null for a code with no plain reason (the card's title says enough). */
+export function stopReason(code: string | null | undefined): string | null {
+  switch (code) {
+    case 'no_changes': return P.stop.why.noChanges
+    case 'no_archive': return P.stop.why.noArchive
+    case 'path_policy': return P.stop.why.pathPolicy
+    case 'build_failure': case 'build_error': return P.stop.why.vercel
+    default: return null
+  }
+}
 
 /** none: draw nothing; not_set_up: the site has no repository yet. The rest follow the newest deployment. */
 export type CardState = 'none' | 'not_set_up' | 'queued' | 'building' | 'ready' | 'failed' | 'stale' | 'canceled'
@@ -45,6 +59,8 @@ export type PreviewCard = {
   toFix: number
   /** What the shell says when the card moves to this state (saidFor). */
   said: string | null
+  /** Why the newest build stopped (stopReason), the stop card's line; null when it didn't fail or has no plain reason. */
+  reason: string | null
 }
 
 const OF: Record<DeploymentState, CardState> = {
@@ -114,14 +130,14 @@ export function checkRows(checks: unknown): CheckRow[] | null {
  *  row's verdict as read (a Builder reads none). */
 export function previewCardOf(p: { siteId: string | null; registered: boolean | null; rows: readonly PreviewRow[]; checks?: unknown }): PreviewCard {
   const latest = p.rows[0]
-  if (!latest || !p.siteId) return { state: p.registered === false ? 'not_set_up' : 'none', shown: null, checks: null, toFix: 0, said: null }
+  if (!latest || !p.siteId) return { state: p.registered === false ? 'not_set_up' : 'none', shown: null, checks: null, toFix: 0, said: null, reason: null }
   const ready = p.rows.find((r) => r.state === 'ready')
   const shown = ready ? { id: ready.id, version: ready.version, link: previewLink(ready.url, p.siteId), checksPassed: ready.checksPassed } : null
   const checks = shown && shown.checksPassed !== null ? checkRows(p.checks) : null
   // No rows (a Builder, an unread verdict): no count, since none is known; Checks still says "To fix".
   const toFix = checks ? checks.filter((c) => !c.ok).length : 0
   const state = OF[latest.state]
-  return { state, shown, checks, toFix, said: saidFor(state) }
+  return { state, shown, checks, toFix, said: saidFor(state), reason: state === 'failed' ? stopReason(latest.failedCode) : null }
 }
 
 /** What a Versions row wears beside its number: "Preview" on the shown one, else the build's own state (Studio screen

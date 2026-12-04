@@ -71,7 +71,7 @@ export default async function StudioPage() {
     studioBrand(auth),
     studioCredits(auth, partner),
     // A read that fails leaves the card out: the rest of Studio works.
-    studioSite(auth, new Date()).catch((e) => (console.error('[studio] site', errName(e)), { card: { state: 'none' as const, shown: null, checks: null, toFix: 0, said: null }, rows: [] })),
+    studioSite(auth, new Date()).catch((e) => (console.error('[studio] site', errName(e)), { card: { state: 'none' as const, shown: null, checks: null, toFix: 0, said: null, reason: null }, rows: [] })),
   ])
   if (!chat) return <Closed />
   return (

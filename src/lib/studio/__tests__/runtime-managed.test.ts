@@ -78,6 +78,23 @@ describe('the Managed Agents runtime (against the fake)', () => {
     expect(await rt.rotateMount(plain, 'ghs_nexttokenvalue000000000')).toBe(false)
   })
 
+  it('reads the newest output of a name; with newerThan, only one created after it counts (Studio pilot 2026-12-04)', async () => {
+    const vault = await rt.createVault('frs_build_outputs')
+    const id = await rt.start({ title: 't', budgetCents: 50, vaultId: vault, fileId: null })
+    expect(await rt.outputFile(id, 'site.tar.gz', 1000, true)).toBeNull()
+    const plant = (text: string) => fetch(`${fake.url}/_test/output`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ session: id, name: 'site.tar.gz', base64: Buffer.from(text).toString('base64') }) })
+    const before = new Date(Date.now() - 60_000)
+    await plant('one')
+    const listed = (await (await fetch(`${fake.url}/v1/files?scope_id=${id}`, { headers: { 'x-api-key': fake.key, 'anthropic-beta': 'managed-agents-2026-04-01' } })).json()) as { data: { created_at: string }[] }
+    const created = new Date(listed.data.at(-1)!.created_at)
+    expect(new TextDecoder().decode((await rt.outputFile(id, 'site.tar.gz', 1000, false, before)) as Uint8Array)).toBe('one')
+    expect(await rt.outputFile(id, 'site.tar.gz', 1000, true, before)).toBe(true)
+    // The last build was requested at or after the archive was created: it is that build's, not a new one.
+    expect(await rt.outputFile(id, 'site.tar.gz', 1000, true, created)).toBeNull()
+    expect(await rt.outputFile(id, 'site.tar.gz', 1000, false, new Date(created.getTime() + 1))).toBeNull()
+    expect(await rt.outputFile(id, 'site.tar.gz', 1000, true, null)).toBe(true)
+  })
+
   it('a turn with one round of calls: events in order, answered in one send, then the end', async () => {
     const vault = await rt.createVault('frs_build_z')
     const id = await rt.start({ title: 'Kesar', budgetCents: 50, vaultId: vault, fileId: null })

@@ -84,7 +84,7 @@ export default {
       await db`insert into site_deployments (tenant_id, site_id, cause, branch, created_at, commit_sha, pushed_at, building_at, ready_at, failed_at, failed_code, canceled_at, url,
           checks_passed, checks, checks_version, checked_at)
         values (${tenant}, ${site}, 'agent', 'studio/e2e', ${ago(min)}, ${sha}, ${sha ? ago(min) : null}, ${o.building || o.ready || o.failed ? ago(min - 1) : null}, ${readyAt},
-          ${o.failed ? ago(min - 2) : null}, ${o.failed ? 'build_failed' : null}, ${o.canceled ? ago(min - 2) : null}, ${o.url ?? null},
+          ${o.failed ? ago(min - 2) : null}, ${o.failed ? (o.code ?? 'build_failure') : null}, ${o.canceled ? ago(min - 2) : null}, ${o.url ?? null},
           ${o.checks === undefined ? null : o.checks}, ${o.checks === undefined ? null : db.json(verdict(o.checks))}, ${o.checks === undefined ? null : 1}, ${o.checks === undefined ? null : ago(min - 3)})`
     }
     const rows = async (list) => { await db`delete from site_deployments where site_id = ${SITE}`; for (const [min, o] of list) await dep(SITE, S, min, o) }
@@ -218,7 +218,8 @@ export default {
         await rows([[30, { ready: true, url: LINK, checks: true }], [4, { failed: true }]])
         await reload(p)
         await chatOf(p).getByText('We couldn’t build the preview.').waitFor()
-        await chatOf(p).getByText('Your last preview is still up.').waitFor()
+        // Why it stopped leads the line, then what is kept (Studio pilot 2026-12-04).
+        await chatOf(p).getByText('Vercel couldn’t build the site. Your last preview is still up.', { exact: true }).waitFor()
         await chatOf(p).getByRole('button', { name: 'Build again' }).waitFor()
         await tag(p).getByText('v1', { exact: true }).waitFor()
         assert.equal(await p.locator('[data-mark="fail"]').count(), 1)
@@ -228,6 +229,21 @@ export default {
         await panelOf(p).getByText('Build failed', { exact: true }).waitFor()
         assert.equal(await openLink(p).getAttribute('href'), LINK)
         await p.screenshot({ path: 'e2e/.out/site-preview-6-failed.png' })
+      })
+
+      await t.step('a build that pushed nothing says why on the stop card, never its code', async () => {
+        for (const [code, why] of [['no_changes', 'Nothing changed since the last preview.'], ['no_archive', 'The site wasn’t packaged in time. Build again.'], ['path_policy', 'A change touched files Studio can’t change.']]) {
+          await rows([[4, { failed: true, code }]])
+          await reload(p)
+          await chatOf(p).getByText('We couldn’t build the preview.').waitFor()
+          await chatOf(p).getByText(why, { exact: true }).waitFor()
+          assert.doesNotMatch(await p.content(), new RegExp(code), `${code} reached the page`)
+        }
+        await rows([[4, { failed: true, code: 'github_refused' }]])
+        await reload(p)
+        await chatOf(p).getByText('We couldn’t build the preview.').waitFor()
+        assert.equal(await p.locator('[data-preview-card="failed"] span.text-muted-foreground').count(), 0, 'a line with no plain reason and nothing kept')
+        await p.screenshot({ path: 'e2e/.out/site-preview-6b-why.png' })
       })
 
       await t.step('taking too long (stale) and cancelled', async () => {

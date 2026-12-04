@@ -12,13 +12,15 @@ import { PREVIEW_WORDS as P } from '@/domains/studio/preview-words'
 // shown is derived on the server (src/domains/sites/preview.ts, studioSite): this file imports its types only, so no
 // check list or URL rule reaches the browser. Props only: no clock, no fetch.
 
-/** A build that did not finish: what happened and Build again (never for a Builder, nor while a turn runs). */
+/** A build that did not finish: what happened, why (when there is a plain reason) and Build again (never for a Builder,
+ *  nor while a turn runs). The title stays as approved; the reason leads the line. */
 function PreviewStop({ card, onTry, busy, canTry }: { card: PreviewCard; onTry: () => void; busy: boolean; canTry: boolean }) {
   const s = card.state
   if (s !== 'failed' && s !== 'stale' && s !== 'canceled') return null
+  const line = [card.reason, card.shown ? P.stop.kept : null].filter(Boolean).join(' ')
   return (
     <div data-preview-card={s}>
-      <StopCard tone={s === 'failed' ? 'bad' : 'warn'} title={P.stop[s]} line={card.shown ? P.stop.kept : undefined}
+      <StopCard tone={s === 'failed' ? 'bad' : 'warn'} title={P.stop[s]} line={line || undefined}
         action={canTry ? <Button size="sm" variant="secondary" busy={busy} onClick={onTry}>{P.stop.action}</Button> : undefined} />
     </div>
   )

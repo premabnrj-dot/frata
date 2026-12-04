@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { judge, type GateInput } from '../gate'
-import { checkRows, previewCardOf, previewLink, rowChip, saidFor, type PreviewRow } from '../preview'
+import { checkRows, previewCardOf, previewLink, rowChip, saidFor, stopReason, type PreviewRow } from '../preview'
 import { SITES_TEAM_SLUG, previewOrigin } from '../team'
 
 const SITE = '1a2b3c4d-0000-4000-8000-000000000001'
@@ -39,6 +39,21 @@ describe('previewCardOf: every state', () => {
   it('a failed build keeps the last ready preview, its number the older one', () => {
     const c = card([row({ id: 'n', version: 8, state: 'failed' }), row({ id: 'o', version: 7, state: 'ready', url: URL_OK })])
     expect(c).toMatchObject({ state: 'failed', said: 'We couldn’t build the preview.', shown: { id: 'o', version: 7, link: URL_OK } })
+  })
+  it('a failed build carries why it stopped, in words (Studio pilot 2026-12-04); the browser never gets the code', () => {
+    expect(card([row({ state: 'failed', failedCode: 'no_changes' })])).toMatchObject({ state: 'failed', reason: 'Nothing changed since the last preview.' })
+    expect(card([row({ state: 'failed', failedCode: 'no_archive' })]).reason).toBe('The site wasn’t packaged in time. Build again.')
+    expect(card([row({ state: 'failed', failedCode: 'path_policy' })]).reason).toBe('A change touched files Studio can’t change.')
+    for (const code of ['build_failure', 'build_error']) expect(card([row({ state: 'failed', failedCode: code })]).reason).toBe('Vercel couldn’t build the site.')
+    expect(card([row({ state: 'failed', failedCode: 'github_refused' })]).reason).toBeNull()
+    expect(card([row({ state: 'failed' })]).reason).toBeNull()
+    // Only the newest row's, and only when it failed.
+    expect(card([row({ state: 'building' }), row({ state: 'failed', failedCode: 'no_changes' })]).reason).toBeNull()
+    expect(JSON.stringify(card([row({ state: 'failed', failedCode: 'path_policy' })]))).not.toContain('path_policy')
+  })
+  it('stopReason: the four plain reasons; anything else none', () => {
+    expect([stopReason('no_changes'), stopReason('no_archive'), stopReason('path_policy'), stopReason('build_error')].every(Boolean)).toBe(true)
+    for (const c of [null, undefined, 'stale', 'archive_bad', 'build_config', 'x']) expect(stopReason(c)).toBeNull()
   })
   it('failed, stale and canceled with nothing ready show no preview', () => {
     for (const s of ['failed', 'stale', 'canceled'] as const) expect(card([row({ state: s })])).toMatchObject({ state: s, shown: null })

@@ -71,7 +71,7 @@ describe('the tool runner', () => {
 })
 
 describe('preview_build (V2a 1·7): the definers in the turn’s bound write, the archive outside it, the row with the request', () => {
-  type O = { create?: string; registered?: boolean; runtime?: string | null; archive?: 'ready' | 'missing' | 'too_large'; request?: string | { code: string } }
+  type O = { create?: string; registered?: boolean; runtime?: string | null; archive?: 'ready' | 'missing' | 'too_large'; request?: string | { code: string }; last?: { at: string; failed_code: string | null } }
   const refusal = (code: string) => Object.assign(new Error('definer'), { cause: { code: 'P0001', message: code } })
   function setup(o: O) {
     const seen: string[] = []
@@ -81,6 +81,7 @@ describe('preview_build (V2a 1·7): the definers in the turn’s bound write, th
         const text = JSON.stringify(q.queryChunks)
         if (text.includes('app_site_create')) { seen.push('create'); if (o.create) throw refusal(o.create); return [{ id: 'site-1' }] }
         if (text.includes('repository_id is not null')) return [{ registered: o.registered ?? true }]
+        if (text.includes('from site_deployments d')) return o.last ? [o.last] : []
         if (text.includes('app_site_request')) { seen.push('request'); if (typeof o.request === 'object') throw refusal(o.request.code); return [{ id: o.request ?? 'dep-1' }] }
         throw new Error('unexpected statement')
       },
@@ -116,6 +117,24 @@ describe('preview_build (V2a 1·7): the definers in the turn’s bound write, th
       expect(r.hosting.queueBuild).not.toHaveBeenCalled()
     }
   })
+  it('the archive must be newer than the site’s last build request; none before, any archive counts (Studio pilot 2026-12-04)', async () => {
+    expect((await run({})).hosting.archiveReady).toHaveBeenCalledWith('sesn_1', null)
+    const at = '2026-12-04T11:14:46.000Z'
+    const r = await run({ last: { at, failed_code: null } })
+    expect(r.hosting.archiveReady).toHaveBeenCalledWith('sesn_1', new Date(at))
+    expect(r.out.isError).toBe(false)
+  })
+  it('no newer archive after the last build pushed nothing: the agent is told why, for the person, and to write it again', async () => {
+    const at = '2026-12-04T11:14:46.000Z'
+    for (const [code, why] of [['no_changes', 'Nothing changed since the last preview.'], ['path_policy', 'A change touched files Studio can’t change.'], ['build_error', 'Vercel couldn’t build the site.']] as const) {
+      const r = await run({ archive: 'missing', last: { at, failed_code: code } })
+      expect(r.out).toEqual({ answer: { error: PREVIEW_ANSWERS.stopped(why) }, isError: true })
+      expect((r.out.answer as { error: string }).error).toContain(`“${why}”`)
+      expect(r.seen).toEqual(['create'])
+    }
+    // A code with no plain reason (stale): the plain next step.
+    expect((await run({ archive: 'missing', last: { at, failed_code: 'stale' } })).out).toEqual({ answer: { error: PREVIEW_ANSWERS.noArchive }, isError: true })
+  })
   it('the database’s refusals in Studio’s words; no row queued, no drain', async () => {
     for (const [o, words] of [
       [{ create: 'not_allowed' }, PREVIEW_ANSWERS.builder], [{ request: { code: 'busy' } }, PREVIEW_ANSWERS.busy],
@@ -129,9 +148,42 @@ describe('preview_build (V2a 1·7): the definers in the turn’s bound write, th
     }
   })
   it('the words follow Studio’s refusal pattern: what was not done first; no please, sorry or "!"', () => {
-    for (const [k, w] of Object.entries(PREVIEW_ANSWERS)) {
+    for (const [k, a] of Object.entries(PREVIEW_ANSWERS)) {
+      const w = typeof a === 'function' ? a('Nothing changed since the last preview.') : a
       if (k !== 'queued') expect(w, k).toMatch(/^Nothing was built\. /)
       expect(w, k).not.toMatch(/please|sorry|!/i)
     }
+  })
+})
+
+describe('sitesHosting.archiveReady (Studio pilot 2026-12-04): only an archive newer than the last build counts', () => {
+  const hostingOf = async (looks: (true | null | 'too_large')[]) => {
+    const seen: (Date | null | undefined)[] = []
+    let i = 0
+    const rt = { outputFile: vi.fn(async (_id: string, _n: string, _m: number, peek?: boolean, after?: Date | null) => { expect(peek).toBe(true); seen.push(after); return looks[Math.min(i++, looks.length - 1)]! }) }
+    const { sitesHosting, ARCHIVE_LOOKS } = await import('../hosting')
+    return { h: sitesHosting(rt as never, 0), rt, seen, ARCHIVE_LOOKS }
+  }
+  const after = new Date('2026-12-04T11:14:46.000Z')
+  it('stale (listed as none newer) then fresh: ready, the last build’s time passed on every look', async () => {
+    const x = await hostingOf([null, null, true])
+    expect(await x.h.archiveReady('sesn_1', after)).toBe('ready')
+    expect(x.rt.outputFile).toHaveBeenCalledTimes(3)
+    expect(x.seen).toEqual([after, after, after])
+  })
+  it('only stale for every look (about 8 s at 2 s apart): missing', async () => {
+    const x = await hostingOf([null])
+    expect(await x.h.archiveReady('sesn_1', after)).toBe('missing')
+    expect(x.rt.outputFile).toHaveBeenCalledTimes(x.ARCHIVE_LOOKS)
+    expect((x.ARCHIVE_LOOKS - 1) * 2_000).toBeLessThanOrEqual(8_000)
+  })
+  it('the first build ever: any archive counts', async () => {
+    const x = await hostingOf([true])
+    expect(await x.h.archiveReady('sesn_1', null)).toBe('ready')
+    expect(x.seen).toEqual([null])
+  })
+  it('over the cap: too_large at once', async () => {
+    const x = await hostingOf(['too_large'])
+    expect(await x.h.archiveReady('sesn_1', after)).toBe('too_large')
   })
 })
