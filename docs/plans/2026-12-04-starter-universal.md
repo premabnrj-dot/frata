@@ -1,0 +1,79 @@
+# Starter 1: the universal shop — plan
+Status: draft · Date: 2026-12-04 · Spec: docs/specs/2026-12-04-starter-universal.md
+**Mockup:** https://claude.ai/artifact/RdN8G4T2FKpdf8XoaaHPqv (docs/mockups/2026-12-04-starter-universal.html, v2)
+**Approved:** owner, 2026-12-04 (mockup approved, then icons, white background and better type added; v2)
+**Review:** architecture-reviewer pending, 2026-12-04
+**Review:** security-reviewer pending, 2026-12-04
+**Review:** speed-reviewer pending, 2026-12-04
+**Review:** words-reviewer pending, 2026-12-04
+
+## Owner calls (2026-12-04, all as recommended)
+1. Home: the shop's `home` page leads, then automatic sections from data.
+2. Bag: a drawer on Add; `/bag` stays.
+3. Phase 2 order: delivery date by PIN code, legal declarations, more photos and video, notify me.
+4. Existing sites keep their code. New sites get Starter 1. The test store is reseeded.
+5. Page background always white (`#fff`); the brand colour for accents only.
+6. Search suggestions come from collection and menu titles only.
+Added with the approval: one line-icon set (inline SVG sprite); type is Fraunces for headings and Inter Tight for body,
+scale 12/14/16/20/28/40 (56 for the desktop hero), weights 400/500/600, tabular figures for prices. The shop's own fonts
+from its brand settings replace the two when set.
+
+## Where the work happens
+Only `kit/starter/**`, plus the Frrata side of shipping it:
+- `src/domains/sites/instructions.ts` and its starter hashes (`src/lib/studio/starter.ts`);
+- the 1·9 gate's fake;
+- the docs.
+No Storefront API change, no migration and no console screen in Phase 1.
+
+**Rules that already bind the starter** (kit/starter/CLAUDE.md; `scripts/check.mjs`):
+- the key stays on the server;
+- no price arithmetic; availability words only from the API;
+- the legal block in the layout;
+- plain text content (`jsonLd` is the exception);
+- `/products/<handle>` and `/collections/<handle>` paths kept;
+- checkout only through `cartLink()`;
+- colours and fonts only through `<BrandStyle>`;
+- `<Logo>` in the header.
+
+## Regression net first (rule 5)
+| 0·1 | **Run the starter locally against the e2e stack.** Boot it (`npm run e2e` stack: seed shop, Storefront API on loopback) with `FRRATA_API_ORIGIN` pointed at it and a test key from the seed. Record: each page's HTML bytes, the first-load JS of `/products/<handle>` (gzip), screenshots of home, collection, product and bag at 390 and 1280. Write the recipe as `kit/starter/scripts/` nothing (the agent can't change scripts); put it in `e2e/` as flow `starter-pages` (next free number): it builds the starter, starts it on the stack, and asserts 200 on home, a collection, a product, `/bag`, `/search?q=kurta`, `/collections`, a 404 | `npm run e2e -- --only starter-pages` green on today's starter | Sonnet |
+| 0·2 | **The gate against the starter.** The 1·9 gate's checks (`src/domains/sites/gate.ts` `judge`) run on that local starter in a unit-free script, `e2e/` helper: passes today; it must pass after every task | the flow asserts the gate's verdict `passed` | Sonnet |
+
+## Phase 1 tasks
+Each task ends with: `npm run check` and `npm run build` inside `kit/starter`; the `starter-pages` flow; `impact-reviewer`
+on the diff; screenshots at 390 and 1280 compared with the mockup section named.
+
+| # | Task | Files | Verify | Lane |
+|---|---|---|---|---|
+| 1·1 | **Foundations.** (a) `components/frrata/brand-style.tsx`: page background fixed white (owner call 5) as `--page`, the brand's `background` no longer painted on the page; default fonts Fraunces and Inter Tight when the shop has no brand record; the type scale as variables (`--t-12`…`--t-56`, line heights, tracking). (b) `components/icons.tsx`: one sprite, `<Icon name>` (24 px, stroke 1.5, `currentColor`, `aria-hidden`; the button carries the label), the mockup's set. (c) `lib/frrata.ts`: `shop()` through React `cache()`; a 429 retried once after `Retry-After` (≤ 2 s), then thrown. (d) `scripts/check.mjs`: fail a `<Link` without `prefetch={false}`; fail a fetch in `lib/` without `revalidate` or `cache: 'no-store'`; allow `<Icon` in the header while still failing a raw `<svg>` there (the logo rule). Gate tests for each new rule, run against the file that describes it | brand-style, icons, frrata.ts, check.mjs, globals.css | check.mjs's own fixture test (kit/starter/scripts) passes and fails as written; the flow | Opus (check.mjs is the starter's gate) |
+| 1·2 | **Site chrome** (mockup a, b): the announcement bar (`content.announcements` + `offers.bar`, one line, tap to see the next, no timer, no countdown); the sticky header with menu, logo, search and bag with count; the menu drawer (phone, three levels, "View all") and panel (desktop) from `content.menus.main` (no menus → collections); the footer from `content.menus.footer`, `content.contact`, `shop.social` (WhatsApp digits only), the legal block kept; phone tabs from `content.menus.tabs`; the paused or opening-soon banner from `shop.status`/`pause` (Add to bag hidden). Menu links: shop paths or https only | app/layout.tsx, components/header, menu, footer, announce | flow: menu opens, Escape closes, focus returns; a paused fixture hides Add | Sonnet |
+| 1·3 | **Home and collections index** (mockup a): the `home` page's blocks first (`pages/home`, absent → skipped), then collection tiles, New in (`filter/page/1?sort=new`, 8), promises from `shop` (COD, delivery days, returns), the Instagram link. One priority image. `/collections` with tiles. Home keeps a link to a product and a collection (the gate's `firstLink`) | app/page.tsx, app/collections/page.tsx, components/tiles, promises | flow; the gate passes | Sonnet |
+| 1·4 | **Collection** (mockup d): sort and filter as links (`filter/page/{n}` with the fixed query order), the phone filter sheet with "Show N" from `facets`, chips for applied filters with remove links, numbered pages, colour dots on cards, an empty state. No client JS for filtering (the sheet is `<dialog>` with a form that submits GET) | app/collections/[handle], components/filters, card.tsx | flow: a size filter narrows, chips remove, page 2 loads | Sonnet |
+| 1·5 | **Search** (mockup c): `/search?q=` (≤ 60 characters, echoed as text), a form that works without JS; suggestions while typing from collection and menu titles already on the page (no extra reads); "No results for …" with the collections | app/search, components/search | flow: a query finds the seed kurta; an unknown query shows the empty state | Sonnet |
+| 1·6 | **Product page** (mockup e, f): the gallery (swipe with scroll snap on phone, thumbnails on desktop, arrows so no drag-only control, tap for full screen); the breadcrumb; the price as given, MRP only when it differs, "Inclusive of all taxes" when `pricesIncludeGst`; offers; colour links; size buttons with the size guide sheet (chart, how to measure with a small SVG figure, the model line); availability words; Add to bag sticky on phone; delivery, COD (charge and limits) and returns rows from `shop`; description and details accordions (`<details>`); stories; "Wear it with"; `seo` and `jsonLd` | app/products/[handle], components/gallery, size-guide, buy-box | flow: size guide opens and closes; sold-out size disabled; first-load JS ≤ 108 kB gzip | Sonnet |
+| 1·7 | **Bag** (mockup g): the drawer on Add (focus trapped, Escape closes); lines with photo, size, −/+ within `cart.maxQty`, remove, at most `cart.maxLines`; the delivery charge, "Free delivery above ₹X" and the COD charge as words from `shop` (no sums); "Total at checkout"; Checkout through `cartLink()`. `/bag` renders the same view. Photos and titles for bag lines come from `products/{handle}` reads on the server for the lines' handles (stored in localStorage beside the variant ids), capped at 20 | components/bag-drawer, bag-view, lib/bag.ts | flow: add, change quantity, reach the checkout link with the right `l=` | Sonnet |
+| 1·8 | **States** (mockup h): `loading.tsx`, `error.tsx` (Try again), `not-found.tsx` at the root and per route that needs its own; empty bag, empty collection, no results, whole product sold out | app/** | flow: a missing handle gives the 404; a fixture error gives the error page with the legal footer | Sonnet |
+| 1·9 | **Instructions and version.** kit/starter CLAUDE.md and `.claude/skills/frrata-site/SKILL.md`: add the new rules (prefetch off, white page, icons from `<Icon>`, the type scale, suggestions from titles only); `package.json` version 2026.12.1. Then `src/lib/studio/starter.ts`'s expected instruction hashes follow the starter (they are computed from kit/starter; confirm, and update the test fixtures) | kit/starter/CLAUDE.md, SKILL.md, package.json, src/lib/studio/starter.ts | `npm test` (mount tests) | Opus |
+| 1·10 | **The starter bar** (kit-and-fleet § 3): every budget ≥ 10% under (first-load JS on the product page ≤ 108 kB gzip; home HTML ≤ 270 kB; one preloaded font pair; one priority image a page; CLS 0); screenshots of every page at both widths; the checkout handoff end to end on the stack; a keyboard and screen-reader pass (axe on each page plus a person's pass written down) | — | numbers in this plan; `mockup-parity-reviewer` passes | Sonnet + mockup-parity-reviewer |
+
+## Release
+| 2·1 | `npm test`, typecheck, `npm run e2e -- --only starter-pages,studio,site-preview`; push to main with the owner's go-ahead |
+| 2·2 | **The test store reseeded** (owner call 4). The site repository's `main` must hold Starter 1, or every Studio mount is refused once 1·9's instruction hashes change (the drift check compares the site's instruction files with kit/starter's). Order: (1) the owner replaces `FrrataGit/site-d70576bf` main with Starter 1 (a zip this session prepares; GitHub › Add file › Upload, one commit), (2) the release goes to main, (3) with the owner's go-ahead, one production statement sets `canceled_at` on the site's earlier Studio rows, so a new chat starts from the reseeded `main`, not from the last Studio commit. Until (1) and (2) both land, Studio on the test store refuses to start: do them in one sitting |
+| 2·3 | After: production errors for the Studio and site pages within the hour and the next day; one Studio chat on the test store reaches Ready with Starter 1 in the panel |
+
+## Deviations
+| Mockup element | What was built | Reason | Owner seen |
+|---|---|---|---|
+| (none yet) | | | |
+
+## Practices recorded in skills (same commits)
+- `kit/starter` SKILL.md: prefetch off; one `shop()` per request; white page; `<Icon>`; type scale; filters as links.
+- frata-architecture `reference/studio.md`: a starter change that touches instruction files needs the sites reseeded in
+  the same sitting (2·2).
+
+## Repetitive work → agents and scripts
+| Chore | Becomes |
+|---|---|
+| Building and screenshotting the starter against the stack | e2e flow `starter-pages` (0·1) |
+| Checking prefetch and caching in every site | `check.mjs` rules (1·1), which bind Studio and partners too |
+| Reseeding a site from a new starter | a script after the second time (signal: the next starter release) |

@@ -1,5 +1,5 @@
 # Starter 1: the universal shop
-Status: draft · Date: 2026-12-04 · Mockup: https://claude.ai/artifact/RdN8G4T2FKpdf8XoaaHPqv · Approved: —
+Status: active · Date: 2026-12-04 · Mockup: https://claude.ai/artifact/RdN8G4T2FKpdf8XoaaHPqv · Approved: owner, 2026-12-04 (all six calls as recommended; icons, white background and type added)
 
 ## Goal
 Ranked problems (5) a premium storefront, built as code, and (4) mobile checkout conversion; also (1) COD/RTO and (2) size
