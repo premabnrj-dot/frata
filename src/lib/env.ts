@@ -231,6 +231,10 @@ export const GITHUB_SESSION_APP_PRIVATE_KEY = secret(process.env.GITHUB_SESSION_
 /** Local fake only (e2e/fakes/github.mjs): honoured off Vercel and only on 127.0.0.1 (fakeBase); on Vercel, always
  *  api.github.com. */
 export const GITHUB_API_BASE = process.env.GITHUB_API_BASE ?? ''
+/** Who Studio's commits name (owner, 2026-12-04, a stopgap until Frrata starts each build itself): the sites team's
+ *  Vercel builds only a commit whose author is a GitHub account on that team. `Name <email>`, e.g. a GitHub noreply
+ *  address `<id>+<login>@users.noreply.github.com`. Not secret. Unset or malformed: COMMIT_IDENTITY's default. */
+export const STUDIO_COMMIT_AUTHOR = process.env.STUDIO_COMMIT_AUTHOR ?? ''
 /** The Frrata fleet GitHub App's webhook secret (V2a 1·8; plan 2026-11-24 § Accounts and ids): the HMAC key of every
  *  `deployment_status` delivery to /api/webhooks/github. Production only, Sensitive; the owner puts the same value in
  *  the Fleet App's settings and in Vercel, never in chat. Unset: the route refuses every delivery (503). */

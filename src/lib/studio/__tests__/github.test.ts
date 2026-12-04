@@ -310,3 +310,13 @@ describe('the Git Data calls 1·7 makes', () => {
     expect(live()).toHaveLength(0)
   })
 })
+
+describe('the commit author (owner, 2026-12-04: the sites team builds only commits by a GitHub account on it)', () => {
+  it('reads `Name <email>`, and refuses anything else', () => {
+    expect(gh.parseCommitAuthor('Prem <12345+someone@users.noreply.github.com>')).toEqual({ name: 'Prem', email: '12345+someone@users.noreply.github.com' })
+    for (const bad of ['', 'Prem', 'someone@example.com', 'Prem <no-at>', 'P\n <a@b.co>', 'Prem <a@b.co> extra']) expect(gh.parseCommitAuthor(bad)).toBeNull()
+  })
+  it('defaults to Frrata Studio when unset', () => {
+    expect(gh.COMMIT_IDENTITY).toEqual(gh.DEFAULT_COMMIT_IDENTITY)
+  })
+})

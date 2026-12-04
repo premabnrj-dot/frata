@@ -3,7 +3,7 @@ import { createPrivateKey, sign, type KeyObject } from 'node:crypto'
 import { inspect } from 'node:util'
 import { FILE_MODE, isReadableBranch, isStudioBranch, treePathOk } from '@/domains/sites/refs'
 import { cappedJson, fakeBase } from '@/lib/connectors/http'
-import { GITHUB_API_BASE, GITHUB_SESSION_APP_PRIVATE_KEY } from '@/lib/env'
+import { GITHUB_API_BASE, GITHUB_SESSION_APP_PRIVATE_KEY, STUDIO_COMMIT_AUTHOR } from '@/lib/env'
 
 // =============================================================================
 // FILE: src/lib/studio/github.ts — THE ONE OWNER OF THE FRRATA SESSION APP'S KEY (plan
@@ -41,8 +41,16 @@ export const SESSION_APP = { clientId: 'Iv23liveTAm2Or8gyF2E', appId: 5899215, i
 export const SITES_OWNER = 'FrrataGit'
 /** GitHub's REST version this client was written against (supported, read 2026-12-01). */
 export const API_VERSION = '2022-11-28'
-/** Who every Studio commit names as its author and committer: Frrata, on a domain Frrata holds, never a person. */
-export const COMMIT_IDENTITY = { name: 'Frrata Studio', email: 'studio@noreply.frrata.shop' } as const
+/** Who every Studio commit names as its author and committer: Frrata, on a domain Frrata holds, unless
+ *  STUDIO_COMMIT_AUTHOR names a GitHub account on the sites team (owner, 2026-12-04: the team's Vercel blocks a commit
+ *  whose author email matches no GitHub account; a stopgap until Frrata starts each build itself). */
+export const DEFAULT_COMMIT_IDENTITY = { name: 'Frrata Studio', email: 'studio@noreply.frrata.shop' } as const
+/** `Name <email>` → an identity; anything else (unset, odd characters, no @) → null. */
+export function parseCommitAuthor(v: string): { name: string; email: string } | null {
+  const m = /^([A-Za-z0-9 ._-]{1,64}) <([A-Za-z0-9._+-]{1,64}@[A-Za-z0-9.-]{1,128}\.[A-Za-z]{2,24})>$/.exec(v.trim())
+  return m && m[1] && m[2] ? { name: m[1].trim(), email: m[2] } : null
+}
+export const COMMIT_IDENTITY = parseCommitAuthor(STUDIO_COMMIT_AUTHOR) ?? DEFAULT_COMMIT_IDENTITY
 /** A blob's bytes at most (a site file; GitHub's own limit is far above). */
 export const BLOB_MAX_BYTES = 4 * 1024 * 1024
 /** GitHub's own API; the local fake only off Vercel and only on loopback (fakeBase). */
