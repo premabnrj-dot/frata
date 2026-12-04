@@ -18,7 +18,8 @@ import { starterBlobs } from './starter'
 //   99-studio-pentest). Frrata's server is the only pusher (1·7).
 // - The checkout is a COMMIT, the head Frrata read just now: `studio/<session>` when an earlier push of this session
 //   made it, else the site's newest good commit (any session's: a new chat continues the website, owner 2026-12-04),
-//   else `main` (the starter, seeded at a pinned SHA, Q7). Never a branch name the sandbox could move.
+//   else `main` (the starter, seeded at a pinned SHA, Q7). Never a branch name the sandbox could move. A commit that
+//   is not the session's own, whose instruction files differ while `main`'s match, is replaced by `main` (K·1, "reseeded").
 // - Before the token is handed on, the instruction files at that commit are compared with the starter's
 //   (src/domains/sites/instructions.ts): any difference refuses the mount, and the token is revoked.
 // - Each later turn rotates the token (`sessions.resources.update`): GitHub ends a token after an hour and a session lives
@@ -42,9 +43,21 @@ export async function openMount(repositoryId: number, sessionId: string, baseSha
   try { token = await mintReadToken(repositoryId) } catch (e) { return { ok: false, why: refusalOf('mint', e) } }
   try {
     const git = readerOf(token)
-    const sha = (await git.head(sessionBranch(sessionId))) ?? (await baseOf(git, baseSha)) ?? (await git.head('main'))
+    const own = await git.head(sessionBranch(sessionId))
+    let sha = own ?? (await baseOf(git, baseSha)) ?? (await git.head('main'))
     if (!sha) { await revokeToken(token); return { ok: false, why: 'no_head' } }
-    const drift = instructionDrift(await git.files((await git.commit(sha)).tree), starterBlobs())
+    let drift = instructionDrift(await git.files((await git.commit(sha)).tree), starterBlobs())
+    if (drift.length && !own) {
+      // Reseed without SQL (Starter 1, K·1): a new chat continues from the site's newest commit, but when that commit's
+      // instruction files differ from the starter's and `main`'s match, `main` is mounted instead. Never for the
+      // session's own branch: its work is not dropped for a drift (it is refused below, as before).
+      const main = await git.head('main')
+      if (main && main !== sha && instructionDrift(await git.files((await git.commit(main)).tree), starterBlobs()).length === 0) {
+        console.error('[studio] mount: reseeded from main; instruction files at the recorded commit differ from the starter', drift.join(', '))
+        sha = main
+        drift = []
+      }
+    }
     if (drift.length) {
       // Paths only (repository paths, not content): staff compare the repository with kit/starter.
       console.error('[studio] mount: instruction files differ from the starter', drift.join(', '))
