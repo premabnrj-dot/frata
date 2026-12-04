@@ -216,6 +216,8 @@ on the diff; screenshots at 390 and 1280 compared with the mockup section named.
 | Sort sheet: New, Price low to high, Price high to low | Featured (the shop's own order, the default) is listed first | The API's default sort is `featured`, not New | Pending |
 | "Show 128" recounts as you pick | Shows the current total | No script (Review fixes) | Pending |
 | Numbered pages on search results | Not built on `/search` | The search read has no pages | Pending |
+| Search suggestions | A native `<datalist>` of collection and menu titles, not a live list with images | No script and no extra read | Pending |
+| Search busy | "Search is busy. Try again in a minute." on a 429 (not drawn) | Reviewed words call for it; not covered by a flow step (the fixture cannot answer a 429) | Pending |
 
 ## Practices recorded in skills (same commits)
 - `kit/starter` SKILL.md: prefetch off; one `shop()` per request; white page; `<Icon>`; type scale; filters as links.

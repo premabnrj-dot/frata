@@ -245,6 +245,12 @@ s { color: var(--mut); font-weight: 400 }
   .pg { padding: 48px 0 56px }
 }
 
+.sbar { display: flex; gap: 8px; padding-top: 16px; padding-bottom: 4px }
+.sbar .fld { flex: 1; display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 999px; padding: 0 6px 0 14px; min-height: 44px; min-width: 0 }
+.sbar input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: 16px; color: var(--ink); outline: none; min-height: 42px }
+.sbar .fld:focus-within { outline: 2px solid var(--ink); outline-offset: 2px }
+.mid.short { padding-block: 40px 8px }
+
 .sizes { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 }
 .sizes button { min-width: 48px; min-height: 44px; border: 1px solid var(--brand-control-edge); background: none; border-radius: var(--r); font: inherit }
 .sizes button[aria-checked="true"] { background: var(--ink); color: var(--paper) }

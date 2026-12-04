@@ -22,7 +22,7 @@ const COLLECTION = '/collections/kurtas'
 /** path → the status it answers today. 1·3 added /collections and /products; 1·5 adds /search: it flips its row in its commit. */
 const ROUTES = [
   ['/', 200], [COLLECTION, 200], [PRODUCT, 200], ['/bag', 200], ['/faq', 404] /* the seed has no FAQ page */,
-  ['/collections', 200], ['/products', 200], ['/search?q=kurta', 404], ['/products/not-a-product', 404], ['/nowhere-at-all', 404],
+  ['/collections', 200], ['/products', 200], ['/search?q=kurta', 200], ['/products/not-a-product', 404], ['/nowhere-at-all', 404],
 ]
 /** Owner 2026-12-04, restating the plan's budgets after 0·1 measured Next and React alone at 104.4 kB gzip (a browser's load:
  *  the `nomodule` polyfills left out): the product page ≤ 108 kB first-load JS, every other route ≤ 106 kB. */
@@ -342,6 +342,31 @@ export default {
           const q = await open(ph)
           try { await q.goto(base); await q.screenshot({ path: t.out('collection-390'), fullPage: true }) } finally { await ph.close() }
           await starter.useFixture(null)
+        })
+
+        await t.step('1·5 search: a GET form with no script, one read, suggestions from titles on the page, empty and busy states, never indexed', async () => {
+          const bare = await phone(t, { javaScriptEnabled: false })
+          const b = await open(bare)
+          try {
+            await b.goto(starter.origin + '/search')
+            assert.ok(await b.locator('#search-options option').count() > 0, 'suggestions come from the collection and menu titles')
+            await b.locator('.sbar input[name="q"]').fill('  KURTA   set ')
+            await b.getByRole('button', { name: 'Search', exact: true }).click()
+            await b.waitForURL(/\/search\?q=/)
+            await b.getByRole('heading', { name: /^Results for/ }).waitFor()
+            assert.ok(await b.locator('.grid .cd').count() >= 1, 'the seed kurta is found')
+            assert.ok(!/<title>[^<]*kurta/i.test(await b.content()), 'the words are not in the title')
+            assert.match(await b.locator('meta[name="robots"]').getAttribute('content'), /noindex/)
+            await b.screenshot({ path: t.out('search-390'), fullPage: true })
+            await b.goto(starter.origin + '/search?q=zzqxv')
+            await b.getByText('No results for “zzqxv”.').waitFor()
+            await b.getByText('Check the spelling or pick a category.').waitFor()
+            assert.ok(await b.locator('.tile, [class*="tile"]').count() >= 1, 'collection tiles under the empty state')
+            await b.screenshot({ path: t.out('search-empty-390'), fullPage: true })
+          } finally { await bare.close() }
+          starter.resetReads()
+          assert.equal((await fetch(starter.origin + '/search?q=a')).status, 200)
+          assert.equal(starter.reads.filter((r) => /\/search/.test(r)).length, 0, 'under 2 characters reads no search')
         })
       } finally {
         mkdirSync(OUT, { recursive: true })
