@@ -14,6 +14,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
+import { createRequire } from 'node:module'
 import { OUT, playwright } from '../lib.mjs'
 import { buildStarter, firstLoad, gateOn, withWebsite } from '../starter.mjs'
 
@@ -34,7 +35,7 @@ const GATE_ITEMS = {
   'answers:home': true, 'answers:product': true, 'answers:collection': true, 'answers:robots': true,
   'no_cost:home': true, 'no_key:home': true, 'no_cost:product': true, 'no_key:product': true, 'no_cost:collection': true, 'no_key:collection': true, 'no_cost:scripts': true, 'no_key:scripts': true,
   'noindex:home': true, 'noindex:product': true, 'noindex:collection': true,
-  'own_scripts:scripts': true, 'first_load:product': false /* 143.9 kB by the gate's count (every <script src>, the nomodule polyfills too) against its 120 */, 'robots_blocks:robots': true,
+  'own_scripts:scripts': true, 'first_load:product': true /* the gate leaves nomodule scripts out since c46728b2 */, 'robots_blocks:robots': true,
 }
 const GATE_SKIPPED = [] // home links a product and a collection (the menu, tiles from 1·3)
 
@@ -548,6 +549,117 @@ export default {
             await q.screenshot({ path: t.out('error-390'), fullPage: true })
           } finally { await c2.close() }
           await starter.useFixture(null)
+        })
+        await t.step('1·10 the starter bar: budgets, one priority image, sized images, the checkout handoff, axe and a keyboard pass on each page, screenshots of every page and state at 390 and 1280 (e2e/.out/starter1/)', async () => {
+          const axeSrc = createRequire(import.meta.url)('axe-core').source
+          const dir = `${OUT}starter1/`
+          mkdirSync(dir, { recursive: true })
+          const shots = []
+          const shoot = async (p, name, w, full = true) => { await p.screenshot({ path: `${dir}${name}-${w}.png`, fullPage: full }); shots.push(`${name}-${w}.png`) }
+          const wideCtx = () => t.browser.newContext({ viewport: { width: 1280, height: 900 } })
+          await starter.useFixture((path, j) => HOME(path, RICH()(path, j)))
+          const PAGES_ = [['home', '/'], ['collection', COLLECTION], ['collections', '/collections'], ['products', '/products'], ['product', PRODUCT], ['bag', '/bag'], ['search', '/search?q=kurta'], ['search-empty', '/search?q=zzqxv'], ['404', '/nowhere-at-all']]
+          const bar = { budgets: {}, axe: {}, keyboard: {} }
+          for (const [w, mk] of [[390, () => phone(t)], [1280, wideCtx]]) {
+            const ctx = await mk()
+            await ctx.route('https://media.example/**', (r) => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000"><rect width="800" height="1000" fill="#ddd"/></svg>' }))
+            const p = await open(ctx); p.on('pageerror', (e) => t.errors.push(e.message))
+            try {
+              for (const [name, path] of PAGES_) {
+                const res = await p.goto(starter.origin + path)
+                await p.waitForLoadState('networkidle')
+                if (res.status() === 200) {
+                  const html = await (await fetch(starter.origin + path)).text()
+                  const kb = Buffer.byteLength(html) / 1024
+                  bar.budgets[name] = { htmlKb: Math.round(kb * 10) / 10 }
+                  if (name === 'home') assert.ok(kb <= 270, `home HTML ${kb.toFixed(1)} kB over 270`)
+                  const load = await firstLoad(starter.origin, html)
+                  assert.ok(load.kb <= JS_BUDGET_KB(path), `${name}: first-load ${load.kb} kB over its budget`)
+                  bar.budgets[name].jsKb = load.kb
+                  const imgs = await p.$$eval('img', (l) => l.map((i) => ({ w: i.getAttribute('width'), h: i.getAttribute('height'), src: i.currentSrc || i.src, hi: i.getAttribute('fetchpriority') === 'high' })))
+                  const unsized = imgs.filter((i) => !(Number(i.w) > 0 && Number(i.h) > 0))
+                  assert.equal(unsized.length, 0, `${name}@${w}: every <img> has width and height (${unsized.map((i) => i.src).join(', ')})`)
+                  assert.ok(imgs.filter((i) => i.hi).length <= 1, `${name}@${w}: at most one priority image`)
+                  bar.budgets[name].images = imgs.length; bar.budgets[name].priority = imgs.filter((i) => i.hi).length
+                }
+                // axe (WCAG 2.x A and AA) on the rendered page.
+                await p.evaluate(axeSrc)
+                const r = await p.evaluate(() => axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } }))
+                bar.axe[`${name}@${w}`] = r.violations.map((v) => `${v.id}(${v.nodes.length})`)
+                assert.deepEqual(r.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' | ')}`), [], `${name}@${w}: axe violations`)
+                // Keyboard pass: Tab reaches real controls and each shows a focus ring (on itself, or on the field or the pill that holds a native input).
+                const seen = new Set()
+                for (let i = 0; i < 60; i++) {
+                  await p.keyboard.press('Tab')
+                  const f = await p.evaluate(() => { const e = document.activeElement; if (!e || e === document.body) return null; const has = (n) => !!n && (getComputedStyle(n).outlineStyle !== 'none' || getComputedStyle(n).boxShadow !== 'none'); const ring = has(e) || has(e.parentElement) || has(e.parentElement?.parentElement) || [...(e.parentElement?.children ?? [])].some(has); return { id: e.tagName + (e.id ? '#' + e.id : '') + ':' + (e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 20), ring } })
+                  if (f) { seen.add(f.id); assert.ok(f.ring, `${name}@${w}: ${f.id} shows no focus ring`) }
+                }
+                assert.ok(seen.size >= 5 || name === '404', `${name}@${w}: Tab reaches ${seen.size} controls`)
+                bar.keyboard[`${name}@${w}`] = seen.size
+                await p.evaluate(() => scrollTo(0, 0))
+                await shoot(p, name, w)
+              }
+              // States.
+              if (w === 390) {
+                await p.goto(starter.origin + '/')
+                await p.getByRole('button', { name: 'Menu', exact: true }).click()
+                await p.waitForFunction(() => document.querySelector('#menu')?.matches(':popover-open'))
+                await shoot(p, 'menu-open', w, false)
+                await p.keyboard.press('Escape')
+                await p.goto(starter.origin + COLLECTION)
+                await p.getByRole('button', { name: /^Filter/ }).click()
+                await p.waitForFunction(() => document.querySelector('#filters')?.matches(':popover-open'))
+                await shoot(p, 'filter-sheet', w, false)
+                await p.keyboard.press('Escape')
+                await p.getByRole('button', { name: 'Sort' }).click()
+                await shoot(p, 'sort-sheet', w, false)
+                await p.keyboard.press('Escape')
+              } else {
+                await p.goto(starter.origin + '/')
+                await p.locator('.l1 > .mi', { hasText: 'Kurtas' }).first().hover().catch(() => {})
+                await shoot(p, 'menu-panel', w, false)
+              }
+              await p.goto(starter.origin + PRODUCT)
+              await p.getByRole('button', { name: 'Size guide' }).click()
+              await shoot(p, 'size-guide', w, false)
+              await p.keyboard.press('Escape')
+              // The checkout handoff end to end: pick a size, Add, open the drawer, go to checkout: one request to the store's own /cart?l=.
+              await p.getByRole('radio', { name: 'S', exact: true }).click()
+              await p.getByRole('button', { name: 'Add to bag' }).click()
+              const d = p.locator('dialog.bagd[open]')
+              await d.waitFor()
+              await shoot(p, 'bag-drawer', w, false)
+              const sent = p.waitForRequest((r) => /\/cart\?l=/.test(r.url()))
+              await p.route(/\/cart\?l=/, (route) => route.fulfill({ status: 200, body: 'checkout', contentType: 'text/plain' }))
+              await d.getByRole('button', { name: 'Go to checkout' }).click()
+              const url = new URL((await sent).url())
+              assert.equal(url.pathname, '/cart', 'the handoff goes to the store’s /cart')
+              assert.equal(url.searchParams.get('l'), '00000000-0000-4000-8000-000000000001:1', 'the bag link carries the chosen variant')
+              bar.checkout = `${url.origin}${url.pathname}?l=${url.searchParams.get('l')}`
+              await p.unroute(/\/cart\?l=/)
+              await p.goto(starter.origin + '/bag')
+              await p.locator('.bl li').first().waitFor()
+              await shoot(p, 'bag-with-line', w)
+              await p.evaluate(() => localStorage.clear())
+              await p.goto(starter.origin + '/bag')
+              await p.getByText('Your bag is empty').waitFor()
+              await shoot(p, 'bag-empty', w)
+            } finally { await ctx.close() }
+          }
+          await starter.useFixture(PAUSED)
+          for (const [w, mk] of [[390, () => phone(t)], [1280, wideCtx]]) {
+            const c = await mk(); const q = await open(c)
+            try { await q.goto(starter.origin + '/'); await q.getByText('Orders are paused. Back on 12 Dec.').waitFor(); await shoot(q, 'paused', w, false) } finally { await c.close() }
+          }
+          await starter.useFixture((path, j) => (/^collections\/kurtas\/page\//.test(path) && j ? { ...j, products: null } : FIXTURE(path, j)))
+          for (const [w, mk] of [[390, () => phone(t)], [1280, wideCtx]]) {
+            const c = await mk(); const q = await open(c); q.on('pageerror', () => {})
+            try { await q.goto(starter.origin + COLLECTION); await q.getByRole('heading', { name: 'This page did not load. Try again.' }).waitFor(); await shoot(q, 'error', w) } finally { await c.close() }
+          }
+          await starter.useFixture(null)
+          record.bar = bar
+          writeFileSync(`${dir}index.json`, JSON.stringify({ shots, bar }, null, 2))
+          return `${shots.length} screenshots`
         })
       } finally {
         mkdirSync(OUT, { recursive: true })
