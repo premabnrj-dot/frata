@@ -302,3 +302,31 @@ Route: `src/app/api/webhooks/github/route.ts`; checks: `src/lib/sites/webhook.ts
 - **What only a real delivery from the Fleet App confirms (spike 1·0)** [U]: Vercel's creator login (`vercel[bot]`), the environment name
   ("Preview" or "Preview – <project>"), whether a `dpl_` id appears anywhere, the `environment_url` host, the installation id carried
   (185265402), the real size.
+
+### Vercel's `repository_dispatch` (V2a 1·8b) — checked 2026-12-04 (vercel.com/docs/git/vercel-for-github, last_updated 2026-09-17, § Repository dispatch events and § Migrating from `deployment_status`; vercel/repository-dispatch on main (the package repository-dispatch: types, data/common and data/deployment, README); docs.github.com webhook-events-and-payloads § repository_dispatch; one real deployment read through the Vercel connector)
+Route: `src/app/api/webhooks/github/route.ts` (the same App, secret, cap and `FrrataGit` check); checks: `vercelDispatchDelivery` in
+`src/lib/sites/webhook.ts`; store `app_site_dispatch_store` (drizzle/0212); fixture `src/lib/sites/__tests__/repository-dispatch-fixture.ts`.
+- **Observed 2026-12-04** [V, frrata-sites]: a READY preview (`dpl_6EoUqhN7CBvY3mYG2pfpScCaJ6iU`) made no GitHub Deployment and the Fleet App's
+  Recent Deliveries showed nothing: Vercel no longer creates GitHub Deployments for the team's projects, so `deployment_status` (1·8) never comes.
+- **What Vercel sends** [V, vercel-for-github]: "Vercel sends `repository_dispatch` events to GitHub when the status of your deployment
+  changes", for preview and production. Event types (`action` in the webhook): `vercel.deployment.{ready, success, error, canceled, ignored,
+  skipped, pending, failed, promoted}` (the docs' list; `types.ts` has no `ready`). Frrata acts on pending, success, ready, error, failed and
+  canceled; the rest are answered 200 and dropped. `deployment_status` is a per-project toggle (Project › Settings › Git) Vercel advises
+  migrating away from.
+- **`client_payload`** [V, vercel/repository-dispatch data]: every event `project {id, name}`, `environment` (string; "production" in the
+  README's example, so a preview reads `preview` [U until a real delivery]), `git {ref, sha, shortSha}`; a status event adds `url` (the
+  README shows `https://…vercel.app`), `id` (`dpl_…`), `alias[]`, `state {type, detail?}`; **an error event adds `error?` and `state` only:
+  no `id`, no `url`** (so Frrata keys an error or failed event on the project and commit).
+- **Who receives it** [V, docs.github.com]: "This event occurs when a GitHub App sends a POST request to /repos/{owner}/{repo}/dispatches";
+  availability **`app`**; "To subscribe to this event, a GitHub App must have at least read-level access for the Contents repository
+  permission". The payload's `action` is the dispatch's `event_type`; `branch` and `client_payload` are required. So the Frrata fleet App needs
+  Contents: Read-only and the "Repository dispatch" event.
+- **One real deployment's `meta`** [V, Vercel connector 2026-12-04]: `githubCommitSha`, `githubCommitRef`, `githubOrg` (`FrrataGit`), `githubRepo`
+  (`site-d70576bf`, the project's name too), `githubCommitMessage`; `url` is a host without a scheme
+  (`site-d70576bf-q4ryv4bws-frrata-sites.vercel.app`); `target` null for a preview. The definer accepts a dispatch URL with or without `https://`.
+- **To confirm from the first real dispatch** [U]: the sender login (`vercel[bot]`, as the deployment creator was pinned in 1·8), the preview's
+  `environment` value, the installation id carried (185265402), the URL's form.
+- **Vercel's own account webhooks** (team › Settings › Webhooks; `x-vercel-signature` = hex HMAC-SHA1 of the raw body with the webhook's
+  secret; body `{type, id, createdAt, payload: {team.id, project.id, target, deployment {id, url, meta}}}`; 30 s timeout, retried for 24 h)
+  [V, vercel.com/docs/webhooks/webhooks-api, 2026-12-04]: the cleaner door, but not available to frrata-sites while its Pro plan is in trial
+  (owner, 2026-12-04). Revisit when the trial ends.

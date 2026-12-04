@@ -279,6 +279,13 @@ Nothing here is built yet; these bind every spec and plan for Sites, Studio and 
   `check:studio` pins its file): the bound person's create and request as frata_app from the `preview_build` executor;
   the push result (by the claimed `site.build` outbox row), the GitHub event store, the seen definer and the gate's
   verdict as `frata_studio_cron` only. `github` rows in `webhook_events` are written only by those definers (pinned,
-  trimmed, keyed `github:deployment_status:<id>`). A kept preview URL is this team's `*-<slug>.vercel.app` only
+  trimmed, keyed `github:deployment_status:<id>`). **Vercel's `repository_dispatch` is the live door** (V2a 1·8b, drizzle/0212,
+  proof § 90b; owner 2026-12-04: Vercel stopped creating GitHub Deployments for frrata-sites): the same route, App, secret
+  and provider `github`, stored by `app_site_dispatch_store` (installation, `vercel[bot]`, a preview and the site's own
+  `host_project_id` pinned; the six types acted on; keyed on signed content `dispatch:<type>:<dpl_ id>`, or
+  `…:<project>:<sha>` for an error, which carries no id, so a replay is a duplicate) and filled by `app_site_deployment_seen`,
+  which hands a `dispatch:` row to the internal `app_site_dispatch_seen` (no login runs it) and keeps 0209's rules for the
+  rest: timestamps set once and forward only, the first end wins, `host_deployment_id` from the first event that names it,
+  a ready row still waits for the gate (`checked_at`). A kept preview URL is this team's `*-<slug>.vercel.app` only
   (`app_site_url_ok`, the slug one constant, `app_sites_team_slug()`). Frrata's server is the only writer of a site repository. Keyset indexes are
   `DESC NULLS FIRST`, so drizzle's plain `desc()` order uses them.

@@ -7112,7 +7112,9 @@ do $$ declare fn text; r text; begin
         and not p.proname in ('app_studio_due', 'app_studio_session_facts', 'app_studio_cleanup_of', 'app_studio_delete_of', 'app_studio_mark', 'app_studio_sweep_binds',
           'app_studio_end_unbound', 'app_studio_settle_ended_unbound',
           -- V2a's background steps (drizzle/0209, review fixes 2026-12-01; § 90 pins them): the sender, the webhook, the gate.
-          'app_site_push_result', 'app_site_event_store', 'app_site_deployment_seen', 'app_site_checks', 'app_site_to_check')) > 0 then raise exception 'FAIL: 109 the runner runs a function that is not the cron''s'; end if;
+          'app_site_push_result', 'app_site_event_store', 'app_site_deployment_seen', 'app_site_checks', 'app_site_to_check',
+          -- V2a 1·8b (drizzle/0212; § 90b): Vercel's repository_dispatch store.
+          'app_site_dispatch_store')) > 0 then raise exception 'FAIL: 109 the runner runs a function that is not the cron''s'; end if;
   foreach fn in array array['app_studio_due(integer)', 'app_studio_session_facts(uuid)', 'app_studio_cleanup_of(uuid)', 'app_studio_delete_of(uuid)',
     'app_studio_mark(uuid, text)', 'app_studio_sweep_binds()', 'app_studio_end_unbound(uuid, text, bigint)', 'app_studio_settle_ended_unbound(uuid, bigint)'] loop
     if has_function_privilege('frata_app', 'public.' || fn, 'execute') then raise exception 'FAIL: 109 the app''s login can run the cron''s %', fn; end if;
@@ -9128,6 +9130,74 @@ do $$ begin
      or app_site_url_ok('https://a-proof90-team.vercel.app/x') then raise exception 'FAIL: 90 the preview URL rule'; end if;
 end $$;
 delete from site_deployments where id = 'c9000000-0000-0000-0000-0000000000d9';
+-- § 90b · Vercel's repository_dispatch (V2a 1·8b, drizzle/0212; security review 2026-12-04). B's pushed commit: stored only
+-- through app_site_dispatch_store as the runner's login (frata_app runs none of the three, and writes no `github` row);
+-- pinned (installation, `vercel[bot]`, a preview, the site's own project; the six types only), trimmed (ids, type, sha,
+-- ref, URL, the sender's login), keyed `dispatch:<type>:<deployment id>` (a replay is a duplicate); a store never reads
+-- another's event; a success fills ready and the URL (the gate's checked_at still empty); a replayed error answers
+-- already_final and never overwrites ready.
+insert into site_deployments (id, tenant_id, site_id, cause, branch, commit_sha, pushed_at, building_at) values
+  ('c9000000-0000-0000-0000-0000000000da', 'c9000000-0000-0000-0000-000000000002', 'c9000000-0000-0000-0000-0000000000d2', 'agent', 'studio/x', repeat('9', 40), now(), now());
+set local role frata_app;
+do $$ begin
+  perform set_config('app.tenant_id', 'c9000000-0000-0000-0000-000000000002', true);
+  begin perform app_site_dispatch_store('{}'); raise exception 'FAIL: 90b frata_app stored a dispatch'; exception when insufficient_privilege then null; end;
+  begin perform app_site_dispatch_seen(gen_random_uuid(), '{}', now(), 'c9000000-0000-0000-0000-000000000002'); raise exception 'FAIL: 90b frata_app ran the dispatch seen';
+  exception when insufficient_privilege then null; end;
+  begin perform app_site_dispatch_refused('{}'); raise exception 'FAIL: 90b frata_app ran the dispatch pins'; exception when insufficient_privilege then null; end;
+  begin insert into webhook_events (provider, event_key, tenant_id, payload) values ('github', 'dispatch:vercel.deployment.success:dpl_proof90app', 'c9000000-0000-0000-0000-000000000002', '{}');
+    raise exception 'FAIL: 90b frata_app stored a dispatch row'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+set local role frata_studio_cron;
+do $$ declare base constant jsonb := jsonb_build_object('action', 'vercel.deployment.success',
+    'repository', jsonb_build_object('id', 2002), 'installation', jsonb_build_object('id', 185265402),
+    'sender', jsonb_build_object('login', 'vercel[bot]', 'avatar_url', 'https://avatars.example/x'),
+    'client_payload', jsonb_build_object('id', 'dpl_proof90b1', 'url', 'https://site-c9000000-q4ryv4bws-proof90-team.vercel.app', 'environment', 'preview',
+      'git', jsonb_build_object('sha', repeat('9', 40), 'ref', 'studio/x', 'shortSha', '9999999'), 'project', jsonb_build_object('id', 'prj_proof90b'),
+      'alias', jsonb_build_array('x.vercel.app'), 'author', 'someone@example.com'));
+  r record; v uuid; begin
+  perform set_config('app.tenant_id', '', true);
+  begin perform app_site_dispatch_seen(gen_random_uuid(), '{}', now(), 'c9000000-0000-0000-0000-000000000002'); raise exception 'FAIL: 90b the runner ran the internal seen';
+  exception when insufficient_privilege then null; end;
+  select * into r from app_site_dispatch_store(base);
+  if r.code <> 'stored' or r.tenant_id <> 'c9000000-0000-0000-0000-000000000002' then raise exception 'FAIL: 90b the success dispatch (%)', r; end if;
+  v := r.event_id;
+  if (select x.code from app_site_dispatch_store(base) x) <> 'duplicate' then raise exception 'FAIL: 90b a replayed dispatch stored twice'; end if;
+  -- the pins
+  if (select x.code from app_site_dispatch_store(jsonb_set(base, '{client_payload,project,id}', '"prj_proof90a"')) x) <> 'pinned_out' then raise exception 'FAIL: 90b another project on B''s repository'; end if;
+  if (select x.code from app_site_dispatch_store(jsonb_set(jsonb_set(base, '{repository,id}', '9999'), '{client_payload,id}', '"dpl_proof90b2"')) x) <> 'no_site' then raise exception 'FAIL: 90b an unknown repository'; end if;
+  if (select x.code from app_site_dispatch_store(jsonb_set(jsonb_set(base, '{installation,id}', '1'), '{client_payload,id}', '"dpl_proof90b3"')) x) <> 'pinned_out' then raise exception 'FAIL: 90b another installation'; end if;
+  if (select x.code from app_site_dispatch_store(jsonb_set(jsonb_set(base, '{sender,login}', '"someone"'), '{client_payload,id}', '"dpl_proof90b4"')) x) <> 'pinned_out' then raise exception 'FAIL: 90b another sender'; end if;
+  if (select x.code from app_site_dispatch_store(jsonb_set(jsonb_set(base, '{client_payload,environment}', '"production"'), '{client_payload,id}', '"dpl_proof90b5"')) x) <> 'pinned_out' then raise exception 'FAIL: 90b a production deployment'; end if;
+  if (select x.code from app_site_dispatch_store(jsonb_set(base, '{action}', '"vercel.deployment.promoted"')) x) <> 'bad_payload' then raise exception 'FAIL: 90b a type not acted on'; end if;
+  if (select x.code from app_site_dispatch_store(jsonb_set(base, '{client_payload,id}', '"not-a-deployment"')) x) <> 'bad_payload' then raise exception 'FAIL: 90b a deployment id of the wrong shape'; end if;
+  if (select x.code from app_site_dispatch_store('[]') x) <> 'bad_payload' then raise exception 'FAIL: 90b a payload that is not an object'; end if;
+  -- A store never reads B's event; B's fills its row
+  perform set_config('app.tenant_id', 'c9000000-0000-0000-0000-000000000001', true);
+  if (select x.code from app_site_deployment_seen(v) x) <> 'not_found' then raise exception 'FAIL: 90b A read B''s dispatch'; end if;
+  perform set_config('app.tenant_id', 'c9000000-0000-0000-0000-000000000002', true);
+  if (select x.code from app_site_deployment_seen(v) x) <> 'seen' then raise exception 'FAIL: 90b B''s dispatch not seen'; end if;
+  -- a replayed error (no deployment id: keyed on the commit) after ready: already_final, ready kept
+  select * into r from app_site_dispatch_store(jsonb_set(base, '{action}', '"vercel.deployment.error"') #- '{client_payload,id}' #- '{client_payload,url}');
+  if r.code <> 'stored' then raise exception 'FAIL: 90b the error dispatch (%)', r; end if;
+  if (select x.code from app_site_deployment_seen(r.event_id) x) <> 'already_final' then raise exception 'FAIL: 90b an error after ready'; end if;
+  perform set_config('proof.e90b', v::text, true);
+end $$;
+reset role;
+do $$ begin
+  if (select (ready_at is not null, failed_at is null, canceled_at is null, checked_at is null, host_deployment_id, url) from site_deployments where id = 'c9000000-0000-0000-0000-0000000000da')
+     is distinct from (true, true, true, true, 'dpl_proof90b1'::text, 'https://site-c9000000-q4ryv4bws-proof90-team.vercel.app'::text)
+    then raise exception 'FAIL: 90b the row after the dispatch'; end if;
+  if (select event_key from webhook_events where id = current_setting('proof.e90b')::uuid) <> 'dispatch:vercel.deployment.success:dpl_proof90b1'
+     or (select provider from webhook_events where id = current_setting('proof.e90b')::uuid) <> 'github'
+    then raise exception 'FAIL: 90b the dispatch key'; end if;
+  if (select payload::text from webhook_events where id = current_setting('proof.e90b')::uuid) ~ '(avatar|alias|shortSha|author|example\.com)'
+    then raise exception 'FAIL: 90b the stored dispatch kept fields it does not read'; end if;
+  if exists (select 1 from webhook_events where event_key ~ '^dispatch:.*dpl_proof90b[2-5]$') then raise exception 'FAIL: 90b a refused dispatch was stored'; end if;
+end $$;
+delete from webhook_events where event_key like 'dispatch:%';
+delete from site_deployments where id = 'c9000000-0000-0000-0000-0000000000da';
 -- A selection points only at its own site's deployment (as postgres: the foreign key, whoever writes).
 do $$ declare a constant uuid := 'c9000000-0000-0000-0000-000000000001'; s constant uuid := current_setting('proof.site90a')::uuid; d constant uuid := current_setting('proof.d90c')::uuid; s2 uuid; begin
   insert into site_selections (tenant_id, site_id, deployment_id, kind) values (a, s, d, 'preview');
@@ -9216,7 +9286,8 @@ do $$ declare r text; tb text; fn text; begin
   foreach fn in array array['app_site_create()', 'app_site_register(uuid, uuid, bigint, text)', 'app_site_request(uuid)', 'app_site_push_result(uuid, text, text)',
       'app_site_event_store(jsonb)', 'app_site_deployment_seen(uuid)', 'app_site_checks(uuid, boolean, jsonb, integer)', 'app_site_to_check(integer)', 'app_site_builder_bind()',
       'app_sites_console_rules()', 'app_partner_links_console_site()', 'app_sites_team_slug()', 'app_site_url_ok(text)', 'app_site_event_refused(jsonb)',
-      'app_site_deployment_state(timestamptz, timestamptz, timestamptz, timestamptz, timestamptz, timestamptz, boolean, timestamptz)'] loop
+      'app_site_deployment_state(timestamptz, timestamptz, timestamptz, timestamptz, timestamptz, timestamptz, boolean, timestamptz)',
+      'app_site_dispatch_refused(jsonb)', 'app_site_dispatch_store(jsonb)', 'app_site_dispatch_seen(uuid, jsonb, timestamptz, uuid)'] loop
     foreach r in array array['anon', 'authenticated', 'service_role', 'frata_admin', 'frata_builder'] loop
       if has_function_privilege(r, 'public.' || fn, 'execute') then raise exception 'FAIL: 90 % can run %', r, fn; end if;
     end loop;
@@ -9224,9 +9295,9 @@ do $$ declare r text; tb text; fn text; begin
         'app_site_deployment_state(timestamptz, timestamptz, timestamptz, timestamptz, timestamptz, timestamptz, boolean, timestamptz)'))
       then raise exception 'FAIL: 90 frata_app''s reach on %', fn; end if;
     if has_function_privilege('frata_studio_cron', 'public.' || fn, 'execute') <> (fn in ('app_site_push_result(uuid, text, text)', 'app_site_event_store(jsonb)',
-        'app_site_deployment_seen(uuid)', 'app_site_checks(uuid, boolean, jsonb, integer)', 'app_site_to_check(integer)'))
+        'app_site_deployment_seen(uuid)', 'app_site_checks(uuid, boolean, jsonb, integer)', 'app_site_to_check(integer)', 'app_site_dispatch_store(jsonb)'))
       then raise exception 'FAIL: 90 the runner''s reach on %', fn; end if;
-    if not coalesce((select 'search_path=""' = any(p.proconfig) and (p.prosecdef or p.proname in ('app_sites_team_slug', 'app_site_url_ok', 'app_site_event_refused', 'app_site_deployment_state'))
+    if not coalesce((select 'search_path=""' = any(p.proconfig) and (p.prosecdef or p.proname in ('app_sites_team_slug', 'app_site_url_ok', 'app_site_event_refused', 'app_site_deployment_state', 'app_site_dispatch_refused'))
                        from pg_proc p where p.oid = ('public.' || fn)::regprocedure), false)
       then raise exception 'FAIL: 90 % is not a definer with an empty search_path', fn; end if;
   end loop;
@@ -9248,4 +9319,4 @@ do $$ declare r text; tb text; fn text; begin
      or (select count(*) from pg_policies where tablename = 'webhook_events' and 'frata_app' = any(roles)) <> 3
     then raise exception 'FAIL: 90 the webhook policies'; end if;
 end $$;
-\echo 'tenancy proof — all checks passed (through § 112, § D1, § 113, § S0, § 113b, § 113c, § 3·6, § 114, § 115, § 116 and § 90)'
+\echo 'tenancy proof — all checks passed (through § 112, § D1, § 113, § S0, § 113b, § 113c, § 3·6, § 114, § 115, § 116, § 90 and § 90b)'

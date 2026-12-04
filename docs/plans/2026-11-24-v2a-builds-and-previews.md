@@ -336,6 +336,21 @@ Each task's reviewers tick its list before the task closes.
   look-up of rows still building after 15 minutes: the pilot holds no token that reads deployments, so such a row reads `stale`
   (`state.ts`). Fixture: GitHub's documented shape (`src/lib/sites/__tests__/deployment-status-fixture.ts`), replaced at 1·0.
 
+
+**1·8b — Vercel webhooks (2026-12-04)**
+- Observed: the pilot's preview `dpl_6EoUqhN7CBvY3mYG2pfpScCaJ6iU` was READY but Studio's card stayed on "Building": Vercel no longer creates
+  GitHub Deployments for frrata-sites, so no `deployment_status` came (the Fleet App's Recent Deliveries were empty). Vercel for GitHub sends a
+  `repository_dispatch` (`vercel.deployment.*`) instead. Vercel's own account webhook was the first choice; frrata-sites' Pro plan is in
+  trial, so it cannot be made yet (owner, 2026-12-04).
+- Built: `/api/webhooks/github` also takes `X-GitHub-Event: repository_dispatch` (same cap, HMAC, `FrrataGit`), parsed by
+  `vercelDispatchDelivery` (the six types acted on) and stored by `app_site_dispatch_store` (drizzle/0212, frata_studio_cron only: the Fleet
+  App's installation, `vercel[bot]`, a preview, the OPEN site's repository and its own project; trimmed; keyed
+  `dispatch:<type>:<deployment id>`). `app_site_deployment_seen` (replaced, signature and grants unchanged) hands those rows to
+  `app_site_dispatch_seen`: pending → building, success/ready → ready with the URL (`app_site_url_ok`), error → `build_error`, failed →
+  `build_failure`, canceled → canceled; the row found by `host_deployment_id`, else the commit on its branch. after(), the drain and the gate
+  (1·9) are unchanged. Proof § 90b; `src/lib/sites/__tests__/dispatch.int.test.ts`. The Studio plan's 0212–0214 became 0213–0215.
+- Owner: the Fleet App gets Contents: Read-only and the "Repository dispatch" event (`docs/setup.md` § Studio's previews). To confirm from
+  the first real dispatch: the sender login, the preview's `environment` value, the URL's form.
 **1·9 — the gate (`src/lib/sites/gate.ts`)**
 - [x] The bypass header goes only to an exact `<project>-<hash>-<slug>.vercel.app` host of the row (`app_site_url_ok`'s rule), with `redirect: 'manual'`.
 - [x] `app_site_checks` runs as `frata_studio_cron`, after `ready` is committed, never inside the drain's events window.
