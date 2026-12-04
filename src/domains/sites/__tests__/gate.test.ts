@@ -72,6 +72,15 @@ describe('reading a page as text', () => {
     expect(s.own).toEqual([`${ORIGIN}/_next/static/a.js`, `${ORIGIN}/_next/static/b.js`])
     expect(s.foreign).toBe(3)
   })
+  it('scripts: nomodule ones (any case, bare or valued, either side of src) are skipped; a foreign one is still refused', () => {
+    const html = `<script src="/p/poly.js" nomodule=""></script><script nomodule src="/p/a.js"></script>
+      <script NoModule="noModule" src='/p/b.js'></script><script src=/p/c.js NOMODULE></script><script src="/p/d.js" nomodule/>
+      <script src="/p/nomodule.js"></script><script src="/p/keep.js" data-x="nomodule"></script>
+      <script src="https://cdn.evil.example/z.js" nomodule></script>`
+    const s = scriptSources(html, ORIGIN)
+    expect(s.own).toEqual([`${ORIGIN}/p/nomodule.js`, `${ORIGIN}/p/keep.js`])
+    expect(s.foreign).toBe(1)
+  })
   it('noindex from a robots meta, either attribute order', () => {
     expect(hasNoindexMeta('<meta name="robots" content="noindex, nofollow">')).toBe(true)
     expect(hasNoindexMeta('<meta content="noindex" name="robots"/>')).toBe(true)

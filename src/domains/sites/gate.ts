@@ -5,7 +5,9 @@
 //   - Where: only the row's own preview host, `site-<first 8 of the site id>-…-<frrata-sites slug>.vercel.app` over https,
 //     which is also app_site_url_ok's rule (drizzle/0209). The bypass secret goes to that origin and nowhere else.
 //   - What (the plan's list, no more): home, a product and a collection page each answer 200 with HTML; no script from
-//     another origin; the product page's first-load script ≤ 120 kB gzipped (the shop's budget, speed L10); no merchant
+//     another origin; the product page's first-load script ≤ 120 kB gzipped (the shop's budget, speed L10), summed over the
+//     `<script src>` a module-capable browser fetches: a `nomodule` script (Next's ~39 kB polyfills) is neither summed nor
+//     counted, but a `nomodule` script from another origin is still refused; no merchant
 //     cost field (ADR-0003) and no storefront-key-shaped string in any page or script; for the pilot (Q9), every page
 //     says `noindex` and robots.txt disallows everything.
 //   - The verdict is codes, numbers and our own validated paths only: never a byte of the site's text, so a card renders
@@ -60,15 +62,21 @@ export function firstLink(html: string, kind: 'products' | 'collections'): strin
   return m ? m[1]! : null
 }
 
-/** A page's `<script src>`: the ones on `origin` (absolute, unique) and how many point anywhere else. */
+/** A script tag carries the boolean `nomodule` attribute (any case, bare or valued). Quoted values are blanked first so a
+ *  src like `/nomodule.js` does not count. */
+const hasNomodule = (tag: string): boolean =>
+  /\snomodule(?=[\s=/>]|$)/i.test(tag.replace(/"[^"]*"|'[^']*'/g, '""'))
+
+/** A page's `<script src>`: the ones on `origin` (absolute, unique) and how many point anywhere else. A `nomodule` script
+ *  on `origin` is skipped (no module-capable browser fetches it); one on another origin still counts as foreign. */
 export function scriptSources(html: string, origin: string): { own: string[]; foreign: number } {
   const own = new Set<string>()
   let foreign = 0
-  for (const m of html.matchAll(/<script\b[^>]*?\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)) {
+  for (const m of html.matchAll(/<script\b[^>]*?\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>/gi)) {
     const src = (m[1] ?? m[2] ?? m[3] ?? '').trim()
     let abs: URL | null = null
     try { abs = new URL(src, origin + '/') } catch { abs = null }
-    if (abs && abs.origin === origin) own.add(abs.origin + abs.pathname + abs.search)
+    if (abs && abs.origin === origin) { if (!hasNomodule(m[0])) own.add(abs.origin + abs.pathname + abs.search) }
     else foreign++
   }
   return { own: [...own], foreign }
