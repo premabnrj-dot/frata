@@ -31,13 +31,13 @@ Owner call 7 (2026-12-04): **a live key's search is counted per shop, not per ne
 - Client JS (speed 2, arch 9): menu, filter, sort, size guide and full-screen gallery are `popover`/`<dialog>`/`<details>`,
   GET forms and scroll-snap with anchors — server HTML, one shared ≤ 1 kB helper. Client JS only for the bag, Add and
   the header count. The bag drawer loads on first Add (`next/dynamic`). The menu is rendered once (no duplicate tree).
-  Per-route JS budget in the `starter-pages` flow: product ≤ 108 kB, others ≤ 100 kB; 0·1 records today's baseline and
+  Per-route JS budget in the `starter-pages` flow: product ≤ 108 kB, others ≤ 106 kB (owner 2026-12-04: Next and React alone are 104.4); 0·1 records today's baseline and
   each part's kB. Studio's pane runs no scripts, so every page must read right without them.
-- Fonts (speed 3, security L4, arch 15): default Fraunces and Inter Tight via `next/font/google` in
-  `components/frrata/` (self-hosted, latin, `wght` axis only, `adjustFontFallback`), ≤ 2 font files and ≤ 60 kB on first
-  view, no preload (speed.md); brand fonts keep Google's stylesheet with preconnect to both hosts, weights 400 and 600.
-  If `next/font` can't build in Studio's sandbox, fall back to the brand link (verify in 0·1). Deviation row: the brand's
-  fonts replace both defaults.
+- Fonts (owner 2026-12-04, replacing speed 3 / security L4 / arch 15): **brand fonts only.** The built-in Fraunces and Inter Tight
+  (`components/frrata/fonts.ts`, `next/font`) are removed; headings and body come only from the brand's fonts through
+  `BrandStyle` (Google's stylesheet, preconnect to both hosts, weights 400, 500 and 600 so headings at 500 render); a shop with no
+  brand record gets the system serif and sans-serif. The type scale stays. Deviation row: default fonts dropped (about 200 kB
+  with the rupee sign, rarely applied). This also lets `next build` run with no route to Google (Studio's sandbox, an offline partner).
 - White page contrast (arch 8): `BrandStyle` uses the defaults for text, secondary text or accent below 4.5:1 on white,
   control edge below 3:1. Tested.
 - Links (arch 10, security L3): store paths kept as `/`, `/products`, `/collections`, `/pages`, `/faq`, `/search`;
@@ -131,9 +131,8 @@ rows that reference the partner first (the credits and billing tables had made i
   1·3 and 1·5 flip the first two rows of the flow's `ROUTES`.
 
 **Findings that change the plan:**
-1. **The first-load budgets cannot hold.** "Others ≤ 100 kB" is below Next and React's own 104.4 kB, so no route can meet it;
-   the product page's 108 leaves 2.8 kB. The flow holds every other route at 106 and the product page at 108 until the owner
-   restates the budgets (open question for the owner, 1·10).
+1. **The first-load budgets could not hold.** "Others ≤ 100 kB" is below Next and React's own 104.4 kB. **Owner 2026-12-04: the
+   product page ≤ 108 kB gzip, every other route ≤ 106 kB**; the flow asserts both (1·10's bar and the starter-pages flow follow).
 2. **The 1·9 gate fails today's starter on three checks, not none** (the plan said "passes today"): `noindex` on home and
    product, `robots.txt` (no `app/robots.ts`), and `first_load` (143.9 kB against its 120 by the gate's count). 1·1 fixes the first
    two. The third is the gate's counting: `scriptSources` in `src/domains/sites/gate.ts` should leave `nomodule` scripts out
@@ -197,7 +196,39 @@ on the diff; screenshots at 390 and 1280 compared with the mockup section named.
 ## Deviations
 | Mockup element | What was built | Reason | Owner seen |
 |---|---|---|---|
-| (none yet) | | | |
+| Fonts: Fraunces for headings, Inter Tight for body (§ Type) | The shop's own fonts only (brand record), at 400/500/600; the system serif and sans-serif when it has none | Owner 2026-12-04: the pair weighed about 200 kB with the rupee sign and was rarely applied | Yes (owner decision) |
+| Header: bottom tabs from `menus.tabs` (task 1·2) | Not built | The mockup does not draw them, and a fixed bar would sit under the product page's sticky Add; owner to draw them first | Pending |
+| Menu footer: "Track order" | Shown only when the shop's menus carry such a link | The API gives no track-order address | Pending |
+| Desktop mega panel: the "New in kurtas" feature image | Not drawn | The API gives no menu image | Pending |
+| Announcement bar: tap shows the next | A tap opens the rest as a list (`<details>`); no auto-rotation | No script runs in Studio's pane; no timer (CCPA) | Pending |
+| Menu levels: Escape or Close leaves the menu | Close leaves it; Escape closes one level at a time (a popover's own behaviour) | No script | Pending |
+| Footer columns "Shop / Help / About" | The footer menu's own groups; with no footer menu, one "Shop" column from the main menu | The words are the shop's | Pending |
+| Bag count 2 with two lines | The count is the number of lines, as drawn | — | Yes |
+| Desktop search field | A link styled as the field that opens `/search` | Keeps the header free of scripts | Pending |
+| Home hero: eyebrow line ("The festive edit") | Not drawn; the picture, heading, first words and button of the shop's `home` page | The API's page blocks have no eyebrow | Pending |
+| Cards: "New" tag | The card's `badge` only | No invented "New"; the API gives the one offer tag | Pending |
+| Home "View all" | Opens `/products` (a new page: every listed product, newest first) | The mockup draws the link, the starter had no such page | Pending |
+| Promises: "7-day returns" | "7-day returns and exchanges" (the words Frrata's checkout uses, `lib/promises.ts`) | One source for promise words (K·3) | Pending |
+| Home: Instagram @handle | Drawn only when the shop has a handle of Instagram's own alphabet | Link guard | Pending |
+| Filter sheet and chips: several sizes or colours at once | One value of each filter (radio buttons) | The API's filter takes one value of each | Pending |
+| Filter sheet: colour swatches | Colour name, count and tick, no swatch | `facets` gives no colour hex | Pending |
+| Desktop filters change at once | A "Show N products" button under the side column | No script: a GET form needs a submit | Pending |
+| Sort sheet: New, Price low to high, Price high to low | Featured (the shop's own order, the default) is listed first | The API's default sort is `featured`, not New | Pending |
+| "Show 128" recounts as you pick | Shows the current total | No script (Review fixes) | Pending |
+| Numbered pages on search results | Not built on `/search` | The search read has no pages | Pending |
+| Search suggestions | A native `<datalist>` of collection and menu titles, not a live list with images | No script and no extra read | Pending |
+| Search busy | "Search is busy. Try again in a minute." on a 429 (not drawn) | Reviewed words call for it; not covered by a flow step (the fixture cannot answer a 429) | Pending |
+| Product: full-screen photo, inches toggle, "Bust/Waist/Hip" drawing | Not built | No full-screen view without script; the API gives centimetres only and the chart's own columns, so no drawn A/B/C figure | Pending |
+| Product: colour change | A link to `?colour=` (a page load), not a script swap | No script on the product page beyond the bag | Pending |
+| Product: "Metro cities 2–3 days" | Not drawn | The delivery line comes from `lib/words.ts` only | Pending |
+| Product: sticky Add | A sticky bar on a phone; the model line sits above it, the delivery rows below | Add stays in reach without script | Pending |
+| Bag: lines come from this browser | Title, size, price and photo are stored with the line when it is added (`bag.v2`), not read from `products/{handle}` | Plan row said server reads per handle; stored data needs no reads and the bag stays at 4 API reads | Pending |
+| Bag: `/bag` view loads after the page | The view's code is a lazy chunk fetched right after hydration, so it is not in the page's first-load JS | Keeps `/bag` within 106 kB; the bag lives in the browser so the server has nothing to draw | Pending |
+| Bag: no-script `/bag` | A "Loading your bag" line and a note that scripts are needed | The bag is browser state | Pending |
+| Bag: the line total and quantity price | Unit price only; no sums | Prices are never worked out here (rule 2) | Pending |
+| States: loading skeleton | Not built | A streamed loading state needs scripts to swap in (a page with none stays on the skeleton) and makes a missing page answer 200 instead of 404; the pages render whole on the server | Pending |
+| States: `global-error.tsx` | Not built | Its script is in every page's first load (about 0.35 kB gzip) and the budget has no room; a failing root layout shows Next's own page | Pending |
+| States: Try again | A link to the same address (a reload), not a button with a handler | No script beyond the error boundary | Pending |
 
 ## Practices recorded in skills (same commits)
 - `kit/starter` SKILL.md: prefetch off; one `shop()` per request; white page; `<Icon>`; type scale; filters as links.

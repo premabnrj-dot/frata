@@ -1,28 +1,133 @@
+import Link from 'next/link'
 import { notFound, permanentRedirect } from 'next/navigation'
-import { api, rupees, shop, type Product } from '@/lib/frrata'
-import { Photo } from '@/components/photo'
+import { chrome, product, rupees, type MenuLink, type Product } from '@/lib/frrata'
+import { shortDate } from '@/lib/format'
+import { storeHref } from '@/lib/links'
+import { bagWords, codDetail, deliveryLine, freeAbove, returnsLine } from '@/lib/words'
 import { AddToBag } from '@/components/add-to-bag'
+import { ProductCard } from '@/components/card'
+import { Gallery } from '@/components/gallery'
+import { Icon } from '@/components/icons'
+import { Photo } from '@/components/photo'
+import { SizeGuide, SizeGuideButton } from '@/components/size-guide'
+import { canOrder } from '@/components/status-band'
 
+type Props = { params: Promise<{ handle: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }
 
-/** One product. An old address answers with the current handle: send the shopper there. Never invent a fact. */
-export default async function ProductPage({ params }: { params: Promise<{ handle: string }> }) {
+export async function generateMetadata({ params }: Props) {
+  const p = await product((await params).handle)
+  if (!p) return {}
+  return { title: p.seo.title || p.title, description: p.seo.description || undefined, alternates: { canonical: `/products/${p.handle}` } }
+}
+
+/** The menu entries down to the product's collection (its parents, then itself), from the main menu; else the collection alone. */
+function trail(menu: MenuLink[], handle: string): MenuLink[] | null {
+  for (const m of menu) {
+    if (m.link === `/collections/${handle}`) return [m]
+    const below = trail(m.children ?? [], handle)
+    if (below) return [m, ...below]
+  }
+  return null
+}
+
+const sizeAt = (p: Product) => Math.max(0, p.options.findIndex((o) => o.toLowerCase() === 'size'))
+const colourAt = (p: Product) => p.options.findIndex((o) => /^colou?r$/i.test(o))
+
+/** One product. An old address answers with the current handle. A ?colour= the product doesn't have is a 404. Only what the
+ *  API gives: no invented fabric, care or delivery words. Prices as given, never worked out here. */
+export default async function ProductPage({ params, searchParams }: Props) {
   const { handle } = await params
-  const [p, s] = await Promise.all([api<Product>(`products/${encodeURIComponent(handle)}`), shop()])
+  const sp = await searchParams
+  const [p, c] = await Promise.all([product(handle), chrome()])
   if (!p) notFound()
   if (p.handle !== handle) permanentRedirect(`/products/${p.handle}`)
-  const sizeAt = Math.max(0, p.options.findIndex((o) => o.toLowerCase() === 'size'))
-  const sizes = p.variants.map((v) => ({ id: v.id, label: v.values[sizeAt] ?? v.values.join(' / '), price: v.price, canBuy: v.availability.kind !== 'sold_out' }))
+  const s = c.shop
+  if (!s) throw new Error('Frrata: the shop did not load')
+  const values = p.colours.map((x) => x.value)
+  const asked = typeof sp.colour === 'string' ? sp.colour : null
+  if (sp.colour !== undefined && (asked === null || !values.includes(asked))) notFound()
+  const colour = asked ?? values[0] ?? null
+  const cAt = colourAt(p)
+  const mine = p.images.filter((im) => !colour || !im.colour || im.colour === colour)
+  const images = mine.length ? mine : p.images
+  const pool = p.variants.filter((v) => cAt < 0 || !colour || v.values[cAt] === colour)
+  const sizes = (pool.length ? pool : p.variants).map((v) => {
+    const label = v.values[sizeAt(p)] ?? v.values.join(' / ')
+    const a = v.availability
+    const note = a.kind === 'low_stock' && a.left ? `Only ${a.left} left in ${label}`
+      : a.kind === 'preorder' && a.shipsBy ? `Ships by ${shortDate(a.shipsBy)}`
+      : a.kind === 'made_to_order' && a.leadDays ? `Ships in ${a.leadDays[0]}–${a.leadDays[1]} days` : null
+    return { id: v.id, label, price: v.price, priorPrice: v.priorPrice, canBuy: a.kind !== 'sold_out', note }
+  })
+  const small = images[0]?.sizes[0]
+  const thumb = images[0] && small ? { url: small.url, width: small.width, height: Math.round(small.width * images[0].height / images[0].width) } : null
+  const first = p.variants.find((v) => v.mrp)
+  const mrp = first?.mrp && p.price && first.mrp !== p.price.min ? first.mrp : null
+  const path = trail(c.menu, p.collection?.handle ?? '') ?? (p.collection ? [{ label: p.collection.title, link: `/collections/${p.collection.handle}`, icon: null }] : [])
+  const rows: [Parameters<typeof Icon>[0]['name'], string, string | null][] = []
+  const d = deliveryLine(s)
+  if (d) rows.push(['truck', d, freeAbove(s)])
+  if (s.payOnDelivery.on) rows.push(['cash', 'Pay on delivery', codDetail(s)])
+  const r = returnsLine(s)
+  if (r) rows.push(['return', r, null])
+  const model = p.model ? `The model is ${p.model.height} and wears ${p.model.size}.` : null
   return (
-    <div className="product">
-      <div className="gallery">{p.images.slice(0, 4).map((im, i) => <Photo key={i} image={im} sizes="(max-width: 720px) 100vw, 50vw" priority={i === 0} />)}</div>
-      <div>
-        <h1>{p.title}</h1>
-        {p.price ? <p className="price">{rupees(p.price.min)}{p.price.priorPrice ? <s> {rupees(p.price.priorPrice)}</s> : null}</p> : null}
-        {s?.payOnDelivery.on ? <p className="cod">Pay on delivery available</p> : null}
-        <AddToBag title={p.title} sizes={sizes} />
-        <p>{p.description}</p>
-        <dl>{p.details.map((d, i) => <div key={i}><dt>{d.name}</dt><dd>{d.value}</dd></div>)}</dl>
+    <div className="pdp wrap">
+      <nav aria-label="Breadcrumb" className="crumbs">
+        <ol>
+          <li><Link href="/" prefetch={false}>Home</Link></li>
+          {path.map((m) => { const h = storeHref(m.link, s); return <li key={m.link}>{h ? <Link href={h} prefetch={false}>{m.label}</Link> : m.label}</li> })}
+          <li aria-current="page">{p.title}</li>
+        </ol>
+      </nav>
+      <div className="cols">
+        <Gallery images={images} />
+        <div className="info">
+          {p.badge ? <span className="tag in">{p.badge}</span> : null}
+          <h1>{p.title}</h1>
+          {p.price ? (
+            <p className="price">
+              <span>{p.price.min !== p.price.max ? 'From ' : ''}{rupees(p.price.min)}</span>
+              {p.price.priorPrice ? <s>{rupees(p.price.priorPrice)}</s> : null}
+            </p>
+          ) : null}
+          {mrp || s.pricesIncludeGst ? <p className="mut small">{mrp ? `MRP ${rupees(mrp)}` : ''}{mrp && s.pricesIncludeGst ? ' · ' : ''}{s.pricesIncludeGst ? 'Inclusive of all taxes' : ''}</p> : null}
+          {p.offers.length ? (
+            <ul className="offers">{p.offers.map((o) => <li key={o.label}><Icon name="tag" size={16} />{o.label}{o.endsAt ? ` · Ends ${shortDate(o.endsAt)}` : ''}</li>)}</ul>
+          ) : null}
+          {p.colours.length > 1 ? (
+            <div className="cl">
+              <p className="lh"><span className="lbl">Colour</span><span>{colour}</span></p>
+              <ul className="sw">
+                {p.colours.map((x) => (
+                  <li key={x.value}>
+                    <Link href={`/products/${p.handle}?colour=${encodeURIComponent(x.value)}`} prefetch={false} replace scroll={false} aria-label={x.value} aria-current={x.value === colour ? 'true' : undefined}>
+                      <i style={x.hex ? { background: x.hex } : undefined} />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {canOrder(s) ? <AddToBag key={colour ?? ''} title={p.title} handle={p.handle} image={thumb} caps={bagWords(s).caps} colour={p.colours.length > 1 ? colour : null} sizes={sizes} guide={<SizeGuideButton chart={p.sizeChart} />} model={model} /> : null}
+          {rows.length ? (
+            <ul className="rows">{rows.map(([icon, words, sub]) => <li key={icon}><Icon name={icon} size={24} /><span>{words}{sub ? <small>{sub}</small> : null}</span></li>)}</ul>
+          ) : null}
+          {p.description ? <details className="acc" open><summary>Description<Icon name="chev-d" size={20} /></summary><p>{p.description}</p></details> : null}
+          {p.details.length ? <details className="acc" open><summary>Details<Icon name="chev-d" size={20} /></summary><dl>{p.details.map((x, i) => <div key={i}><dt>{x.name}</dt><dd>{x.value}</dd></div>)}</dl></details> : null}
+        </div>
       </div>
+      {p.stories.map((st, i) => (
+        <section key={i} className="story">
+          {st.image ? <div className="im"><Photo image={st.image} sizes="(max-width: 899px) 100vw, 50vw" /></div> : null}
+          <div><h2>{st.title}</h2><p>{st.text}</p>{st.notes.length ? <ul>{st.notes.map((n) => <li key={n}>{n}</li>)}</ul> : null}</div>
+        </section>
+      ))}
+      {p.pairs.length ? (
+        <section className="sec"><div className="sec-h"><h2>Wear it with</h2></div><div className="rail">{p.pairs.slice(0, 8).map((x) => <ProductCard key={x.id} p={x} sizes="(max-width: 899px) 45vw, 22vw" />)}</div></section>
+      ) : null}
+      <SizeGuide chart={p.sizeChart} model={p.model} />
+      {p.jsonLd ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: p.jsonLd }} /> : null}
     </div>
   )
 }

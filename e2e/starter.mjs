@@ -12,7 +12,7 @@
 // =============================================================================
 import http from 'node:http'
 import { execFileSync, spawn } from 'node:child_process'
-import { existsSync, rmSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, openSync, rmSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { CONSOLE, OWN_DOMAIN, PORT_OFFSET, PORTS, USERS } from './constants.mjs'
 import { expectToast, signedIn } from './lib.mjs'
@@ -80,9 +80,28 @@ const nextBin = () => existsSync(`${STARTER_DIR}/node_modules/next/dist/bin/next
  */
 export async function buildStarter({ key, env: extra = {} }) {
   const reads = [], refused = []
+  // A fixture rewrites the JSON the API answers (a paused shop, a menu three levels deep): `(path, json) => json` with the
+  // path as the starter asked it ("shop", "content", "products/x/..."). The answer is buffered only while one is set.
+  let fixture = null
   const proxy = http.createServer((req, res) => {
     reads.push(req.url)
-    const up = http.request({ host: '127.0.0.1', port: PORTS.app, path: req.url, method: req.method, headers: { ...req.headers, host: API_HOST } }, (r) => { if (r.statusCode !== 200) refused.push(`${r.statusCode} ${req.url.replace(/\/k\/[^/]+\//, '/k/…/')}`); res.writeHead(r.statusCode, r.headers); r.pipe(res) })
+    const headers = { ...req.headers, host: API_HOST, ...(fixture ? { 'accept-encoding': 'identity' } : {}) }
+    const up = http.request({ host: '127.0.0.1', port: PORTS.app, path: req.url, method: req.method, headers }, (r) => {
+      if (r.statusCode !== 200) refused.push(`${r.statusCode} ${req.url.replace(/\/k\/[^/]+\//, '/k/…/')}`)
+      if (!fixture || ![200, 404].includes(r.statusCode) || !/json/.test(r.headers['content-type'] ?? '')) { res.writeHead(r.statusCode, r.headers); r.pipe(res); return }
+      const chunks = []
+      r.on('data', (c) => chunks.push(c))
+      r.on('end', () => {
+        const path = req.url.replace(/^\/2026-12\/k\/[^/]+\//, '').split('?')[0]
+        const raw = Buffer.concat(chunks)
+        // A 404 the fixture can answer (`json` is null: a page the seed shop doesn't have) becomes a 200; any other stays a 404.
+        const out = fixture(path, r.statusCode === 404 ? null : JSON.parse(raw.toString('utf8')), req.url)
+        if (r.statusCode === 404 && !out) { res.writeHead(404, r.headers); res.end(raw); return }
+        const body = Buffer.from(JSON.stringify(out))
+        const { 'transfer-encoding': _t, 'content-encoding': _c, ...keep } = r.headers
+        res.writeHead(200, { ...keep, 'content-length': body.length }); res.end(body)
+      })
+    })
     up.on('error', () => { res.writeHead(502); res.end() }); req.pipe(up)
   }).listen(PROXY_PORT)
   const env = { PATH: process.env.PATH, HOME: process.env.HOME, FRRATA_KEY: key, FRRATA_API_ORIGIN: `http://127.0.0.1:${PROXY_PORT}`, NEXT_TELEMETRY_DISABLED: '1', ...extra }
@@ -98,12 +117,17 @@ export async function buildStarter({ key, env: extra = {} }) {
   let srv = null
   return {
     origin, buildMs, reads, refused, resetReads: () => { reads.length = 0 },
+    /** Serve from a cold cache with this fixture (or none: `null`); the starter keeps answers across restarts otherwise. */
+    async useFixture(fn) { fixture = fn; await this.stopServer(); await this.serve({ cold: true }) },
     /** `next start` on the built starter; resolves when /bag answers. */
     async serve({ cold = false } = {}) {
       if (srv) throw new Error('the starter is already running')
       // Next keeps fetched answers in .next/cache/fetch-cache across restarts: a count of reads starts from none of them.
       if (cold) rmSync(`${STARTER_DIR}/.next/cache/fetch-cache`, { recursive: true, force: true })
-      srv = spawn(process.execPath, [nextBin(), 'start', '-p', String(START_PORT)], { cwd: STARTER_DIR, env, stdio: 'ignore' })
+      mkdirSync(`${ROOT}e2e/.out`, { recursive: true })
+      const log = openSync(`${ROOT}e2e/.out/starter-server.log`, 'a') // the starter's own errors (a render that throws says why here)
+      srv = spawn(process.execPath, [nextBin(), 'start', '-p', String(START_PORT)], { cwd: STARTER_DIR, env, stdio: ['ignore', log, log] })
+      closeSync(log)
       const until = Date.now() + 30_000
       // A path that renders no page: a probe through /bag would warm the shop read and hide it from the count.
       while (Date.now() < until) { if (await fetch(`${origin}/_next/static/none.js`).catch(() => null)) return; await new Promise((r) => setTimeout(r, 150)) }

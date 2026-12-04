@@ -212,7 +212,7 @@ describe('the partner kit (SA1b D·9)', () => {
     const dir = copy()
     try {
       const layout = readFileSync(join(dir, 'app/layout.tsx'), 'utf8')
-      writeFileSync(join(dir, 'app/layout.tsx'), layout.replace('<nav>', '<nav><svg viewBox="0 0 24 24" aria-hidden="true"/>'))
+      writeFileSync(join(dir, 'app/layout.tsx'), layout.replace('<MenuButton />', '<MenuButton /><svg viewBox="0 0 24 24" aria-hidden="true"/>'))
       writeFileSync(join(dir, 'components/menu-drawer.tsx'), 'export const M = () => <svg viewBox="0 0 24 24"><path d="M1 1" /></svg>')
       writeFileSync(join(dir, 'components/site-nav.tsx'), 'export const N = () => <svg viewBox="0 0 24 24" />')
       const icons = readFileSync(join(dir, 'components/icons.tsx'), 'utf8')
@@ -266,16 +266,16 @@ describe('the partner kit (SA1b D·9)', () => {
     // The type scale is variables: 12, 14, 16, 20, 28, 40, 56.
     expect((TYPE_SCALE as readonly (readonly [number, number, string])[]).map(([px]) => px)).toEqual([12, 14, 16, 20, 28, 40, 56])
     for (const px of [12, 14, 16, 20, 28, 40, 56]) expect(css(null)).toContain(`--t-${px}:${px}px;--lh-${px}:`)
-    // Fonts: no brand record, the default pair (next/font's variables, no Google link); a brand, Google's stylesheet at 400 and 600 with both hosts preconnected.
+    // Fonts (owner 2026-12-04: brand fonts only): no brand record, system fonts and no Google link; a brand, Google's stylesheet at 400, 500 and 600 with both hosts preconnected.
     const none = css(null)
-    expect(none).toContain('--brand-headings:var(--font-default-headings), Georgia, serif')
-    expect(none).toContain('--brand-body:var(--font-default-body), system-ui, sans-serif')
+    expect(none).toContain('--brand-headings:Georgia, serif')
+    expect(none).toContain('--brand-body:system-ui, sans-serif')
     expect(none).not.toContain('fonts.googleapis.com')
+    expect(none).not.toContain('font-default')
     const own = css(brand({}))
     expect(own).toContain('<link rel="preconnect" href="https://fonts.googleapis.com"/>')
     expect(own).toContain('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin=""/>')
-    expect(own).toContain('family=Mukta:wght@400;600&amp;display=swap')
-    expect(own).not.toContain('wght@400;500;600')
+    expect(own).toContain('family=Mukta:wght@400;500;600&amp;display=swap')
     expect(own).toContain("--brand-headings:'Mukta', Georgia, serif")
   })
   it('a preview or local run keeps search engines out: robots.txt disallows all and every page says noindex; production does neither', async () => {
@@ -296,5 +296,19 @@ describe('the partner kit (SA1b D·9)', () => {
     for (const k of [...Object.keys(Brand.shape), ...Object.keys(Brand.shape.logos.shape), ...Object.keys(Brand.shape.colours.shape), ...Object.keys(Brand.shape.fonts.shape)]) expect(type).toContain(`${k}:`)
     const style = readFileSync('kit/starter/components/frrata/brand-style.tsx', 'utf8')
     for (const d of Brand.shape.density.options) expect(style).toContain(`${d}:`)
+  })
+  it('links from the store’s data go through one guard: a path of this site stays, a policy is the shop’s page, any other store path is the store’s own, everything else is dropped (Starter 1 plan, Review fixes)', async () => {
+    const { storeHref, whatsappHref, instagramHref } = await kitModule('lib/links')
+    const shop = { checkoutOrigin: 'https://kesar.frrata.shop', policies: [{ kind: 'returns', title: 'Returns', url: 'https://kesar.frrata.shop/policies/returns' }] }
+    for (const ok of ['/', '/products/a-b', '/collections/kurtas', '/pages/about', '/faq', '/search']) expect(storeHref(ok, shop)).toBe(ok)
+    expect(storeHref('/policies/returns', shop)).toBe('https://kesar.frrata.shop/policies/returns')
+    expect(storeHref('/policies/terms', shop)).toBeNull()
+    expect(storeHref('/orders/track', shop)).toBe('https://kesar.frrata.shop/orders/track')
+    expect(storeHref('/orders/track', null)).toBeNull()
+    for (const bad of ['//evil.example/x', 'https://evil.example', 'javascript:alert(1)', '/a?b=c', '/A', '/a.b', '/' + 'a'.repeat(200), '', null, undefined]) expect(storeHref(bad as string, shop)).toBeNull()
+    expect(whatsappHref('919876543210')).toBe('https://wa.me/919876543210')
+    for (const bad of ['9876543210', '91987654321x', '+919876543210', null]) expect(whatsappHref(bad)).toBeNull()
+    expect(instagramHref('house.of_ayuda')).toBe('https://www.instagram.com/house.of_ayuda')
+    for (const bad of ['a b', 'a/b', '', 'x'.repeat(31), null]) expect(instagramHref(bad)).toBeNull()
   })
 })
