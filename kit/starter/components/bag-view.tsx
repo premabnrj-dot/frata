@@ -2,7 +2,8 @@
 
 import Link from 'next/link'
 import { cartLink } from '@/lib/cart-link'
-import { bag, useBag, type Caps } from '@/lib/bag'
+import { useBag, type Caps } from '@/lib/bag'
+import { remove, setQty } from '@/lib/bag-ops'
 import { rupees } from '@/lib/money'
 import { Icon } from './icons'
 
@@ -34,11 +35,11 @@ export function BagView({ words, onContinue }: { words: BagWords; onContinue?: (
               <span className="p">{rupees(l.price)}{l.priorPrice ? <s>{rupees(l.priorPrice)}</s> : null}</span>
               <div className="qr">
                 <div className="qty" role="group" aria-label={`Quantity of ${l.title}`}>
-                  <button type="button" aria-label={`One less ${l.title}`} disabled={l.qty <= 1} onClick={() => bag.setQty(l.variantId, l.qty - 1, caps)}><Icon name="minus" size={16} /></button>
+                  <button type="button" aria-label={`One less ${l.title}`} disabled={l.qty <= 1} onClick={() => setQty(l.variantId, l.qty - 1, caps)}><Icon name="minus" size={16} /></button>
                   <span aria-live="polite">{l.qty}</span>
-                  <button type="button" aria-label={`One more ${l.title}`} disabled={l.qty >= caps.maxQty} onClick={() => bag.setQty(l.variantId, l.qty + 1, caps)}><Icon name="plus" size={16} /></button>
+                  <button type="button" aria-label={`One more ${l.title}`} disabled={l.qty >= caps.maxQty} onClick={() => setQty(l.variantId, l.qty + 1, caps)}><Icon name="plus" size={16} /></button>
                 </div>
-                <button type="button" className="rm" onClick={() => bag.remove(l.variantId)} aria-label={`Remove ${l.title}`}>Remove</button>
+                <button type="button" className="rm" onClick={() => remove(l.variantId)} aria-label={`Remove ${l.title}`}>Remove</button>
               </div>
             </div>
           </li>
@@ -55,3 +56,5 @@ export function BagView({ words, onContinue }: { words: BagWords; onContinue?: (
     </div>
   )
 }
+
+export default BagView

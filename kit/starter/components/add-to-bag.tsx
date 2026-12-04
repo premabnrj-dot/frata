@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from 'react'
 import { bag, type Caps, type Photo } from '@/lib/bag'
+import { add } from '@/lib/bag-ops'
 
 type Size = { id: string; label: string; price: number; priorPrice: number | null; canBuy: boolean; note: string | null }
 
@@ -30,7 +31,7 @@ export function AddToBag({ title, handle, colour, image, caps, sizes, guide, mod
         </>
       ) : null}
       <div className="addbar">
-        <button type="button" className="btn add" disabled={soldOut || !chosen} onClick={() => { if (!chosen) return; const r = bag.add({ variantId: chosen.id, handle, title, size: [chosen.label, colour].filter(Boolean).join(' · '), price: chosen.price, priorPrice: chosen.priorPrice, image }, caps); setFull(r === 'full'); setAdded(r === 'ok'); if (r === 'ok') bag.open(true) }}>
+        <button type="button" className="btn add" disabled={soldOut || !chosen} onClick={() => { if (!chosen) return; const r = add({ variantId: chosen.id, handle, title, size: [chosen.label, colour].filter(Boolean).join(' · '), price: chosen.price, priorPrice: chosen.priorPrice, image }, caps); setFull(r === 'full'); setAdded(r === 'ok'); if (r === 'ok') bag.open(true) }}>
           {soldOut ? 'Sold out' : added ? 'Added to bag' : chosen ? 'Add to bag' : 'Pick a size'}
         </button>
       </div>

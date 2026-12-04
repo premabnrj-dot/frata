@@ -10,6 +10,6 @@ const Drawer = lazy(() => import('./bag-drawer'))
  *  drawer's code loads once. React.lazy rather than next/dynamic: it adds no runtime to every page. */
 export function BagDrawerLoader({ words }: { words: BagWords }) {
   const seen = useRef(false)
-  if (useDrawer().open) seen.current = true
+  if (useDrawer()) seen.current = true
   return seen.current ? <Suspense fallback={null}><Drawer words={words} /></Suspense> : null
 }

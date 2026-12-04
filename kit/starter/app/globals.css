@@ -250,6 +250,8 @@ s { color: var(--mut); font-weight: 400 }
 .sbar input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: 16px; color: var(--ink); outline: none; min-height: 42px }
 .sbar .fld:focus-within { outline: 2px solid var(--ink); outline-offset: 2px }
 .mid.short { padding-block: 40px 8px }
+.mid .big { font: 500 var(--t-56)/1 var(--brand-headings); color: var(--mut) }
+.mid .h2 { font-size: var(--t-28); line-height: 1.1 }
 
 /* Bag: the drawer (<dialog>) and /bag share one view */
 .bagp { padding-top: 8px; padding-bottom: 24px; max-width: 720px }

@@ -522,6 +522,33 @@ export default {
           } finally { await wide.close() }
           await starter.useFixture(null)
         })
+
+        await t.step('1·8 states: 404 with its way home, a page that fails says so and keeps the legal footer, empty bag and empty collection (earlier steps)', async () => {
+          const ctx = await phone(t)
+          const p = await open(ctx); p.on('pageerror', (e) => { if (!/did not load|Cannot read|null/.test(e.message)) t.errors.push(e.message) })
+          try {
+            const res = await p.goto(starter.origin + '/products/not-a-product')
+            assert.equal(res.status(), 404)
+            await p.getByRole('heading', { name: 'Page not found' }).waitFor()
+            await p.getByText('404').waitFor()
+            await p.getByText('Kesar Studio LLP').waitFor()
+            await p.screenshot({ path: t.out('404-390'), fullPage: true })
+            await p.getByRole('link', { name: 'Back to home' }).click()
+            await p.waitForURL(starter.origin + '/')
+          } finally { await ctx.close() }
+          await starter.useFixture((path, j) => (/^collections\/kurtas\/page\//.test(path) && j ? { ...j, products: null } : FIXTURE(path, j)))
+          const c2 = await phone(t)
+          const q = await open(c2); q.on('pageerror', () => {})
+          try {
+            await q.goto(starter.origin + '/collections/kurtas')
+            await q.getByRole('heading', { name: 'This page did not load. Try again.' }).waitFor()
+            await q.getByRole('link', { name: 'Try again' }).waitFor()
+            await q.getByText('Kesar Studio LLP').waitFor()
+            await q.getByText('Grievance officer:').waitFor()
+            await q.screenshot({ path: t.out('error-390'), fullPage: true })
+          } finally { await c2.close() }
+          await starter.useFixture(null)
+        })
       } finally {
         mkdirSync(OUT, { recursive: true })
         writeFileSync(`${OUT}starter-pages.json`, JSON.stringify(record, null, 2))

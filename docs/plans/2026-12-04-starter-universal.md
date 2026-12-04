@@ -226,6 +226,9 @@ on the diff; screenshots at 390 and 1280 compared with the mockup section named.
 | Bag: `/bag` view loads after the page | The view's code is a lazy chunk fetched right after hydration, so it is not in the page's first-load JS | Keeps `/bag` within 106 kB; the bag lives in the browser so the server has nothing to draw | Pending |
 | Bag: no-script `/bag` | A "Loading your bag" line and a note that scripts are needed | The bag is browser state | Pending |
 | Bag: the line total and quantity price | Unit price only; no sums | Prices are never worked out here (rule 2) | Pending |
+| States: loading skeleton | Not built | A streamed loading state needs scripts to swap in (a page with none stays on the skeleton) and makes a missing page answer 200 instead of 404; the pages render whole on the server | Pending |
+| States: `global-error.tsx` | Not built | Its script is in every page's first load (about 0.35 kB gzip) and the budget has no room; a failing root layout shows Next's own page | Pending |
+| States: Try again | A link to the same address (a reload), not a button with a handler | No script beyond the error boundary | Pending |
 
 ## Practices recorded in skills (same commits)
 - `kit/starter` SKILL.md: prefetch off; one `shop()` per request; white page; `<Icon>`; type scale; filters as links.

@@ -1,7 +1,6 @@
 import './globals.css'
 import Link from 'next/link'
 import { chrome } from '@/lib/frrata'
-import { Landing } from '@/components/landing'
 import { BrandStyle } from '@/components/frrata/brand-style'
 import { Logo } from '@/components/frrata/logo'
 import { Icon, IconSprite } from '@/components/icons'
@@ -34,7 +33,6 @@ export default async function Layout({ children }: { children: React.ReactNode }
       <head><BrandStyle brand={s?.brand} /></head>
       <body>
         <IconSprite />
-        <Landing />
         <a className="skip" href="#main">Skip to content</a>
         <StatusBand shop={s} />
         <Announce content={content} offers={offers} shop={s} />
