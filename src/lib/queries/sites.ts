@@ -80,10 +80,21 @@ export function sitePreview(tenantId: string, now: Date): Promise<SitePreview<{ 
 
 /** The store's open site's GitHub repository id, once staff registered it (1·3), inside the caller's transaction (the app's
  *  login; Studio's Send reads it in the person's own bind, V2a 1·6). Null without a registered open site. */
-export async function siteRepositoryWith(tx: Tx, tenantId: string): Promise<number | null> {
-  const [r] = await tx.select({ repositoryId: sites.repositoryId }).from(sites)
-    .where(and(eq(sites.tenantId, tenantId), isNull(sites.closedAt))).limit(1)
-  return r?.repositoryId ?? null
+
+/** The commit a new chat continues from (owner, 2026-12-04: "a new chat starts from the bare starter"): the site's newest
+ *  commit that was pushed and not refused, cancelled or failed by the host (a 'stale' one, pushed and unheard of, counts:
+ *  its build may well have finished). SQL text shared by the two readers below; null: none yet, main (the starter). */
+const LATEST_COMMIT = (tenant: unknown, site: unknown, before: unknown) => sql`(select l.commit_sha from site_deployments l
+  where l.tenant_id = ${tenant} and l.site_id = ${site} and l.created_at < ${before} and l.commit_sha is not null
+    and l.canceled_at is null and (l.failed_code is null or l.failed_code = 'stale')
+  order by l.created_at desc, l.id desc limit 1)`
+/** The store's open site's repository and the commit a new chat starts from (one short read). */
+export async function siteMountWith(tx: Tx, tenantId: string): Promise<{ repositoryId: number; baseSha: string | null } | null> {
+  const [r] = await tx.select({
+    repositoryId: sites.repositoryId,
+    baseSha: sql<string | null>`${LATEST_COMMIT(sql`${sites.tenantId}`, sql`${sites.id}`, sql`'infinity'::timestamptz`)}`,
+  }).from(sites).where(and(eq(sites.tenantId, tenantId), isNull(sites.closedAt))).limit(1)
+  return r && r.repositoryId !== null ? { repositoryId: r.repositoryId, baseSha: r.baseSha ?? null } : null
 }
 
 export type BuildFacts = {
@@ -92,6 +103,8 @@ export type BuildFacts = {
   /** The site's build request before this one (its created_at), or null for the site's first: the archive this build
    *  reads must be newer (Studio pilot 2026-12-04). */
   previousAt: Date | null
+  /** The site's newest good commit before this request (LATEST_COMMIT): a session's first push builds on it, not main. */
+  baseSha: string | null
 }
 /** What the `site.build` sender needs of one deployment (V2a 1·7), the store's own (its id from the claimed outbox row):
  *  the branch, the request's time (the commit's fixed date), the site's request before it, what was pushed, and the
@@ -106,6 +119,7 @@ export function deploymentForBuild(tenantId: string, deploymentId: string): Prom
       // On site_deployments_latest (tenant_id, site_id, created_at desc): one index step.
       previousAt: sql<Date | null>`(select max(p.created_at) from site_deployments p where p.tenant_id = ${siteDeployments.tenantId}
         and p.site_id = ${siteDeployments.siteId} and p.created_at < ${siteDeployments.createdAt})`.mapWith(siteDeployments.createdAt),
+      baseSha: sql<string | null>`${LATEST_COMMIT(sql`${siteDeployments.tenantId}`, sql`${siteDeployments.siteId}`, sql`${siteDeployments.createdAt}`)}`,
     }).from(siteDeployments)
       .innerJoin(sites, and(eq(sites.tenantId, siteDeployments.tenantId), eq(sites.id, siteDeployments.siteId)))
       .where(and(eq(siteDeployments.tenantId, tenantId), eq(siteDeployments.id, deploymentId)))

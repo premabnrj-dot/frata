@@ -57,6 +57,8 @@ export type BuildDeps = { runtime: StudioRuntime; now?: () => Date }
 
 /** How long after its request a build waits for a newer archive (the outbox retries; about one back-off), then stops. */
 export const ARCHIVE_WAIT_MS = 90_000
+const SHA40 = /^[0-9a-f]{40}$/
+
 /** The archive isn't there yet (or only the last build's is): a counted, retried failure, never a refusal. */
 class NoArchiveYet extends Error { constructor() { super('no_archive_yet') } }
 
@@ -90,12 +92,19 @@ async function archiveOf(rt: StudioRuntime, runtimeId: string, after: Date | nul
 
 type Built = { sha: string; expected: string | null } | { code: string }
 
-/** The commit for this archive on the branch's head (else main's), or the policy's refusal. Moves nothing. */
+/** The commit for this archive on the branch's head (else the site's newest good commit, else main's), or the policy's
+ *  refusal. Moves nothing. */
 async function build(git: GitWriter, facts: BuildFacts, deploymentId: string, files: { path: string; bytes: Uint8Array; sha: string }[], starter: ReadonlyMap<string, string>): Promise<Built> {
   const expected = await git.head(facts.branch)
-  const parent = expected ?? (await git.head('main'))
+  let parent = expected
+  let base = parent ? await git.commit(parent) : null
+  if (!parent && facts.baseSha && SHA40.test(facts.baseSha)) {
+    // A commit recorded on a row, read back from GitHub; one the repository no longer has (re-registered) means main.
+    try { base = await git.commit(facts.baseSha); parent = facts.baseSha } catch (e) { if (!(e instanceof GitHubError && e.code === 'not_found')) throw e }
+  }
+  if (!parent) parent = await git.head('main')
   if (!parent) return { code: 'no_head' }
-  const base = await git.commit(parent)
+  if (!base) base = await git.commit(parent)
   const plan = planPush(files, await git.files(base.tree), starter)
   // A session's first preview with nothing changed: build the site as it stands, the new branch at main's head.
   if (!plan.ok && plan.code === 'no_changes' && expected === null) return { sha: parent, expected: null }

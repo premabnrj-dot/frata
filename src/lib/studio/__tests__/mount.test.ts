@@ -68,6 +68,17 @@ describe('openMount', () => {
     repo.refs.delete(`studio/${SESSION}`)
   })
 
+  it('a new chat continues from the site\'s newest commit (owner, 2026-12-04); one GitHub lacks means main', async () => {
+    const main = fake.state.repos.get(SITE.id)!.refs.get('main')!
+    const r = await m.openMount(SITE.id, SESSION, main)
+    expect(r.ok && r.mount.sha).toBe(main)
+    expect(fake.state.requests.some((q) => q.route.startsWith('GET /repos/:owner/:repo/git/commits'))).toBe(true)
+    const gone = await m.openMount(SITE.id, SESSION, 'e'.repeat(40))
+    expect(gone.ok && gone.mount.sha).toBe(main)
+    const odd = await m.openMount(SITE.id, SESSION, 'not-a-sha')
+    expect(odd.ok && odd.mount.sha).toBe(main)
+  })
+
   it('refuses a repository whose instruction files differ from the starter, and revokes the token', async () => {
     const before = fake.state.tokens.size
     expect(await m.openMount(DRIFT.id, SESSION)).toEqual({ ok: false, why: 'instructions' })

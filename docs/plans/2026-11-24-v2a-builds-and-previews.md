@@ -259,7 +259,7 @@ Where it differs from § Phase 0, with why:
 ### 1·6 as built (2026-12-01; on fakes, waits for spike 2 and 4 on the real accounts)
 `src/lib/studio/mount.ts` (the one new importer of the GitHub client), `src/domains/sites/instructions.ts`, Send in
 `src/lib/studio/sessions.ts`. Where it differs from the task row, with why:
-- **The mount replaces Starter 0's file only for a store whose open site is registered** (`siteRepositoryWith`); a store
+- **The mount replaces Starter 0's file only for a store whose open site is registered** (`siteMountWith`, which also names the commit a new chat continues from: the site's newest good commit, owner 2026-12-04); a store
   without one, or a server without the session App's key (`not_configured`: a preview, a local run), keeps the file.
   Any other refusal (instruction files differ, no head, GitHub unavailable) fails the start.
   A Builder's session keeps the file too (found by e2e 99-studio-agent K7 at 1·7: its bind reads as frata_builder, which

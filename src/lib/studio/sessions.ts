@@ -16,7 +16,7 @@ import { reserveCredits, returnCredits, type ReserveRefusal } from './credits'
 import { advance } from './advance'
 import { listCostOf, measuredOf, spendOf } from './measure'
 import { openMount, rotateMount } from './mount'
-import { siteRepositoryWith } from '@/lib/queries/sites'
+import { siteMountWith } from '@/lib/queries/sites'
 import { managedRuntime } from './runtime-managed'
 import { RuntimeError, type RepoMount, type StudioRuntime } from './runtime'
 import { starterArchive } from './starter'
@@ -112,7 +112,7 @@ const FOLLOW_MS = 55_000
 
 /** `repositoryId`: the store's registered site repository (V2a 1·6), mounted on a new session and its token rotated on
  *  every later turn; null mounts Starter 0's file as before. */
-type Opened = { sessionId: string; turnId: string; runtimeId: string | null; budgetCents: number; pausedBefore: boolean; fresh: boolean; repositoryId: number | null }
+type Opened = { sessionId: string; turnId: string; runtimeId: string | null; budgetCents: number; pausedBefore: boolean; fresh: boolean; repositoryId: number | null; baseSha: string | null }
 
 /** Send: the person's line and a turn on their own session (a new one when none is open or its margin is gone). */
 export async function send(auth: StudioOk, raw: string, deps: Deps = DEFAULT): Promise<SendResult> {
@@ -160,8 +160,8 @@ export async function send(auth: StudioOk, raw: string, deps: Deps = DEFAULT): P
       const b = budgetFor({ ...s, ceiling, floor: caps.floor })
       // A Builder's bind reads as frata_builder, which holds no grant on the repository id (0209), and never builds (K7):
       // its sessions keep Starter 0's file.
-      const repositoryId = auth.builder ? null : await siteRepositoryWith(tx, auth.tenantId)
-      return { sessionId, turnId, runtimeId, budgetCents: b.ok ? b.cents : 0, pausedBefore, fresh, repositoryId }
+      const site = auth.builder ? null : await siteMountWith(tx, auth.tenantId)
+      return { sessionId, turnId, runtimeId, budgetCents: b.ok ? b.cents : 0, pausedBefore, fresh, repositoryId: site?.repositoryId ?? null, baseSha: site?.baseSha ?? null }
     })
   } catch (err) {
     // Nothing opened (the transaction rolled back): every credit back. A refusal at the person's own limit (a turn still
@@ -253,7 +253,7 @@ async function start(auth: StudioOk, o: Opened, deps: Deps, deadline: number): P
   let fileId: string | null = null
   let repo: RepoMount | null = null
   if (o.repositoryId !== null) {
-    const m = await openMount(o.repositoryId, o.sessionId)
+    const m = await openMount(o.repositoryId, o.sessionId, o.baseSha)
     if (m.ok) repo = m.mount
     else if (m.why !== 'not_configured') { console.error('[studio] start: no mount', m.why); return { ok: false, runtimeId: null } }
   }

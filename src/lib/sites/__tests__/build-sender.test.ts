@@ -78,7 +78,7 @@ afterAll(async () => { await fg?.close() })
 beforeEach(() => {
   outputs.length = 0; db.pushed.length = 0
   fg.state.repos.get(REPO)!.refs.delete(BRANCH)
-  db.facts = { siteId: 's', sessionId: SESSION, branch: BRANCH, createdAt: T0, pushedAt: null, commitSha: null, finished: false, repositoryId: REPO, siteClosed: false, previousAt: PREV }
+  db.facts = { siteId: 's', sessionId: SESSION, branch: BRANCH, createdAt: T0, pushedAt: null, commitSha: null, finished: false, repositoryId: REPO, siteClosed: false, previousAt: PREV, baseSha: null }
 })
 
 const row = { id: '11111111-1111-4111-8111-111111111111', tenantId: 't', kind: 'site.build', dedupeKey: `site.build:${DEP}`, payload: { deployment: DEP } } as unknown as OutboxRow
@@ -139,5 +139,31 @@ describe('site.build: a first preview with nothing changed builds the site as it
     await send(row, { runtime: runtime as never, now: at(2_000) })
     expect(db.pushed).toEqual([{ sha: null, code: 'no_changes' }])
     expect(refs().get(BRANCH)).toBe(main)
+  })
+})
+
+describe('site.build: a new chat continues the website (owner, 2026-12-04)', () => {
+  const B = '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f'
+  const commitsBody = () => (fg.state.requests as unknown as { route: string; body: { parents: string[] } }[])
+    .filter((q) => q.route === 'POST /repos/:owner/:repo/git/commits').at(-1)!.body
+
+  it('a session’s first push builds on the site’s newest good commit, not main', async () => {
+    outputs.push({ at: new Date(T0.getTime() + 1_000), bytes: gz(changed) })
+    await send(row, { runtime: runtime as never, now: at(2_000) })
+    const first = db.pushed[0]!.sha!
+    db.pushed.length = 0; outputs.length = 0
+    db.facts = { ...db.facts!, sessionId: B, branch: `studio/${B}`, baseSha: first }
+    outputs.push({ at: new Date(T0.getTime() + 3_000), bytes: gz({ ...changed, 'app/about/page.tsx': 'export default 2\n' }) })
+    await send(row, { runtime: runtime as never, now: at(4_000) })
+    expect(commitsBody().parents).toEqual([first])
+    expect(fg.filesOn(REPO, `studio/${B}`)!['app/page.tsx']).toContain('Fresh')
+    refs().delete(`studio/${B}`)
+  })
+
+  it('a recorded commit the repository does not have: built on main', async () => {
+    db.facts = { ...db.facts!, baseSha: 'f'.repeat(40) }
+    outputs.push({ at: new Date(T0.getTime() + 1_000), bytes: gz(changed) })
+    await send(row, { runtime: runtime as never, now: at(2_000) })
+    expect(commitsBody().parents).toEqual([refs().get('main')])
   })
 })

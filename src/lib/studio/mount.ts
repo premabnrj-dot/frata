@@ -17,7 +17,8 @@ import { starterBlobs } from './starter'
 //   it, the sandbox never holds it, and with it a `git push` from the sandbox is refused by GitHub (pen test step, e2e
 //   99-studio-pentest). Frrata's server is the only pusher (1·7).
 // - The checkout is a COMMIT, the head Frrata read just now: `studio/<session>` when an earlier push of this session
-//   made it, else `main` (the starter, seeded at a pinned SHA, Q7). Never a branch name the sandbox could move.
+//   made it, else the site's newest good commit (any session's: a new chat continues the website, owner 2026-12-04),
+//   else `main` (the starter, seeded at a pinned SHA, Q7). Never a branch name the sandbox could move.
 // - Before the token is handed on, the instruction files at that commit are compared with the starter's
 //   (src/domains/sites/instructions.ts): any difference refuses the mount, and the token is revoked.
 // - Each later turn rotates the token (`sessions.resources.update`): GitHub ends a token after an hour and a session lives
@@ -36,12 +37,12 @@ export const MOUNT_PATH = '/workspace/site'
 export type MountRefusal = 'not_configured' | 'instructions' | 'no_head' | 'unavailable'
 
 /** A read token and the commit to check out for a new session, or why not (nothing handed out: the token revoked). */
-export async function openMount(repositoryId: number, sessionId: string): Promise<{ ok: true; mount: RepoMount } | { ok: false; why: MountRefusal }> {
+export async function openMount(repositoryId: number, sessionId: string, baseSha: string | null = null): Promise<{ ok: true; mount: RepoMount } | { ok: false; why: MountRefusal }> {
   let token: RepoToken
   try { token = await mintReadToken(repositoryId) } catch (e) { return { ok: false, why: refusalOf('mint', e) } }
   try {
     const git = readerOf(token)
-    const sha = (await git.head(sessionBranch(sessionId))) ?? (await git.head('main'))
+    const sha = (await git.head(sessionBranch(sessionId))) ?? (await baseOf(git, baseSha)) ?? (await git.head('main'))
     if (!sha) { await revokeToken(token); return { ok: false, why: 'no_head' } }
     const drift = instructionDrift(await git.files((await git.commit(sha)).tree), starterBlobs())
     if (drift.length) {
@@ -69,6 +70,15 @@ export async function rotateMount(rt: StudioRuntime, runtimeId: string, reposito
   }
   await revokeToken(token) // not handed on (no mount, or the update failed): ended now
   return false
+}
+
+/** The recorded base commit if the repository has it (a row's SHA, read back from GitHub); else null (main). */
+async function baseOf(git: { commit(sha: string): Promise<unknown> }, baseSha: string | null): Promise<string | null> {
+  if (!baseSha || !/^[0-9a-f]{40}$/.test(baseSha)) return null
+  try { await git.commit(baseSha); return baseSha } catch (e) {
+    if (e instanceof GitHubError && e.code === 'not_found') return null
+    throw e
+  }
 }
 
 function refusalOf(where: string, e: unknown): MountRefusal {

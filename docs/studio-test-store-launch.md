@@ -37,6 +37,13 @@ it. Anything that does not stop that waits. Read from `main` and production on 2
   on by hand.
 - Test store: House of Ayuda, slug `testing` (id 7e13d8c4-…, unopened). Frrata pays its agent turns, up to $100 a month.
 
+## Owner decisions, 2026-12-04
+- The plan, approve, build mockup (`docs/mockups/2026-12-04-studio-plan-approve.html`) approved after the stress test,
+  with calls 1, 3–10 as recommended and call 2 rejected (credits stay on the plan card). Next: its plan, then build.
+- Studio's commits are signed by the owner's GitHub account (`STUDIO_COMMIT_AUTHOR`) until Frrata starts builds itself:
+  the sites team's Vercel builds only commits by a team member.
+- A new Studio chat continues from the website's newest good commit, not the starter.
+
 ## Your checklist
 **Decide now**
 1. Approve V2a phases 0 and 1 (pilot cut: no fleet, no preview domain), for one staff-run test store, and turning on
