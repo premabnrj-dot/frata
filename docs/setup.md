@@ -682,6 +682,8 @@ for the platform per day, open sessions) live in the database and `src/domains/s
    `frata-studio-eval` does it), then in Vercel (Production): `STUDIO_AGENT_ID`, `STUDIO_AGENT_VERSION` (the version the
    apply printed: every change to `agent.md` is a new version, and the app refuses a live agent that differs from the
    committed file), `STUDIO_ENVIRONMENT_ID`. Never `STUDIO_ANTHROPIC_BASE` (tests only; refused on Vercel).
+   **Version 2 since 2026-12-04** (preview_build available): applied with the repo's SDK from `frata-studio-eval`
+   (`client.beta.agents.update`; no `ant` CLI is installed there), read back field by field; the environment unchanged.
 4. **The switch.** `STUDIO_OPEN=staff` (Production, Sensitive) opens Studio to Frrata staff who are also the store's
    partner, with both passkey checks. **To stop the agent:** set `STUDIO_OPEN` to `off` (or remove it) and redeploy; the
    cron then ends every open session and revokes its build key. For a stop that cannot wait for a deploy, **revoke the
