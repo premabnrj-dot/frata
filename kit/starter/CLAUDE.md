@@ -27,6 +27,16 @@ Load the partner skill first: `.claude/skills/frrata-site/SKILL.md`. Docs: https
    Brand): `<BrandStyle>` once in the layout, `<Logo>` for every logo (`components/frrata/`). Never add a logo, brand or
    monogram file, draw a logo in SVG, or write a colour or font family in CSS or code. To change the brand, ask the
    brand to change it in Console › Brand.
+8. **Fast by construction.** Every `<Link>` and `<a>` to a page here has `prefetch={false}`. A request reads the store
+   once: `chrome()` (shop, content, offers) in the layout and its metadata, `shop()` anywhere else (both `cache()`d: never
+   `fetch` the same address twice); a page's reads go in one `Promise.all`. The page is always white (`--page`); the brand
+   colour is for accents. Icons are `<Icon name="…">` from `components/icons.tsx`, never a raw `<svg>`. Type sizes are the
+   scale's variables (`--t-12 … --t-56`), never a size of your own. Every `<img>` has `width` and `height`.
+9. **Pages read without scripts.** Filters, sort, pages and search are links and GET forms; scripts only add (the bag,
+   the drawer). Search suggestions come from collection and menu titles only. The bag is `bag.v2`: it keeps each line's
+   title, size, price and photo, so it reads no product; `bag.v1` is still read. A link from the store's data goes
+   through `storeHref()` and its siblings in `lib/links.ts` (a path or an https address of the store, never any other
+   scheme, host or query).
 
 ## Commands
 

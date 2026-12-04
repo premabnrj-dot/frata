@@ -2,7 +2,7 @@
 name: frrata-site
 description: Use when building or changing an Indian D2C brand's website on its Frrata store with this starter - reading the store through the Frrata Storefront API (keys, products, collections, pages, filters), sending the shopper's bag to checkout with the bag link, caching, previews, the legal block, and Indian shopper conventions.
 metadata:
-  version: 2026.12.4
+  version: 2026.12.5
   api: '2026-12'
   verified: 2026-11-22
 ---
@@ -63,6 +63,25 @@ Docs: https://api.frrata.shop/docs · OpenAPI: https://api.frrata.shop/2026-12/o
    (for places an SVG can't go). Until the brand saves its own, `brand` holds Frrata's neutral defaults.
    A site with a Content Security Policy allows `https://fonts.googleapis.com` in `style-src`, `https://fonts.gstatic.com`
    in `font-src` and Frrata's media store in `img-src`, or the brand's fonts and logos are blocked.
+
+12. **Fast by construction.** Every `<Link>` to a page here has `prefetch={false}` (the first load stays under 106 kB
+   gzip, the product page 108). One request reads the store once: `chrome()` (`shop`, `content`, `offers`, the menu)
+   for the layout and metadata, `shop()` anywhere else; both are `cache()`d, so never `fetch` an address twice, and
+   put a page's reads in one `Promise.all` (home about 6, collection 5, product 4, search 4, bag 3). On a 429 keep
+   `lastGood`; search shows "Search is busy", no retry loop.
+13. **A white page and the type scale.** The page is `#fff` always (`--page`); the brand colour is for buttons, links
+   and the announcement bar. Type sizes are `--t-12`, `-14`, `-16`, `-20`, `-28`, `-40` (`-56` for the desktop hero),
+   weights 400, 500, 600, prices in tabular figures. Icons: `<IconSprite />` once in the layout and `<Icon name="…">`
+   from `components/icons.tsx`; a new icon is the design's decision, not a commit's.
+14. **Pages read without scripts.** Filters are links; the desktop filter column and the phone sheet are GET forms with
+   a "Show N products" submit; sort is links; pages are numbered links. Scripts only add. Search suggestions are a
+   `<datalist>` from collection and menu titles only, with no read of their own. Every `<img>` has `width`, `height`
+   and `alt`; one image a page is `fetchPriority="high"`.
+15. **The bag is `bag.v2`.** Add stores variant id, quantity, handle, title, "Size · Colour", price, prior price and the
+   smallest photo (with width and height) from the page, so the bag drawer and `/bag` read no product. `bag.v1` is
+   still read. The shop's `cart` caps (lines, quantity) apply; checkout prices again.
+16. **Link guards.** A link or number from the store's data goes through `lib/links.ts` (`storeHref`, `whatsappHref`,
+   `instagramHref`, `mailHref`, `telHref`): it returns null for anything else and the link is not drawn.
 
 ## Indian shoppers
 - Show **Pay on delivery** when `shop.payOnDelivery.on` (most first orders are COD).
