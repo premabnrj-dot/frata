@@ -152,7 +152,10 @@ Probes now run on Haiku 5.5 (owner, 2026-11-22).
 - **Session outputs** [V, bundle]: files the agent writes to `/mnt/session/outputs/` are listed by
   `beta.files.list({ scope_id: <session id>, betas: ['managed-agents-2026-04-01'] })` (the files namespace does not add
   that header itself) and downloaded with `beta.files.download(id)`; 1–3 s indexing lag after idle. Frrata reads one fixed
-  name, `site.tar.gz`, size-checked before download (`outputFile`, `src/lib/studio/runtime-managed.ts`).
+  name, `site.tar.gz`, size-checked before download (`outputFile`, `src/lib/studio/runtime-managed.ts`). Seen live
+  2026-12-04 (pilot session sesn_01RazEH1kaRwtU3ZbmBTNLTb): a file written mid-turn was listed ~5 s later, its
+  `created_at` the listing time (tar 11:16:35, created_at 11:16:41.22), so `outputFile` takes `newerThan` and a build
+  counts only an archive created after the site's previous build request.
 
 ## Reading Anthropic's bill by API — checked 2026-11-23 (`integration-researcher`; plan `docs/specs/2026-11-23-costs-autofill.md`)
 

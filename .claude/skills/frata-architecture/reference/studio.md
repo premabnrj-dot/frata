@@ -57,4 +57,9 @@ Read with `SKILL.md` § Studio's agent (the rules) and `docs/plans/2026-11-22-v3
   the `github` lane) is Frrata's only pusher: archive capped, regular files only, the path ALLOW-list
   (`src/domains/sites/policy.ts`), Git Data API commit with a fixed date, `app_site_push_result` as frata_studio_cron,
   then the ref (`studio/*`, never forced). The GitHub client is imported by those two files only (`check:studio`).
+- **The archive must be newer than the site's last build request** (Studio pilot 2026-12-04: outputs list ~5 s late).
+  `preview_build` looks up to ~8 s (`ARCHIVE_LOOKS`), then refuses; the sender (`previousAt` from its own store's rows)
+  retries until `ARCHIVE_WAIT_MS` (90 s), then `no_archive`. A first preview with no changes and no branch yet makes
+  `studio/<session>` at main's head, recorded as pushed with that SHA. The card and the agent say why a build stopped
+  (`stopReason`, `src/domains/sites/preview.ts`).
 - Tests use `e2e/fakes/anthropic.mjs` and `e2e/fakes/github.mjs`, never the live APIs (moved here from SKILL.md § Studio's agent for its line cap).
