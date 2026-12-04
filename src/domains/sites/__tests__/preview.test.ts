@@ -44,12 +44,17 @@ describe('previewCardOf: every state', () => {
     expect(card([row({ state: 'failed', failedCode: 'no_changes' })])).toMatchObject({ state: 'failed', reason: 'Nothing changed since the last preview.' })
     expect(card([row({ state: 'failed', failedCode: 'no_archive' })]).reason).toBe('The site wasn’t packaged in time. Build again.')
     expect(card([row({ state: 'failed', failedCode: 'path_policy' })]).reason).toBe('A change touched files Studio can’t change.')
-    for (const code of ['build_failure', 'build_error']) expect(card([row({ state: 'failed', failedCode: code })]).reason).toBe('Vercel couldn’t build the site.')
+    for (const code of ['build_failure', 'build_error']) expect(card([row({ state: 'failed', failedCode: code })]).reason).toBe('We couldn’t build this version. Your last preview is still up.')
     expect(card([row({ state: 'failed', failedCode: 'github_refused' })]).reason).toBeNull()
     expect(card([row({ state: 'failed' })]).reason).toBeNull()
     // Only the newest row's, and only when it failed.
     expect(card([row({ state: 'building' }), row({ state: 'failed', failedCode: 'no_changes' })]).reason).toBeNull()
     expect(JSON.stringify(card([row({ state: 'failed', failedCode: 'path_policy' })]))).not.toContain('path_policy')
+  })
+  it('a stale build says nothing was heard, keeps the shown preview, and carries no reason (0·2, 1·1)', () => {
+    const c = card([row({ id: 'n', version: 8, state: 'stale', failedCode: 'stale' }), row({ id: 'o', version: 7, state: 'ready', url: URL_OK })])
+    expect(c).toMatchObject({ state: 'stale', said: 'We didn’t hear back from this build.', reason: null, shown: { id: 'o', version: 7 } })
+    expect(card([row({ state: 'canceled' })])).toMatchObject({ state: 'canceled', said: 'The build stopped before it finished.', reason: null })
   })
   it('stopReason: the four plain reasons; anything else none', () => {
     expect([stopReason('no_changes'), stopReason('no_archive'), stopReason('path_policy'), stopReason('build_error')].every(Boolean)).toBe(true)

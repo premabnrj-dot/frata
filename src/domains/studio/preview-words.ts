@@ -25,7 +25,7 @@ export const PREVIEW_WORDS = {
   fix: 'To fix',
   stop: {
     failed: 'We couldn’t build the preview.',
-    stale: 'The build hasn’t finished.',
+    stale: 'We didn’t hear back from this build.',
     canceled: 'The build stopped before it finished.',
     action: 'Build again',
     kept: 'Your last preview is still up.',
@@ -35,7 +35,7 @@ export const PREVIEW_WORDS = {
       noChanges: 'Nothing changed since the last preview.',
       noArchive: 'The site wasn’t packaged in time. Build again.',
       pathPolicy: 'A change touched files Studio can’t change.',
-      vercel: 'Vercel couldn’t build the site.',
+      build: 'We couldn’t build this version. Your last preview is still up.',
     },
   },
   /** Said through the shell's polite region when the build moves (design review finding 1). */

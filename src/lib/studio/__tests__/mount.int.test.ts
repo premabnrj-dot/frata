@@ -88,6 +88,32 @@ describe.skipIf(!host)('Studio sessions with a site repository (V2a 1·6)', () =
     expect(fg.state.tokens.get(mount.authorization_token)).toMatchObject({ repoIds: [REPO], permissions: { contents: 'read', metadata: 'read' }, revoked: false })
   })
 
+  // 0·2 (plan 2026-12-04-studio-plan-approve-build): LATEST_COMMIT through siteMountWith, as it stands. A new chat starts from the
+  // site's newest pushed commit that was not refused, cancelled or failed by the host; a stale one (pushed, unheard of) counts.
+  it('siteMountWith: the newest commit not cancelled or failed by the host, a stale one counting; main (null) with none', async () => {
+    const h = await makeStudioStore(su, stamp + 'h')
+    await register(h, REPO + 2000)
+    const [site] = await su`select id from sites where tenant_id = ${h.tenant} and closed_at is null`
+    const sha = (c: string) => c.repeat(40)
+    const add = (minAgo: number, commit: string | null, end: 'ready' | 'failed' | 'stale' | 'canceled') => su`insert into site_deployments
+      (tenant_id, site_id, cause, branch, created_at, commit_sha, pushed_at, building_at, ready_at, failed_at, failed_code, canceled_at)
+      values (${h.tenant}, ${site!.id}, 'agent', 'studio/mount-int', now() - ${minAgo + ' minutes'}::interval, ${commit}, ${commit ? su`now()` : null}, null,
+        ${end === 'ready' ? su`now()` : null}, ${end === 'failed' || end === 'stale' ? su`now()` : null}, ${end === 'failed' ? 'build_error' : end === 'stale' ? 'stale' : null}, ${end === 'canceled' ? su`now()` : null})`
+    const { withTenant } = await import('@/lib/db/tenant')
+    const { siteMountWith } = await import('@/lib/queries/sites')
+    const base = async () => (await withTenant(h.tenant, (tx) => siteMountWith(tx, h.tenant)))
+    expect(await base()).toEqual({ repositoryId: REPO + 2000, baseSha: null })
+    await add(50, sha('a'), 'ready')
+    expect((await base())?.baseSha).toBe(sha('a'))
+    await add(40, sha('b'), 'failed') // the host refused it: not a base
+    expect((await base())?.baseSha).toBe(sha('a'))
+    await add(30, sha('c'), 'stale') // pushed and unheard of: counts
+    expect((await base())?.baseSha).toBe(sha('c'))
+    await add(20, sha('d'), 'canceled')
+    await add(10, null, 'canceled') // never pushed: no commit to start from
+    expect((await base())?.baseSha).toBe(sha('c'))
+  })
+
   it('a repository whose instruction files differ from the starter never starts a session; its token is revoked', async () => {
     const sessions = fa.state.sessions.size
     expect(await S.send(g.auth, 'hello there', deps())).toEqual({ ok: false, why: 'start' })

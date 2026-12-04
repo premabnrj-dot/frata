@@ -126,7 +126,7 @@ describe('preview_build (V2a 1·7): the definers in the turn’s bound write, th
   })
   it('no newer archive after the last build pushed nothing: the agent is told why, for the person, and to write it again', async () => {
     const at = '2026-12-04T11:14:46.000Z'
-    for (const [code, why] of [['no_changes', 'Nothing changed since the last preview.'], ['path_policy', 'A change touched files Studio can’t change.'], ['build_error', 'Vercel couldn’t build the site.']] as const) {
+    for (const [code, why] of [['no_changes', 'Nothing changed since the last preview.'], ['path_policy', 'A change touched files Studio can’t change.'], ['build_error', 'We couldn’t build this version. Your last preview is still up.']] as const) {
       const r = await run({ archive: 'missing', last: { at, failed_code: code } })
       expect(r.out).toEqual({ answer: { error: PREVIEW_ANSWERS.stopped(why) }, isError: true })
       expect((r.out.answer as { error: string }).error).toContain(`“${why}”`)
@@ -146,6 +146,17 @@ describe('preview_build (V2a 1·7): the definers in the turn’s bound write, th
       expect(r.hosting.queueBuild).not.toHaveBeenCalled()
       expect(r.hosting.kick).not.toHaveBeenCalled()
     }
+  })
+  it('every code routes to one answer (0·2): the seven not-ready codes, the lost turn, and anything else as a failure', async () => {
+    for (const code of ['no_site', 'no_team', 'not_registered', 'wrong_team', 'console_taken', 'console_partner', 'console_site']) {
+      expect((await run({ request: { code } })).out, code).toEqual({ answer: { error: PREVIEW_ANSWERS.notReady }, isError: true })
+    }
+    for (const code of ['no_turn', 'not_found', 'not_bound']) expect((await run({ request: { code } })).out, code).toEqual({ answer: { error: TOOL_ERRORS.window }, isError: true })
+    expect((await run({ request: { code: 'something_new' } })).out).toEqual({ answer: { error: TOOL_ERRORS.failed }, isError: true })
+    // A store with no runtime session id cannot have an archive: failed, nothing requested.
+    const r = await run({ runtime: null })
+    expect(r.out).toEqual({ answer: { error: TOOL_ERRORS.failed }, isError: true })
+    expect(r.hosting.queueBuild).not.toHaveBeenCalled()
   })
   it('the words follow Studio’s refusal pattern: what was not done first; no please, sorry or "!"', () => {
     for (const [k, a] of Object.entries(PREVIEW_ANSWERS)) {
