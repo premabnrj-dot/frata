@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { bandOf, noticeOf, pagesOf, panelName, screenLayout, shouldPulse, tabFor, topRow, versionTag } from '../screen'
+import { PREVIEW_BASE, bandOf, framesSite, frameSrc, noticeOf, pagesOf, panelName, screenLayout, shouldPulse, tabFor, topRow, versionTag } from '../screen'
+import { SITES_TEAM_SLUG } from '@/domains/sites/team'
 import { askedBuild, progressOf, repliedSince, type ProgressInput } from '../steps'
 import { PREVIEW_WORDS } from '../preview-words'
 import { WORK_WORDS } from '../words'
@@ -99,6 +100,30 @@ describe('the top row by width (mockup § The top row as the window narrows)', (
   })
   it('under 768: no ⋯, pages over the preview', () => {
     expect(topRow('phone')).toEqual({ row: ['back', 'store', 'version', 'open', 'panel'], more: [], panelOver: false, pagesOverPreview: true })
+  })
+})
+
+describe('what the preview frame loads (owner 2026-12-04, Link today, own address later)', () => {
+  const LINK = `https://site-abc12345-k3j9x2m1q-${SITES_TEAM_SLUG}.vercel.app`
+  it('a ready preview: its own origin plus the picked path', () => {
+    expect(frameSrc(LINK, '/')).toBe(`${LINK}/`)
+    expect(frameSrc(LINK, '/products/kurta-blue')).toBe(`${LINK}/products/kurta-blue`)
+    expect(frameSrc(LINK, '/collections/new?sort=price')).toBe(`${LINK}/collections/new?sort=price`)
+    expect(framesSite(LINK)).toBe(true)
+  })
+  it('no ready preview, or a link that isn\'t a site preview\'s origin: the old store preview', () => {
+    for (const bad of [null, undefined, '', 'https://evil.example', `https://site-abc12345-k3j9x2m1q-otherteam.vercel.app`, `${LINK}/`, `${LINK}.evil.example`,
+      `http://site-abc12345-k3j9x2m1q-${SITES_TEAM_SLUG}.vercel.app`, `https://site-ABC12345-k3j9x2m1q-${SITES_TEAM_SLUG}.vercel.app`, `https://user@${LINK.slice(8)}`]) {
+      expect(frameSrc(bad, '/'), String(bad)).toBe(PREVIEW_BASE)
+      expect(frameSrc(bad, '/products/a'), String(bad)).toBe(`${PREVIEW_BASE}/products/a`)
+      expect(framesSite(bad)).toBe(false)
+    }
+  })
+  it('a path that could leave the origin reads as Home', () => {
+    for (const p of ['//evil.example/x', '/\\evil.example', 'https://evil.example/', 'products', '/a b', '/x#y']) {
+      expect(frameSrc(LINK, p), p).toBe(`${LINK}/`)
+      expect(frameSrc(null, p), p).toBe(PREVIEW_BASE)
+    }
   })
 })
 

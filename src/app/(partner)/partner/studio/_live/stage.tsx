@@ -4,16 +4,22 @@ import { cn } from '@/lib/utils'
 // computer's width (up to 1040), on the sunk ground; while a build runs, a 2 px line moves across its top. On a phone
 // the frame fills the width and the page tabs sit above it.
 //
-// The store alone (owner 2026-11-23), never the console. sandbox="allow-same-origin" and nothing else: no scripts (so
-// allow-same-origin can't be used to lift the sandbox), no forms (no console action can run), no popups, no top
-// navigation (the frame can never move Studio's own window). A link moves only this frame, and only within the preview:
-// every console and Admin page refuses to be framed. Same origin so the frame's own page loads carry the sign-in
-// (requireStudio), and so the screen can read the store's own header links for its page tabs. What is lost: the store's
-// own scripts (the bag drawer, swipe galleries) don't run here; layout, brand and content, which Studio changes, all show.
+// What it frames (owner 2026-12-04, "Link today, own address later"; frameSrc in src/domains/studio/screen.ts): the site's
+// ready preview, exactly its own preview origin (`site-<8>-…-frrata-sites.vercel.app`) plus the picked path, once one
+// exists; until then the old store-only preview, `/console/studio-preview`. V2a 1b's own preview address replaces the link.
+//
+// sandbox="allow-same-origin" and nothing else, for both: no scripts (so allow-same-origin can't be used to lift the
+// sandbox; a Next site's server HTML renders without them), no forms (no action can run), no popups, no top navigation
+// (the frame can never move Studio's own window). A link moves only this frame. The old preview is same origin so its
+// loads carry the sign-in (requireStudio) and the screen can read the store's header links for its page tabs; the site's
+// preview is another origin, so the screen reads nothing from it (Home only; a tab still moves the frame by address).
+// The referrer stays home (same-origin). CSP: /partner/studio's frame-src is 'self' and https://*.vercel.app only
+// (src/lib/security-headers.ts studioFrameSrc). What is lost: the site's own scripts (a bag drawer, swipe galleries)
+// don't run here; layout, brand and content, which Studio changes, all show.
 
-export const PREVIEW_BASE = '/console/studio-preview'
-
-export function Stage({ id, frame, onLoad, device, phone, building, label, pages, hidden, className }: {
+export function Stage({ id, src, frame, onLoad, device, phone, building, label, pages, hidden, className }: {
+  /** The frame's first address (frameSrc): it changes only when the shown preview does; a page tab moves the frame itself. */
+  src: string
   id: string; frame: React.RefObject<HTMLIFrameElement | null>; onLoad: () => void; device: 'phone' | 'computer'; phone: boolean
   /** A build running: the line across the top, named by the version tag's words. */
   building: boolean; label: string
@@ -29,7 +35,7 @@ export function Stage({ id, frame, onLoad, device, phone, building, label, pages
       <div className={cn('grid min-h-0 justify-items-center overflow-auto', phone ? 'pt-2.5' : 'p-4.5')}>
         <div data-device={device} className={cn('h-full overflow-hidden bg-card', phone ? 'w-full' : 'rounded-lg border border-border',
           !phone && (device === 'phone' ? 'w-[375px]' : 'w-full max-w-[1040px]'))}>
-          <iframe ref={frame} title="Website preview" src={PREVIEW_BASE} sandbox="allow-same-origin" referrerPolicy="same-origin" onLoad={onLoad} className="block h-full w-full border-0 bg-card" />
+          <iframe ref={frame} title="Website preview" src={src} sandbox="allow-same-origin" referrerPolicy="same-origin" onLoad={onLoad} className="block h-full w-full border-0 bg-card" />
         </div>
       </div>
     </main>

@@ -390,6 +390,7 @@ new starts (the drift check compares the tool list); open sessions end at the pu
 | Mockup element | What was built | Reason | Owner seen |
 |---|---|---|---|
 | Restore vN · Later (off button in Versions) | Left out of Versions until Restore works | The design language has no "coming soon" | yes, 2026-12-04 |
+| The preview stage drawn as the store | The frame shows the site's preview link directly (its own `site-…-frrata-sites.vercel.app` origin plus the picked page, `frameSrc`), the old store preview until a version is ready; Home only for page tabs (another origin's links can't be read) | Until V2a 1b's own preview address (owner 2026-12-04, "Link today, own address later") | yes, 2026-12-04 |
 
 ## Practices recorded in skills
 - **UI/UX** (this commit): `frata-design-language` reference/admin-and-partner.md § Partner workspace, "Studio plan,

@@ -5,10 +5,10 @@ import { Suspense, useCallback, useEffect, useId, useRef, useState, useSyncExter
 import { useShortcutsEnabled } from '@/components/ui/use-shortcuts'
 import { edgeOf, resize, serializeLayout, studioKeyFor, type Layout } from '@/domains/studio/layout'
 import {
-  BAND_QUERIES, HOME, SCREEN_STORE, bandOf, pagesOf, screenLayout, shouldPulse, tabFor, topRow, type Notice, type Page, type PanelTab,
+  BAND_QUERIES, HOME, PREVIEW_BASE, SCREEN_STORE, bandOf, framesSite, frameSrc, pagesOf, screenLayout, shouldPulse, tabFor, topRow, type Notice, type Page, type PanelTab,
 } from '@/domains/studio/screen'
 import { cn } from '@/lib/utils'
-import { PREVIEW_BASE, Stage } from './stage'
+import { Stage } from './stage'
 // Drawn on the server; their script loads after the first paint (the page's script pin, 133.4 kB). The panel loads when
 // first opened, the key list on ?. Each sits in its own Suspense boundary: a lazy part with none suspends the whole page's
 // hydration until every chunk has come (next/dynamic adds none for ssr parts), and the chat's box must answer first.
@@ -41,7 +41,7 @@ type Props = {
   store: string
   feed: (api: ScreenApi) => React.ReactNode
   composer: (api: ScreenApi) => React.ReactNode
-  /** The version tag (the only status in the top row) and the shown preview's own link. */
+  /** The version tag (the only status in the top row) and the shown preview's own link (the frame shows it too). */
   tag: { words: string; working: boolean } | null
   link: string | null
   panel: { design: React.ReactNode; checks: (api: ScreenApi) => React.ReactNode; versions: React.ReactNode; toFix: number }
@@ -66,6 +66,16 @@ export function Screen({ store, feed, composer, tag, link, panel, notice, said: 
   const [device, setDevice] = useState<'phone' | 'computer'>('phone')
   const [pages, setPages] = useState<{ tabs: Page[]; rest: Page[] }>({ tabs: [HOME], rest: [] })
   const [path, setPath] = useState('/')
+  // The site's own preview once one is ready (another origin), else the old store preview; a new link starts at Home.
+  const site = framesSite(link)
+  const src = frameSrc(link, '/')
+  const siteRef = useRef(site)
+  siteRef.current = site
+  const lastSrc = useRef(src)
+  useEffect(() => {
+    if (lastSrc.current === src) return
+    lastSrc.current = src; setPath('/'); setPages({ tabs: [HOME], rest: [] })
+  }, [src])
   const [pulse, setPulse] = useState(false)
   const [help, setHelp] = useState(false)
   const [said, setSaid] = useState('')
@@ -138,8 +148,10 @@ export function Screen({ store, feed, composer, tag, link, panel, notice, said: 
   }, [])
 
   // The website's pages: Home, then the store's own header links, read from the frame once it loads (same origin; no
-  // script runs inside it). A tab moves the frame; a link followed inside the frame moves the tab.
+  // script runs inside it). A tab moves the frame; a link followed inside the frame moves the tab. The site's preview is
+  // another origin: nothing in it can be read, so it keeps Home and the path the screen last sent it to.
   const onFrame = () => {
+    if (siteRef.current) return
     try {
       const doc = frame.current?.contentDocument
       const at = frame.current?.contentWindow?.location.pathname
@@ -152,10 +164,10 @@ export function Screen({ store, feed, composer, tag, link, panel, notice, said: 
   }
   // A frame that loaded before this script did: read it now.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (frame.current?.contentDocument?.readyState === 'complete') onFrame() }, [])
+  useEffect(() => { try { if (frame.current?.contentDocument?.readyState === 'complete') onFrame() } catch { /* another origin */ } }, [])
   const go = (p: string) => {
     setPath(p)
-    const url = p === '/' ? PREVIEW_BASE : `${PREVIEW_BASE}${p}`
+    const url = frameSrc(link, p)
     try { frame.current?.contentWindow?.location.replace(url) } catch { if (frame.current) frame.current.src = url }
   }
 
@@ -170,7 +182,7 @@ export function Screen({ store, feed, composer, tag, link, panel, notice, said: 
       </Panel></Suspense>
     : null
 
-  const stage = <Stage id={`${base}-preview`} frame={frame} onLoad={onFrame} device={phone ? 'phone' : device} phone={phone} building={!!tag?.working} label={tag?.words ?? ''}
+  const stage = <Stage id={`${base}-preview`} src={src} frame={frame} onLoad={onFrame} device={phone ? 'phone' : device} phone={phone} building={!!tag?.working} label={tag?.words ?? ''}
     className={phone ? 'col-start-1 row-start-2' : 'col-start-2 row-start-2'}
     pages={row.pagesOverPreview ? <div className="flex justify-center px-3 pt-2">{pageTabs}</div> : null} hidden={phone && view !== 'site'} />
   const chatEdge = edgeOf('chat', layout.chat.width)

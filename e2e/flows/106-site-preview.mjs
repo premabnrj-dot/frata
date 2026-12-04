@@ -112,6 +112,8 @@ export default {
     try {
       const owner = await as('partner', S)
       const p = owner.p
+      // The site's preview host, stubbed: the frame never reaches the outside world from a flow.
+      await owner.c.route(/^https:\/\/site-[0-9a-f]{8}-[a-z0-9-]+\.vercel\.app\//, (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Site</title><p>The site preview stub</p>' }))
       await t.step('no site: no version tag', async () => {
         await p.goto(STUDIO)
         await p.locator('iframe[title="Website preview"]').waitFor()
@@ -159,6 +161,13 @@ export default {
         assert.match((await open.getAttribute('rel')) ?? '', /noopener/)
         assert.equal(await tag(p).count(), 1, 'one status in the top row')
         assert.equal(await p.locator('[data-mark]').count(), 0, 'nothing needs the person')
+        // The frame shows the site's own preview now (owner 2026-12-04), sandboxed as before; the stub stands in for the host.
+        const frame = p.locator('iframe[title="Website preview"]')
+        await p.waitForFunction((want) => document.querySelector('iframe[title="Website preview"]')?.getAttribute('src') === want, `${LINK}/`)
+        assert.equal(await frame.getAttribute('sandbox'), 'allow-same-origin')
+        await p.frameLocator('iframe[title="Website preview"]').getByText('The site preview stub').waitFor()
+        const csp = (await p.request.get(STUDIO)).headers()['content-security-policy'] ?? ''
+        assert.match(csp, /frame-src 'self' https:\/\/\*\.vercel\.app(;|$)/)
         await p.screenshot({ path: 'e2e/.out/site-preview-4-ready.png' })
       })
 
@@ -211,6 +220,7 @@ export default {
         await reload(p)
         await tag(p).getByText(/^v\d+$/).waitFor()
         assert.equal(await openLink(p).count(), 0)
+        assert.equal(await p.locator('iframe[title="Website preview"]').getAttribute('src'), '/console/studio-preview', 'the frame keeps the old preview')
         await db`update site_deployments set url = ${LINK} where site_id = ${SITE}`
       })
 

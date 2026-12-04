@@ -8,7 +8,27 @@
 // =============================================================================
 
 import type { CardState, PreviewCard } from '@/domains/sites/preview'
+import { isPreviewOriginShape } from '@/domains/sites/team'
 import { PANELS, parseLayout, type Layout } from './layout'
+
+// ─── What the preview frame loads ────────────────────────────────────────────────────────────────────────────────────
+
+/** The old store-only preview (the theme read path, same origin): the frame's address while the site has no ready preview. */
+export const PREVIEW_BASE = '/console/studio-preview'
+
+/** The frame's address for a picked page (owner 2026-12-04, "Link today, own address later"): the site's ready preview
+ *  link (the card's `shown.link`, previewOrigin on the server, its shape checked again here) plus the page's path; with
+ *  none, or a link or path that isn't one, the old store preview. Never any other host. */
+export function frameSrc(link: string | null | undefined, path: string): string {
+  const p = /^\/(?![/\\])[^\s\\#]*$/.test(path) ? path : '/'
+  if (link && isPreviewOriginShape(link)) {
+    try { if (new URL(p, link).origin === link) return `${link}${p}` } catch { /* falls to the old frame */ }
+  }
+  return p === '/' ? PREVIEW_BASE : `${PREVIEW_BASE}${p}`
+}
+
+/** True when the frame shows the site's own preview (another origin: its links can't be read from here). */
+export const framesSite = (link: string | null | undefined): boolean => !!link && isPreviewOriginShape(link)
 
 // ─── The panel's button: its mark, its pulse, the tab it opens ───────────────────────────────────────────────────────
 

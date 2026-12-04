@@ -1,6 +1,7 @@
 // A fake protected preview host for the gate's tests (V2a 1·9; e2e/fakes style, in memory: the gate's host rule only
 // lets it reach `https://site-<8>-…-<slug>.vercel.app`, so no local server can stand in for one). It answers like a
-// Vercel deployment behind Deployment Protection: 401 without the right bypass header. It records every request (URL,
+// Vercel deployment behind Deployment Protection: 401 without the right bypass header (or, with `secret` null, one with
+// protection off: owner 2026-12-04, every request served). It records every request (URL,
 // redirect mode, whether the bypass header was present), never the header's value.
 import type { Fetcher } from '../gate'
 
@@ -24,7 +25,7 @@ export function starterPages(over: Record<string, FakePage | 'hang' | 'refuse'> 
 }
 
 /** A fetcher serving `pages` on `origin` only; anything else is a refused connection. */
-export function fakePreview(origin: string, pages: Record<string, FakePage | 'hang' | 'refuse'>, secret = FAKE_SECRET) {
+export function fakePreview(origin: string, pages: Record<string, FakePage | 'hang' | 'refuse'>, secret: string | null = FAKE_SECRET) {
   const calls: FakeCall[] = []
   const fetcher: Fetcher = async (url, init, ms) => {
     const h = new Headers(init.headers)
@@ -36,7 +37,7 @@ export function fakePreview(origin: string, pages: Record<string, FakePage | 'ha
     if (page === 'hang') {
       return new Promise((_, reject) => init.signal?.addEventListener('abort', () => reject(init.signal?.reason ?? new Error('aborted')), { once: true }))
     }
-    if (h.get('x-vercel-protection-bypass') !== secret) return new Response('Authentication Required', { status: 401, headers: { 'content-type': 'text/html' } })
+    if (secret !== null && h.get('x-vercel-protection-bypass') !== secret) return new Response('Authentication Required', { status: 401, headers: { 'content-type': 'text/html' } })
     if (!page) return new Response('Not found', { status: 404, headers: { 'content-type': 'text/html' } })
     return new Response(page.body, { status: page.status ?? 200, headers: { 'content-type': page.type ?? 'text/html; charset=utf-8', ...page.headers } })
   }

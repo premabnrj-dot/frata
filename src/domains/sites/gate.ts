@@ -22,7 +22,7 @@ export const BYPASS_HEADER = 'x-vercel-protection-bypass'
 /** FRRATA_SITES_BYPASS_SECRET is a map, never one shared value (security MED-1, 2026-12-01): JSON `{"prj_…": "<secret>"}`,
  *  one Vercel project per site and one unique secret per project, so one site's code that read its own secret opens no
  *  other site's previews. Anything else (not JSON, a key that isn't a project id, a value under 16 characters or one used
- *  by two projects) reads as no secrets at all: nothing is checked, nothing is sent. Rotated at go-live (plan § 1·0). */
+ *  by two projects) reads as no secrets at all: no bypass is sent (the gate reads the preview without one, owner 2026-12-04). Rotated at go-live (plan § 1·0). */
 export function parseBypassSecrets(raw: string | null | undefined): ReadonlyMap<string, string> {
   const none = new Map<string, string>()
   if (!raw) return none

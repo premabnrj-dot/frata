@@ -104,7 +104,7 @@ function lineOf(group: (typeof GROUPS)[number][0], items: Item[], ok: boolean): 
   const bad = items.filter((i) => !i.ok)
   switch (group) {
     case 'host': return C.notOurs
-    case 'answers': return bad.map((i) => `${C.page[i.page]} · ${i.status ?? C.noAnswer}`).join(', ')
+    case 'answers': return bad.map((i) => `${C.page[i.page]} · ${i.status === 401 || i.status === 403 ? C.locked : i.status ?? C.noAnswer}`).join(', ')
     case 'linked': return C.noLink
     case 'own_scripts': return `${bad.reduce((a, i) => a + (i.count ?? 0), 0)} ${C.elsewhere}`
     case 'no_cost': case 'no_key': return `${C.foundOn} ${pages(bad)}`

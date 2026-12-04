@@ -42,7 +42,7 @@ describe('framing headers', () => {
   })
 })
 
-import { isSignedInPath, sessionCookieOptions, signedInCsp } from '../security-headers'
+import { isSignedInPath, isStudioPath, sessionCookieOptions, signedInCsp } from '../security-headers'
 
 // Security review S2/S3 (2026-11-08): the signed-in pages' policy carries the global one (a middleware header
 // replaces next.config's), the nonce, and form-action; the look preview alone may be framed by the console.
@@ -53,6 +53,14 @@ describe('signed-in policy', () => {
     expect(p).toMatch(/script-src 'nonce-abc' 'strict-dynamic'; form-action 'self'$/)
     expect(p).not.toMatch(/unsafe-eval/)
     expect(signedInCsp('abc', false, true)).toMatch(/frame-ancestors 'self'/)
+    expect(p).not.toMatch(/frame-src/)
+  })
+  it('Studio alone may frame the site\'s preview (owner 2026-12-04): \'self\' and *.vercel.app, nothing broader', () => {
+    const p = signedInCsp('abc', false, false, true)
+    expect(p.split('; ').filter((d) => d.startsWith('frame-src'))).toEqual(["frame-src 'self' https://*.vercel.app"])
+    expect(p).toMatch(/frame-ancestors 'none'/)
+    for (const x of ['/partner/studio', '/partner/studio/x']) expect(isStudioPath(x)).toBe(true)
+    for (const x of ['/partner', '/partner/studios', '/console/studio-preview', '/partner/clients']) expect(isStudioPath(x)).toBe(false)
   })
   it('covers the signed-in paths and not the public ones', () => {
     for (const p of ['/console', '/console/orders', '/admin/merchants', '/partner', '/login', '/start']) expect(isSignedInPath(p)).toBe(true)

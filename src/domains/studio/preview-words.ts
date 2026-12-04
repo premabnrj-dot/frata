@@ -56,6 +56,8 @@ export const CHECK_WORDS = {
   page: { home: 'Home', product: 'Product', collection: 'Collection', robots: 'robots.txt', scripts: 'Scripts' },
   notOurs: 'Not this site’s address',
   noAnswer: 'no answer',
+  /** A page that answered 401 or 403: the preview asks for a sign-in (protection on), said without its number. */
+  locked: 'asks for a sign-in',
   noLink: 'No product link on Home',
   elsewhere: 'from elsewhere',
   firstLoad: 'kB first load',

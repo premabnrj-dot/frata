@@ -108,6 +108,15 @@ describe('checkRows: the gate’s verdict in our words, never the site’s', () 
     const v = judge({ ...failingInput(), home: { kind: 'answer', status: 404, html: true, body: null }, product: null })
     expect(checkRows(v.checks)!.find((r) => r.name === 'Pages open')).toEqual({ ok: false, name: 'Pages open', line: 'Home · 404' })
   })
+  it('a page that asks for a sign-in (401 or 403, protection on) says so in words, never its number', () => {
+    for (const status of [401, 403]) {
+      const v = judge({ ...failingInput(), home: { kind: 'answer', status, html: true, body: null }, product: null, collection: null,
+        robots: { kind: 'answer', status, html: true, body: null }, scripts: null })
+      const rows = checkRows(v.checks)!
+      expect(rows[0]).toEqual({ ok: false, name: 'Pages open', line: 'Home · asks for a sign-in, robots.txt · asks for a sign-in' })
+      expect(JSON.stringify(rows)).not.toMatch(/40[13]|Vercel|deployment|bypass|protection/i)
+    }
+  })
   it('the starter’s passing verdict: every row passes', () => {
     const ok = { kind: 'answer' as const, status: 200, html: true, body: '<meta name="robots" content="noindex">' }
     const v = judge({ home: { ...ok, body: ok.body + '<a href="/products/a">a</a>' }, product: { path: '/products/a', got: ok }, collection: null,

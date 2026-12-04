@@ -20,7 +20,7 @@ describe('the bypass secrets: one per project, never one shared value (security 
     ['unset', ''], ['one bare value (the old shape)', A], ['not an object', JSON.stringify([A])], ['a shared value', JSON.stringify({ prj_one: A, prj_two: A })],
     ['a key that is not a project id', JSON.stringify({ 'site-abc': A })], ['a short secret', JSON.stringify({ prj_one: 'short' })],
     ['a value that is not text', JSON.stringify({ prj_one: 42 })], ['a space in a secret', JSON.stringify({ prj_one: 'a '.repeat(10) })],
-  ])('%s: no secrets at all', (_, raw) => expect(parseBypassSecrets(raw).size).toBe(0))
+  ])('%s: no secrets at all (the gate then reads with no bypass header, owner 2026-12-04)', (_, raw) => expect(parseBypassSecrets(raw).size).toBe(0))
 })
 
 describe('the preview host the gate may read', () => {

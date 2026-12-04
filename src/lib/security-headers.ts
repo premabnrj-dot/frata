@@ -63,14 +63,25 @@ export const FRAMEABLE_HEADERS: { key: string; value: string }[] = SECURITY_HEAD
  * its own scripts. 'strict-dynamic' lets a nonced script load the next one (the Meta SDK in Connect). Shops and the
  * static public pages keep the global policy only: a nonce would make them per-request.
  */
-export function signedInCsp(nonce: string, dev: boolean, framed = false): string {
+export function signedInCsp(nonce: string, dev: boolean, framed = false, studio = false): string {
   // The whole policy: a middleware header REPLACES next.config's header of the same name, it does not add a second.
   return [
     (framed ? CONTENT_SECURITY_POLICY.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : CONTENT_SECURITY_POLICY),
     `script-src 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}`,
     "form-action 'self'",
+    ...(studio ? [STUDIO_FRAME_SRC] : []),
   ].join('; ')
 }
+
+/**
+ * Studio's frame (owner 2026-12-04, "Link today, own address later"): /partner/studio frames the old store preview (same
+ * origin) or the site's own preview, `https://site-<8>-…-frrata-sites.vercel.app`. A CSP host wildcard covers whole
+ * leftmost labels only (`*.vercel.app`); `*-frrata-sites.vercel.app` is not valid source syntax, so this is the narrowest
+ * pattern for that host shape. The exact origin is held in code (frameSrc, previewOrigin). Only Studio's pages carry it;
+ * V2a 1b's own preview address narrows it to `https://*.frratapreview.online`.
+ */
+export const STUDIO_FRAME_SRC = "frame-src 'self' https://*.vercel.app"
+export const isStudioPath = (path: string) => path === '/partner/studio' || path.startsWith('/partner/studio/')
 
 /** The console-host paths that render per request behind a sign-in (or lead to one). `/partners` is the public page, not `/partner`. */
 /**

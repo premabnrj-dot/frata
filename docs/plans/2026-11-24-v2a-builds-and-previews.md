@@ -376,7 +376,16 @@ Each task's reviewers tick its list before the task closes.
 - [x] `FRRATA_SITES_BYPASS_SECRET` is a per-project map from the start (2026-12-01, V2a·10b): JSON `{"prj_…": "<secret>"}`
   read through `secret()` and `parseBypassSecrets` (`src/domains/sites/gate.ts`), which refuses the whole map when a value is
   shared, short or a key isn't a project id; `app_site_to_check` answers the site's `host_project_id` and the gate sends that
-  project's own secret only (none for it: the row is left unchecked). Rotated at go-live.
+  project's own secret only (none for it: read with no bypass header, owner 2026-12-04, below). Rotated at go-live.
+- [x] **Owner decision 2026-12-04, "Link today, own address later":** the echo test was never run, so the secret is not set in
+  production and will not be. The owner switches **off** Vercel Authentication (Deployment Protection) for frrata-sites'
+  previews: a preview link opens for anyone who has it (a long random URL; a preview reads only what the store's public pages
+  show, through a test key). The gate, with no secret for the row's project, reads the same origin with **no** bypass header
+  (everything else unchanged: the row's own `previewOrigin` only, `redirect: 'manual'`, the caps and timeouts); before this it
+  wrote no verdict and the card stayed on Checking. A 401 or 403 (protection still on) is judged at once as failed, and the
+  card says "Home · asks for a sign-in". Studio's frame shows the preview link directly (Studio plan-approve build,
+  Deviations). **1b restores protection:** Frrata's own preview address (`frratapreview.online`) comes with protection back on
+  and the server-side bypass, before outside partners use Studio. Rule 6 below is suspended for the pilot until then.
 - [ ] **At 1·0:** whether Vercel exposes `VERCEL_AUTOMATION_BYPASS_SECRET` to the deployment's own code (unconfirmed). "Automatically expose System Environment Variables" is **off** on frrata-sites; one project per site. Vercel's docs (read 2026-12-01, `frata-integrations` platform.md) call it a system variable "available at both build and runtime", and the bypass API takes an `isEnvVar` flag: the spike reads a deployment's env with both settings off.
 - As built (2026-12-01; held from production with 0208/0209): `src/domains/sites/gate.ts` (pure: the host rule, the page reads by regular
   expression, the verdict) and `src/lib/sites/gate.ts` (the fetches, the list, the write). **The row is the request's row** (ADR-0006): a
@@ -392,7 +401,8 @@ Each task's reviewers tick its list before the task closes.
   page and `Disallow: /` for every agent. No collection linked from home is noted (`skipped`), not failed. A preview that did not answer
   at all is asked again for 30 minutes after `ready`, then judged; any answer (a 401 from a refused bypass, a redirect) is judged at
   once. The secret is **`FRRATA_SITES_BYPASS_SECRET`** (secret(), Production only, Sensitive; `check:studio` names it in env.ts and
-  gate.ts only), a map of one secret per Vercel project (V2a·10b, above); unset, nothing is fetched or written. Tests run on an in-memory fake protected host (`src/lib/sites/__tests__/preview-fake.ts`);
+  gate.ts only), a map of one secret per Vercel project (V2a·10b, above); unset (production, owner 2026-12-04), the preview is read
+  with no bypass header and judged; a 401 or 403 is a failed verdict. Tests run on an in-memory fake protected host (`src/lib/sites/__tests__/preview-fake.ts`);
   no e2e fake server, since the host rule admits only `*.vercel.app` over https.
 
 **1·10 — the card**
@@ -564,6 +574,8 @@ cover), and ₹0 at the margin while inside the included $20.
 4. The agent's key is per session; repository tokens are per use, ≤ 1 hour; the sandbox never holds a write token.
 5. No cost field reaches a site: the preview key reads public data and drafts (ADR-0018).
 6. Previews are never on a brand's domain, never indexed, always protected; the automation bypass never leaves the server.
+   (Pilot exception, owner 2026-12-04: frrata-sites' previews run with protection off, an unguessable link only, until 1b's
+   own preview address turns it back on with the server-side bypass; § 1·9.)
 7. What frata holds: the session App's private key (contents on site repositories, never `main`), the Fleet App's
    webhook secret (statuses only). Neither can deploy, change a firewall or repoint a host. Each through `secret()`.
 

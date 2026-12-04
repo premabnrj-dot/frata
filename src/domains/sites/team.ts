@@ -26,3 +26,11 @@ export function previewOrigin(url: string | null | undefined, siteId: string, sl
   if (label.length <= project.length + slug.length + 1) return null
   return `https://${label}.vercel.app`
 }
+
+/** True when `origin` has a site preview origin's shape (`site-<8 hex>-…-<slug>.vercel.app`, https, host only), with no
+ *  site id to hand: the browser's second look at a link the server already passed through previewOrigin (Studio's frame). */
+export function isPreviewOriginShape(origin: string | null | undefined, slug: string = SITES_TEAM_SLUG): boolean {
+  if (!origin) return false
+  const m = /^https:\/\/(site-([0-9a-f]{8})-[a-z0-9-]+)\.vercel\.app$/.exec(origin)
+  return !!m && previewOrigin(origin, `${m[2]}-0000-4000-8000-000000000000`, slug) === origin
+}

@@ -81,12 +81,12 @@ describe.skipIf(!host)('the gate: listed, read, written once', () => {
     expect(await verdict(old)).toMatchObject({ checked: false })
   })
 
-  it('no secret: nothing read or written', async () => {
+  it('no secret (owner 2026-12-04, protection off): read without the bypass header and written once', async () => {
     const dep = await ready(site, tenant, origin)
-    const d = deps()
-    expect(await gate.checkReadyPreviews({ tenantId: tenant, limit: 1, deadline: Date.now() + 60_000 }, { ...d, secrets: new Map() })).toBe(0)
-    expect(d.calls).toEqual([])
-    expect(await verdict(dep)).toMatchObject({ checked: false })
-    await su`update site_deployments set checked_at = now(), checks_passed = false, checks = '{}', checks_version = 1 where id = ${dep}`
+    const f = fakePreview(origin, starterPages(), null)
+    expect(await gate.checkReadyPreviews({ tenantId: tenant, limit: 1, deadline: Date.now() + 60_000 }, { fetcher: f.fetcher, secrets: new Map() })).toBe(1)
+    expect(f.calls.length).toBeGreaterThan(0)
+    expect(f.calls.every((c) => !c.bypass && new URL(c.url).origin === origin)).toBe(true)
+    expect(await verdict(dep)).toMatchObject({ checks_passed: true, checked: true })
   })
 })

@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { routeFor } from '@/domains/tenancy/host'
 import { API_HOST, CONSOLE_HOST, EKCODE_HOST, SHOP_DOMAIN } from '@/lib/public-env'
 import { updateSession } from '@/lib/supabase/middleware'
-import { ekcodeCsp, isSignedInPath, signedInCsp } from '@/lib/security-headers'
+import { ekcodeCsp, isSignedInPath, isStudioPath, signedInCsp } from '@/lib/security-headers'
 
 /**
  * One deployment, two surfaces. The console host serves /console, /login and
@@ -37,7 +37,8 @@ export async function middleware(request: NextRequest) {
   // (owner 2026-11-23: the pane is the store, never the console's /console/preview, which is DENY again).
   const p = request.nextUrl.pathname
   const framed = p.startsWith('/console/theme-preview/') || p === '/console/studio-preview' || p.startsWith('/console/studio-preview/')
-  const csp = signedInCsp(nonce, process.env.NODE_ENV === 'development', framed)
+  // Studio's screen frames the site's own preview on *.vercel.app (owner 2026-12-04): its frame-src says so; no other page.
+  const csp = signedInCsp(nonce, process.env.NODE_ENV === 'development', framed, isStudioPath(p))
   const headers = new Headers(request.headers)
   headers.set('x-nonce', nonce)
   headers.set('content-security-policy', csp)
