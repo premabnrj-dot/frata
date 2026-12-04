@@ -218,6 +218,10 @@ on the diff; screenshots at 390 and 1280 compared with the mockup section named.
 | Numbered pages on search results | Not built on `/search` | The search read has no pages | Pending |
 | Search suggestions | A native `<datalist>` of collection and menu titles, not a live list with images | No script and no extra read | Pending |
 | Search busy | "Search is busy. Try again in a minute." on a 429 (not drawn) | Reviewed words call for it; not covered by a flow step (the fixture cannot answer a 429) | Pending |
+| Product: full-screen photo, inches toggle, "Bust/Waist/Hip" drawing | Not built | No full-screen view without script; the API gives centimetres only and the chart's own columns, so no drawn A/B/C figure | Pending |
+| Product: colour change | A link to `?colour=` (a page load), not a script swap | No script on the product page beyond the bag | Pending |
+| Product: "Metro cities 2–3 days" | Not drawn | The delivery line comes from `lib/words.ts` only | Pending |
+| Product: sticky Add | A sticky bar on a phone; the model line sits above it, the delivery rows below | Add stays in reach without script | Pending |
 
 ## Practices recorded in skills (same commits)
 - `kit/starter` SKILL.md: prefetch off; one `shop()` per request; white page; `<Icon>`; type scale; filters as links.

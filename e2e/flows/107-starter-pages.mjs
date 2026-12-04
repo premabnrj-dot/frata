@@ -82,6 +82,26 @@ const PAGES = (() => {
     return base ? { ...base, page: Number(m[1]), pages: 3, total: 128 } : j
   }
 })()
+// A richer product than the seed's: two colours, three sizes (one low, one sold out), a size chart, a model line, an offer.
+const RICH = (sold = false) => (path, j) => {
+  if (path !== 'products/chanderi-kurta-set' || !j) return FIXTURE(path, j)
+  const im = j.images[0] ?? { sizes: [{ width: 400, url: 'https://media.example/p-400.jpg' }, { width: 800, url: 'https://media.example/p-800.jpg' }], width: 800, height: 1000, alt: 'Chanderi kurta set' }
+  const av = (kind, left = null) => ({ kind: sold ? 'sold_out' : kind, left: sold ? null : left, shipsBy: null, leadDays: null })
+  const v = (id, size, colour, a) => ({ id, values: [size, colour], price: 249000, priorPrice: null, mrp: 349000, availability: a })
+  return {
+    ...j, options: ['Size', 'Colour'],
+    colours: [{ value: 'Rust', family: null, hex: '#B5541C' }, { value: 'Sage', family: null, hex: '#8A9A7B' }],
+    images: [{ ...im, colour: 'Rust' }, { ...im, colour: 'Rust' }, { ...im, colour: 'Sage' }],
+    variants: [
+      v('00000000-0000-4000-8000-000000000001', 'S', 'Rust', av('low_stock', 2)), v('00000000-0000-4000-8000-000000000002', 'M', 'Rust', { ...av('sold_out'), kind: 'sold_out' }),
+      v('00000000-0000-4000-8000-000000000003', 'L', 'Rust', av('in_stock')), v('00000000-0000-4000-8000-000000000004', 'S', 'Sage', av('in_stock')), v('00000000-0000-4000-8000-000000000005', 'L', 'Sage', av('in_stock')),
+    ],
+    sizeChart: { columns: ['Bust', 'Waist'], rows: [{ size: 'S', values: [86, 70] }, { size: 'M', values: [90, 74] }, { size: 'L', values: [94, 78] }], howToMeasure: 'Bust: around the fullest part.' },
+    model: { height: '5′7″', size: 'S' },
+    offers: [{ label: 'Extra ₹100 off on prepaid orders', endsAt: '2026-12-10T00:00:00.000Z' }],
+    pairs: [], stories: [],
+  }
+}
 const phone = (t, extra = {}) => t.browser.newContext({ ...playwright.devices['Pixel 7'], viewport: { width: 390, height: 844 }, ...extra })
 const open = (c) => c.newPage().then((p) => { p.setDefaultTimeout(15_000); return p })
 
@@ -367,6 +387,65 @@ export default {
           starter.resetReads()
           assert.equal((await fetch(starter.origin + '/search?q=a')).status, 200)
           assert.equal(starter.reads.filter((r) => /\/search/.test(r)).length, 0, 'under 2 characters reads no search')
+        })
+
+        await t.step('1·6 product: photos by scroll-snap and anchors, colour links, sizes (low, sold out), size guide sheet, sticky Add, paused hides Add', async () => {
+          const base = starter.origin + PRODUCT
+          await starter.useFixture(RICH())
+          assert.equal((await fetch(base + '?colour=Nope')).status, 404, 'a colour the product does not have is a 404')
+          assert.equal((await fetch(base + '?colour=Sage&utm_source=x')).status, 200, 'other parameters are left alone')
+          const ctx = await phone(t)
+          const p = await open(ctx); p.on('pageerror', (e) => t.errors.push(e.message))
+          try {
+            await p.goto(base)
+            assert.equal(await p.locator('.slide').count(), 2, 'the Rust photos only')
+            assert.equal(await p.locator('.slide img[fetchpriority="high"]').count(), 1, 'one priority image')
+            assert.ok((await p.locator('.price').innerText()).includes('2,490'))
+            assert.match(await p.locator('.small').innerText(), /^MRP ₹3,490 · Inclusive of all taxes$/)
+            assert.match(await p.locator('.offers').innerText(), /Extra ₹100 off on prepaid orders · Ends 10 Dec/)
+            const add = p.getByRole('button', { name: 'Pick a size' })
+            assert.ok(await add.isDisabled(), 'no size picked: Pick a size')
+            await p.getByRole('button', { name: 'Size guide' }).click()
+            await p.waitForFunction(() => document.querySelector('#sg')?.matches(':popover-open'))
+            assert.equal(await p.locator('#sg tbody tr').count(), 3)
+            await p.locator('#sg').getByText('The model is 5′7″ and wears S.').waitFor()
+            await p.screenshot({ path: t.out('size-guide-390') })
+            await p.keyboard.press('Escape')
+            await p.waitForFunction(() => !document.querySelector('#sg')?.matches(':popover-open'))
+            assert.ok(await p.getByRole('radio', { name: 'M, sold out' }).isDisabled(), 'a sold-out size is disabled')
+            await p.getByRole('radio', { name: 'S', exact: true }).click()
+            await p.getByText('Only 2 left in S').waitFor()
+            await p.getByRole('button', { name: 'Add to bag' }).click()
+            await p.getByRole('button', { name: 'Added to bag' }).waitFor()
+            assert.equal(await p.locator('.hd .cnt').innerText(), '1')
+            await p.screenshot({ path: t.out('product-top-390') })
+            await p.getByRole('link', { name: 'Sage' }).click()
+            await p.waitForURL(/\?colour=Sage$/)
+            assert.equal(await p.locator('.slide').count(), 1, 'the Sage photo')
+            assert.equal(await p.getByRole('radio').count(), 2, 'Sage comes in S and L')
+          } finally { await ctx.close() }
+          const bare = await phone(t, { javaScriptEnabled: false })
+          const b = await open(bare)
+          try {
+            await b.goto(base)
+            await b.locator('.slide').first().getByRole('link', { name: 'Next photo' }).click()
+            await b.waitForURL(/#ph1$/)
+            await b.getByRole('button', { name: 'Size guide' }).click()
+            assert.ok(await b.locator('#sg').isVisible(), 'the size guide opens with no script')
+          } finally { await bare.close() }
+          const wide = await t.browser.newContext({ viewport: { width: 1280, height: 900 } })
+          const w = await open(wide)
+          try { await w.goto(base); assert.ok(await w.locator('.thumbs a').count() === 2, 'thumbnails'); await w.screenshot({ path: t.out('product-1280'), fullPage: true }) } finally { await wide.close() }
+          const ph = await phone(t)
+          const q = await open(ph)
+          try { await q.goto(base); await q.screenshot({ path: t.out('product-390'), fullPage: true }) } finally { await ph.close() }
+          await starter.useFixture(RICH(true))
+          const so = await phone(t); const s = await open(so)
+          try { await s.goto(base); assert.ok(await s.getByRole('button', { name: 'Sold out' }).isDisabled(), 'a whole product sold out') } finally { await so.close() }
+          await starter.useFixture((path, j) => (path === 'shop' ? PAUSED(path, j) : RICH()(path, j)))
+          const pa = await phone(t); const pp = await open(pa)
+          try { await pp.goto(base); assert.equal(await pp.locator('.buy').count(), 0, 'a paused shop shows no Add to bag'); await pp.getByText('Orders are paused. Back on 12 Dec.').waitFor() } finally { await pa.close() }
+          await starter.useFixture(null)
         })
       } finally {
         mkdirSync(OUT, { recursive: true })
