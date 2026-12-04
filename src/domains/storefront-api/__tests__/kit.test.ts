@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
@@ -6,6 +6,9 @@ import { join } from 'node:path'
 import { starterCartLink, starterFrrataWords } from '../../../../scripts/kit-sync.mjs'
 import { consoleOf, envFile, plain, pollStep, storeOf, terminal } from '../../../../kit/starter/scripts/frrata-dev-lib.mjs'
 import { Brand } from '../2026-12/schemas'
+
+// The starter's own files, loaded by path: the starter has its own `@/` (its root), which this project's tsc must not resolve.
+const kitModule = (file: string) => import(/* @vite-ignore */ join(process.cwd(), 'kit/starter', file))
 
 describe('the partner kit (SA1b D·9)', () => {
   it('the starter’s bag link is the app’s own, limits written in (node scripts/kit-sync.mjs)', () => {
@@ -97,6 +100,8 @@ describe('the partner kit (SA1b D·9)', () => {
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })
   // One-address P1·7: the brand is the store's. A partner's site reads shop.brand; it never keeps a logo, colour or font.
+  // Source lines the fixtures write, spelled in parts: check:layers reads this folder for imports of next and components.
+  const IMP = { link: 'im' + 'port Link from \'next/' + 'link\'', icon: 'im' + 'port { Icon } from \'@/' + 'components/icons\'' }
   // Colour functions spelled in parts: check:hex reads this file too.
   const FN = { rgba: 'rg' + 'ba', mix: 'color' + '-mix' }
   const copy = () => {
@@ -125,7 +130,7 @@ describe('the partner kit (SA1b D·9)', () => {
       expect(out).toContain('public/house-wordmark.svg: a logo file')
       expect(out).toContain('public/brand/house-stacked.svg: a logo file')
       expect(out).toContain('the header must draw the store\'s logo with <Logo>')
-      expect(out).toContain('an inline <svg> beside the header')
+      expect(out).toContain('an inline <svg> in the header')
       expect(out).toContain('render <BrandStyle')
       expect(out).toContain('app/x.css:3: a colour set in the site') // the line number counts the comment's lines
       expect(out).toContain('app/x.css:4: a font of the site\'s own')
@@ -135,29 +140,139 @@ describe('the partner kit (SA1b D·9)', () => {
       expect(out).toContain('components/frrata/mine.tsx:1: a colour in code') // only the kit's own two files are exempt
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })
-  it('the check lets ordinary site code through: id selectors, url(#…), generic fonts, a #fragment link, a lookbook photo, a bag icon in the nav', () => {
+  it('the check lets ordinary site code through: id selectors, url(#…), generic fonts, a #fragment link, a lookbook photo, a <Link> with prefetch off, an <Icon>', () => {
     const dir = copy()
     try {
       writeFileSync(join(dir, 'app/y.css'), `#faded { mask: url(#fade) }\n.n { font-family: ui-monospace, monospace }\n.u { font: unset }\n.s { box-shadow: 0 1px 2px ${FN.mix}(in srgb, var(--brand-text) 12%, transparent) }\n`)
       writeFileSync(join(dir, 'components/z.tsx'), 'export const Z = () => <a href="#add">Add</a>')
       cpSync(join(dir, 'app'), join(dir, 'public'), { recursive: true })
       writeFileSync(join(dir, 'public/brand-story-hero.jpg'), '')
-      const layout = readFileSync(join(dir, 'app/layout.tsx'), 'utf8')
-      writeFileSync(join(dir, 'app/layout.tsx'), layout.replace('<nav>', '<nav><svg viewBox="0 0 24 24" aria-hidden="true"/>'))
+      writeFileSync(join(dir, 'components/nav-bits.tsx'), `${IMP.link}\n${IMP.icon}\nexport const N = () => <Link\n  href=\"/bag\"\n  prefetch={false}\n  className=\"a > b\"\n><Icon name=\"bag\" /></Link>`)
       expect(check(dir)).toBe('')
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })
-  it('the check lets a header component through when the layout hands it <Logo>', () => {
+  it('the check lets a header component through when the layout’s own <header> hands it <Logo>', () => {
     const dir = copy()
     try {
       const layout = readFileSync(join(dir, 'app/layout.tsx'), 'utf8')
       const header = /<header\b[\s\S]*?<\/header>/.exec(layout)![0]
       writeFileSync(join(dir, 'components/site-header.tsx'), "export const SiteHeader = ({ logo }: { logo: React.ReactNode }) => <header className=\"top\">{logo}</header>")
-      writeFileSync(join(dir, 'app/layout.tsx'), layout.replace(header, '<SiteHeader logo={' + /<Logo [^>]*\/>/.exec(header)![0] + '} />'))
+      writeFileSync(join(dir, 'app/layout.tsx'), layout.replace(header, '<header className="top"><SiteHeader logo={' + /<Logo [^>]*\/>/.exec(header)![0] + '} /></header>'))
       expect(check(dir)).toBe('')
-      writeFileSync(join(dir, 'app/layout.tsx'), layout.replace(header, '<SiteHeader logo={null} />'))
+      writeFileSync(join(dir, 'app/layout.tsx'), layout.replace(header, '<header className="top"><SiteHeader logo={null} /></header>'))
       expect(check(dir)).toContain('the header must draw the store\'s logo with <Logo>')
+      writeFileSync(join(dir, 'app/layout.tsx'), layout.replace(header, '<SiteHeader logo={' + /<Logo [^>]*\/>/.exec(header)![0] + '} />'))
+      expect(check(dir)).toContain('keep the <header> here')
     } finally { rmSync(dir, { recursive: true, force: true }) }
+  })
+  // Starter 1 · 1·1 (plan docs/plans/2026-12-04-starter-universal.md): the rules that keep a site fast and its icons one set.
+  it('the check refuses a <Link> without prefetch={false} (read across lines), router.prefetch, and a fetch outside lib/frrata.ts', () => {
+    const dir = copy()
+    try {
+      writeFileSync(join(dir, 'components/links.tsx'), [
+        IMP.link, 'export const A = () => <Link href="/a">a</Link>',
+        'export const B = () => (', '  <Link', '    href="/b"', '    className="x"', '  >b</Link>', ')',
+        'export const C = () => <Link href="/c" prefetch={false}>c</Link>',
+        'export const D = () => <Link href="/d" prefetch>d</Link>',
+        '// <Link href="/in-a-comment">',
+        'export const warm = (r: { prefetch: (p: string) => void }) => r.prefetch("/x")',
+      ].join('\n'))
+      writeFileSync(join(dir, 'components/reads.ts'), ['// fetch( in a comment is not a read', 'export const go = () => fetch("https://example.com/x")', 'export const other = () => globalThis.fetch ("/y")'].join('\n'))
+      writeFileSync(join(dir, 'lib/more.ts'), 'export const x = () => fetch("/z")')
+      const out = check(dir)
+      expect(out).toContain('components/links.tsx:2: a <Link> without prefetch={false}')
+      expect(out).toContain('components/links.tsx:4: a <Link> without prefetch={false}')
+      expect(out).toContain('components/links.tsx:10: a <Link> without prefetch={false}')
+      expect(out).not.toContain('components/links.tsx:9:')
+      expect(out).not.toContain('components/links.tsx:11:') // a comment
+      expect(out).toContain('components/links.tsx:12: router.prefetch')
+      expect(out).toContain('components/reads.ts:2: a fetch outside lib/frrata.ts')
+      expect(out).toContain('components/reads.ts:3: a fetch outside lib/frrata.ts')
+      expect(out).toContain('lib/more.ts:1: a fetch outside lib/frrata.ts')
+      expect(out).not.toMatch(/lib\/frrata\.ts:\d+: a fetch/)
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  })
+  it('the check refuses a raw <svg> in the header, a menu or a nav file, and any extra symbol, <text> or <image> in components/icons.tsx', () => {
+    const dir = copy()
+    try {
+      const layout = readFileSync(join(dir, 'app/layout.tsx'), 'utf8')
+      writeFileSync(join(dir, 'app/layout.tsx'), layout.replace('<nav>', '<nav><svg viewBox="0 0 24 24" aria-hidden="true"/>'))
+      writeFileSync(join(dir, 'components/menu-drawer.tsx'), 'export const M = () => <svg viewBox="0 0 24 24"><path d="M1 1" /></svg>')
+      writeFileSync(join(dir, 'components/site-nav.tsx'), 'export const N = () => <svg viewBox="0 0 24 24" />')
+      const icons = readFileSync(join(dir, 'components/icons.tsx'), 'utf8')
+      writeFileSync(join(dir, 'components/icons.tsx'), icons.replace('</defs>', '<symbol id="i-logo" viewBox="0 0 24 24"><text x="1" y="1">A</text><image href="x.png" /><foreignObject /></symbol></defs>'))
+      const out = check(dir)
+      expect(out).toContain('app/layout.tsx: an inline <svg> in the header')
+      expect(out).toContain('components/menu-drawer.tsx: a raw <svg> in a header or menu file')
+      expect(out).toContain('components/site-nav.tsx: a raw <svg> in a header or menu file')
+      expect(out).not.toContain('components/icons.tsx: a raw <svg>') // the sprite itself is an <svg>
+      expect(out).toContain('the symbol "i-logo" is not in the approved icon set')
+      for (const tag of ['text', 'image', 'foreignObject']) expect(out).toContain(`<${tag}> in the icon file`)
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  })
+  it('the icon sprite is the mockup’s set, path for path (docs/mockups/2026-12-04-starter-universal.html § Icons)', () => {
+    const num = (inner: string) => inner.replace(/\d+\.\d+/g, (n) => n.replace(/0+$/, '').replace(/\.$/, ''))
+    const mock = new Map([...readFileSync('docs/mockups/2026-12-04-starter-universal.html', 'utf8').matchAll(/<symbol id="i-([a-z-]+)" viewBox="0 0 24 24">(.*?)<\/symbol>/g)].map((m) => [m[1]!, num(m[2]!)]))
+    const own = new Map([...readFileSync('kit/starter/components/icons.tsx', 'utf8').matchAll(/<symbol id="i-([a-z-]+)" viewBox="0 0 24 24">(.*?)<\/symbol>/g)].map((m) => [m[1]!, num(m[2]!)]))
+    expect(mock.size).toBe(27)
+    expect([...own]).toEqual([...mock])
+    const names = /ICON_NAMES = \[([^\]]*)\]/.exec(readFileSync('kit/starter/components/icons.tsx', 'utf8'))![1]!.match(/'([a-z-]+)'/g)!.map((n) => n.slice(1, -1))
+    expect(names).toEqual([...mock.keys()])
+  })
+  it('the page is white and the brand’s colours that read badly on it are replaced (BrandStyle, owner call 5)', async () => {
+    const { shownColours, contrast, BrandStyle, TYPE_SCALE } = await kitModule('components/frrata/brand-style')
+    const { renderToStaticMarkup } = await import('react-dom/server')
+    const brand = (colours: Record<string, string>, fonts = { headings: 'Mukta', body: 'Mukta' }) => ({
+      logos: { main: null, mark: null, stacked: null, reversed: null }, fonts, radius: 8, density: 'standard', season: null,
+      colours: { background: '#FFF4E0', panel: '#F6F5F3', text: '#171615', secondaryText: '#67625C', accent: '#8C1D2C', onAccent: '#FFFFFF', controlEdge: '#8F8A84', hairline: '#E3E1DD', success: '#1A6B43', warning: '#85500B', error: '#A82828', ...colours },
+    })
+    const css = (b: ReturnType<typeof brand> | null) => renderToStaticMarkup(BrandStyle({ brand: b }))
+    // The page is white whatever the brand's background says; the brand's own value is kept as a variable, never painted on the page.
+    expect(css(brand({}))).toContain('--page:#FFFFFF;')
+    expect(css(brand({}))).toContain('--brand-background:#FFF4E0;')
+    // A passing brand is shown as it is.
+    expect(shownColours(brand({}))).toMatchObject({ accent: '#8C1D2C', text: '#171615', secondaryText: '#67625C', controlEdge: '#8F8A84' })
+    // Each colour below its contrast on white falls back: text and secondary text 4.5, the accent 4.5 (with its words), a control's edge 3.
+    const weak = shownColours(brand({ text: '#CCCCCC', secondaryText: '#BBBBBB', accent: '#F5E6A8', onAccent: '#FFFFFF', controlEdge: '#DDDDDD' }))
+    expect(weak).toMatchObject({ text: '#171615', secondaryText: '#67625C', accent: '#171615', onAccent: '#FFFFFF', controlEdge: '#8F8A84' })
+    // Exactly at the line: 4.5 passes, a hair under does not; the edge's line is 3.
+    expect(contrast('#767676', '#FFFFFF')).toBeGreaterThanOrEqual(4.5)
+    expect(contrast('#777777', '#FFFFFF')).toBeLessThan(4.5)
+    expect(shownColours(brand({ accent: '#767676' })).accent).toBe('#767676')
+    expect(shownColours(brand({ accent: '#777777' })).accent).toBe('#171615')
+    expect(shownColours(brand({ controlEdge: '#949494' })).controlEdge).toBe('#949494') // 3.03:1
+    expect(shownColours(brand({ controlEdge: '#999999' })).controlEdge).toBe('#8F8A84') // 2.85:1
+    // An accent that reads on white but whose words do not read on it gets the better of white and ink.
+    expect(shownColours(brand({ accent: '#767676', onAccent: '#6A6A6A' })).onAccent).toBe('#FFFFFF')
+    expect(shownColours(brand({ accent: '#8C1D2C', onAccent: '#222222' })).onAccent).toBe('#FFFFFF')
+    // Not a colour at all: the default.
+    expect(shownColours(brand({ text: 'red; background: url(x)' })).text).toBe('#171615')
+    // The type scale is variables: 12, 14, 16, 20, 28, 40, 56.
+    expect((TYPE_SCALE as readonly (readonly [number, number, string])[]).map(([px]) => px)).toEqual([12, 14, 16, 20, 28, 40, 56])
+    for (const px of [12, 14, 16, 20, 28, 40, 56]) expect(css(null)).toContain(`--t-${px}:${px}px;--lh-${px}:`)
+    // Fonts: no brand record, the default pair (next/font's variables, no Google link); a brand, Google's stylesheet at 400 and 600 with both hosts preconnected.
+    const none = css(null)
+    expect(none).toContain('--brand-headings:var(--font-default-headings), Georgia, serif')
+    expect(none).toContain('--brand-body:var(--font-default-body), system-ui, sans-serif')
+    expect(none).not.toContain('fonts.googleapis.com')
+    const own = css(brand({}))
+    expect(own).toContain('<link rel="preconnect" href="https://fonts.googleapis.com"/>')
+    expect(own).toContain('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin=""/>')
+    expect(own).toContain('family=Mukta:wght@400;600&amp;display=swap')
+    expect(own).not.toContain('wght@400;500;600')
+    expect(own).toContain("--brand-headings:'Mukta', Georgia, serif")
+  })
+  it('a preview or local run keeps search engines out: robots.txt disallows all and every page says noindex; production does neither', async () => {
+    const { default: robots } = await kitModule('app/robots')
+    const layout = readFileSync('kit/starter/app/layout.tsx', 'utf8')
+    for (const env of [undefined, 'preview', 'development']) {
+      vi.stubEnv('VERCEL_ENV', env as string)
+      expect(robots()).toEqual({ rules: { userAgent: '*', disallow: '/' } })
+    }
+    vi.stubEnv('VERCEL_ENV', 'production')
+    expect(robots()).toEqual({ rules: { userAgent: '*', allow: '/', disallow: ['/bag', '/search'] } })
+    vi.unstubAllEnvs()
+    expect(layout).toMatch(/process\.env\.VERCEL_ENV === 'production' \? \{\} : \{ robots: \{ index: false, follow: false \} \}/)
   })
   it('the starter’s Brand type names every field shop.brand answers', () => {
     const lib = readFileSync('kit/starter/lib/frrata.ts', 'utf8')

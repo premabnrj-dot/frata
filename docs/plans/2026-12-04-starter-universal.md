@@ -149,6 +149,29 @@ rows that reference the partner first (the credits and billing tables had made i
    edge cases; so the default fonts Fraunces and Inter Tight reach a shop only when `brand` is null. The plan's rule is built as
    written; the owner may want "the neutral default fonts" to mean the default pair too.
 
+### 1·1 built (2026-12-04)
+Built as the review fixes say: `BrandStyle` (white `--page`, the brand's background kept only as a variable, the contrast
+fallback, the type scale `--t-12`…`--t-56` with `--lh-*`/`--ls-*`, brand fonts at 400 and 600 with both hosts preconnected,
+default fonts through `components/frrata/fonts.ts`); `components/icons.tsx` (the mockup's 27 symbols, pinned path for path to
+the mockup in `kit.test.ts`); `lib/frrata.ts` `shop()` and `chrome()` through `cache()`, no 429 retry; `check.mjs` rules 7 and 8 and the
+header rule changes, each planted and watched fail in `src/domains/storefront-api/__tests__/kit.test.ts`; `app/robots.ts`
+and `noindex` whenever `VERCEL_ENV` is not `production`; `starter-pages` expects the gate's robots and noindex items to pass.
+- **`chrome()` has no caller yet**: the layout still calls `shop()` (a `chrome()` call now would add two reads to every page for
+  nothing). 1·2 switches the layout to it.
+- **The rule found three real bugs at once**: `ProductCard` and two links in `blocks.tsx` prefetched (each card prefetched its
+  product on view). All three now say `prefetch={false}`.
+- **After 1·1 the gate fails only `first_load`** (finding 2 above). First-load JS rose 0.1 kB (104.5 / 105.3 / 105.6 kB);
+  HTML rose from 9.9 to 21.3 kB on home (the icon sprite and the font CSS), 4.9 to 5.3 kB gzip.
+- **Fonts, measured at build** (default Fraunces and Inter Tight, `next/font`, latin, weight axis only, `preload: false`): the
+  latin files are 36.6 kB and 44.9 kB, 81.5 kB for the pair, over the plan's 60 kB, and 2 files. `₹` (U+20B9) is in the
+  latin-ext range, not latin, so a page with a price also downloads the latin-ext files, 33.6 kB and 89.8 kB: about 205 kB of
+  fonts on a page with a price. By the `unicode-range` in the generated CSS; not measured in a browser, because the e2e shop
+  has a brand record (Inter) and so never uses the defaults. Choices for the owner: static 400 and 600 files, system fonts for
+  the default, or a trimmed font; until then the defaults are as the plan says. Headings are weight 500 as the mockup draws
+  them; a brand's fonts load only 400 and 600, so its headings draw at 400.
+- **A non-Vercel host never indexes**: `VERCEL_ENV` is unset there, so the site is `noindex` and robots disallows all. As the
+  plan says (`!== 'production'`); a partner hosting elsewhere needs a switch (not built).
+
 ## Phase 1 tasks
 Each task ends with: `npm run check` and `npm run build` inside `kit/starter`; the `starter-pages` flow; `impact-reviewer`
 on the diff; screenshots at 390 and 1280 compared with the mockup section named.

@@ -8,6 +8,10 @@
 //  6. The brand is the store's (Console › Brand), never this site's: no logo, brand or monogram file in the site; the
 //     header draws <Logo> (app/layout.tsx, no inline <svg>); every colour and font from <BrandStyle>'s variables (no hex
 //     colour, rgb(), hsl() or font family outside components/frrata/).
+//  7. Fast by construction (Starter 1): every <Link> says prefetch={false} (read across lines) and nothing calls
+//     router.prefetch; a read of the store is made only in lib/frrata.ts (the one place that caches and keeps the key).
+//  8. One icon set: no raw <svg> in the header, a menu or a nav (draw <Icon name="…"/>, components/icons.tsx); icons.tsx holds
+//     only the approved symbols and no <text>, <image>, <foreignObject> or <script>.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -38,10 +42,12 @@ for (const f of code.filter((x) => /\.tsx?$/.test(x) && !x.endsWith('lib/money.t
 // a brand folder (brand/house-stacked.svg). A photo named for the brand's story (brand-story-hero.jpg) is not one.
 const BRAND_FILE = /(^|[\\/])(logos?[\\/][^\\/]+|([^\\/]*[^a-z\\/])?(logo|monogram|wordmark|lockup|brand[-_]?(logo|mark))[^\\/]*)\.(svg|png|webp|jpe?g|gif|avif|ico)$|(^|[\\/])brand[\\/][^\\/]+\.svg$/i
 for (const f of walk('.')) if (BRAND_FILE.test(f)) problems.push(`${f}: a logo file in the site. The store's logo is in Console › Brand. Draw it with <Logo>.`)
-// The layout's own <header> draws <Logo>; a site whose header is a component passes it <Logo> from the layout.
+// The layout keeps its own <header>, and it draws <Logo>; a header component is handed <Logo> from inside it. No raw <svg>
+// in the header (the nav included): icons are <Icon name="…"/>.
 const header = /<header\b[\s\S]*?<\/header>/.exec(layout)?.[0] ?? ''
-if (!/<Logo\b/.test(header || layout)) problems.push('app/layout.tsx: the header must draw the store\'s logo with <Logo> (components/frrata/logo.tsx).')
-if (/<svg\b/i.test(header.replace(/<nav\b[\s\S]*?<\/nav>/g, ''))) problems.push('app/layout.tsx: an inline <svg> beside the header\'s logo. The logo comes from the store: use <Logo>.')
+if (!header) problems.push('app/layout.tsx: keep the <header> here, with the store\'s logo (<Logo>) in it.')
+else if (!/<Logo\b/.test(header)) problems.push('app/layout.tsx: the header must draw the store\'s logo with <Logo> (components/frrata/logo.tsx).')
+if (/<svg\b/i.test(header)) problems.push('app/layout.tsx: an inline <svg> in the header. The logo comes from the store (<Logo>), icons from <Icon name="…"/> (components/icons.tsx).')
 if (!/<BrandStyle\b/.test(layout)) problems.push('app/layout.tsx: render <BrandStyle brand={shop.brand} /> once, so colours and fonts come from the store.')
 const KIT_OWN = new Set(['components/frrata/logo.tsx', 'components/frrata/brand-style.tsx'])
 const rel = (f) => f.replace(/\\/g, '/').replace(/^\.\//, '')
@@ -69,6 +75,43 @@ for (const f of code.filter((x) => /\.(css|jsx?|tsx?)$/.test(x) && !KIT_OWN.has(
     }
   })
 }
+
+// 7 and 8. Read comment-free source; a problem's line number stays right (comments are blanked, line breaks kept).
+const SITE_CODE = walk('.').map(rel).filter((f) => /^(app|components|lib)\/.*\.(tsx?|jsx?|mjs)$/.test(f))
+// The tag of every <Link …>, read across lines to its closing `>` (braces and quotes inside it are skipped).
+function linkTags(src) {
+  const out = []
+  for (const m of src.matchAll(/<Link(?=[\s/>])/g)) {
+    let depth = 0, quote = '', i = m.index + 5
+    for (; i < src.length; i++) {
+      const ch = src[i]
+      if (quote) { if (ch === quote && src[i - 1] !== '\\') quote = ''; continue }
+      if (ch === '"' || ch === "'" || ch === '`') quote = ch
+      else if (ch === '{') depth++
+      else if (ch === '}') depth--
+      else if (ch === '>' && depth <= 0 && src[i - 1] !== '=') break
+    }
+    out.push({ at: m.index, text: src.slice(m.index, i + 1) })
+  }
+  return out
+}
+const lineOf = (src, at) => src.slice(0, at).split('\n').length
+for (const f of SITE_CODE) {
+  const src = stripComments(readFileSync(f, 'utf8'))
+  if (/\.(tsx|jsx)$/.test(f)) for (const t of linkTags(src)) if (!/\bprefetch\s*=\s*\{\s*false\s*\}/.test(t.text)) problems.push(`${f}:${lineOf(src, t.at)}: a <Link> without prefetch={false}. A prefetch reads the store for pages nobody opened.`)
+  for (const m of src.matchAll(/\.prefetch\s*\(/g)) problems.push(`${f}:${lineOf(src, m.index)}: router.prefetch. Pages are not prefetched here: it reads the store for pages nobody opened.`)
+  if (f !== 'lib/frrata.ts') for (const m of src.matchAll(/\bfetch\s*\(/g)) problems.push(`${f}:${lineOf(src, m.index)}: a fetch outside lib/frrata.ts. Read the store through lib/frrata.ts (api(), shop(), chrome()): it keeps the key on the server and the answers cached.`)
+}
+// Header and menu files draw icons with <Icon>, never a raw <svg>.
+for (const f of SITE_CODE.filter((x) => /^components\/(?!icons\.tsx$)(?!frrata\/).*(header|menu|nav)[^/]*\.tsx$/i.test(x)))
+  if (/<svg\b/i.test(stripComments(readFileSync(f, 'utf8')))) problems.push(`${f}: a raw <svg> in a header or menu file. Draw icons with <Icon name="…"/> (components/icons.tsx).`)
+// The icon file: the approved symbols and nothing that draws words, pictures or runs anything.
+const ICONS = new Set(['menu', 'close', 'search', 'bag', 'chev-l', 'chev-r', 'chev-d', 'plus', 'minus', 'sliders', 'sort', 'ruler', 'truck', 'cash', 'return', 'shield', 'whatsapp', 'insta', 'mail', 'phone', 'pin', 'arrow-r', 'check', 'trash', 'tag', 'alert', 'pause'])
+if (existsSync('components/icons.tsx')) {
+  const icons = stripComments(readFileSync('components/icons.tsx', 'utf8'))
+  for (const m of icons.matchAll(/<symbol\b[^>]*\bid\s*=\s*"([^"]*)"/g)) if (!m[1].startsWith('i-') || !ICONS.has(m[1].slice(2))) problems.push(`components/icons.tsx:${lineOf(icons, m.index)}: the symbol "${m[1]}" is not in the approved icon set. A new icon is a design decision, not a commit.`)
+  for (const m of icons.matchAll(/<(text|image|foreignObject|script)\b/gi)) problems.push(`components/icons.tsx:${lineOf(icons, m.index)}: <${m[1]}> in the icon file. Icons are paths only.`)
+}
 for (const dir of ['app/products/[handle]', 'app/collections/[handle]']) if (!existsSync(join(dir, 'page.tsx'))) problems.push(`${dir}/page.tsx: keep this path. The store's own pages send shoppers here by it.`)
 if (problems.length) { console.error(problems.join('\n')); console.error(`check: ${problems.length} problem(s)`); process.exit(1) }
-console.log('check: clean (no key in source, the legal block, no price arithmetic, no HTML, the paths, the bag link, the brand from the store)')
+console.log('check: clean (no key in source, the legal block, no price arithmetic, no HTML, the paths, the bag link, the brand from the store, no prefetch, reads only in lib/frrata.ts, the icon set)')

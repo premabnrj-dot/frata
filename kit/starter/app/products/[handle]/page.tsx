@@ -1,5 +1,5 @@
 import { notFound, permanentRedirect } from 'next/navigation'
-import { api, rupees, type Product, type Shop } from '@/lib/frrata'
+import { api, rupees, shop, type Product } from '@/lib/frrata'
 import { Photo } from '@/components/photo'
 import { AddToBag } from '@/components/add-to-bag'
 
@@ -7,7 +7,7 @@ import { AddToBag } from '@/components/add-to-bag'
 /** One product. An old address answers with the current handle: send the shopper there. Never invent a fact. */
 export default async function ProductPage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params
-  const [p, s] = await Promise.all([api<Product>(`products/${encodeURIComponent(handle)}`), api<Shop>('shop')])
+  const [p, s] = await Promise.all([api<Product>(`products/${encodeURIComponent(handle)}`), shop()])
   if (!p) notFound()
   if (p.handle !== handle) permanentRedirect(`/products/${p.handle}`)
   const sizeAt = Math.max(0, p.options.findIndex((o) => o.toLowerCase() === 'size'))

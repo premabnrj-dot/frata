@@ -28,14 +28,14 @@ const ROUTES = [
  *  alone are 104.4 kB gzip on today's home (a browser's load: the `nomodule` polyfills left out), so 100 cannot hold for
  *  any route until the plan restates it. Every other route is held at 106 here (today's floor); the plan records the question. */
 const JS_BUDGET_KB = (path) => (path.startsWith('/products/') ? 108 : 106)
-/** What the gate says of the starter today, item by item (0·2): `id:page` → ok. Today it FAILS noindex and robots.txt (the
- *  plan's "passes today" was wrong: kit/starter has neither, and the gate's first-load count (every script, polyfills too) is over
- *  its 120 kB); task 1·1 adds app/robots.ts and the noindex meta and flips those two; first_load is a finding for the plan. */
+/** What the gate says of the starter, item by item (0·2): `id:page` → ok. Since 1·1 (app/robots.ts and the noindex meta on a
+ *  preview) the only check it fails is `first_load`: the gate counts every <script src> (the 39 kB `nomodule` polyfills
+ *  too), 143.9 kB against its 120. That is the gate's own count (plan § 0·1 finding 2), not the starter's to fix. */
 const GATE_ITEMS = {
-  'answers:home': true, 'answers:product': true, 'answers:robots': false,
+  'answers:home': true, 'answers:product': true, 'answers:robots': true,
   'no_cost:home': true, 'no_key:home': true, 'no_cost:product': true, 'no_key:product': true, 'no_cost:scripts': true, 'no_key:scripts': true,
-  'noindex:home': false, 'noindex:product': false,
-  'own_scripts:scripts': true, 'first_load:product': false /* 143.9 kB by the gate's count (every <script src>, the nomodule polyfills too) against its 120 */, 'robots_blocks:robots': false,
+  'noindex:home': true, 'noindex:product': true,
+  'own_scripts:scripts': true, 'first_load:product': false /* 143.9 kB by the gate's count (every <script src>, the nomodule polyfills too) against its 120 */, 'robots_blocks:robots': true,
 }
 const GATE_SKIPPED = ['linked:collection'] // home links no collection yet (1·3)
 
