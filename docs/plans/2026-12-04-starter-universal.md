@@ -74,6 +74,16 @@ Owner call 7 (2026-12-04): **a live key's search is counted per shop, not per ne
 keeping only test-site files the starter lacks; (3) a check asserts `main`'s tree equals `starterBlobs()` and
 `instructionDrift` is empty; (4) the release goes to main; K·1 makes the next chat start from `main`.
 
+**Owner step for 2·2 (script: `scripts/site-reseed.mjs`).**
+1. `git clone https://github.com/FrrataGit/site-d70576bf site && cd site` (a clean checkout of `main`).
+2. From the Frrata repo at the release commit: `node scripts/site-reseed.mjs /tmp/starter1` (kit/starter's tracked files; no
+   node_modules, build or env file).
+3. In the site checkout, delete the files the starter has and copy `/tmp/starter1/.` over it, keeping only test-site files the
+   starter lacks. One commit to `main` (the ruleset bypass, once, named in the message), push.
+4. `node scripts/site-reseed.mjs --check FrrataGit/site-d70576bf` (read-only; needs `gh`) prints PASS when every starter file
+   is on `main` with the same blob SHA and `instructionDrift` is empty, FAIL with the paths otherwise. `--strict` also fails on
+   test-site files the starter lacks. Only after PASS does the release go to main.
+
 ## Owner calls (2026-12-04, all as recommended)
 1. Home: the shop's `home` page leads, then automatic sections from data.
 2. Bag: a drawer on Add; `/bag` stays.
